@@ -1551,7 +1551,7 @@ step("40-sheet-pager", sheet_pager)  # fixed in the shared Reader page by Founda
 
 def encoding_picker():
     """Patch 31 (D-191): "Read this file as" for text, Markdown and HTML files, from the status bar's button and
-    from the Document menu's "Text encoding…". Checked in the Linux app with files of known bytes: the text
+    from the Document menu's "Read this file as…" (D-215 wording, patch 35). Checked in the Linux app with files of known bytes: the text
     follows the choice, the choice is remembered while the file is in Recents, and the file is never changed."""
     import hashlib
     folder = os.path.join(OUT, "encoding")
@@ -1617,7 +1617,7 @@ def encoding_picker():
         raise AssertionError(f"the choice was not remembered: button {button()!r}, shown {shown()[:60]!r}")
     # From the Document menu's entry this time, and back to Automatic (which forgets the choice).
     cmd = next((c for c in app.commands() if c["Id"] == "doc.encoding"), None)
-    if not cmd or not cmd["Enabled"] or cmd["Label"] != "Text encoding…" or cmd["Group"] != "Document":
+    if not cmd or not cmd["Enabled"] or cmd["Label"] != "Read this file as…" or cmd["Group"] != "Document":
         raise AssertionError(f"the Document menu's entry: {cmd}")
     app.invoke("doc.encoding")
     app.wait(lambda: chosen() == "UTF-8", 5, f"the card from the Document menu with UTF-8 chosen (now {rows()})")
@@ -1629,7 +1629,7 @@ def encoding_picker():
     app.wait(lambda: text in shown(), 5, "the text right again on Automatic")
     app.key("Escape")
     close_active_tab()
-    said.append("the choice is remembered on opening the file again; the Document menu's \"Text encoding…\" opens the same card; Windows-1252, UTF-16 LE and Automatic each re-read it")
+    said.append("the choice is remembered on opening the file again; the Document menu's \"Read this file as…\" opens the same card; Windows-1252, UTF-16 LE and Automatic each re-read it")
 
     # Markdown (UTF-8) and HTML (Windows-1252) have it too.
     for name, wrong in (("enc-utf8.md", "Windows-1252"), ("enc-1252.html", "UTF-8")):
