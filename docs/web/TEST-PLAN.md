@@ -319,6 +319,10 @@ Found and fixed while running this plan:
 - Shared solution 0 warnings and its tests (Reader 449 with 6 skipped by the Foundation, Hosting 103, Mobile UI 16, Web UI 41); Web 211/211; package check.
 - The whole browser set green in Chrome, Firefox, WebKit and Chromium; `close_card.py` 19/19 ten times running in WebKit; Web Test's `signout_reach.py` in WebKit 8/8 after Save as and 8/8 after Discard; `worker_crash.py`, `expiry.py`, `sangam_signin.py` 18/18 (3 engines); `gone_browser.py` 5 runs; `comeback.py` (2 engines); `expiry_stall.py` 3 runs; `load.py` 3/3.
 
+**30 Nov (Foundation `de1322f`, patch 35 with D-223; Reader main `4ffd755`):**
+- Shared solution 0 warnings and its tests (Reader 489 with 6 skipped by the Foundation, Hosting 103, Mobile UI 16, Web UI 41); Web 211/211; package check.
+- The whole browser set green in Chrome, Firefox, WebKit and Chromium; `worker_crash.py`, `expiry.py`, `sangam_signin.py` 18/18 (3 engines); `gone_browser.py` 5 runs; `comeback.py` (2 engines); `expiry_stall.py` 3 runs; `load.py` 3/3. D-206's card is not in this patch (BUILD-LOG step 48).
+
 ## 8. Known gaps
 - **Held back until the patched libraries (D-198, patch 33):** redaction, signature verdicts, Excel conditional colours; page operations ask first. The portal shows the shared Ui's own wording. Phase 2 is gated on the patched libraries.
 - **UTF-16 text without a byte-order mark cannot be uploaded** (decided, D-197). With the mark it can (WT-26). Without it the file cannot be told from a binary by rule, so it is refused with a message that says how to save it. Some programs write UTF-16 without the mark.
