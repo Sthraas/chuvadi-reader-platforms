@@ -103,8 +103,10 @@ $manifest = (Get-Content packaging\msix\AppxManifest.template.xml -Raw) `
 $manifest = $manifest -replace 'ProcessorArchitecture="x64"', "ProcessorArchitecture=""$arch"""
 Set-Content (Join-Path $stage 'AppxManifest.xml') $manifest -Encoding UTF8
 $msix = Join-Path $out "Chuvadi-Reader-$Version-$arch.msix"
-& $makeappx pack /d $stage /p $msix /o
-if ($LASTEXITCODE -ne 0) { throw "makeappx failed ($LASTEXITCODE)." }
+# MakeAppx names every file it packs; its output is shown only when it fails.
+$packLog = & $makeappx pack /d $stage /p $msix /o 2>&1
+if ($LASTEXITCODE -ne 0) { $packLog | Write-Host; throw "makeappx failed ($LASTEXITCODE)." }
+Write-Host ("Packed {0} files into {1}" -f (Get-ChildItem $stage -Recurse -File).Count, (Split-Path $msix -Leaf))
 Sign @($msix)
 
 Step 'Checksums'

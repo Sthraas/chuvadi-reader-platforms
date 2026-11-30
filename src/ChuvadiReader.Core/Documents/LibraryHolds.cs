@@ -25,6 +25,11 @@ public static class LibraryHolds
     /// <summary>Said under a sheet that has conditional formats.</summary>
     public const string ConditionalColoursBack = "Conditional colours return with the next update";
 
+    /// <summary>D-228: the visible signature box (Protect > Sign with certificate) arrives with Protect's return on
+    /// Pdf 3.35.1. Until then signing stays invisible, as before. Settable only so the proofs and tests can show it;
+    /// the app never changes it.</summary>
+    public static bool VisibleSignatureHeld { get; set; } = true;
+
     /// <summary>D-210 / D-211: text the saved file can't hold yet. Until Chuvadi.Pdf 3.36 routes marks, stamps,
     /// watermarks, headers, footers and page numbers through the embedded LiPi fonts, they are written with the
     /// standard PDF fonts, which hold plain Latin (ASCII and Latin-1: é, ñ, ß) and nothing else; dashes, curly

@@ -27,6 +27,12 @@ public sealed record CertificateSignOptions
 
     /// <summary>Signing time; default now.</summary>
     public DateTimeOffset? SigningTime { get; init; }
+
+    /// <summary>D-228: a box on the page showing who signed and when; null signs invisibly.</summary>
+    public SignatureBox? Box { get; init; }
+
+    /// <summary>The zone the box's time is written in; default the computer's own.</summary>
+    public TimeZoneInfo? TimeZone { get; init; }
 }
 
 /// <summary>What the Sign card shows about a certificate before signing.</summary>
@@ -55,10 +61,27 @@ public sealed class CertificateSignService
     /// <summary>True since chuvadi-pdf 3.31.2.</summary>
     public static bool IsAvailable => true;
 
-    /// <summary>Signatures made here are invisible for now (listed in the Signatures card, not
-    /// drawn on the page). The library can draw one since 3.32.0; the app's placement design is
-    /// with Arun before it is built.</summary>
-    public bool SupportsVisibleAppearance => false;
+    /// <summary>D-228: a signature can also show a box on the page (<see cref="CertificateSignOptions.Box"/>), drawn
+    /// by the library's default appearance (3.32.0). The Reader offers it once <see cref="LibraryHolds.VisibleSignatureHeld"/>
+    /// is lifted.</summary>
+    public bool SupportsVisibleAppearance => true;
+
+    /// <summary>D-228 (5): the names of earlier signatures whose boxes the new <paramref name="box"/> would cover,
+    /// so the Reader can say so (it never blocks). Empty when the file can't be read here.</summary>
+    public IReadOnlyList<string> CoveredBy(string sourcePath, SignatureBox box)
+    {
+        try
+        {
+            using var doc = PdfDocument.Open(new MemoryStream(File.ReadAllBytes(sourcePath), writable: false), leaveOpen: false);
+            if (box.PageIndex < 0 || box.PageIndex >= doc.PageCount) return [];
+            var rect = box.ToPdfRectangle(doc.Pages[box.PageIndex]);
+            return EarlierSignatureBox.On(doc, box.PageIndex).Where(e => e.Overlaps(rect)).Select(e => e.FieldName).Distinct().ToList();
+        }
+        catch (Exception)
+        {
+            return [];
+        }
+    }
 
     /// <summary>Opens a .pfx/.p12 and describes its signing certificate. Throws
     /// <see cref="CryptographicException"/> on a wrong password or unreadable file.</summary>
@@ -140,13 +163,41 @@ public sealed class CertificateSignService
                 var existing = SignatureReader.Read(doc.Catalog, doc.Objects);
                 signaturesBefore = existing.Count;
                 fieldName = string.IsNullOrWhiteSpace(options.FieldName) ? NextFieldName(existing) : options.FieldName!.Trim();
+                var signingTime = options.SigningTime ?? DateTimeOffset.UtcNow;
+                SignatureAppearance? appearance = null;
+                if (options.Box is { } box)
+                {
+                    // D-228: the box on the page. Its name always comes from the certificate, so it can't name another signer.
+                    if (box.PageIndex < 0 || box.PageIndex >= doc.PageCount)
+                    {
+                        throw new InvalidOperationException("The signature box is on a page this file doesn't have.");
+                    }
+
+                    if (box.Picture is { Length: > 0 } pic && !SignatureBox.IsJpegOrPng(pic))
+                    {
+                        throw new InvalidOperationException("The signature picture must be a JPEG or PNG.");
+                    }
+
+                    appearance = new SignatureAppearance
+                    {
+                        PageIndex = box.PageIndex,
+                        Rectangle = box.ToPdfRectangle(doc.Pages[box.PageIndex]),
+                        Text = SignatureBox.Text(
+                            certificate.GetNameInfo(X509NameType.SimpleName, false),
+                            signingTime,
+                            options.Reason, options.Location, box.ShowReason, box.ShowPlace, options.TimeZone),
+                        Image = box.Picture is { Length: > 0 } p ? p : null,
+                    };
+                }
+
                 var signOptions = new PdfSigningOptions
                 {
                     SignatureFieldName = fieldName,
                     Reason = Blank(options.Reason),
                     Location = Blank(options.Location),
                     ContactInfo = Blank(options.ContactInfo),
-                    SigningTime = options.SigningTime ?? DateTimeOffset.UtcNow,
+                    SigningTime = signingTime,
+                    Appearance = appearance,
                     ExtraCertificates = chainDer.Select(ChuvadiX509.Decode).ToList(),
                 };
 

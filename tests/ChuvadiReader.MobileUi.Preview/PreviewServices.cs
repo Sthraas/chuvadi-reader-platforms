@@ -122,8 +122,12 @@ public sealed class FixturePicker : IFilePicker
 
     public Task<string?> PickFolderAsync(CancellationToken ct = default) => Task.FromResult<string?>(Fixtures.Folder);
 
+    // CHVD_IMAGE / CHVD_PFX: the picture and certificate the pickers "choose" (D-228 proofs). Unset: nothing chosen.
     public Task<IReadOnlyList<string>> PickImagesAsync(CancellationToken ct = default) =>
-        Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
+        Task.FromResult<IReadOnlyList<string>>(Environment.GetEnvironmentVariable("CHVD_IMAGE") is { Length: > 0 } img ? [img] : Array.Empty<string>());
+
+    public Task<string?> PickCertificateAsync(CancellationToken ct = default) =>
+        Task.FromResult<string?>(Environment.GetEnvironmentVariable("CHVD_PFX") is { Length: > 0 } pfx ? pfx : "");
 }
 
 public sealed class NoClipboard : IImageClipboard, IClipboard

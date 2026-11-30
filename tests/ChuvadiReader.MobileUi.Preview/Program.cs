@@ -106,6 +106,9 @@ var a = Fixtures.Document("discharge-summary.pdf", 13);
 var b = Fixtures.Document("lab-report.pdf", 4);
 await tabs.OpenAsync(b, Path.GetFileName(b), DocumentFormat.Pdf);
 var first = await tabs.OpenAsync(a, Path.GetFileName(a), DocumentFormat.Pdf);
+// CHVD_SIGBOX=1: D-228 proofs only: shows the visible signature box, held in the app until Pdf 3.35.1.
+if (Environment.GetEnvironmentVariable("CHVD_SIGBOX") == "1") ChuvadiReader.Core.Documents.LibraryHolds.VisibleSignatureHeld = false;
+
 // CHVD_OPEN=path;path: also open these real files (memory and render checks with heavy test PDFs); the last is active.
 foreach (var extra in (Environment.GetEnvironmentVariable("CHVD_OPEN") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
 {
