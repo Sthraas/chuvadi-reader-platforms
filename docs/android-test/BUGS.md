@@ -778,7 +778,7 @@ Recommendation: (a).
 
 Recommendation: (a). It works the same on every shell and needs no change to what the person was editing.
 
-## AT-34 · **S1** · Android (host, save back to the picked file) · **fixed by Android afcbc6d, verified R19** (run 46489329454, tablet, opened through Android's file picker): Save onto the replaced file is refused with Foundation's sentence ("This file was changed on disk after you opened it, so nothing was saved into it…"), the file on disk is untouched, Save as is offered and writes 12 pages with the mark. The same-size replacement is in R19b · was: **open** (R18b and R18c, tablet, 2 of 2) — Save overwrites a file that was replaced after it was opened (BUG-23's guard doesn't reach the picked file on Android)
+## AT-34 · **S1** · Android (host, save back to the picked file) · **fixed by Android afcbc6d, verified, closed** R19 + R19b (runs 46489329454, 46496550043; tablet; every file opened through Android's own file picker, never Open with): Save onto the replaced file is refused with Foundation's sentence ("This file was changed on disk after you opened it, so nothing was saved into it…"), the file on disk is untouched, Save as is offered and writes 12 pages with the mark. R19b adds a replacement **at the same size** (23,731 → 23,731 bytes, different contents): refused the same way, file untouched, Save as right. 2 of 2 replaced, 1 of 1 same size · was: **open** (R18b and R18c, tablet, 2 of 2) — Save overwrites a file that was replaced after it was opened (BUG-23's guard doesn't reach the picked file on Android)
 **Steps:**
 1. Open `sv-guard.pdf` through Android's picker and add a text mark.
 2. Replace the file in Downloads with a different PDF. My test pushed `mixed-landscape.pdf` over it; another app, a sync client or a second download does the same.
@@ -798,7 +798,7 @@ Recommendation: (a). It works the same on every shell and needs no change to wha
 
 Recommendation: (c). Saving over someone else's newer file is the one thing this guard exists to stop.
 
-## AT-35 · S3 · Android (host) · **fixed by Android afcbc6d, verified R19** (tablet, through the picker): "This file isn't where it was opened from any more: it was moved, renamed or deleted. Nothing was saved. Use Save as…", with no exception text; Save as writes 12 pages with the mark · was: **open** (R18b, tablet) — Save onto a deleted file: refused correctly, but the message is a raw Java exception
+## AT-35 · S3 · Android (host) · **fixed by Android afcbc6d, verified, closed** R19 + R19b (tablet, through the picker, 2 of 2): "This file isn't where it was opened from any more: it was moved, renamed or deleted. Nothing was saved. Use Save as…", with no exception text; Save as writes 12 pages with the mark · was: **open** (R18b, tablet) — Save onto a deleted file: refused correctly, but the message is a raw Java exception
 **Steps:** open `sv-gone.pdf` through the picker, add a mark, delete the file, then tap **Save**.
 **Actual:** nothing is written, and Save as then works (12 pages, with the mark). But the card reads: "Couldn't save to the original location: java.io.FileNotFoundException: No item at content://media/external/downloads/49" (screenshot `screenshots/r18/tablet-guard-gone.png`).
 **Expected (patch 35, BUG-24):** Foundation's plain sentence, "…isn't where it was opened from… Nothing was saved", with Save as offered.

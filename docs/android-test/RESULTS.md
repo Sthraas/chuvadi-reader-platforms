@@ -348,6 +348,14 @@ stays out); Open with / Share now also take text/plain, text/markdown, text/x-ma
 | Design / touch targets (shell) | 42 of 42 | 30 of 30 |
 | AT-13 | 5 of 5 (3.7–4.0 s) | 5 of 5 (6.2–7.1 s) |
 
+## Round 19b (run 46496550043): tablet only, AT-34 and AT-35 through Android's file picker, app 7ad006f (= afcbc6d app)
+| Case | Result |
+|---|---|
+| Replaced after opening | refused with Foundation's sentence, no exception text, file untouched; Save as: 12 pages with the mark, "Saved → sv-guard-edited.pdf" |
+| Replaced at the same size (23,731 → 23,731 bytes, different contents) | the same: refused, untouched, Save as right |
+| Deleted after opening | "This file isn't where it was opened from any more… Nothing was saved."; Save as: 12 pages with the mark |
+| Device health, crashes | PASS, none |
+
 ## Round 19 (run 46489329454): Android afcbc6d (AT-34/AT-35 fixes) + Foundation 41e5285 (patch 35, platform/foundation-pr35) + Mobile UI 6e1d634, Release, API 36
 Built from clean; composition with no overlap workaround. 0 app crashes.
 
