@@ -45,7 +45,21 @@ Measured (Chromium / Firefox / WebKit × portal desktop, tablet, phone and Windo
 
 **For Mobile UI:** `tools/mobile-ui/encnote.py` (on `platform/mobile-ui`) names the ⋮ row "Text encoding…" and will need the new name.
 
-## Still to apply — D-206: on the portal the Arrange question at Sign out offers a download (written 24 Nov)
+## Applied on `platform/web-ui` for WT-30's re-test, not yet in the Foundation — Arrange's Session… menu could not be clicked (found 30 Nov)
+**`proposal/web-ui-arrange-session-menu-above-scrim.patch`**, against Reader main 4ffd755 / `platform/foundation` de1322f. One line in `Ui/Pages/Bench.razor.css`: `.pop.bench-sessionpop { z-index: 81; }`.
+
+Why: Arrange's Session… menu (Save session… / Open session…) is drawn at z-index 40, from Arrange's own `.pop` rule. The click-catcher behind it (`.pop-scrim`, shell.css) is at 80. So a click on either item lands on the catcher and only closes the menu. This has been so since the v3 revamp (d8f32d9), on every platform with a rail.
+
+WT-30's re-test needs it: its plan says the downloaded session file is opened again in Arrange. The shell's own `.pop` is 81, and the rule makes the session menu match. The rule needs two classes, because Arrange's scoped `.pop` comes later in the same file.
+
+Measured: before, the topmost element at "Open session…" is `.pop-scrim`; after, it's the item. Save session… and Open session… work by click and tap in three browsers on portal desktop and tablet, plus the round trip above. Nothing else in Arrange uses `.bench-sessionpop`.
+
+**Observation for the coordinator (no diff):** the phone has no way to open a session in Arrange. There's no rail, and the ⋮ sheet has no session entry. So on the phone, Save session… at Sign out downloads a file that only the tablet or desktop layout can open again. Web Test should re-test the round trip at desktop or tablet width.
+
+## Applied on `platform/web-ui` for Web to take (coordinator 30 Nov), not yet in the Foundation — D-206: on the portal the Arrange question at Sign out offers a download (written 24 Nov)
+**30 Nov, on patch 35 (Reader main 4ffd755):** the coordinator asked for the card on this branch so Web Test can re-test WT-30. It is committed here as written: the diff below applies to patch 35 unchanged (offsets only).
+Re-checked: Chromium / Firefox / WebKit × four profiles, results as on 24 Nov. The round trip works on portal desktop and tablet: Save session… at Sign out, a new start with nothing kept, then Arrange › Session… › Open session… brings the desk back ("Session opened — 1 source(s) restored", 13 pages); screenshot `screenshots/chromium-arrange-session-reopened-desktop.png`. Tests: 449→489 + 16 + 46 + 103 = 654 pass on patch 35 with it.
+The Foundation should still take the diff, so the shared Ui on every branch has it.
 **`proposal/web-ui-portal-arrange-signout-download.patch`**, against foundation-pr **5e63202** (applies cleanly). Three files, 68 lines added and 5 removed:
 - **`Ui/Components/Platform/PlatformText.cs`:** `ArrangeEndsWithSession(platform)` is true only for `PlatformKind.Web`; `ArrangeAtSignOut(desks)` gives the portal's sentence.
 - **`Ui/Layout/MainLayout.razor`:**

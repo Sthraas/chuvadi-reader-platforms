@@ -67,4 +67,14 @@ public static class PlatformText
     /// <summary>D-187: where there is a touch screen a tooltip can't be read, so the greyed control still answers a
     /// tap and its card shows the reason in place of its fields.</summary>
     public static bool ReasonOnTap(IPlatformInfo platform) => platform.Input.HasFlag(InputKinds.Touch);
+
+    /// <summary>D-206: on the portal Arrange's desks end with the session (the app's data folder is the session's
+    /// own, deleted at Sign out), so its question at Sign out offers a download instead of D-203's keep. Desktop
+    /// and Android keep D-203.</summary>
+    public static bool ArrangeEndsWithSession(IPlatformInfo platform) => platform.Kind == PlatformKind.Web;
+
+    /// <summary>D-206: what the portal's Arrange question says (the only place it is asked there is Sign out).</summary>
+    public static string ArrangeAtSignOut(int desks) =>
+        (desks == 1 ? "1 desk in Arrange has changed." : $"{desks} desks in Arrange have changed.")
+        + " Your desks go when you sign out. Save session… downloads them as a file you can open in Arrange again. Discard clears them.";
 }

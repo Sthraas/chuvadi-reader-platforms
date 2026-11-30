@@ -38,7 +38,13 @@ internal sealed class NoPicker : IFilePicker
     public Task<IReadOnlyList<string>> PickDocumentsAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>([]);
     public Task<string?> PickSavePdfAsync(string suggestedName, CancellationToken ct = default) => Task.FromResult(SaveTo(suggestedName, ".pdf"));
     public Task<string?> PickSaveSessionAsync(string suggestedName, CancellationToken ct = default) => Task.FromResult(SaveTo(suggestedName, ".chuvadi-session"));
-    public Task<string?> PickOpenSessionAsync(CancellationToken ct = default) => Task.FromResult<string?>(null);
+    // With PREVIEW_SAVE_DIR set, "Open session…" opens the newest session file saved there (the D-206 round trip).
+    public Task<string?> PickOpenSessionAsync(CancellationToken ct = default)
+    {
+        var dir = Environment.GetEnvironmentVariable("PREVIEW_SAVE_DIR");
+        if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return Task.FromResult<string?>(null);
+        return Task.FromResult(new DirectoryInfo(dir).GetFiles("*.chuvadi-session").OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault()?.FullName);
+    }
     public Task<string?> PickSaveImageAsync(string suggestedName, CancellationToken ct = default) => Task.FromResult<string?>(null);
     public Task<string?> PickFolderAsync(CancellationToken ct = default) => Task.FromResult<string?>(null);
     public Task<IReadOnlyList<string>> PickImagesAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>([]);

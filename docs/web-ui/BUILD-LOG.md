@@ -597,3 +597,14 @@ Branches checked: `platform/foundation-pr` 5e63202, `platform/foundation` e2fb8c
 - Wrote `proposal/web-ui-d215-wording.patch`: "language" in the page-operation question, and "Read this file as…" for the encoding command and the card's radio group, plus the tests and proofs that name them.
 - Checked with `d215.py` (in `/home/claude/wk`): three browsers × four profiles, 12 of 12. Tests: 609 pass.
 - It applies together with the D-206 diff. `src` is back to 5e63202.
+
+## 2026-11-30 — session 33 (coordinator: patch 35 merged into Reader main 4ffd755 with D-223; finish the D-206 card for WT-30)
+- **Branches:** `platform/foundation-pr` 5e63202 (not moved), `platform/foundation` de1322f, `main` 3e26cd7, `platform/web` a70d694 (D-206 host side ready), `platform/web-test` 258e96e (WT-30 waits for the card), `platform/mobile-ui` 135eb21, and Reader main 4ffd755 (fetched read-only).
+- **Merge:** `platform/foundation` de1322f has exactly Reader main 4ffd755's code (`src`, `tests`, `ci`, `global.json`, `tools/PixelProof` identical), so I merged it. It was clean. D-215 is in; D-206 is not.
+- **D-206 on this branch:** at the coordinator's request, the card is applied here as written (it applies to patch 35 unchanged). This is the one place `src` here differs from the Foundation, together with the fix below; both are flagged in HOOKS for the Foundation to take.
+- **Arrange's Session… menu was under its own click-catcher:** one CSS line (`proposal/web-ui-arrange-session-menu-above-scrim.patch`), applied here too, because WT-30's re-test opens the session file in Arrange.
+- **Preview:** with `PREVIEW_SAVE_DIR`, Open session… opens the newest saved session file.
+- **Proof:**
+  - `d206.py`: three browsers × four profiles; the Windows profile is as D-203.
+  - `rt.py`: Save session… at Sign out, a new start, Open session…, the desk is back; three browsers, desktop and tablet.
+  - Build 0 warnings. Tests 489 + 16 + 46 + 103 = 654 pass.

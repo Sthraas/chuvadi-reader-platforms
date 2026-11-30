@@ -14,6 +14,8 @@
 @inject IAppStorage Storage
 @inject ShellService Shell
 @inject BenchService Bench
+@inject SessionService Sessions
+@inject ChuvadiReader.Platform.IFileWriteBack WriteBack
 @inject UserProfileService Profile
 @inject ChuvadiReader.Platform.IPlatformInfo Platform
 @inject ChuvadiReader.Platform.IPathLabels PathLabels
@@ -391,17 +393,29 @@
                 @* D-203: Arrange's desks, changed since they were last kept. Save keeps them for the next start (no file
                    dialog); Discard clears them; Cancel keeps the app open. *@
                 <div class="closeq-title" id="closeq-title">Keep what you arranged?</div>
-                <div class="closeq-text">
-                    @(ask.Of == 1 ? "1 desk in Arrange has changed." : $"{ask.Of} desks in Arrange have changed.")
-                    Save keeps your desks for the next time the app starts. Discard clears them.
-                </div>
+                @if (ArrangeEndsWithSession)
+                {
+                    @* D-206: on the portal the desks end with the session, so the card offers a download. *@
+                    <div class="closeq-text">@ChuvadiReader.Ui.Components.Platform.PlatformText.ArrangeAtSignOut(ask.Of)</div>
+                }
+                else
+                {
+                    <div class="closeq-text">
+                        @(ask.Of == 1 ? "1 desk in Arrange has changed." : $"{ask.Of} desks in Arrange have changed.")
+                        Save keeps your desks for the next time the app starts. Discard clears them.
+                    </div>
+                }
             }
             @if (_closeAskError is { Length: > 0 } why)
             {
                 <div class="closeq-err">@why</div>
             }
             <div class="closeq-btns">
-                @if (ask.Kind == CloseKind.Arrange)
+                @if (ask.Kind == CloseKind.Arrange && ArrangeEndsWithSession)
+                {
+                    <button class="fc-btn primary" @ref="_closeAskFirst" disabled="@_closeAskBusy" @onclick="() => AnswerClose(CloseAnswer.SaveAs)">Save session…</button>
+                }
+                else if (ask.Kind == CloseKind.Arrange)
                 {
                     <button class="fc-btn primary" @ref="_closeAskFirst" disabled="@_closeAskBusy" @onclick="() => AnswerClose(CloseAnswer.Save)">Save</button>
                 }
@@ -647,6 +661,25 @@
 
                 _closeAskBusy = true;
                 StateHasChanged();
+                if (answer == CloseAnswer.SaveAs)
+                {
+                    // D-206 (portal): the desks as a session file, downloaded; the host's Sign out waits for it.
+                    var path = await Picker.PickSaveSessionAsync("bench-session");
+                    if (string.IsNullOrEmpty(path)) continue;          // backed out of the save: ask again
+                    try
+                    {
+                        await Sessions.SaveSessionAsync(path, Bench.ExportSession());
+                        await WriteBack.DeliverOrThrowAsync(path);
+                        Bench.MarkAllKept();
+                    }
+                    catch (Exception ex)   // whatever stopped the save, the question stays up and says so
+                    {
+                        _closeAskError = $"Couldn't save the session: {ex.Message}";
+                    }
+
+                    continue;
+                }
+
                 try
                 {
                     await Bench.KeepAsync();
@@ -688,6 +721,8 @@
     }
 
     private void AnswerClose(CloseAnswer answer) => _closeAnswer?.TrySetResult(answer);
+
+    private bool ArrangeEndsWithSession => ChuvadiReader.Ui.Components.Platform.PlatformText.ArrangeEndsWithSession(Platform);
 
     // D-198: the page-operation question (ShellService.ConfirmPageOperationAsync asks through here).
     private IReadOnlyList<PageOperationFile>? _pageOpAsk;
