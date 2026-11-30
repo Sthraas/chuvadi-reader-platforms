@@ -62,6 +62,12 @@ checks["no cleartext traffic allowed"] = "usesCleartextTraffic" not in xml or bo
 checks["signed with a debug/test key only (no upload key yet)"] = "Android Debug" in signer
 checks["no INTERNET permission"] = "android.permission.INTERNET" not in perms
 checks["no storage permissions"] = not any(p for p in perms if "STORAGE" in p or "MEDIA" in p)
+# D-202: the engine probe is compiled out of the shipped app (no second :engine process, no probe class)
+checks["D-202 no android:process (:engine) in the shipped manifest"] = "android:process" not in xml and ":engine" not in xml
+checks["D-202 no EngineProbe in the shipped manifest"] = "EngineProbe" not in xml
+# D-205: text, Markdown and HTML in both Open with (VIEW) and Share (SEND)
+for t in ("text/plain", "text/markdown", "text/html"):
+    checks[f"D-205 {t} in Open with and Share"] = xml.count(f'"{t}"') >= 2
 pk = r("dex-packages.txt")
 third = [l.strip() for l in pk.splitlines() if not re.search(r" (android|java|javax|mono|crc[0-9a-f]+|microsoft|in/chuvadi|chuvadi)/", l)]
 json.dump({"permissions": perms, "checks": checks, "non_platform_java_packages": third[:80]},

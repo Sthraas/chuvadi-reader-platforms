@@ -394,6 +394,10 @@ for fx, nm in (("doc-12p.pdf", "sv-text.pdf"), ("doc-12p.pdf", "sv-shape.pdf"), 
                ("doc-12p.pdf", "sv-redact.pdf"), ("doc-12p.pdf", "sv-arrange.pdf"), ("doc-12p.pdf", "sv-print.pdf"),
                ("doc-12p.pdf", "sv-pass.pdf"), ("doc-12p.pdf", "sv-compress.pdf"), ("doc-12p.pdf", "sv-flatten.pdf"), ("rotated.pdf", "sv-rotated.pdf"), ("doc-12p.pdf", "sv-zoom.pdf"), ("doc-12p.pdf", "sv-close.pdf"), ("doc-12p.pdf", "sv-pinch.pdf"), ("doc-12p.pdf", "sv-more.pdf")):
     ORIG[nm] = push(fx, nm)
+if bool(json.load(open(os.path.join(HERE, "run.json"))).get("r18")) if os.path.exists(os.path.join(HERE, "run.json")) else False:
+    for fx, nm in (("enc-user.pdf", "sv-locked.pdf"), ("doc-12p.pdf", "sv-tamil.pdf"), ("doc-12p.pdf", "sv-pgno.pdf"), ("doc-12p.pdf", "sv-back.pdf"),
+                   ("doc-12p.pdf", "sv-back2.pdf"), ("doc-12p.pdf", "sv-guard.pdf"), ("doc-12p.pdf", "sv-gone.pdf")):
+        ORIG[nm] = push(fx, nm)
 time.sleep(3)
 
 
@@ -1214,6 +1218,382 @@ def sv4_held():
     R.check("SV-4k (D-198) Protect keeps password, flatten, stamp, watermark and signing", len(keep) >= 3, {"found": keep, "controls": lab})
 
 
+
+# ---------------------------------------------------------------- round 18: patch 35 (Reader main 4ffd755)
+R18 = bool(RUNCFG.get("r18"))
+TAMIL = "சுவடி 😀"
+SHARED_TEXT_MSG = "Chuvadi opens shared files. Text or a link shared on its own isn't a file, so there is nothing to open."
+NOT_HELD = "can't be saved into the file yet"
+TABNAME = "(() => ((document.querySelector('.rtab.active .rtab-name') || document.querySelector('.ph-t')) || {}).textContent.trim())()"
+BODY = "(document.body.innerText || '')"
+
+
+def set_text(value):
+    """Put text into the focused mark box the way an IME commit does (adb `input text` can't type Tamil or emoji)."""
+    return cdp.js("(() => { const e = document.activeElement && document.activeElement.tagName === 'TEXTAREA' ? document.activeElement : document.querySelector('textarea.mk-ta, .mk-layer textarea, textarea');"
+                  " if (!e) return null; e.focus(); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;"
+                  f" set.call(e, {json.dumps(value)}); e.dispatchEvent(new InputEvent('input', {{bubbles: true, inputType: 'insertText', data: {json.dumps(value)}}})); e.dispatchEvent(new Event('change', {{bubbles: true}})); return e.value; }})()")
+
+
+def new_text_mark(x_pt=300, y_pt=420):
+    mode("Mark")
+    tool("Mark: Text", "Text")
+    x, y = page_pt(0, x_pt, y_pt)
+    tap_xy(x, y)
+    if cdp.js("document.activeElement && document.activeElement.tagName") != "TEXTAREA":
+        bx = cdp.js("(() => { const e = document.querySelector('textarea.mk-ta, textarea'); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+        if bx:
+            tap_xy(bx[0], bx[1])
+
+
+def keyboard_away():
+    if "mInputShown=true" in sh("dumpsys input_method | grep mInputShown"):
+        sh("input keyevent KEYCODE_BACK")
+        time.sleep(1.2)
+
+
+def resumed():
+    return PKG in sh("dumpsys activity activities | grep -m1 topResumedActivity")
+
+
+def sv17_d205():
+    """D-205: text, Markdown and HTML through Open with and through Share; shared text with no file says so."""
+    files = {"r18-notes.txt": ("text/plain", "Chuvadi text file\nsecond line\n"),
+             "r18-notes.md": ("text/markdown", "# Chuvadi notes\n\nA *Markdown* file.\n"),
+             "r18-page.html": ("text/html", "<!doctype html><title>Chuvadi page</title><h1>Chuvadi page</h1><p>An HTML file.</p>\n"),
+             "r18-shared.txt": ("text/plain", "Shared text file\n"),
+             "r18-shared.md": ("text/markdown", "# Shared notes\n\nSent with Share.\n"),
+             "r18-shared.html": ("text/html", "<!doctype html><title>Shared page</title><h1>Shared page</h1>\n")}
+    from lib import push_media, open_with, as_shell_user
+    for name, (mime, body) in files.items():
+        p = os.path.join(OUT, name)
+        open(p, "w", encoding="utf-8").write(body)
+    for name, (mime, _) in files.items():
+        uri = push_media(os.path.join(OUT, name), name)
+        before = cdp.js("document.querySelectorAll('.rtab, .ph-row').length")
+        how = "Share" if "shared" in name else "Open with"
+        if how == "Open with":
+            open_with(uri, mime)
+        else:
+            as_shell_user(f"am start -a android.intent.action.SEND -t {mime} --eu android.intent.extra.STREAM '{uri}' -p {PKG} --grant-read-uri-permission")
+        stem = name.rsplit(".", 1)[0]
+        cdp.close()
+        cdp.connect(60)
+        ok = cdp.wait(f"{TABNAME}.startsWith('{stem}')", 40)
+        word = {"text/plain": "text", "text/markdown": "Shared notes" if "shared" in name else "Chuvadi notes", "text/html": "page"}[mime]
+        shown = word.lower() in (cdp.js(BODY) or "").lower()
+        shot(f"r18-d205-{name}")
+        R.check(f"SV-17 D-205 {how}: {name} ({mime}) opens in a tab and shows its content", bool(ok and shown),
+                {"uri": uri, "tab": cdp.js(TABNAME), "content_seen": shown, "tabs_before": before, "app_says": says()})
+    # shared plain text (a link), no file
+    tabs0 = cdp.js("[...document.querySelectorAll('.rtab-name, .ph-row-l')].map(e => e.textContent.trim())")
+    as_shell_user(f"am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'https://example.org/chuvadi' -p {PKG}")
+    cdp.close()
+    cdp.connect(60)
+    said = cdp.wait(f"{BODY}.includes({json.dumps(SHARED_TEXT_MSG[:40])})", 15)
+    shot("r18-d205-shared-text")
+    tabs1 = cdp.js("[...document.querySelectorAll('.rtab-name, .ph-row-l')].map(e => e.textContent.trim())")
+    R.check("SV-17 D-205 shared text with no file: the message is on screen and no tab opens", bool(said) and tabs1 == tabs0,
+            {"message_seen": bool(said), "app_says": says(), "tabs_before": tabs0, "tabs_after": tabs1})
+
+
+def sv18_back_cancel():
+    """P-10 / D-205: Back on a question card acts as Cancel; the next Back that would leave asks again."""
+    name = "sv-back.pdf"
+    if not pick_open(name)["opened"]:
+        R.check("SV-18 file opened through the picker", False, None)
+        return
+    new_text_mark()
+    for ch in "backmark":
+        sh(f"input text {ch}")
+        time.sleep(0.15)
+    keyboard_away()
+    if phone() and cdp.js(FCARD):
+        card_away()
+    q = None
+    for _ in range(4):          # Back until the close question shows (a sheet or card may go first)
+        sh("input keyevent KEYCODE_BACK")
+        time.sleep(1.5)
+        q = cdp.js(CLOSEQ)
+        if q or not resumed():
+            break
+    shot("r18-back-question")
+    R.check("SV-18a Back that would leave with an unsaved mark asks first", bool(q) and resumed(), {"question": q, "app_in_front": resumed()})
+    if not q:
+        return
+    sh("input keyevent KEYCODE_BACK")
+    time.sleep(1.5)
+    gone = cdp.js(CLOSEQ) is None
+    tabs = cdp.js("[...document.querySelectorAll('.rtab-name, .ph-t, .ph-row-l')].map(e => e.textContent.trim())")
+    marktxt = "backmark" in (cdp.js("[...document.querySelectorAll('textarea, .mk-layer')].map(e => e.value || e.textContent).join(' ')") or "")
+    shot("r18-back-on-question")
+    R.check("SV-18b Back on the question is Cancel: the question goes, the app and the tab with its mark stay",
+            gone and resumed() and any(name.rsplit('.', 1)[0] in (t or "") for t in tabs or []) and marktxt,
+            {"question_gone": gone, "app_in_front": resumed(), "tabs": tabs, "mark_still_there": marktxt})
+    q2 = None
+    for _ in range(3):
+        sh("input keyevent KEYCODE_BACK")
+        time.sleep(1.5)
+        q2 = cdp.js(CLOSEQ)
+        if q2 or not resumed():
+            break
+    R.check("SV-18c the next Back that would leave asks again", bool(q2) and resumed(), {"question": q2, "app_in_front": resumed()})
+    if q2:
+        d = next((b for b in q2["buttons"] if b["t"] == "Discard"), None)
+        if d:
+            tap_xy(d["x"], d["y"])
+            time.sleep(2)
+    if not resumed():
+        sh(f"am start -n {COMP}")
+        time.sleep(2)
+        cdp.close(); cdp.connect(60)
+    # page-operation question (D-198): Back = Cancel, nothing written
+    if pick_open("sv-back2.pdf")["opened"]:
+        mark_time()
+        act = doc_action("Split pages…", "Split pages")
+        time.sleep(2.5)
+        btns = cdp.js("(() => { " + VIS + " return [...document.querySelectorAll('main button, .chvd-card button, [role=dialog] button, .ph-sheet button')].filter(vis).map(b => { const r = b.getBoundingClientRect(); return {t: (b.innerText || '').trim().slice(0, 40), x: r.left + r.width / 2, y: r.top + r.height / 2, disabled: b.disabled}; }).filter(b => b.t); })()") or []
+        go = next((b for b in btns if not b["disabled"] and re.match(r"^(split|save|write)\b", b["t"], re.I)), None)
+        pq = None
+        if go:
+            tap_xy(go["x"], go["y"])
+            time.sleep(2)
+            pq = cdp.js("(() => { const c = document.querySelector('.pageopq'); return c ? (c.innerText || '').slice(0, 200) : null; })()")
+        if pq:
+            sh("input keyevent KEYCODE_BACK")
+            time.sleep(2)
+            after = cdp.js("(() => !!document.querySelector('.pageopq'))()")
+            shot("r18-back-on-pageop")
+            R.check("SV-18d Back on the page-operation question is Cancel: the question goes, nothing is written, the app stays",
+                    not after and resumed() and not in_picker() and not new_pdfs(), {"question": pq, "still_up": after, "app_in_front": resumed(), "new_files": new_pdfs()})
+            if in_picker():
+                sh("input keyevent KEYCODE_BACK")
+        else:
+            R.check("SV-18d Back on the page-operation question is Cancel", "n/a (no page-operation question reached)", {"menu_item": act, "buttons": [b["t"] for b in btns][:12], "pressed": go})
+
+
+def sv19_tamil_mark():
+    """D-210: Tamil and emoji in a text mark are refused with a clear sentence naming them; nothing half-written; plain Latin (é) saves."""
+    name = "sv-tamil.pdf"
+    if not pick_open(name)["opened"]:
+        R.check("SV-19 file opened through the picker", False, None)
+        return
+    new_text_mark()
+    v = set_text(TAMIL)
+    keyboard_away()
+    if phone() and cdp.js(FCARD):
+        card_away()
+    before = md5(name)
+    s = save_as()
+    body = cdp.js(BODY) or ""
+    line = next((l.strip() for l in body.splitlines() if NOT_HELD in l), None)
+    still = TAMIL in (cdp.js("[...document.querySelectorAll('textarea, .mk-layer')].map(e => e.value || e.textContent).join(' ')") or "")
+    shot("r18-tamil-refused")
+    if in_picker():
+        sh("input keyevent KEYCODE_BACK")
+    R.check("SV-19a D-210 Tamil and emoji in a mark: the save is refused with a sentence naming them (\"…can't be saved into the file yet: …\")",
+            bool(line and "த" in line or line and "😀" in line), {"typed": v, "line": line, "app_says": says()})
+    R.check("SV-19b …nothing is written (no new file, the picked file unchanged) and the mark stays on screen",
+            not s["files"] and md5(name) == before and still, {"new_files": s["files"], "picker_opened": s["picker"], "original_unchanged": md5(name) == before, "mark_on_screen": still})
+    # Latin-1 is held: café saves and the saved text reads back
+    new_text_mark(300, 300)
+    set_text("cafe naive")   # ASCII first so the box exists
+    set_text("café")
+    keyboard_away()
+    # the Tamil mark is still there and would refuse the save: remove it by clearing its text
+    cdp.js("[...document.querySelectorAll('textarea')].forEach(e => { if (e.value.includes('சுவடி')) { const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(e, 'tamil gone'); e.dispatchEvent(new InputEvent('input', {bubbles: true})); e.dispatchEvent(new Event('change', {bubbles: true})); } })")
+    if phone() and cdp.js(FCARD):
+        card_away()
+    s2 = save_as()
+    pages = None
+    if s2["files"]:
+        rd, pages = read(s2["files"][-1], "sv19-latin.pdf")
+    R.check("SV-19c plain Latin (é) in a mark still saves and reads back", bool(pages and "café" in " ".join(pages)), {"files": s2["files"], "app_says": s2["app_says"]})
+    said = " ".join(s2["app_says"] or [])
+    R.check("SV-19d (BUG-23/24) the save says where it went", bool(s2["files"]) and bool(re.search(r"Download|saved|folder", said, re.I)), {"app_says": s2["app_says"]})
+
+
+def sv20_tamil_pagenumbers():
+    """D-211 / D-217 / D-223(2): Tamil in page numbers. Build log 64/65: refused until Pdf 3.36. Record what happens."""
+    name = "sv-pgno.pdf"
+    if not pick_open(name)["opened"]:
+        R.check("SV-20 file opened through the picker", False, None)
+        return
+    mode("Protect")
+    time.sleep(1)
+    act = tool("Protect: Page numbers", "Page numbers", "Header & footer", "Header and footer") or doc_action("Page numbers", "Add page numbers", "Header & footer", "Header and footer")
+    time.sleep(1.5)
+    ins = cdp.js("(() => { " + VIS + " return [...document.querySelectorAll('.fcard input[type=text], .fcard input:not([type]), .chvd-card input[type=text], [role=dialog] input[type=text], .ph-sheet input[type=text]')].filter(vis).map(e => ({ph: e.placeholder, al: e.getAttribute('aria-label'), v: e.value})); })()")
+    put = cdp.js("(() => { " + VIS + " const e = [...document.querySelectorAll('.fcard input[type=text], .fcard input:not([type]), .chvd-card input[type=text], [role=dialog] input[type=text], .ph-sheet input[type=text]')].filter(vis)[0]; if (!e) return null;"
+                 " const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(e, 'பக்கம் {n}'); e.dispatchEvent(new Event('input', {bubbles: true})); e.dispatchEvent(new Event('change', {bubbles: true})); return e.value; })()")
+    shot("r18-pgno-card")
+    mark_time()
+    hit = tap("Save numbered copy", "Add page numbers", "Apply", "Save copy", "Save", sel=".fcard button, .chvd-card button, [role=dialog] button, .ph-sheet button")
+    time.sleep(2)
+    picker = save_picker() if in_picker() else False
+    time.sleep(3)
+    files = new_pdfs()
+    body = cdp.js(BODY) or ""
+    line = next((l.strip() for l in body.splitlines() if NOT_HELD in l), None)
+    got = None
+    if files:
+        rd, pages = read(files[-1], "sv20-pgno.pdf")
+        got = {"tamil_in_text": any("பக்கம்" in p for p in pages), "question_marks": sum(p.count("?") for p in pages), "p1": pages[0][-120:] if pages else None}
+    shot("r18-pgno-after")
+    R.check("SV-20 D-217/D-223(2) Tamil page numbers: refused with the sentence and nothing written, or written correctly — never garbled",
+            "n/a (no page-number text field reached)" if not put else bool((line and not files) or (got and got["tamil_in_text"])),
+            {"tool": act, "fields": ins, "typed": put, "button": hit, "picker": picker, "files": files, "pdf": got, "refusal": line, "app_says": says()})
+
+
+def sv21_locked():
+    """BUG-19 / D-207 / D-210 / D-223: a password file never opens unlocked; once unlocked every tool works; saves keep the lock."""
+    name = "sv-locked.pdf"
+    cdp.js("Blazor.navigateTo('/')")
+    time.sleep(1.5)
+    hit = tap("Open a document", sel=".ph-fab") if phone() else tap("Choose a document to open", "Open (Ctrl O)", "Open")
+    time.sleep(2.5)
+    ok, _ = picker_choose(name)
+    time.sleep(4)
+    card = cdp.wait("!!document.querySelector('.uc-card')", 30)
+    pages_before = cdp.js("document.querySelectorAll('.rpage svg, .rpage img, .rpage canvas').length")
+    text_before = "Discharge summary" in (cdp.js(BODY) or "")
+    shot("r18-locked-card")
+    R.check("SV-21a BUG-19 a password file asks for its password and shows nothing of its pages first",
+            bool(ok and card and not pages_before and not text_before), {"picked": ok, "unlock_card": bool(card), "pages_drawn": pages_before, "text_visible": text_before})
+    if not card:
+        return
+    # wrong password first
+    f = RECT(".uc-pw")
+    tap_xy(f["x"], f["y"]); sh("input text wrongpw"); time.sleep(0.5)
+    keyboard_away()
+    tap("Open", sel=".uc-open"); time.sleep(3)
+    err = cdp.js("(document.querySelector('.uc-err') || {}).innerText || null")
+    still_locked = bool(cdp.js("!!document.querySelector('.uc-card')")) and not cdp.js("document.querySelectorAll('.rpage svg').length")
+    R.check("SV-21b a wrong password says so and the file stays locked", bool(err) and still_locked, {"error": err, "still_locked": still_locked})
+    cdp.js("(() => { const e = document.querySelector('.uc-pw'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(e, ''); e.dispatchEvent(new Event('input', {bubbles: true})); })()")
+    tap_xy(f["x"], f["y"]); sh("input text chuvadi"); time.sleep(0.5)
+    keyboard_away()
+    tap("Open", sel=".uc-open")
+    opened = cdp.wait("document.querySelectorAll('.rpage svg').length > 0", 40)
+    shot("r18-locked-open")
+    R.check("SV-21c the right password opens it", bool(opened), {"app_says": says()})
+    if not opened:
+        return
+    # every tool on the unlocked tab: no "encrypted" errors (BUG-19, PR15)
+    seen = {}
+    for key, labels_ in (("Properties", ("Properties", "Document properties")), ("Outline", ("Outline", "Bookmarks")), ("Find", ("Find", "Search"))):
+        a = doc_action(*labels_) if key != "Find" else (tap("Find", "Search", sel=".ph-ib, .rb, button") or doc_action("Find", "Search"))
+        time.sleep(2)
+        if key == "Find" and a:
+            sh("input text page"); time.sleep(2); keyboard_away()
+        b = cdp.js(BODY) or ""
+        seen[key] = {"opened": bool(a), "encrypted_error": bool(re.search(r"encrypt|password required|locked", b, re.I) and not re.search(r"Password to open", b)), "says": says()}
+        sh("input keyevent KEYCODE_ESCAPE"); time.sleep(1)
+        if phone() and cdp.js("!!document.querySelector('.ph-sheet')"):
+            sh("input keyevent KEYCODE_BACK"); time.sleep(1)
+    R.check("SV-21d BUG-19 once unlocked, Properties, Outline and Find work with no \"encrypted\" error", all(v["opened"] and not v["encrypted_error"] for v in seen.values()), seen)
+    # mark + Save as keeps the lock (D-207 / D-210): same open password, never written unlocked
+    new_text_mark()
+    for ch in "lockmark":
+        sh(f"input text {ch}"); time.sleep(0.15)
+    keyboard_away()
+    lk = cdp.js("(() => { const c = [...document.querySelectorAll('.fcard')].find(e => /Permissions password|Open password/.test(e.innerText)); return c ? c.innerText.slice(0, 300) : null; })()")
+    if phone() and cdp.js(FCARD):
+        card_away()
+    s = save_as()
+    res = None
+    if s["files"]:
+        lp = os.path.join(OUT, "sv21-saved.pdf")
+        adb("pull", s["files"][-1], lp)
+        try:
+            r = PdfReader(lp)
+            enc = r.is_encrypted
+            dec = r.decrypt("chuvadi") if enc else None
+            res = {"encrypted": enc, "opens_with_same_password": bool(dec), "pages": len(r.pages) if (not enc or dec) else None,
+                   "has_mark": "lockmark" in " ".join((p.extract_text() or "") for p in r.pages) if (not enc or dec) else None}
+        except Exception as e:
+            res = {"error": repr(e)[:150]}
+    shot("r18-locked-saved")
+    R.check("SV-21e D-207/D-210 Save as of a locked file keeps the lock: encrypted, opens with the same password, has the mark",
+            bool(res and res.get("encrypted") and res.get("opens_with_same_password") and res.get("has_mark")),
+            {"lock_card_on_mark": lk, "save": s, "pdf": res})
+    R.check("SV-21f (BUG-23/24) that save says where it went", bool(s["files"]) and bool(re.search(r"Download|saved|folder", " ".join(s["app_says"] or []), re.I)), {"app_says": s["app_says"]})
+    # D-223 (1): a new file from locked pages keeps the lock (Split)
+    cdp.js("Blazor.navigateTo('/reader')"); time.sleep(1.5)
+    mark_time()
+    act = doc_action("Split pages…", "Split pages")
+    time.sleep(2.5)
+    btns = cdp.js("(() => { " + VIS + " return [...document.querySelectorAll('main button, .chvd-card button, [role=dialog] button, .ph-sheet button')].filter(vis).map(b => { const r = b.getBoundingClientRect(); return {t: (b.innerText || '').trim().slice(0, 40), x: r.left + r.width / 2, y: r.top + r.height / 2, disabled: b.disabled}; }).filter(b => b.t); })()") or []
+    go = next((b for b in btns if not b["disabled"] and re.match(r"^(split|save|write)\b", b["t"], re.I)), None)
+    out = None
+    stopped = None
+    if go:
+        tap_xy(go["x"], go["y"]); time.sleep(2)
+        page_op_ask("Split (locked)")
+        time.sleep(1.5)
+        xml = ui_dump()
+        if "documentsui" in xml:
+            (folder_picker("at-bind", 10) if ("USE THIS FOLDER" in xml.upper()) else save_picker())
+        time.sleep(6)
+        made = [f for f in sh("find /storage/emulated/0/ -type f -name '*.pdf' -newer /data/local/tmp/at-mark 2>/dev/null").split() if f.strip()]
+        stopped = next((l.strip() for l in (cdp.js(BODY) or "").splitlines() if re.search(r"locked|lock", l, re.I)), None)
+        if made:
+            lp = os.path.join(OUT, "sv21-split.pdf")
+            adb("pull", made[0], lp)
+            try:
+                r = PdfReader(lp)
+                out = {"file": made[0], "count": len(made), "encrypted": r.is_encrypted, "opens_with_same_password": bool(r.decrypt("chuvadi")) if r.is_encrypted else None}
+            except Exception as e:
+                out = {"error": repr(e)[:150]}
+    shot("r18-locked-split")
+    R.check("SV-21g D-223 Split of a locked file: every new file keeps the source's lock (opens with the same password, never unlocked)",
+            "n/a (Split not reached)" if not go else bool(out and out.get("encrypted") and out.get("opens_with_same_password")),
+            {"menu_item": act, "pressed": go, "out": out, "screen_line": stopped, "app_says": says()})
+
+
+def sv22_moved_or_changed():
+    """BUG-23 / BUG-24 / BUG-26: no silent save onto a file changed or gone since it was opened; Save as offered."""
+    if phone():
+        R.check("SV-22 save onto a changed or moved file", "n/a (the phone has no Save into the file: Save as only)", None)
+        return
+    for key, name, act in (("changed", "sv-guard.pdf", "replace"), ("gone", "sv-gone.pdf", "delete")):
+        if not pick_open(name)["opened"]:
+            R.check(f"SV-22 {name} opened through the picker", False, None)
+            continue
+        new_text_mark()
+        for ch in "guardmark":
+            sh(f"input text {ch}"); time.sleep(0.15)
+        keyboard_away()
+        if act == "replace":
+            adb("push", os.path.join(FX, "mixed-landscape.pdf"), f"/sdcard/Download/{name}")
+        else:
+            sh(f"rm -f /sdcard/Download/{name}")
+        sh(f"am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d 'file:///sdcard/Download/{name}' >/dev/null")
+        on_disk = md5(name)
+        time.sleep(2)
+        hit = tap("Save (Ctrl S)", "Save", sel=".rb")
+        time.sleep(4)
+        picker = in_picker()
+        if picker:
+            sh("input keyevent KEYCODE_BACK"); time.sleep(1)
+        body = cdp.js(BODY) or ""
+        want = "changed on disk after you opened it" if act == "replace" else "isn't where it was opened from"
+        line = next((l.strip() for l in body.splitlines() if want in l or "Nothing was saved" in l or "nothing was saved" in l), None)
+        offer = bool(find("Save as…", "Save as", sel=".fcard button, .mk-card button, button"))
+        untouched = md5(name) == on_disk
+        shot(f"r18-guard-{key}")
+        R.check(f"SV-22 BUG-23/24 Save onto a file {('changed' if act == 'replace' else 'deleted')} since it was opened: refused with a plain sentence, the file on disk untouched, Save as offered",
+                bool(hit and line and untouched and offer and not picker), {"button": hit, "line": line, "file_on_disk_untouched": untouched, "save_as_offered": offer, "picker_opened": picker, "app_says": says()})
+        if offer:
+            s = save_as()
+            got = None
+            if s["files"]:
+                rd, pages = read(s["files"][-1], f"sv22-{key}-saveas.pdf")
+                got = {"pages": len(pages), "has_mark": "guardmark" in " ".join(pages), "page1": pages[0][:60] if pages else None}
+            R.check(f"SV-22 …Save as keeps the work on the pages it was placed on (12 pages of the original, with the mark)",
+                    bool(got and got["pages"] == 12 and got["has_mark"] and "Discharge summary" in (got["page1"] or "")), {"save": s, "pdf": got})
+
+
 CASES = [("SV-1", sv1_text), ("SV-2", sv2_shape), ("SV-3", sv3_form), ("SV-4", sv4_held if HELD else sv4_redact), ("SV-7", sv7_password), ("SV-8", sv8_compress),
          ("SV-9", sv9_flatten), ("SV-10", sv10_rotated), ("SV-12", sv12_zoom), ("SV-11", sv11_excel), ("SV-14", sv14_excel_resize), ("SV-13", sv13_close_card), ("SV-15", sv15_pinch_modes), ("SV-16", sv16_other_outputs), ("SV-6", sv6_print), ("SV-5", sv5_arrange)]
 if phone():
@@ -1223,6 +1603,9 @@ if phone():
 only = [x for x in os.environ.get("AT_SAVES_ONLY", "").split(",") if x]
 if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "run.json")):
     only = only or [x for x in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "run.json"))).get("saves_only", "").split(",") if x]
+if R18:
+    # Round 18 (patch 35): the new checks first, so they are covered whatever happens later in the run.
+    CASES = [("SV-17", sv17_d205), ("SV-21", sv21_locked), ("SV-19", sv19_tamil_mark), ("SV-22", sv22_moved_or_changed), ("SV-18", sv18_back_cancel), ("SV-20", sv20_tamil_pagenumbers)] + CASES
 if only:
     CASES = [c for c in CASES if c[0] in only]
 health("start")
