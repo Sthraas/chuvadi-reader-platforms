@@ -54,7 +54,7 @@ public class StampTests
         }
     }
 
-    [Fact]
+    [Fact(Skip = "D-225 (1): headers and footers are held until the library fix (HeaderFooter.Apply drops a page's fonts kept by reference); this test returns with it")]
     public async Task Footer_PageTokens_Resolve()
     {
         var src = MultiPageDoc(2);

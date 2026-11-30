@@ -34,7 +34,7 @@ public sealed class StampService
     {
         var texts = new List<string?>();
         if (wm is not null && !string.IsNullOrWhiteSpace(wm.Text)) texts.Add(wm.Text);
-        if (hf is { HasAnyContent: true }) texts.AddRange([hf.HeaderLeft, hf.HeaderCenter, hf.HeaderRight, hf.FooterLeft, hf.FooterCenter, hf.FooterRight]);
+        if (hf is { HasAnyContent: true } && !LibraryHolds.HeaderFooterHeld) texts.AddRange([hf.HeaderLeft, hf.HeaderCenter, hf.HeaderRight, hf.FooterLeft, hf.FooterCenter, hf.FooterRight]);
         if (numbering is not null && pageCount > 0) texts.AddRange(numbering.Stamps(pageCount).Select(p => p.Item2));
         return LibraryHolds.TextNotHeld(string.Concat(texts.Where(t => !string.IsNullOrEmpty(t))));
     }
@@ -71,7 +71,7 @@ public sealed class StampService
     /// when there is nothing to do.</summary>
     public byte[] ApplyHeaderFooter(byte[] src, DeskHeaderFooter? hf, int[] pageIndices, string filePath, DateTimeOffset timestamp)
     {
-        if (hf is null || !hf.HasAnyContent || pageIndices.Length == 0)
+        if (hf is null || !hf.HasAnyContent || pageIndices.Length == 0 || LibraryHolds.HeaderFooterHeld)   // D-225
         {
             return src;
         }

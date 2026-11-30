@@ -193,6 +193,77 @@ public class NewFileLockTests : IDisposable
         Assert.False(NewFileLock.MadeHere(mine, out _, out _));   // the person's own file asks for its password
     }
 
+    // ── D-225 (2) and WT-32 ──
+
+    [Fact]
+    public async Task A_file_that_forbids_assembling_pages_writes_nothing_without_its_permissions_password()
+    {
+        var path = Locked("", "own", PdfPermissions.All & ~PdfPermissions.Assemble);
+        var output = TestPdf.TempOutput();
+        var tools = new PdfToolsService();
+
+        var ex = await Assert.ThrowsAsync<AssembleNeedsOwnerException>(() => tools.MergeAsync([path, TestPdf.TextPage("Plain")], output));
+        Assert.Equal(Path.GetFileName(path), ex.FileName);
+        Assert.False(File.Exists(output));
+        await Assert.ThrowsAsync<AssembleNeedsOwnerException>(() => tools.ExtractRangeAsync(path, output, 0, 1));
+        Assert.False(File.Exists(output));
+
+        Assert.Equal(SourceLock.NotOwnerPassword, NewFileLock.GiveOwnerPassword(path, "wrong"));
+        Assert.Null(NewFileLock.GiveOwnerPassword(path, "own"));
+        await tools.MergeAsync([path, TestPdf.TextPage("Plain")], output);
+        using var doc = PdfDocument.Open(output, "own");
+        Assert.Equal(2, doc.PageCount);
+        Assert.False(doc.Encryption!.Flags.HasFlag(PdfPermissions.Assemble));   // the new file keeps the same permissions
+    }
+
+    [Fact]
+    public async Task Flatten_does_not_assemble_pages_so_it_does_not_ask()
+    {
+        var path = Locked("", "own", PdfPermissions.All & ~PdfPermissions.Assemble);
+        var output = TestPdf.TempOutput();
+        await new FlattenService().FlattenToFileAsync(path, output);
+        Assert.True(File.Exists(output));
+    }
+
+    [Fact]
+    public async Task The_page_operation_question_asks_for_the_permissions_password_first_and_again_after_a_wrong_one()
+    {
+        var path = Locked("", "own", PdfPermissions.All & ~PdfPermissions.Assemble);
+        var shell = new ShellService();
+        var asked = new List<PasswordQuestion>();
+        var answers = new Queue<string?>(["nope", "own"]);
+        var pageOpAsked = false;
+        shell.PasswordAskHandler = q => { asked.Add(q); return Task.FromResult(answers.Dequeue()); };
+        shell.PageOperationAskHandler = _ => { pageOpAsked = true; return Task.FromResult(true); };
+
+        Assert.True(await shell.ConfirmPageOperationAsync([path]));
+        Assert.Equal(2, asked.Count);
+        Assert.Equal(NewFileLock.AssembleNeedsOwnerText(Path.GetFileName(path)), asked[0].Text);
+        Assert.Null(asked[0].Error);
+        Assert.Equal(SourceLock.NotOwnerPassword, asked[1].Error);
+        Assert.True(pageOpAsked);   // D-198's question comes after the lock
+        Assert.Equal("own", PdfPasswords.Both(path).Owner);
+
+        var other = Locked("", "own2", PdfPermissions.All & ~PdfPermissions.Assemble);
+        pageOpAsked = false;
+        shell.PasswordAskHandler = _ => Task.FromResult<string?>(null);
+        Assert.False(await shell.ConfirmPageOperationAsync([other]));   // Cancel stops it
+        Assert.False(pageOpAsked);
+    }
+
+    [Fact]
+    public async Task A_file_locked_with_an_open_password_stops_before_anything_is_asked()   // WT-32
+    {
+        var path = Locked("open-me", "own", PdfPermissions.All);
+        var shell = new ShellService();
+        var pageOpAsked = false;
+        shell.PageOperationAskHandler = _ => { pageOpAsked = true; return Task.FromResult(true); };
+
+        Assert.False(await shell.ConfirmPageOperationAsync([path, TestPdf.TextPage("Plain")]));
+        Assert.False(pageOpAsked);
+        Assert.Contains(shell.Messages, m => m.Text == ShellService.LockedFirstText(Path.GetFileName(path)) && m.IsError);
+    }
+
     private sealed class Folder(string root) : ChuvadiReader.Platform.IAppPaths
     {
         public string AppDataFolder { get; } = Path.Combine(root, "data");
@@ -212,7 +283,7 @@ public class TwoPageNumbersTests
         return string.Concat(Enumerable.Range(0, doc.PageCount).Select(p => ex.ExtractText(doc.Pages[p])));
     }
 
-    [Fact]
+    [Fact(Skip = "D-225 (1): headers and footers are held until the library fix (HeaderFooter.Apply drops a page's fonts kept by reference); this test returns with it")]
     public async Task Each_answer_keeps_what_it_says_and_the_desk_keeps_its_settings()
     {
         var bench = new BenchService(new PlaceholderPdfReader(), new BenchComposer(), new ExportService());
@@ -250,7 +321,7 @@ public class TwoPageNumbersTests
         Assert.Equal("Pg {page}", desk.HeaderFooter!.FooterCenter);
     }
 
-    [Fact]
+    [Fact(Skip = "D-225 (1): headers and footers are held until the library fix (HeaderFooter.Apply drops a page's fonts kept by reference); this test returns with it")]
     public void A_footer_without_a_page_number_or_a_desk_without_numbering_is_not_asked_about()
     {
         var desk = new Desk { Numbering = new DeskNumbering(), HeaderFooter = new DeskHeaderFooter { FooterCenter = "Draft" } };

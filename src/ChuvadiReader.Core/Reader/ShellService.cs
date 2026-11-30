@@ -159,6 +159,10 @@ public sealed class ShellService
     public async Task<bool> ConfirmPageOperationAsync(IEnumerable<string?> paths)
     {
         var all = paths.Where(p => !string.IsNullOrEmpty(p)).Select(p => p!).Distinct(StringComparer.Ordinal).ToList();
+
+        // WT-32, D-225 (2): the locks first, before anything is asked about what the new file loses.
+        if (!await UnlockForPageOperationAsync(all).ConfigureAwait(false)) return false;
+
         var list = all.ToList();
         lock (_pageOpsAccepted) list.RemoveAll(_pageOpsAccepted.Contains);
         if (list.Count > 0 && PageOperationAskHandler is { } handler)
@@ -169,6 +173,53 @@ public sealed class ShellService
         }
 
         return await ChooseNewFileLockAsync(all).ConfigureAwait(false);
+    }
+
+    /// <summary>Said when a page operation's file is locked with an open password that wasn't given (WT-32).</summary>
+    public static string LockedFirstText(string fileName) =>
+        $"{fileName} is locked with a password. Open and unlock it first, then try again.";
+
+    /// <summary>Set by the layout: asks for a password; returns what was typed, or null when the person cancels
+    /// (D-225 (2)).</summary>
+    public Func<PasswordQuestion, Task<string?>>? PasswordAskHandler { get; set; }
+
+    /// <summary>WT-32 and D-225 (2), before a page operation: a file still locked with an open password stops it here,
+    /// said at once; a file whose permissions forbid assembling its pages asks for its permissions password (as Mark
+    /// does, D-207), again after a wrong one, until it is given or the person cancels. Files that aren't readable
+    /// PDFs (pictures on a desk) are left to the operation. True means go on.</summary>
+    public async Task<bool> UnlockForPageOperationAsync(IReadOnlyList<string> paths)
+    {
+        foreach (var path in paths)
+        {
+            var name = Path.GetFileName(path);
+            bool forbidden;
+            try
+            {
+                forbidden = await Task.Run(() => ChuvadiReader.Core.Documents.NewFileLock.AssembleForbidden(path)).ConfigureAwait(false);
+            }
+            catch (Chuvadi.Pdf.Primitives.PdfPasswordRequiredException)
+            {
+                Notify(LockedFirstText(name), isError: true);
+                return false;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                continue;
+            }
+
+            string? error = null;
+            while (forbidden)
+            {
+                if (PasswordAskHandler is not { } ask) return false;
+                var typed = await ask(new PasswordQuestion("Permissions password",
+                    ChuvadiReader.Core.Documents.NewFileLock.AssembleNeedsOwnerText(name), error)).ConfigureAwait(false);
+                if (typed is null) return false;
+                error = await Task.Run(() => ChuvadiReader.Core.Documents.NewFileLock.GiveOwnerPassword(path, typed)).ConfigureAwait(false);
+                forbidden = error is not null;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>Set by the layout: asks the person to pick one of a question's options; returns the index picked,
@@ -468,3 +519,6 @@ public sealed record ChoiceQuestion(string Title, string Text, IReadOnlyList<Cho
 
 /// <summary>One answer to a <see cref="ChoiceQuestion"/>, with a line saying what it does.</summary>
 public sealed record ChoiceOption(string Label, string? Detail = null);
+
+/// <summary>A question that asks for a password (D-225 (2)): a title, a line, and why the last try was refused.</summary>
+public sealed record PasswordQuestion(string Title, string Text, string? Error = null);

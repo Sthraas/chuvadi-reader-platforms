@@ -610,7 +610,7 @@
                         }
                         @if (Tab?.StampOpen == true)
                         {
-                            <StampPreview Watermark="Tab!.Watermark" HeaderFooter="Tab!.HeaderFooter"
+                            <StampPreview Watermark="Tab!.Watermark" HeaderFooter="@(LibraryHolds.HeaderFooterHeld ? null : Tab!.HeaderFooter)"
                                           PageNumber="n + 1" TotalPages="doc?.PageCount ?? 1"
                                           FileName="@(Tab?.FileName ?? "document.pdf")" />
                         }
@@ -822,7 +822,7 @@
                     <div class="fc-status @(_mkError ? "err" : null)">@_mkStatus</div>
                     @if (_mkNote is { } mkNote)
                     {
-                        <div class="fc-note">@mkNote</div>
+                        <div class="fc-savenote">@mkNote</div>
                     }
                     @if (_mkOfferSaveAs)
                     {
@@ -916,6 +916,13 @@
                             }
 
                             <div class="fc-grp">Header / footer</div>
+                            @if (LibraryHolds.HeaderFooterHeld)
+                            {
+                                @* D-225 (1): held, as D-198 holds redaction. *@
+                                <p class="fc-note">@LibraryHolds.HeaderFooterBack @LibraryHolds.HeaderFooterWhy</p>
+                            }
+                            else
+                            {
                             <label class="fc-toggle">Header <input type="checkbox" @bind="hf.HeaderEnabled" /></label>
                             @if (hf.HeaderEnabled)
                             {
@@ -947,6 +954,7 @@
                             {
                                 <div class="fc-row"><span class="fc-lbl">Pages</span><input type="number" min="1" class="fc-num" @bind="hf.FromPage" /> – <input type="number" min="0" class="fc-num" @bind="hf.ToPage" placeholder="end" /></div>
                             }
+                            }
                             <div class="fc-note">Fit: Overlay (Shrink fits await a library fix).</div>
                         </div>
                         <div class="fc-foot">
@@ -959,7 +967,7 @@
                         }
                         @if (_stampNote is { } stampNote)
                         {
-                            <div class="fc-note">@stampNote</div>
+                            <div class="fc-savenote">@stampNote</div>
                         }
                     </FloatCard>
                     break;
@@ -2084,7 +2092,7 @@
     private bool _stampError;
 
     private bool HasStamp =>
-        Tab is { } t && (!string.IsNullOrWhiteSpace(t.Watermark.Text) || t.HeaderFooter.HasAnyContent);
+        Tab is { } t && (!string.IsNullOrWhiteSpace(t.Watermark.Text) || (t.HeaderFooter.HasAnyContent && !LibraryHolds.HeaderFooterHeld));   // D-225
 
     private void ToggleStamp()
     {
@@ -2157,7 +2165,11 @@
                 await Task.Run(() => SourceGuard.ReplaceAtomically(output, bytes));
                 await WriteBack.DeliverOrThrowAsync(output);
                 _stampStatus = $"Saved → {System.IO.Path.GetFileName(output)}";
-                _stampNote = saveLock.NewOwnerPassword ? SourceLock.NewOwnerNote : null;
+                _stampNote = string.Join(" ", new[]
+                {
+                    saveLock.NewOwnerPassword ? SourceLock.NewOwnerNote : null,
+                    LibraryHolds.HeaderFooterHeld && active.HeaderFooter.HasAnyContent ? LibraryHolds.HeaderFooterLeftOut : null,   // D-225
+                }.Where(x => x is not null)) is { Length: > 0 } stampNote ? stampNote : null;
             }
             _stampError = false;
         }

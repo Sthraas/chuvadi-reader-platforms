@@ -45,7 +45,7 @@ const post = (path) => fetch(base + path, { method: 'POST' }).then(r => r.text()
   await p.mouse.move(600, 300); await p.mouse.down(); await p.mouse.move(700, 380, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(500);
   await p.mouse.click(650, 300); await p.waitForTimeout(400);   // the mark stays selected, as a person leaves it
   await p.keyboard.press('Control+Shift+S'); await p.waitForTimeout(2500);
-  const card = await p.evaluate(() => { const c = [...document.querySelectorAll('.fcards *')].find(e => e.classList?.contains('fc-note')); const st = [...document.querySelectorAll('.fcards .fc-status')].map(e => e.textContent.trim()); return { note: c ? c.textContent.trim() : null, size: c ? getComputedStyle(c).fontSize : null, visible: c ? c.getBoundingClientRect().height > 0 : false, status: st }; });
+  const card = await p.evaluate(() => { const c = [...document.querySelectorAll('.fcards *')].find(e => e.classList?.contains('fc-savenote')); const st = [...document.querySelectorAll('.fcards .fc-status')].map(e => e.textContent.trim()); return { note: c ? c.textContent.trim() : null, size: c ? getComputedStyle(c).fontSize : null, visible: c ? c.getBoundingClientRect().height > 0 : false, status: st }; });
   check(card.status.some(s => /^Saved →/.test(s)), 'B-39 Save as shows "Saved →"', JSON.stringify(card.status));
   check(card.visible && /permissions password is new, and no one holds it/.test(card.note || ''), 'B-39 and, on its own line, that the copy\'s permissions password is new', card.note);
   check(card.size === '12px', 'in body type, not the 11 px status line', card.size);
