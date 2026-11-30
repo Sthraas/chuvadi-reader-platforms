@@ -133,6 +133,22 @@ app.MapPost("/__preview/arrange", async (string path) =>
     bench.AddSourceAllToDesk(desk.Id, source);
     return Results.Ok(new { desks = bench.Desks.Count, unsaved = bench.HasUnsavedWork });
 });
+// POST /__preview/password?path=…&open=…[&owner=…]: the password a person gave for a file, as the unlock card notes it (D-223).
+app.MapPost("/__preview/password", (string path, string open, string? owner) =>
+{
+    ChuvadiReader.Core.Documents.PdfPasswords.Remember(path, open, owner);
+    return Results.Ok();
+});
+// POST /__preview/desk-numbers: the last desk gets page numbering ("NUM-1") and a footer with the page number
+// ("Pg {page}"), as its Numbering and Header & footer cards set them (AR18).
+app.MapPost("/__preview/desk-numbers", () =>
+{
+    var bench = app.Services.GetRequiredService<BenchService>();
+    var desk = bench.Desks.Last(d => !d.IsEmpty);
+    bench.SetDeskNumbering(desk.Id, new DeskNumbering { Style = NumberStyle.Bates, Prefix = "NUM-" });
+    bench.SetDeskHeaderFooter(desk.Id, new DeskHeaderFooter { FooterEnabled = true, FooterLeft = "Kept", FooterCenter = "Pg {page}" });
+    return Results.Ok(new { desk = desk.Name });
+});
 app.MapGet("/__preview/unsaved", () => Results.Ok(new
 {
     hasUnsavedWork = app.Services.GetRequiredService<ChuvadiReader.Platform.IUnsavedWork>().HasUnsavedWork,

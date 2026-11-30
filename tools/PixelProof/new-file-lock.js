@@ -1,0 +1,93 @@
+// TESTING ONLY (never shipped). D-223: (1) a new file from locked files' pages keeps their lock; when they are
+// locked in different ways the person picks which, and Cancel or Esc writes nothing. (3) AR18: a desk whose
+// numbering and footer both show the page number asks before Bind, every time, and each answer keeps what it says.
+// Usage: node new-file-lock.js <port> <a.pdf locked "a-pw"> <b.pdf locked "b-pw", no printing> <plain.pdf>
+// (desktop preview on <port>; qpdf and pdftotext check the written files.)
+const { chromium } = require('playwright');
+const { execFileSync, spawnSync } = require('child_process');
+const fs = require('fs'), path = require('path'), os = require('os');
+const [port, A, B, PLAIN] = process.argv.slice(2);
+const base = `http://127.0.0.1:${port}`;
+let fail = 0;
+const check = (ok, what, extra = '') => { if (!ok) fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}${extra ? '  ' + extra : ''}`); };
+const post = (p) => fetch(base + p, { method: 'POST' }).then(r => r.text());
+const saved = (name) => {   // the newest of that name among the preview's save folders
+  const found = fs.readdirSync(os.tmpdir()).filter(d => d.startsWith('chvd-mobile-preview-'))
+    .map(d => path.join(os.tmpdir(), d, name)).filter(f => name && fs.existsSync(f))
+    .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
+  return found[0] || null;
+};
+const opens = (file, pw) => spawnSync('qpdf', [`--password=${pw}`, '--check', file]).status === 0;
+const text = (file) => execFileSync('pdftotext', ['-layout', file, '-'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+(async () => {
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
+  const errs = []; p.on('pageerror', e => errs.push(String(e)));
+  const choice = () => p.evaluate(() => { const c = document.querySelector('.choiceq'); return c ? { title: c.querySelector('.closeq-title').textContent.trim(), text: c.querySelector('.closeq-text').textContent.replace(/\s+/g, ' ').trim(), options: [...c.querySelectorAll('.choiceq-option')].map(x => ({ label: x.querySelector('b').textContent.trim(), detail: (x.querySelector('.choiceq-detail')?.textContent || '').trim() })), focus: document.activeElement && document.activeElement.textContent.trim() } : null; });
+  const status = () => p.evaluate(() => document.body.innerText.match(/(Combined|Bound) [^\n]*→ [^\n]*/)?.[0] || '');
+  const continueOps = async () => { if (await p.locator('.pageopq').count()) { await p.locator('.pageopq button', { hasText: 'Continue' }).click(); await p.waitForTimeout(400); } };
+  const waitChoice = () => p.waitForSelector('.choiceq', { timeout: 10000 }).catch(() => { });
+
+  await post('/__preview/password?path=' + encodeURIComponent(A) + '&open=a-pw');
+  await post('/__preview/password?path=' + encodeURIComponent(B) + '&open=b-pw');
+  await post('/__preview/arrange?path=' + encodeURIComponent(A));
+  await post('/__preview/arrange?path=' + encodeURIComponent(B));
+  await p.goto(base + '/bench', { waitUntil: 'networkidle' }); await p.waitForSelector('.bt-bind', { timeout: 30000 }); await p.waitForTimeout(800);
+
+  // (1) Two locks: asked which; Esc writes nothing.
+  const combine = () => p.locator('button[aria-label="Combine into one"], button[title="Combine into one"]').first().click();
+  await combine(); await p.waitForSelector('.pageopq', { timeout: 8000 }).catch(() => { }); await continueOps(); await waitChoice();
+  let c = await choice();
+  const an = path.basename(A), bn = path.basename(B);
+  check(!!c && c.title === 'Which lock should the new file have?' && /locked in different ways/.test(c.text), 'two locks: the person is asked which the new file gets', c && c.title);
+  check(!!c && c.options.length === 2 && c.options[0].label === `The lock of ${an}` && c.options[1].label === `The lock of ${bn}`, 'one option per lock, named by its file', c && JSON.stringify(c.options.map(o => o.label)));
+  check(!!c && c.options[0].detail === 'Opens with its password; printing, copying, changes.' && c.options[1].detail === 'Opens with its password; no printing, copying, changes.', 'each says what it allows', c && JSON.stringify(c.options.map(o => o.detail)));
+  check(!!c && c.focus === 'Cancel', 'the keyboard starts on Cancel', c && c.focus);
+  await p.keyboard.press('Tab'); await p.waitForTimeout(150);
+  check(await p.evaluate(() => !!document.activeElement.closest('.choiceq')), 'Tab stays inside the card');
+  await p.screenshot({ path: 'lock-choice-card.png' });
+  const before = await status(); await p.keyboard.press('Escape'); await p.waitForTimeout(900);
+  check(!(await choice()) && (await status()) === before, 'Esc: nothing is combined');
+
+  await combine(); await continueOps(); await waitChoice();
+  check(!!(await choice()), 'asked again on the next Combine (the answer is for one operation)');
+  await p.locator('.choiceq-option', { hasText: `The lock of ${bn}` }).click(); await p.waitForTimeout(3000);
+  const st = await status(); const out = saved((st.split('→ ')[1] || '').trim());
+  check(/Combined 2 desks/.test(st) && !!out, 'picking a lock combines the desks', st);
+  if (out) {
+    check(spawnSync('qpdf', ['--requires-password', out]).status === 0, 'the combined file needs a password');
+    check(opens(out, 'b-pw') && !opens(out, 'a-pw'), 'it opens with the chosen lock\'s password, not the other');
+    const enc = execFileSync('qpdf', ['--password=b-pw', '--show-encryption', out]).toString();
+    check(/print low resolution: not allowed/.test(enc), 'and keeps that lock\'s permissions (no printing)', enc.split('\n').filter(l => /print/.test(l)).join('; '));
+  }
+
+  // (3) AR18: numbering and a footer page number on one desk.
+  await post('/__preview/arrange?path=' + encodeURIComponent(PLAIN));
+  await post('/__preview/desk-numbers');
+  await p.goto(base + '/bench', { waitUntil: 'networkidle' }); await p.waitForSelector('.bt-bind', { timeout: 30000 }); await p.waitForTimeout(800);
+  const bindLast = async () => { const n = await p.locator('.bt-bind').count(); await p.locator('.bt-bind').nth(n - 1).click(); await p.waitForTimeout(400); await continueOps(); await waitChoice(); };
+  await bindLast(); c = await choice();
+  check(!!c && c.title === 'Two page numbers on each page' && /has page numbering on, and its footer also shows the page number/.test(c.text) && /the desk keeps its settings/.test(c.text), 'Bind asks first: two page numbers', c && c.text);
+  check(!!c && JSON.stringify(c.options.map(o => o.label)) === JSON.stringify(['Both', 'Page numbering only', 'Footer only']) && /“Pg \{page\}” is left out/.test(c.options[1].detail), 'Both, Page numbering only (naming the footer slot), Footer only', c && JSON.stringify(c.options));
+  await p.screenshot({ path: 'two-page-numbers-card.png' });
+  const boundAfter = async (click) => {
+    await p.evaluate(() => { window.__lastStatus = document.body.innerText.match(/(Combined|Bound) [^\n]*→ [^\n]*/g)?.join('|') || ''; });
+    await click();
+    await p.waitForFunction(() => { const m = document.body.innerText.match(/Bound [^\n]*→ [^\n]*/g); return m && document.body.innerText.match(/(Combined|Bound) [^\n]*→ [^\n]*/g).join('|') !== window.__lastStatus; }, null, { timeout: 15000 }).catch(() => { });
+    await p.waitForTimeout(500);
+    const st = await p.evaluate(() => document.body.innerText.match(/Bound [^\n]*→ [^\n]*/)?.[0] || '');
+    return saved((st.split('→ ')[1] || '').trim());
+  };
+  let f = await boundAfter(() => p.locator('.choiceq-option', { hasText: 'Footer only' }).click()); let t = f ? text(f) : '';
+  check(!!f && /Pg 1/.test(t) && !/NUM-1/.test(t), 'Footer only: the footer\'s page number, no numbering', JSON.stringify((t.match(/NUM-\d+|Pg \d+|Kept/g) || []).slice(0, 4)));
+
+  await bindLast();
+  check(!!(await choice()), 'the next Bind asks again (the desk was not changed)');
+  f = await boundAfter(() => p.locator('.choiceq-option', { hasText: 'Page numbering only' }).click()); t = f ? text(f) : '';
+  check(!!f && /NUM-1/.test(t) && /Kept/.test(t) && !/Pg 1/.test(t), 'Page numbering only: numbering, the rest of the footer, no footer page number', JSON.stringify((t.match(/NUM-\d+|Pg \d+|Kept/g) || []).slice(0, 4)));
+
+  await bindLast();
+  await p.locator('.choiceq button', { hasText: 'Cancel' }).click(); await p.waitForTimeout(800);
+  check(!(await choice()), 'Cancel closes the question and binds nothing');
+  check(errs.length === 0, 'no script errors', errs.join(' | '));
+  console.log(fail === 0 ? 'ALL PASS' : `${fail} FAILED`); await b.close(); process.exit(fail ? 1 : 0);
+})();

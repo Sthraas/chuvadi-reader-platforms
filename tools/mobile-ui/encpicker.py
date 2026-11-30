@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # TESTING ONLY. D-191 on touch sizes: the encoding picker ("Read this file as") for text, Markdown and HTML.
-#   * there is a way to it on the phone (⋮) and the tablet (Document ▾): "Text encoding…"
+#   * there is a way to it on the phone (⋮) and the tablet (Document ▾): "Read this file as…" (D-215; was "Text encoding…")
 #   * the card: every row and its close control a 44 px box, on top, inside the screen — also with the system
 #     bars' insets set (24 px top, 48 px bottom) and with the keyboard up (a shorter window)
 #   * choosing works by finger: a Windows-1252 file read as UTF-8 says so on the card; back to Windows-1252
@@ -40,8 +40,8 @@ async def main():
             if not await row.count(): return None
             await row.scroll_into_view_if_needed(); bb = await row.bounding_box()
             await row.tap(); await pg.wait_for_timeout(900); return bb
-        bb = await menu("Text encoding")
-        report('a way to it: "Text encoding…" in the menu, a 44 px row', bool(bb) and bb["height"] >= 44 and await pg.locator(".enc-row").count() >= 5, bb and [round(bb["width"]), round(bb["height"])])
+        bb = await menu("Read this file as")
+        report('a way to it: "Read this file as…" in the menu, a 44 px row', bool(bb) and bb["height"] >= 44 and await pg.locator(".enc-row").count() >= 5, bb and [round(bb["width"]), round(bb["height"])])
         MEASURE = """(inset) => { const c = document.querySelector('.fcard:has(.enc-list)'); if (!c) return null;
             // the phone shows cards in a bottom sheet that scrolls: the sheet is what must be inside the screen
             const sheet = document.documentElement.dataset.shell === 'phone' ? c.closest('.fcards') : null; const r = (sheet || c).getBoundingClientRect(); const bad = [];
@@ -93,7 +93,7 @@ async def main():
             f = os.path.join(tmp, name); open(f, "wb").write(body.encode("cp1252"))
             urllib.request.urlopen(urllib.request.Request(url + "/__preview/open?path=" + urllib.parse.quote(f), method="POST")).read()
             await pg.goto(url + "/reader"); await pg.wait_for_timeout(3000)
-            got = await menu("Text encoding")
+            got = await menu("Read this file as")
             mm = await pg.evaluate(MEASURE, [0, 0])
             report(f"{name}: the same card, from the same menu entry", bool(got) and good(mm), mm and mm["bad"])
             x = pg.locator(".fcard:has(.enc-list) .fcard-x")

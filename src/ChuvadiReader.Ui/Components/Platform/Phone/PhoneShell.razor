@@ -117,7 +117,7 @@
                         continue;
                     }
 
-                    @* D-205 (F-5 B): the phone has no status bar, so the Text encoding row carries what the status bar
+                    @* D-205 (F-5 B): the phone has no status bar, so the "Read this file as…" row carries what the status bar
                        shows on Windows: the encoding the file was read as, and in red the bytes that don't fit. *@
                     var enc = cc.Id == "doc.encoding" ? StatusSlot?.Label : null;
                     var encNote = enc is not null ? StatusSlot?.Note : null;
@@ -274,8 +274,8 @@
     private string? _activeTool;
     private DocMode _toolMode;
 
-    /// <summary>The layout's status-bar slot (D-191): the encoding a text file was read as. Null where the layout
-    /// doesn't pass it (before H-32); then the Text encoding row shows no value.</summary>
+    /// <summary>H-32 (D-205): the layout's status-bar slot (D-191), passed to the touch shells: the encoding a text
+    /// file was read as, shown on the "Read this file as…" row. Null where a layout doesn't pass it.</summary>
     [Parameter] public ChuvadiReader.Ui.Layout.StatusBarSlot? StatusSlot { get; set; }
 
     private ChuvadiReader.Ui.Layout.StatusBarSlot? _watchedSlot;

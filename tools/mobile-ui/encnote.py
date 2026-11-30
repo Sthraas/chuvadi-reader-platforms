@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # TESTING ONLY. D-205 (F-5, option B) on touch sizes: where the text encoding shows outside the picker.
-#   * phone: the ⋮ sheet's "Text encoding…" row shows the encoding as its value; while the bytes do not fit it,
+#   * phone: the ⋮ sheet's "Read this file as…" row (D-215; was "Text encoding…") shows the encoding as its value; while the bytes do not fit it,
 #     a red note under the label ("18 bytes don't fit UTF-8"); no note otherwise. The row a 44 px box, on top.
 #   * tablet: no chip while there is no note; with a note, a small chip beside the page box — a 44 px box, on top,
 #     inside the screen, not over the page box, the Document button or Search; a tap opens "Read this file as";
@@ -56,10 +56,10 @@ async def main():
             x = pg.locator(".fcard:has(.enc-list) .fcard-x")
             if await x.count(): await x.tap(); await pg.wait_for_timeout(600)
         async def open_picker():
-            await menu(); await pg.locator(".ph-row" if phone else ".pop-item", has_text="Text encoding").first.tap(); await pg.wait_for_timeout(900)
+            await menu(); await pg.locator(".ph-row" if phone else ".pop-item", has_text="Read this file as").first.tap(); await pg.wait_for_timeout(900)
         async def row():
             await menu()
-            r = pg.locator(".ph-row", has_text="Text encoding").first; await r.scroll_into_view_if_needed(); await pg.wait_for_timeout(300)
+            r = pg.locator(".ph-row", has_text="Read this file as").first; await r.scroll_into_view_if_needed(); await pg.wait_for_timeout(300)
             return await r.evaluate("""r => { const q = r.getBoundingClientRect(); const t = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
                 const v = r.querySelector('.ph-row-v'), n = r.querySelector('.ph-row-note');
                 return { value: v ? v.textContent.trim() : null, note: n ? n.textContent.trim() : '', warn: r.classList.contains('ph-row-warn'),

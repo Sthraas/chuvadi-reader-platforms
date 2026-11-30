@@ -27,7 +27,8 @@
 }
 
 @code {
-    /// <summary>The layout's status-bar slot (D-191). Null where the layout doesn't pass it (before H-32).</summary>
+    /// <summary>H-32 (D-205): the layout's status-bar slot (D-191), passed to the touch shells; the tablet's chip
+    /// reads it. Null where a layout doesn't pass it.</summary>
     [Parameter] public ChuvadiReader.Ui.Layout.StatusBarSlot? StatusSlot { get; set; }
 
     private ChuvadiReader.Ui.Layout.StatusBarSlot? _watchedSlot;

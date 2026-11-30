@@ -1006,17 +1006,13 @@ html[data-shell="tablet"] .chvd-card[aria-label="Signatures"] .close {
 }
 html[data-shell="phone"] .chvd-card[aria-label="Signatures"] .link,
 html[data-shell="tablet"] .chvd-card[aria-label="Signatures"] .link { min-height: 44px; min-width: 44px; margin-block: -13px; display: inline-flex; align-items: center; }
-/* Until H-31 lands: the card's header line "1 signature · not checked in this version" does not wrap and pushed
-   Close out of the card, under the rail. On touch it is cut with an ellipsis instead. (Remove when H-31 is in.) */
-html[data-shell="phone"] .chvd-card[aria-label="Signatures"] .meta,
-html[data-shell="tablet"] .chvd-card[aria-label="Signatures"] .meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* The question cards (close, bookmarks, Arrange, page operation) scroll when taller than the screen (a long file
    list with the keyboard up in landscape). Their answers stay pinned to the card's foot, so they are always on
    screen; the text scrolls under them. */
 html[data-shell="phone"] .closeq-btns,
 html[data-shell="tablet"] .closeq-btns { position: sticky; bottom: -14px; margin-bottom: -14px; padding-bottom: 14px; background: var(--chvd-surface-hi); }
 
-/* D-205 (F-5 B). Phone: the ⋮ row "Text encoding…" shows the encoding as its value and, when bytes don't fit, the
+/* D-205 (F-5 B). Phone: the ⋮ row "Read this file as…" (D-215) shows the encoding as its value and, when bytes don't fit, the
    note in red under the label (the status bar's red, --chvd-danger). */
 .ph-row-2 { display: flex; flex-direction: column; gap: 1px; padding-block: 6px; white-space: normal; }
 .ph-row-2 > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
