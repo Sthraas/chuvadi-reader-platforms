@@ -879,3 +879,8 @@ Evidence:
 - Found for Foundation: the sheet counter counts hidden sheets ("sheet 1 / 4", "4 sheets" with two tabs shown).
 - New check `tools/mobile-ui/xlhidden.py` (9 checks per size): all pass at the four sizes with hooks-18.
 - Tests (hooks-18 applied): 649 pass, 6 skipped by Foundation (489 + 103 + 41 + 16).
+- checks.py AT-22 now draws on the page most on screen: since HO16 a tab keeps its place, and at 800×1280 the
+  first page sat above the screen, so the stroke landed between pages and no card came (the check's fault).
+- Touch at the four sizes on fresh hosts (hooks-18 applied): 570 checks pass, 0 fail (phone 141 each, tablet
+  144 each, xlhidden 9 each); box audit clean. (A first run was spoiled by tabs my own probing left open on the
+  hosts; restarted both and ran again from clean.)

@@ -268,7 +268,12 @@ async def main():
             await pg.locator(".lb-mode:nth-of-type(2)").click(); await pg.wait_for_timeout(1200)
             await pg.locator('.srail .rb[aria-label="Rectangle"]').tap()
         await pg.wait_for_timeout(500)
-        pb = await pg.locator(".mk-layer").first.bounding_box()
+        # The page most on screen (a tab keeps its place, HO16, so the first page may be far above).
+        pb = await pg.evaluate("""(() => { let best = null, area = 0;
+            for (const e of document.querySelectorAll('.mk-layer')) { const r = e.getBoundingClientRect();
+                const a = Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0)) * Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0));
+                if (a > area) { area = a; best = { x: r.left, y: r.top, width: r.width, height: r.height }; } }
+            return best; })()""")
         x0, y0 = pb["x"] + pb["width"] * 0.3, max(pb["y"], 60) + 40
         x1, y1 = x0 + min(120, pb["width"] * 0.3), y0 + 60
         await touch("touchStart", [(x0, y0)])
