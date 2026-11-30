@@ -33,7 +33,7 @@ public sealed class FlattenService
         => Task.Run(() =>
         {
             ct.ThrowIfCancellationRequested();
-            var newLock = NewFileLock.For([sourcePath]);   // D-223: the flattened file keeps the source's lock
+            var newLock = NewFileLock.For([sourcePath], assembles: false);   // D-223: the flattened file keeps the source's lock
             using var src = PdfFiles.Open(sourcePath);
             NewFileLock.Write(outputPath, fs => AnnotationFlattener.Flatten(fs, src, new AnnotationFlattenOptions { Kinds = kinds }), newLock);
         }, ct);

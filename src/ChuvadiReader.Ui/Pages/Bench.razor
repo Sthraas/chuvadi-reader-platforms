@@ -211,7 +211,7 @@
                         }
                         @if (desk.HeaderFooter is not null)
                         {
-                            <span class="desk-wm desk-hf" title="Header / footer set">HF</span>
+                            <span class="desk-wm desk-hf @(LibraryHolds.HeaderFooterHeld ? "held" : null)" title="@(LibraryHolds.HeaderFooterHeld ? "Header / footer set, left out until the next update" : "Header / footer set")">HF</span>
                         }
                         @if (desk.Numbering is not null)
                         {
@@ -284,7 +284,7 @@
                                 </select>
                                 <div class="desk-menu-sep"></div>
                                 <button @onclick="() => DeskMenuDo(() => OpenWatermark(deskId))"><Icon Name="watermark" Size="13" /> Watermark</button>
-                                <button @onclick="() => DeskMenuDo(() => OpenHeaderFooter(deskId))"><Icon Name="text-box" Size="13" /> Header / footer</button>
+                                <button class="@(LibraryHolds.HeaderFooterHeld ? "held" : null)" aria-disabled="@(LibraryHolds.HeaderFooterHeld ? "true" : null)" title="@(LibraryHolds.HeaderFooterHeld ? LibraryHolds.HeaderFooterBack : null)" @onclick="() => DeskMenuDo(() => OpenHeaderFooter(deskId))"><Icon Name="text-box" Size="13" /> Header / footer</button>
                                 <button @onclick="() => DeskMenuDo(() => OpenScatter(deskId))" disabled="@desk.IsEmpty"><Icon Name="split" Size="13" /> Scatter</button>
                                 <button @onclick="() => DeskMenuDo(() => OpenExport(deskId))" disabled="@desk.IsEmpty"><Icon Name="download" Size="13" /> Export</button>
                                 <button @onclick="() => DeskMenuDo(() => LiftDesk(deskId))" disabled="@(_busy || sel == 0)"><Icon Name="upload" Size="13" /> Lift@(sel > 0 ? $" ({sel})" : " selected")</button>
@@ -371,9 +371,9 @@
                                                 var pgIndex = desk.Pages.IndexOf(pg);
                                                 var wmForPage = desk.Watermark is { } dw && (dw.AllPages || BenchSvc.IsSelected(pg.Id)) ? dw : null;
                                             }
-                                            @if (!pg.IsBlank && !pg.IsImage && (wmForPage is not null || desk.HeaderFooter is not null))
+                                            @if (!pg.IsBlank && !pg.IsImage && (wmForPage is not null || (desk.HeaderFooter is not null && !LibraryHolds.HeaderFooterHeld)))
                                             {
-                                                <StampPreview Watermark="wmForPage" HeaderFooter="desk.HeaderFooter"
+                                                <StampPreview Watermark="wmForPage" HeaderFooter="@(LibraryHolds.HeaderFooterHeld ? null : desk.HeaderFooter)"
                                                               PageNumber="pgIndex + 1" TotalPages="desk.Pages.Count"
                                                               FileName="@(string.IsNullOrWhiteSpace(desk.Name) ? "document.pdf" : desk.Name + ".pdf")" />
                                             }
@@ -447,7 +447,7 @@
                         }
                         <div class="desk-foot-out">
                             <button class="bt sm" @onclick="() => OpenWatermark(deskId)" title="Watermark"><Icon Name="watermark" Size="13" /><span class="btxt">Watermark</span></button>
-                            <button class="bt sm" @onclick="() => OpenHeaderFooter(deskId)" title="Header / footer"><Icon Name="text-box" Size="13" /><span class="btxt">Footer</span></button>
+                            <button class="bt sm @(LibraryHolds.HeaderFooterHeld ? "held" : null)" aria-disabled="@(LibraryHolds.HeaderFooterHeld ? "true" : null)" @onclick="() => OpenHeaderFooter(deskId)" title="@(LibraryHolds.HeaderFooterHeld ? LibraryHolds.HeaderFooterBack : "Header / footer")"><Icon Name="text-box" Size="13" /><span class="btxt">Footer</span></button>
                             <button class="bt sm" @onclick="() => OpenScatter(deskId)" disabled="@desk.IsEmpty" title="Scatter"><Icon Name="split" Size="13" /><span class="btxt">Scatter</span></button>
                             <button class="bt sm" @onclick="() => OpenExport(deskId)" disabled="@desk.IsEmpty" title="Export"><Icon Name="download" Size="13" /><span class="btxt">Export</span></button>
                             <button class="bt sm" @onclick="() => LiftDesk(deskId)" disabled="@(_busy || sel == 0)" title="Lift selected"><Icon Name="upload" Size="13" /><span class="btxt">Lift@(sel > 0 ? $" ({sel})" : "")</span></button>
@@ -2180,6 +2180,7 @@
         }
 
         if (!await Shell.ConfirmPageOperationAsync(desks.SelectMany(d => d.Pages).Select(pg => pg.SourcePath))) return false;
+        if (desks.Any(ChuvadiReader.Core.Reader.BenchService.HeaderFooterLeftOut)) Shell.Notify(LibraryHolds.HeaderFooterLeftOut);   // D-225
         foreach (var desk in desks)
         {
             var slots = ChuvadiReader.Core.Reader.BenchService.FooterPageNumberSlots(desk);
@@ -2575,6 +2576,13 @@
 
     private void OpenHeaderFooter(Guid deskId)
     {
+        if (LibraryHolds.HeaderFooterHeld)
+        {
+            // D-225 (1): held, as D-198 holds redaction; a tap still answers with the reason (D-187).
+            Shell.Notify(LibraryHolds.HeaderFooterBack);
+            return;
+        }
+
         _deskMenu = null;
         var hf = BenchSvc.FindDesk(deskId)?.HeaderFooter;
         _hfQuick = hf?.QuickMode ?? true;

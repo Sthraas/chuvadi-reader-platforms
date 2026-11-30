@@ -310,6 +310,29 @@
         </div>
     }
 
+    @* D-225 (2): a question that asks for a password (a page operation on a file whose permissions forbid it). Same
+       card as the close question; the field is where the keyboard starts. *@
+    @if (_pwAsk is { } pwq)
+    {
+        <div class="closeq-scrim"></div>
+        <div class="closeq pwq" role="alertdialog" aria-modal="true" aria-labelledby="pwq-title" @onkeydown="OnPwAskKey">
+            <span class="closeq-edge" tabindex="0" aria-hidden="true" @onfocus="() => FocusPwAskAsync(last: true)"></span>
+            <div class="closeq-title" id="pwq-title">@pwq.Title</div>
+            <div class="closeq-text">@pwq.Text</div>
+            <input class="pwq-in" type="password" autocomplete="off" aria-label="Password" @ref="_pwAskField" @bind="_pwText" @bind:event="oninput" />
+            @if (pwq.Error is { Length: > 0 } pwErr)
+            {
+                <div class="closeq-err">@pwErr</div>
+            }
+            <div class="closeq-btns">
+                <button class="fc-btn primary" disabled="@string.IsNullOrEmpty(_pwText)" @onclick="() => AnswerPw(_pwText)">Continue</button>
+                <span class="closeq-gap"></span>
+                <button class="fc-btn" @ref="_pwAskLast" @onclick="() => AnswerPw(null)">Cancel</button>
+            </div>
+            <span class="closeq-edge" tabindex="0" aria-hidden="true" @onfocus="() => FocusPwAskAsync(last: false)"></span>
+        </div>
+    }
+
     @* D-223: a question with one answer to pick (which lock a new file gets; AR18's two page numbers). Same card
        as the close question; Cancel is where the keyboard starts. *@
     @if (_choiceAsk is { } choice)
@@ -759,6 +782,45 @@
 
     private void AnswerPageOp(bool goOn) => _pageOpAnswer?.TrySetResult(goOn);
 
+    // D-225 (2): the password question (ShellService.PasswordAskHandler asks through here).
+    private PasswordQuestion? _pwAsk;
+    private TaskCompletionSource<string?>? _pwAnswer;
+    private string? _pwText;
+    private ElementReference _pwAskField, _pwAskLast;
+    private bool _pwAskFocus;
+
+    private Task<string?> AskPasswordAsync(PasswordQuestion question)
+    {
+        var done = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = InvokeAsync(async () =>
+        {
+            _pwAnswer?.TrySetResult(null);            // one question at a time
+            var answer = _pwAnswer = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _pwAsk = question;
+            _pwText = null;
+            _pwAskFocus = true;
+            StateHasChanged();
+            var typed = await answer.Task;
+            if (ReferenceEquals(_pwAnswer, answer)) { _pwAsk = null; _pwAnswer = null; _pwText = null; StateHasChanged(); }
+            done.TrySetResult(typed);
+        });
+        return done.Task;
+    }
+
+    private void AnswerPw(string? typed) => _pwAnswer?.TrySetResult(string.IsNullOrEmpty(typed) ? null : typed);
+
+    private async Task FocusPwAskAsync(bool last)
+    {
+        try { await (last ? _pwAskLast : _pwAskField).FocusAsync(); }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException or JSDisconnectedException) { }
+    }
+
+    private void OnPwAskKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") AnswerPw(null);
+        else if (e.Key == "Enter" && !string.IsNullOrEmpty(_pwText)) AnswerPw(_pwText);
+    }
+
     // D-223: the one-answer question (ShellService.AskChoiceAsync asks through here).
     private ChoiceQuestion? _choiceAsk;
     private TaskCompletionSource<int?>? _choiceAnswer;
@@ -840,6 +902,12 @@
             return true;
         }
 
+        if (_pwAsk is not null)
+        {
+            _ = InvokeAsync(() => AnswerPw(null));
+            return true;
+        }
+
         return false;
     }
 
@@ -857,6 +925,7 @@
         Bench.CloseGuard = ConfirmArrangeCloseAsync;
         Shell.PageOperationAskHandler = AskAboutPageOpAsync;
         Shell.ChoiceAskHandler = AskChoiceAsync;
+        Shell.PasswordAskHandler = AskPasswordAsync;
         Life.BackRequested += OnBackOnQuestion;   // subscribed before the shells', so a question is answered first
         Theme.Changed += OnThemeChanged;
         Win.StateChanged += OnWinChanged;
@@ -1264,6 +1333,13 @@
             catch (Exception ex) when (ex is JSException or InvalidOperationException or JSDisconnectedException) { }
         }
 
+        if (_pwAskFocus && _pwAsk is not null)
+        {
+            _pwAskFocus = false;
+            try { await _pwAskField.FocusAsync(); }
+            catch (Exception ex) when (ex is JSException or InvalidOperationException or JSDisconnectedException) { }
+        }
+
         if (_choiceAskFocus && _choiceAsk is not null)
         {
             _choiceAskFocus = false;
@@ -1418,6 +1494,8 @@
         _closeAnswer?.TrySetResult(CloseAnswer.Cancel);
         if (Shell.PageOperationAskHandler == AskAboutPageOpAsync) Shell.PageOperationAskHandler = null;
         if (Shell.ChoiceAskHandler == AskChoiceAsync) Shell.ChoiceAskHandler = null;
+        if (Shell.PasswordAskHandler == AskPasswordAsync) Shell.PasswordAskHandler = null;
+        _pwAnswer?.TrySetResult(null);
         Life.BackRequested -= OnBackOnQuestion;
         _choiceAnswer?.TrySetResult(null);
         _pageOpAnswer?.TrySetResult(false);

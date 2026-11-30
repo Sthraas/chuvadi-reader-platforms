@@ -12,6 +12,13 @@ namespace ChuvadiReader.Core.Documents;
 /// <param name="Lock">The lock the new file is written with.</param>
 public sealed record LockChoice(IReadOnlyList<string> FileNames, string Description, SaveLock Lock);
 
+/// <summary>D-225 (2): a source's permissions forbid taking its pages into a new file, and its permissions password
+/// wasn't given; nothing was written.</summary>
+public sealed class AssembleNeedsOwnerException(string fileName) : InvalidOperationException(NewFileLock.AssembleNeedsOwnerText(fileName))
+{
+    public string FileName { get; } = fileName;
+}
+
 /// <summary>The sources of a new file are locked in different ways and no lock was chosen; nothing was written.</summary>
 public sealed class LockChoiceNeededException(IReadOnlyList<LockChoice> choices) : InvalidOperationException(NewFileLock.ChoiceNeededText)
 {
@@ -29,6 +36,28 @@ public sealed class LockChoiceNeededException(IReadOnlyList<LockChoice> choices)
 /// </summary>
 public static class NewFileLock
 {
+    /// <summary>D-225 (2): why a page operation stops for a file whose permissions forbid assembling its pages.</summary>
+    public static string AssembleNeedsOwnerText(string fileName) =>
+        $"{fileName}'s permissions don't allow taking its pages into a new file. Its permissions password lets you go on; nothing is written without it.";
+
+    /// <summary>D-225 (2): the file is locked and, with the passwords given in this run, its permissions forbid
+    /// assembling its pages (merge, split and extract, Arrange). False for unlocked files.</summary>
+    public static bool AssembleForbidden(string path)
+    {
+        using var doc = PdfFiles.Open(path);
+        return doc.Encryption is { } e && !e.EffectiveFlags.HasFlag(PdfPermissions.Assemble);
+    }
+
+    /// <summary>D-225 (2): checks <paramref name="password"/> is the file's permissions (owner) password and keeps it
+    /// for this run. Null when it is; otherwise the sentence to show.</summary>
+    public static string? GiveOwnerPassword(string path, string password)
+    {
+        if (string.IsNullOrEmpty(password) || SourceLock.Kind(SharedRead.AllBytes(path), password) != PdfPasswordKind.Owner)
+            return SourceLock.NotOwnerPassword;
+        PdfPasswords.Remember(path, PdfPasswords.Both(path).Open, password);
+        return null;
+    }
+
     public const string ChoiceNeededText =
         "These files are locked in different ways, and the new file can have only one lock. Nothing was written.";
 
@@ -66,7 +95,9 @@ public static class NewFileLock
     /// <summary>The different locks among <paramref name="paths"/>, each with the files that carry it. Fewer than
     /// two means there is nothing to ask. A file that isn't a readable PDF (a picture on a desk, a file whose
     /// password wasn't given) adds nothing here.</summary>
-    public static IReadOnlyList<LockChoice> Choices(IEnumerable<string?> paths)
+    public static IReadOnlyList<LockChoice> Choices(IEnumerable<string?> paths) => Collect(paths, swallow: true);
+
+    private static IReadOnlyList<LockChoice> Collect(IEnumerable<string?> paths, bool swallow)
     {
         var byKey = new Dictionary<string, (SaveLock Lock, List<string> Names)>(StringComparer.Ordinal);
         var order = new List<string>();
@@ -77,7 +108,7 @@ public static class NewFileLock
             {
                 found = Of(path);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (swallow && ex is not OperationCanceledException)
             {
                 continue;   // not a PDF here, or not readable: the operation itself says what is wrong
             }
@@ -103,9 +134,21 @@ public static class NewFileLock
     /// <summary>The lock for a new file made from <paramref name="paths"/>: none when no source is locked, the one
     /// lock when they share it, the chosen one when they differ.</summary>
     /// <exception cref="LockChoiceNeededException">The sources differ and nothing was chosen.</exception>
-    public static SaveLock For(IEnumerable<string?> paths)
+    /// <param name="assembles">The new file takes the sources' pages (merge, split and extract, Arrange): a source whose
+    /// permissions forbid that stops it unless its permissions password was given (D-225 (2)). Flatten passes false.</param>
+    /// <exception cref="AssembleNeedsOwnerException">A source forbids it and its permissions password wasn't given.</exception>
+    public static SaveLock For(IEnumerable<string?> paths, bool assembles = true)
     {
-        var choices = Choices(paths);
+        var list = paths.Where(p => !string.IsNullOrEmpty(p)).Select(p => p!).Distinct(StringComparer.Ordinal).ToList();
+        if (assembles)
+        {
+            foreach (var path in list)
+            {
+                if (AssembleForbidden(path)) throw new AssembleNeedsOwnerException(Path.GetFileName(path));
+            }
+        }
+
+        var choices = Collect(list, swallow: false);
         if (choices.Count == 0) return SaveLock.None;
         if (choices.Count == 1) return choices[0].Lock;
         return Chosen.TryGetValue(KeyOf(choices.Select(c => c.Lock)), out var chosen) ? chosen : throw new LockChoiceNeededException(choices);

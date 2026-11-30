@@ -650,7 +650,7 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
   1. `HeaderFooter.Apply` drops a page's own fonts when its resources hold the font list by reference (`/Font 1 0 R`). The page then shows only the band, and its text is gone. This is on main as well, in the Reader's header/footer (when no watermark runs first) and in Arrange's desk footer. The test fixtures doc-4p and doc-12p are laid out this way.
   2. A lock with printing off but the high-quality print bit on (/P bit 3 clear, bit 12 set) reads back as "everything allowed", so writing it again would allow printing. A lock made the usual way (both bits clear) reads correctly.
 
-### 66. Patch 36: the patch 35 re-test bugs, Web UI's two diffs, Android's P-10 (1 Dec)
+### 66. Patch 36: the patch 35 re-test bugs, D-225, WT-32, Web UI's diffs (D-206, AR51, D-227), Android's P-10 (1 Dec)
 - **Base:** Reader main 4ffd755 (patch 35 merged with the D-223 top-up). The work branch matched it file for file, so there was nothing to bring in.
 - **B-38 (S2, Linux Test). Mark's permissions-password field couldn't be typed into.**
   - **Cause:** when Mark on a file that forbids changes stopped to ask, it cleared the page's own Mark flag but left the shell's mode at Mark. The next render brought Mark back, the check asked again, and the field was emptied with every key.
@@ -666,11 +666,24 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
   - AR51: Arrange's Session… menu sat under its own click-catcher (`.pop.bench-sessionpop { z-index: 81; }`). The Windows chat found the same line.
   - PortalWordingTests (+5).
 - **Android P-10 (D-205), rewritten on patch 35:** Back while a question is on screen is Cancel, as Escape is. That covers the close question, the page-operation question and D-223's choice question. It is consumed even while a save runs.
-- **Tests:** Patch36FixesTests (AT-33). Browser proofs: `locked-mark.js` (new, B-38 and B-39), with qpdf making a file that forbids changes and one that allows them, and `excel-grid.js` with three B-40 checks.
+- **D-225 (1): headers and footers are held, as D-198 holds redaction.**
+  - **Why:** chuvadi-pdf 3.32.0's `HeaderFooter.Apply` drops a page's own fonts when the page keeps its font list by reference (`/Font 1 0 R`), so the page's text disappears.
+  - **What changes:** `LibraryHolds.HeaderFooterHeld`. Nothing writes a header or footer. Protect's stamp card shows "Headers and footers come back with the next update" in place of its fields. Arrange's Header / footer buttons are greyed and still answer a press with the reason (D-187), and the preview draws none.
+  - **Already set:** a header or footer set on a desk or tab is kept there, left out of what is saved, and said ("The header and footer were left out…"). AR18's question isn't asked while held. Watermarks and page numbers work as before.
+  - **Tests:** four header/footer tests skip with the reason and come back with the library fix. HeaderFooterHeldTests proves the hold: the page's text and the numbers are written, and no footer.
+- **D-225 (2): page operations on a file whose permissions forbid assembling pages ask for its permissions password first (as Mark does, D-207).** This covers merge, split and extract, and Arrange.
+  - **The ask:** a password card is the first question; a wrong password asks again, and Cancel stops.
+  - **Core enforces it too:** `NewFileLock.For` throws `AssembleNeedsOwnerException` and writes nothing. Flatten doesn't assemble pages and doesn't ask.
+  - **The new file:** it keeps the same permissions (D-223).
+- **WT-32: the lock checks come before D-198's question.** A file still locked with an open password nobody gave stops the operation at once, with "…is locked with a password. Open and unlock it first, then try again."
+- **D-227 (Web UI 2e84c27):** the phone's Arrange gets Open session… in its ⋮ sheet.
+- **Fixed on the way:** B-39's note had first reused the existing `.fc-note` class and would have restyled the 9 notes that use it. It has its own class now (`.fc-savenote`), and `.fc-note` is as it was.
+- **Tests:** Patch36FixesTests (AT-33), HeaderFooterHeldTests, and NewFileLockTests (+4 for D-225 (2) and WT-32). Browser proofs: `locked-mark.js` (new, B-38 and B-39), with qpdf making a file that forbids changes and one that allows them; `excel-grid.js` with three B-40 checks; `new-file-lock.js` now shows the hold and D-225 (2).
 - **Proof:**
-  - Both solutions build with 0 warnings. 655 tests pass, 6 skipped.
+  - Both solutions build with 0 warnings. 656 tests pass, 10 skipped.
   - Trimmed probe: 57 of 57 services, the same 17 trim notes.
-  - Browser proofs: locked-mark 12 of 12; excel-grid 23 of 23.
-- **Windows and Linux behaviour changes:** B-38, B-39, B-40, AT-33 and AR51 as above.
-- **Android:** P-10 and AT-33 change behaviour.
+  - Browser proofs: locked-mark 12, excel-grid 23, new-file-lock 24, close-guard 24, close-guard-work 7 plus 1 skipped, library-holds 14, Arrange close 25, find-short-screen 4. All pass.
+  - Desktop screens against main: Arrange differs only by the greyed Footer button (intended), Home by its clock, and Library by a 14 px flicker seen before. The rest are identical.
+- **Windows and Linux behaviour changes:** B-38, B-39, B-40, AT-33, AR51, D-225 (1) and (2), and WT-32 as above.
+- **Android:** P-10, AT-33 and D-227 change behaviour.
 - **Portal:** D-206 changes behaviour.

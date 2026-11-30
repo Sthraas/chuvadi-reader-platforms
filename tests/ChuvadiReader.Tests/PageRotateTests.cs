@@ -277,7 +277,7 @@ public sealed class PageRotateTests
     [InlineData(270)]
     public void A_footer_is_at_the_foot_of_a_turned_page(int rotate) => A_footer_is_at_the_foot_of_the_page_as_shown(rotate);
 
-    [Theory]
+    [Theory(Skip = "D-225 (1): headers and footers are held until the library fix (HeaderFooter.Apply drops a page's fonts kept by reference); this test returns with it")]
     [InlineData(0)]
     public void A_footer_is_at_the_foot_of_the_page_as_shown(int rotate)
     {

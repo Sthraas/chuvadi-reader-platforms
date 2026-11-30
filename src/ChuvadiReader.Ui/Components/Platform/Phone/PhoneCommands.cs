@@ -64,12 +64,15 @@ public static class PhoneCommands
     /// <summary>12i: "Bind all" sits where the page counter is.</summary>
     public const string ArrangeBind = "a.bind";
 
+    /// <summary>D-227: "Open session…" in the ⋮ sheet while Arrange is open (registered on the phone only).</summary>
+    public const string ArrangeOpenSession = "a.opensession";
+
     /// <summary>Every id the phone chrome uses (for the contract test).</summary>
     public static IEnumerable<string> AllIds =>
         Mark.SelectMany(i => i.CommandIds)
             .Concat(Protect.SelectMany(i => i.CommandIds))
             .Concat(View.SelectMany(r => r.CommandIds))
-            .Append(MarkPrimary).Append(ArrangePrimary).Append(ProtectPrimary).Append(ArrangeBind)
+            .Append(MarkPrimary).Append(ArrangePrimary).Append(ProtectPrimary).Append(ArrangeBind).Append(ArrangeOpenSession)
             .Distinct();
 
     /// <summary>First registered command among <paramref name="ids"/>, or null.</summary>
