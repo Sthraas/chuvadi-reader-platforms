@@ -421,7 +421,7 @@ for fx, nm in (("doc-12p.pdf", "sv-text.pdf"), ("doc-12p.pdf", "sv-shape.pdf"), 
     ORIG[nm] = push(fx, nm)
 if bool(json.load(open(os.path.join(HERE, "run.json"))).get("r18")) if os.path.exists(os.path.join(HERE, "run.json")) else False:
     for fx, nm in (("enc-user.pdf", "sv-locked.pdf"), ("doc-12p.pdf", "sv-tamil.pdf"), ("doc-12p.pdf", "sv-pgno.pdf"), ("doc-12p.pdf", "sv-back.pdf"),
-                   ("doc-12p.pdf", "sv-back2.pdf"), ("doc-12p.pdf", "sv-guard.pdf"), ("doc-12p.pdf", "sv-gone.pdf")):
+                   ("doc-12p.pdf", "sv-back2.pdf"), ("doc-12p.pdf", "sv-guard.pdf"), ("doc-12p.pdf", "sv-guard2.pdf"), ("doc-12p.pdf", "sv-gone.pdf")):
         ORIG[nm] = push(fx, nm)
 time.sleep(3)
 
@@ -1653,7 +1653,12 @@ def sv22_moved_or_changed():
     if phone():
         R.check("SV-22 save onto a changed or moved file", "n/a (the phone has no Save into the file: Save as only)", None)
         return
-    for key, name, act in (("changed", "sv-guard.pdf", "replace"), ("gone", "sv-gone.pdf", "delete")):
+    # Same-size replacement: only a content check can tell (AT-34 fix: size first, then SHA-256).
+    src = open(os.path.join(FX, "doc-12p.pdf"), "rb").read()
+    m = re.match(rb"%PDF-1\.(\d)", src)
+    same = src[:7] + (b"7" if m and m.group(1) != b"7" else b"6") + src[8:]
+    open(os.path.join(OUT, "same-size.pdf"), "wb").write(same)
+    for key, name, act in (("changed", "sv-guard.pdf", "replace"), ("same-size", "sv-guard2.pdf", "same"), ("gone", "sv-gone.pdf", "delete")):
         if not pick_open(name)["opened"]:
             R.check(f"SV-22 {name} opened through the picker", False, None)
             continue
@@ -1663,6 +1668,10 @@ def sv22_moved_or_changed():
         keyboard_away()
         if act == "replace":
             adb("push", os.path.join(FX, "mixed-landscape.pdf"), f"/sdcard/Download/{name}")
+        elif act == "same":
+            sz0 = sh(f"stat -c %s /sdcard/Download/{name}").strip()
+            adb("push", os.path.join(OUT, "same-size.pdf"), f"/sdcard/Download/{name}")
+            print("same-size replacement:", sz0, "->", sh(f"stat -c %s /sdcard/Download/{name}").strip())
         else:
             sh(f"rm -f /sdcard/Download/{name}")
         sh(f"am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d 'file:///sdcard/Download/{name}' >/dev/null")
@@ -1674,13 +1683,14 @@ def sv22_moved_or_changed():
         if picker:
             sh("input keyevent KEYCODE_BACK"); time.sleep(1)
         body = cdp.js(BODY) or ""
-        want = "changed on disk after you opened it" if act == "replace" else "isn't where it was opened from"
+        want = "isn't where it was opened from" if act == "delete" else "changed on disk after you opened it"
         line = next((l.strip() for l in body.splitlines() if want in l or "Nothing was saved" in l or "nothing was saved" in l), None)
         offer = bool(find("Save as…", "Save as", sel=".fcard button, .mk-card button, button"))
         untouched = md5(name) == on_disk
         shot(f"r18-guard-{key}")
-        R.check(f"SV-22 BUG-23/24 Save onto a file {('changed' if act == 'replace' else 'deleted')} since it was opened: refused with a plain sentence, the file on disk untouched, Save as offered",
-                bool(hit and line and untouched and offer and not picker), {"button": hit, "line": line, "file_on_disk_untouched": untouched, "save_as_offered": offer, "picker_opened": picker, "app_says": says()})
+        body_has_exception = bool(re.search(r"java\.|Exception|content://", body))
+        R.check(f"SV-22 BUG-23/24 Save onto a file {({'replace': 'replaced', 'same': 'replaced at the same size', 'delete': 'deleted'})[act]} since it was opened: refused with a plain sentence, the file on disk untouched, Save as offered",
+                bool(hit and line and untouched and offer and not picker and not body_has_exception), {"button": hit, "line": line, "exception_text_on_screen": body_has_exception, "file_on_disk_untouched": untouched, "save_as_offered": offer, "picker_opened": picker, "app_says": says()})
         if offer:
             s = save_as()
             got = None
