@@ -64,6 +64,8 @@ Development sign-in in scripts: `pdfs.sign_in_as(context, base, name)` sets the 
 - The View rail expands on hover and can cover the Tools rail: move the mouse away before clicking tools.
 - Old WebKit (≤ 18.4) returns unzoomed rectangles inside CSS `zoom`; `mark_position.py` corrects for it — don't measure by hand with `getBoundingClientRect` there.
 
+- **The sandbox stops background work when the session goes idle** (seen twice on 30 Nov: `uptime` 0 min at the next wake-up, portals and runs gone; `/tmp` and the builds survive, `/dev/shm` does not). So `run-a/b/c.sh` started with `nohup` die if the turn ends. Use the queue instead, inside one working turn: `cp env/queue-*.sh /tmp/`, write the items to `/tmp/queue.txt` (the full set is `env/queue-full-list.txt`), `echo 0 > /tmp/queue.idx`, then `PUB=/tmp/pubNN OUT=/tmp/outNN bash /tmp/queue-go.sh 100000` as a background command and wait on it in the same turn. It starts PostgreSQL, Sangam and the portals if they are down, records where it got to in `/tmp/queue.idx`, and picks up there if it is stopped. Results in `/tmp/queue.log`; `mark_position.py` writes measurements, not PASS lines — summarise `OUT/mp-*.txt` (16 cases each).
+
 ## 6. The watch
 
 One scheduled check of `platform/web` must stay live (coordinator's standing instruction, 16 Nov): each run checks the head, tests what moved, writes `BUGS.md` / `RESULTS.md` / `PHASE-1-SIGNOFF.md`, and schedules itself again.

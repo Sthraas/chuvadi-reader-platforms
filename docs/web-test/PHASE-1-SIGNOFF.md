@@ -1,5 +1,7 @@
 # Web — what remains for a Phase 1 sign-off (Web Test chat)
 
+> **1 Dec 2026 — patch 35 head 0957a50e tested; the sign-off stays on 0e971fa3, again only for WT-30.** The D-206 card is not on this head (Web UI's 0365031e hasn't reached `platform/web`; the coordinator has asked Web to take it). Everything else holds: build, tests, the full regression in three engines, M-27 on four, and D-223 on the portal. Two new Low bugs, not blocking: **WT-32** (Merge asks its question before refusing locked files) and **WT-33** (keys typed at once after Ctrl K now and then land out of order). WT-28 and WT-29 still open (Low). When the D-206 card lands and passes, the sign-off moves to that head.
+
 > **24 Nov 2026, 07:00 IST — a70d6940 tested: WT-31 verified fixed, regression clean.** The sign-off still stays on 0e971fa3 only for **WT-30**, decided as D-206 (option a); its card change (Web UI's diff) is not on `platform/web` yet. When it lands and passes, the sign-off moves to that head.
 
 > **19 Nov 2026, 00:30 IST — patch 34 head 744be4f8 tested; the sign-off stays on 0e971fa3 for now.** Everything patch 34 claims holds except D-203 on the portal: **WT-30 (Medium)** — Save on the Sign out card promises to keep Arrange's desks and they are gone at the next sign-in. Also **WT-31 (Low)**, WebKit sign-out load still cut off now and then (the sign-out itself reaches the server every time). I move the sign-off to the patch 34 head once WT-30 is fixed or the coordinator rules on it (options in BUGS.md; I recommend (a)).
