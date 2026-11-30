@@ -27,6 +27,18 @@ public sealed class StampService
 
     /// <summary>Stamp a text watermark onto the given pages. Returns the input unchanged
     /// when there is nothing to do.</summary>
+    /// <summary>AT-33: the text a stamp would write that the saved file can't hold, checked before anything asks
+    /// where to save (on Android the system's save picker makes the file as soon as a name is picked, so a refusal
+    /// after it left an empty file behind). Null when everything is held. The same checks the writers make.</summary>
+    public static string? TextNotHeld(DeskWatermark? wm, DeskHeaderFooter? hf, DeskNumbering? numbering = null, int pageCount = 0)
+    {
+        var texts = new List<string?>();
+        if (wm is not null && !string.IsNullOrWhiteSpace(wm.Text)) texts.Add(wm.Text);
+        if (hf is { HasAnyContent: true }) texts.AddRange([hf.HeaderLeft, hf.HeaderCenter, hf.HeaderRight, hf.FooterLeft, hf.FooterCenter, hf.FooterRight]);
+        if (numbering is not null && pageCount > 0) texts.AddRange(numbering.Stamps(pageCount).Select(p => p.Item2));
+        return LibraryHolds.TextNotHeld(string.Concat(texts.Where(t => !string.IsNullOrEmpty(t))));
+    }
+
     public byte[] ApplyWatermark(byte[] src, DeskWatermark? wm, int[] pageIndices)
     {
         if (wm is null || string.IsNullOrWhiteSpace(wm.Text) || pageIndices.Length == 0)

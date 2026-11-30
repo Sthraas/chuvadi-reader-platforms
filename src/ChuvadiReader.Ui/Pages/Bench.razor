@@ -2163,8 +2163,23 @@
     private async Task<bool> PageOpsOkAsync(Guid? deskId, bool numbers = true)
     {
         var desks = BenchSvc.Desks.Where(d => (deskId is null || d.Id == deskId) && !d.IsEmpty).ToList();
+        if (!numbers)
+        {
+            return await Shell.ConfirmPageOperationAsync(desks.SelectMany(d => d.Pages).Select(pg => pg.SourcePath));
+        }
+
+        // AT-33: text a stamp can't hold is refused before anything is picked, so no empty file is left behind.
+        foreach (var desk in desks)
+        {
+            if (ChuvadiReader.Core.Documents.StampService.TextNotHeld(desk.Watermark, desk.HeaderFooter, desk.Numbering, desk.Pages.Count) is { } why)
+            {
+                _status = why; _error = true; _resultPath = null;
+                StateHasChanged();
+                return false;
+            }
+        }
+
         if (!await Shell.ConfirmPageOperationAsync(desks.SelectMany(d => d.Pages).Select(pg => pg.SourcePath))) return false;
-        if (!numbers) return true;
         foreach (var desk in desks)
         {
             var slots = ChuvadiReader.Core.Reader.BenchService.FooterPageNumberSlots(desk);

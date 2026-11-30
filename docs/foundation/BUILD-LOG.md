@@ -649,3 +649,28 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
 - **Found on the way, for the library:**
   1. `HeaderFooter.Apply` drops a page's own fonts when its resources hold the font list by reference (`/Font 1 0 R`). The page then shows only the band, and its text is gone. This is on main as well, in the Reader's header/footer (when no watermark runs first) and in Arrange's desk footer. The test fixtures doc-4p and doc-12p are laid out this way.
   2. A lock with printing off but the high-quality print bit on (/P bit 3 clear, bit 12 set) reads back as "everything allowed", so writing it again would allow printing. A lock made the usual way (both bits clear) reads correctly.
+
+### 66. Patch 36: the patch 35 re-test bugs, Web UI's two diffs, Android's P-10 (1 Dec)
+- **Base:** Reader main 4ffd755 (patch 35 merged with the D-223 top-up). The work branch matched it file for file, so there was nothing to bring in.
+- **B-38 (S2, Linux Test). Mark's permissions-password field couldn't be typed into.**
+  - **Cause:** when Mark on a file that forbids changes stopped to ask, it cleared the page's own Mark flag but left the shell's mode at Mark. The next render brought Mark back, the check asked again, and the field was emptied with every key.
+  - **Fix:** Mark is now left through the shell's mode (`LeaveMark`). The right password turns Mark on the same way.
+- **B-39 (S3). Save as's note about the new permissions password wasn't seen.** The Marks card that carries a save's result was hidden behind a selected mark's card, and the note was tacked onto the 11 px status line. Now a save clears the selection (as a refused save already did, MK30), and the note has its own line in body type, in the Marks card and in the stamp card.
+- **B-40 (S3). The Excel sheet pager walked into a hidden sheet (D-214).**
+  - **Fix:** the title bar's ‹ ›, the number box, a swipe and the outline skip hidden sheets in the direction they were going. With no shown sheet that way, the view stays where it is.
+  - **Also fixed:** the outline lists only the shown sheets, and the counter names the sheet in view when the first sheet is hidden.
+  - **The number box:** it is bound both ways, so a number the view can't go to (a hidden sheet, a page past the end, a word) is replaced by the one in view, on every viewer.
+- **AT-33 (S2, Android Test). A save refused for Tamil or emoji left a new file behind.** Android's save picker makes the file as soon as a name is picked, and the refusal came after. Now the text is checked before any picker opens (`StampService.TextNotHeld`, the same checks the writers make): Mark's Save as, the stamp's Save as, and every Arrange save that stamps (Bind, Bind all, Combine, Lift, Open in Reader, N-up and booklet, Export to PDF). The refusal shows where the save's result would.
+- **Web UI, platform/web-ui 0365031:**
+  - D-206: on the portal, Arrange's question at Sign out offers Save session… as a download, because the desks go with the session. Desktop and Android keep D-203.
+  - AR51: Arrange's Session… menu sat under its own click-catcher (`.pop.bench-sessionpop { z-index: 81; }`). The Windows chat found the same line.
+  - PortalWordingTests (+5).
+- **Android P-10 (D-205), rewritten on patch 35:** Back while a question is on screen is Cancel, as Escape is. That covers the close question, the page-operation question and D-223's choice question. It is consumed even while a save runs.
+- **Tests:** Patch36FixesTests (AT-33). Browser proofs: `locked-mark.js` (new, B-38 and B-39), with qpdf making a file that forbids changes and one that allows them, and `excel-grid.js` with three B-40 checks.
+- **Proof:**
+  - Both solutions build with 0 warnings. 655 tests pass, 6 skipped.
+  - Trimmed probe: 57 of 57 services, the same 17 trim notes.
+  - Browser proofs: locked-mark 12 of 12; excel-grid 23 of 23.
+- **Windows and Linux behaviour changes:** B-38, B-39, B-40, AT-33 and AR51 as above.
+- **Android:** P-10 and AT-33 change behaviour.
+- **Portal:** D-206 changes behaviour.
