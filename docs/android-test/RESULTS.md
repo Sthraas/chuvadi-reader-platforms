@@ -370,6 +370,12 @@ Round 18 stopped in my Files-app share step (the Files app kept the previous sel
 - AT-34 and AT-35 reproduced on the tablet.
 - Still open on my side: Tamil desk page numbers (wrong menu); the tablet's P-10 (my tab-name read crashed); whether the tablet shows a "Saved" line after Save as with a mark selected.
 
+18d (run 46484562096): the five cases left over.
+- P-10 4 of 4 on the tablet too.
+- Tablet Save as with a mark selected says nothing (AT-36); the phone says "Saved → …".
+- AT-33 again (0 bytes).
+- Tamil desk page numbers still not reached: the ⋯ menu didn't show with the Shelf up.
+
 ## Round 18-pre (run 46443515707, Android 797555c + Foundation 5e63202 (patch 34) + Mobile UI 49d38dc, Release, API 36) — D-205 and P-10 only
 I ran this before patch 35 because D-205 and P-10 are already in this app. The full round 18 runs on the patch 35 build.
 

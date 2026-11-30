@@ -753,6 +753,16 @@ The sentence it already has for this case ("Chuvadi couldn't read that file: the
 
 Recommendation: (a).
 
+## AT-36 · S3 · Foundation (shared Ui, tablet Mark) · **open** (R18c and R18d, tablet) — Tablet: Save as while a mark is selected says nothing about where the file went
+**Steps (tablet):** add a text mark, so its Text box card is up. Tap **Save as new PDF** and choose a place in Android's picker.
+**Actual:** the file is written correctly (R18d: `sv-locked-edited.pdf`, locked and with the mark; `sv-tamil-edited (1).pdf` with "café"). But from the moment the picker returns, nothing on screen says it was saved or where. I read the screen every 0.5 s for 6 s: no message, and the Text box card stays up. The "Saved → …" line lives on the Marks card, which the Text box card replaces (screenshot `screenshots/r18/tablet-saveas-with-mark-selected.png`).
+**Phone, same steps:** "Saved → sv-locked-edited.pdf. The copy opens with the same password…" shows on the Marks sheet. So the save is only silent on the tablet with a mark selected, which is the silent save BUG-23/24 is about.
+**Fix options:**
+- (a) After any save, also show the "Saved → …" line as a message. It goes after 6 s (UI31), whichever card is up.
+- (b) After a save, switch the card back to Marks.
+
+Recommendation: (a). It works the same on every shell and needs no change to what the person was editing.
+
 ## AT-34 · **S1** · Android (host, save back to the picked file) · **open** (R18b run 46466539200 and R18c run 46474986899, tablet, 2 of 2) — Save overwrites a file that was replaced after it was opened (BUG-23's guard doesn't reach the picked file on Android)
 **Steps:**
 1. Open `sv-guard.pdf` through Android's picker and add a text mark.
@@ -811,12 +821,12 @@ They covered a third of the Home screen and the **Open a document** button, so m
 | D-210: Tamil and emoji in a mark are refused with the sentence naming them; plain Latin "café" saves and reads back | PASS, but a 0-byte file is left behind (AT-33) | PASS, but a 0-byte file is left behind (AT-33) |
 | BUG-23: Save onto a file replaced after opening | n/a (the phone only has Save as) | **FAIL: overwritten (AT-34), 2 of 2** |
 | BUG-24: Save onto a file deleted after opening | n/a | refused, nothing written, Save as works; raw exception text (AT-35), 2 of 2 |
-| Every save says where it went | PASS ("Saved → …" on the Marks sheet) | Save: PASS ("Saved to sv-guard.pdf"). Save as while a mark is selected: the Text box card is up and no "Saved" line was on screen when I looked (≈4 s later). R18d reads the screen every 0.5 s from the moment the picker returns, to tell a missing message from one that faded |
+| Every save says where it went | PASS ("Saved → …" on the Marks sheet) | Save: PASS ("Saved to sv-guard.pdf"). Save as while a mark is selected: **nothing said** (R18d, read every 0.5 s for 6 s from the picker's return): AT-36 |
 | UI31: at most three messages, and they go by themselves | PASS (3, gone by 17 s) | PASS |
 | D-205: Open with and Share (from the Files app, by touch) for `.txt`, `.md`, `.html`; shared text with no file | 7 of 7 | 7 of 7 |
-| P-10: Back that would leave asks first; Back on that question = Cancel (tab and mark stay); the next Back asks again; Back on the page-operation question = Cancel, nothing written | **4 of 4** (R18c) | 3 of 3 on patch 34 (R18-pre); R18c stopped on my tab-name read (fixed); R18d repeats |
+| P-10: Back that would leave asks first; Back on that question = Cancel (tab and mark stay); the next Back asks again; Back on the page-operation question = Cancel, nothing written | **4 of 4** (R18c) | **4 of 4** (R18d) |
 | SV-12c pinch while a mark is selected | PASS: both fingers on the page (R18b failed: one of my fingers was on the Save button, not the app) | PASS: one finger on the mark's handles, one on the page, and the page still zooms out |
-| D-211/D-217: Tamil page numbers | not reached: the numbering is in the desk's ⋯ menu › Number pages; my script now goes there (R18d) | same |
+| D-211/D-217: Tamil page numbers | not reached: R18d pressed the desk's ⋯ but no menu was visible (the Shelf sheet was up over the desk). Round 19 puts the Shelf down first and records whether the menu is on top | same |
 | Multi-file Share (two files at once) | Chuvadi isn't offered (it takes one file per share). Question for the coordinator | — |
 
 ## D-205 and P-10 checks (not bugs) — round 18-pre, run 46443515707, app 797555c

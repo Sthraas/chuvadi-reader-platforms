@@ -1707,10 +1707,13 @@ def sv20_desk_numbers():
     mode("Arrange")
     time.sleep(1.5)
     # The desk's own ⋯ menu › Number pages (the shelf sheet may cover it: put it down first)
-    if cdp.js("!!document.querySelector('.ph-sheet, .shelf-sheet')"):
-        sh("input keyevent KEYCODE_BACK"); time.sleep(1)
+    st = cdp.js(BENCH)
+    if st and st.get("shelfVisible") and st.get("shelfHead"):
+        tap_xy(st["shelfHead"]["x"], st["shelfHead"]["y"]); time.sleep(1.5)     # put the Shelf down: it can cover the desk menu
     more = tap("More actions", sel=".desk-more")
-    time.sleep(1)
+    time.sleep(1.5)
+    menu = cdp.js("(() => { const m = document.querySelector('.desk-menu'); if (!m) return null; const r = m.getBoundingClientRect(); const c = document.elementFromPoint(r.left + r.width / 2, r.top + 20); return {w: r.width, h: r.height, on_top: !!(c && m.contains(c)), covered_by: c && !m.contains(c) ? (c.className || c.tagName) : null}; })()")
+    shot("r18-desk-menu")
     hit = tap("Number pages", sel=".desk-menu button")
     if not hit:
         hit = tap("Page / Bates numbering", "Number", sel=".bt, .ph-sheet *, button")
@@ -1738,7 +1741,7 @@ def sv20_desk_numbers():
     shot("r18-desk-numbering-after")
     R.check("SV-20 D-211/D-217/D-223(2) Tamil prefix in a desk's page numbers, then Bind: refused with the sentence and nothing written, or written correctly — never garbled",
             "n/a (numbering not reached)" if not put else bool((line and not files) or (got and got["tamil_in_text"])),
-            {"number_button": hit, "prefix_set": put, "applied": applied, "bind": bind, "files": files, "pdf": got, "refusal": line, "app_says": says()})
+            {"desk_more": more, "desk_menu": menu, "number_button": hit, "prefix_set": put, "applied": applied, "bind": bind, "files": files, "pdf": got, "refusal": line, "app_says": says()})
 
 
 CASES = [("SV-1", sv1_text), ("SV-2", sv2_shape), ("SV-3", sv3_form), ("SV-4", sv4_held if HELD else sv4_redact), ("SV-7", sv7_password), ("SV-8", sv8_compress),
