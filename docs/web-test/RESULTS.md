@@ -431,3 +431,17 @@ Tooling fixed in this pass (stale selectors after the viewer changes, not produc
 | **Clean-up race** | ✅ `cleanup_race.py` (reload after 1.5 s) 5/5 × 3; with no wait WT-28 still shows "Your session stopped" (open) |
 
 **Not checked on the portal from patch 35:** BUG-20 (drawn pages kept near the view; Web's memory proof is on the desktop preview), UI30/UI31 (Press card, toasts), the Windows-only items. **Sign-off:** stays on **0e971fa3** — only WT-30 holds it; WT-28, WT-29, WT-32 and WT-33 are Low and don't block.
+
+## 1 Dec 2026 — `platform/web` @ **1e25475d** (Web step 49: Web UI's D-206 card taken directly; Sign out waits for the whole download; an ended tab already leaving isn't sent away again)
+**Build from clean** (`/tmp/pub22`): 0 warnings; Reader **489** (+6 skipped), Hosting **103**, Mobile UI **16**, Web UI **46**; Web **211/211**; `check-package.sh` PASS.
+
+| Claim / area | Result |
+|---|---|
+| **WT-30 / D-206** | ⚠️ **partly fixed** — new `d206_probe.py`: card honest ("Your desks go when you sign out. Save session… downloads them as a file you can open in Arrange again."), Save session… / Discard / Cancel; Cancel, Save session… (download, then sign out), no desks on the next sign-in, Discard — all ✅ in Chromium, Firefox, WebKit, and on a phone in all three (44 px buttons inside 412 px). ❌ The file opened again skips every page from an uploaded PDF ("Skipped 1 missing source(s) and 13 page(s)"), even after the PDF is uploaded again. Options with the coordinator |
+| **WT-34 (new, High, security)** | ❌ new `session_path_probe.py`: Open session… opens another person's upload (and Bind gives a copy) and any PDF on the server by path; Chromium and WebKit on 1e25475d, Chromium on a70d6940 → **sign-off withdrawn** |
+| **Web's `arrange_signout.py`** | ✅ 12/12 in Chrome, Chromium, Firefox, WebKit (it checks the desks come back, not the PDF pages) |
+| **Sign out after the download** (step 49 fixes) | ✅ `signout_reach.py` WebKit 8/8 Save as…, 6/6 Discard; Chromium 3/3; `close_card.py` 19/19 × 3; `close_card_probe.py` 10/10 × 3 |
+| **Regression** (what step 49 touches: the card, downloads, the leave) | ✅ Web's suites × Chrome, Firefox, WebKit — `flows` 12, `page_images` 7, `reload` 11, `leave_guard` 7 (Firefox 6), `close_card` 19, `mark_zoom` 8, `office_limits` 6, `sangam_signin` 18, `expiry` 12, `comeback` 5, `gone_browser` 4 + `--kill` 4, `encoding_picker` 15; mine × 3: `holds_probe` 17, `p34_probe` 7 (updated: "Read this file as…" for D-215's wording; its WT-30 step now checks the new card), `leave_prompt` 5, `reload_tabs` 11; `cleanup_race.py` 5/5 × 3; `linger.py` 40–42 s |
+| **Carried from 0957a50e** (no change in viewers, uploads, Excel or marks between the two heads) | M-27 × 4, fidelity, large Excel, `sec_browser.py`, `page_image_sec.py`, `verify_fixes.py`, `excel_p29.py`, `encoding_probe.py`, `zoom_tools.py` |
+
+**Sign-off:** withdrawn (WT-34). Open: WT-34 (High), WT-30 (Medium, partly fixed), WT-28, WT-29, WT-32, WT-33 (Low).

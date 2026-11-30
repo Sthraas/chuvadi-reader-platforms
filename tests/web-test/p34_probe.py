@@ -32,7 +32,7 @@ with sync_playwright() as p:
     # encoding rows
     c, pg = phone(b); ph_up(pg, "/tmp/enc/cp1252.txt", ".txv, pre, .rtext")
     pg.locator("header button[aria-label='More'], button[aria-label='More']").last.tap(); pg.wait_for_timeout(900)
-    pg.locator("button:visible", has_text="Text encoding").first.tap(); pg.wait_for_selector(".enc-row", timeout=10000); pg.wait_for_timeout(600)
+    pg.locator("button:visible", has_text=__import__("re").compile("Text encoding|Read this file as")).first.tap(); pg.wait_for_selector(".enc-row", timeout=10000); pg.wait_for_timeout(600)
     hs = pg.evaluate("[...document.querySelectorAll('.enc-row')].filter(e => e.offsetParent).map(e => Math.round(e.getBoundingClientRect().height))")
     check("phone: every encoding row is at least 44 px high", hs and min(hs) >= 44, hs)
     pg.screenshot(path=f"{OUT}/p34-phone-encoding-{eng}.png"); c.close()
@@ -75,10 +75,6 @@ with sync_playwright() as p:
     check("Sign out with arranged pages asks about Arrange", "Keep what you arranged?" in card and n1 > 0, card[:160])
     pg.locator(".closeq button:text-is('Cancel')").click(); pg.wait_for_timeout(1000)
     check("Cancel keeps the person signed in and the desk", "/signed-out" not in pg.url and pages(pg) == n1, (pg.url, pages(pg)))
-    pg.click("button.acct-chip"); pg.click("button.acct-out"); pg.wait_for_selector(".closeq", timeout=10000)
-    pg.locator(".closeq button:text-is('Save')").click()
-    try: pg.wait_for_url("**/signed-out", timeout=20000); out = True
-    except Exception: out = False
-    c3 = b.new_context(viewport={"width": 1440, "height": 900}); sign_in_as(c3, B, who); p3 = c3.new_page(); p3.goto(B + "/bench"); p3.wait_for_timeout(4000)
-    check("WT-30: Save on the Sign out card says it keeps the desks for next time — the same person signing in again finds them", out and pages(p3) == n1, (out, n1, pages(p3)))
-    p3.screenshot(path=f"{OUT}/p34-arrange-after-signin-{eng}.png"); b.close()
+    # WT-30 after D-206 (1e25475d on): the card no longer offers Save — the full re-test is d206_probe.py.
+    check("WT-30: the Sign out card no longer promises to keep the desks", "keeps your desks" not in card and "Save session" in card, card[:200])
+    b.close()
