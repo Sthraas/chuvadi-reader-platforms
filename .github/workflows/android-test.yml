@@ -56,6 +56,7 @@ jobs:
       foundation_ref: ${{ steps.plan.outputs.foundation_ref }}
       mobileui_ref: ${{ steps.plan.outputs.mobileui_ref }}
       android_ref: ${{ steps.plan.outputs.android_ref }}
+      foundation_repo: ${{ steps.plan.outputs.foundation_repo }}
     steps:
       - uses: actions/checkout@v4
         with: { path: test }
@@ -71,6 +72,7 @@ jobs:
               cfg = json.load(open("test/docs/android-test/ci/run.json"))
           for k in ("suites", "foundation_ref", "mobileui_ref", "android_ref"):
               print(f"{k}={cfg[k]}")
+          print("foundation_repo=" + cfg.get("foundation_repo", os.environ.get("GITHUB_REPOSITORY", "")))
           os.environ["WANT"] = cfg["emulators"]
           profiles = {"phone": "pixel_7", "tablet": "pixel_tablet"}
           every = [f"{d}-{a}" for d in ("phone", "tablet") for a in (35, 36)]
@@ -83,13 +85,15 @@ jobs:
       - uses: actions/checkout@v4
         with: { ref: '${{ steps.plan.outputs.android_ref }}', path: android }
       - uses: actions/checkout@v4
-        with: { ref: '${{ steps.plan.outputs.foundation_ref }}', path: reader, fetch-depth: 0 }
+        with: { repository: '${{ steps.plan.outputs.foundation_repo }}', ref: '${{ steps.plan.outputs.foundation_ref }}', path: reader, fetch-depth: 0 }
       - name: Compose (the Android chat's compose.sh; a Mobile UI hook patch that no longer applies either way is reported and skipped)
         run: |
           set -o pipefail
           sed -e 's#echo "$(basename "$PATCH") does not apply"; exit 1#echo "WARNING: $(basename "$PATCH") does not apply either way: skipped (reported landed in Foundation)"#' \
               -e 's#echo "$(basename "$P") does not apply"; exit 1#echo "WARNING: $(basename "$P") does not apply either way: skipped (reported landed in Foundation)"#' \
             android/docs/android/integration/compose.sh > compose-test.sh
+          # The Android chat's compose settings for this head (e.g. MOBILEUI_THEIRS / MOBILEUI_RESOLVE), copied into run.json.
+          eval "$(python3 -c 'import json,shlex; [print(f"export {k}={shlex.quote(v)}") for k, v in json.load(open("test/docs/android-test/ci/run.json")).get("compose_env", {}).items()]')"
           bash compose-test.sh reader ${{ steps.plan.outputs.mobileui_ref }} android 2>&1 | tee compose.txt
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: '10.0.403' }   # pinned as the Android workflow pins it (D-178)
@@ -236,7 +240,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { ref: '${{ needs.build.outputs.android_ref }}', path: android }
       - uses: actions/checkout@v4
-        with: { ref: '${{ needs.build.outputs.foundation_ref }}', path: reader, fetch-depth: 0 }
+        with: { repository: '${{ needs.build.outputs.foundation_repo }}', ref: '${{ needs.build.outputs.foundation_ref }}', path: reader, fetch-depth: 0 }
       - name: Compose
         run: |
           set -o pipefail
