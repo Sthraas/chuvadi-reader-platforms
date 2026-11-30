@@ -92,8 +92,15 @@ STATE_JS = r"""
 """
 
 
-def adb(*args, check=False):
-    return subprocess.run(["adb", *args], check=check, capture_output=True, text=True).stdout
+def adb(*args, check=False, timeout=180):
+    # Never waits on input (a device command that reads stdin would hang the run: run 46497846383), and never
+    # longer than `timeout` seconds: a stuck command fails its check instead of the whole job.
+    try:
+        return subprocess.run(["adb", *args], check=check, capture_output=True, text=True,
+                              stdin=subprocess.DEVNULL, timeout=timeout).stdout
+    except subprocess.TimeoutExpired:
+        print(f"  adb {' '.join(args)[:120]}: no answer in {timeout} s", flush=True)
+        return ""
 
 
 def shot(name):
@@ -1112,8 +1119,13 @@ def guard_file(name, tail):
 
 
 def working_md5(name):
-    """md5 of the app's working copy of an opened document (debug build: run-as reads the app's own files)."""
-    out = adb("shell", "run-as", PKG, "sh", "-c", f"md5sum $(find . -path '*/open/*' -name '{name}' | head -1)")
+    """md5 of the app's working copy of an opened document (debug build: run-as reads the app's own files).
+    Two plain steps: a $(…) in one command line is expanded by the device's shell as the shell user, not inside
+    run-as, so it finds nothing (and md5sum then waits on input)."""
+    found = adb("shell", f"run-as {PKG} find . -path '*/open/*' -name '{name}'").split()
+    if not found:
+        return ""
+    out = adb("shell", f"run-as {PKG} md5sum '{found[0]}'")
     return (out.split() or [""])[0] if "No such" not in out else ""
 
 

@@ -1054,3 +1054,7 @@ Step 68, result: run 43899989183 (head 60171388; Foundation 4b704c8d3d32c9c21c5c
 - **Sandbox:**
   - 63472eb + P-11: 0 warnings; Core 490 (+6), Hosting 103, MobileUi 16, WebUi 51.
   - Composition: Android Debug 0 warnings, WebUi 46.
+- Run 46497846383 (head 812d6457): API 35 phone and tablet green.
+  - **Phone API 36** failed before any test: the system image download broke off ("Premature EOF"). The runners are now on **Ubuntu 26.04** (`ubuntu-latest` moved, as flagged in the handover); a network blip, retried below.
+  - **Tablet API 36:** gestures 13/13, then the platform checks hung after p12a until the 45-minute limit. That was my new working-copy check: the device's shell expanded `$(find …)` outside run-as, found nothing, and `md5sum` with no file waited on input for good.
+  - **Fixed:** the check finds the file, then hashes it, in two plain commands. The `adb()` helper now never reads input and gives up after 180 s, so a stuck command fails its check instead of the job.
