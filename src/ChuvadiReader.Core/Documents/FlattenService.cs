@@ -17,7 +17,7 @@ public sealed class FlattenService
     /// so the Ui can show a hint (e.g. on a Certificate of Incorporation).</summary>
     public FlattenInfo Probe(string sourcePath)
     {
-        using var doc = PdfDocument.Open(sourcePath);
+        using var doc = PdfFiles.Open(sourcePath);
         return new FlattenInfo(doc.PageCount, doc.IsXfa);
     }
 
@@ -33,8 +33,8 @@ public sealed class FlattenService
         => Task.Run(() =>
         {
             ct.ThrowIfCancellationRequested();
-            using var src = PdfDocument.Open(sourcePath);
-            using var fs = File.Create(outputPath);
-            AnnotationFlattener.Flatten(fs, src, new AnnotationFlattenOptions { Kinds = kinds });
+            var newLock = NewFileLock.For([sourcePath]);   // D-223: the flattened file keeps the source's lock
+            using var src = PdfFiles.Open(sourcePath);
+            NewFileLock.Write(outputPath, fs => AnnotationFlattener.Flatten(fs, src, new AnnotationFlattenOptions { Kinds = kinds }), newLock);
         }, ct);
 }
