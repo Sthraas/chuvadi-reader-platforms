@@ -31,7 +31,7 @@ on:
 
 env:
   # Reader main 4ffd755 (PR #29, patch 35: save safety, unlocked files in every tool, Windows test package findings, D-223).
-  # Not on platform/foundation-pr yet (still 5e63202); the commit is reachable in this repo.
+  # Not on platform/foundation-pr yet (still 5e63202), so CI cannot check it out until Foundation pushes it there.
   FOUNDATION_REF: 4ffd755e75792ed2999abc13b29189cf3bf7a58c
   # platform/mobile-ui: 135eb21 (patch 34 merged). It has not merged patch 35: the H-32 status-slot hook overlaps (see the two
   # MOBILEUI_ settings in the compose step and BUILD-LOG step 75).
