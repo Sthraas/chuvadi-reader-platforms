@@ -17,6 +17,8 @@ app produced. Screenshots and raw evidence go to the results folder.
      back through the app's screens and finally leaves the app; relaunch → same process, same tab
   7f. Encoding picker (D-191) by touch: a Windows-1252 .txt by Open with, Document menu → Text encoding…, UTF-8,
      Automatic, Back closes the card; D-205: .md and .html by Open with, .md by Share, shared text answered in words
+  7g. AT-34, AT-35 (tablet): Save into an opened document that is unchanged (goes in, twice), replaced at the same
+     size (nothing written, Foundation's sentence, Save as), deleted (Foundation's sentence, no exception text)
   8. Split screen → the app re-lays out to the half window, same process, no sideways overflow;
      back to full screen
 Writes platform.json; exits 1 if any check fails.
@@ -1090,6 +1092,110 @@ check("sharing a link or text (no file) says Chuvadi opens files, and opens no t
       bool(msg) and SHARED_TEXT_MSG in msg and (safe_state().get("tabs") or 0) == tabs0 and resumed() == PKG,
       {"message": msg, "tabs": [tabs0, safe_state().get("tabs")]})
 
+
+# ── 7g. AT-34, AT-35 (BUG-23, BUG-24 on Android): Save into a picked document that changed or went away ──
+# The tablet only: the phone has no Save into the file (Save as only). Files go in by Open with with a write grant,
+# as a picked document would be; the replacement keeps the same size (so the size can't tell, and the hash must).
+GUARD_OK, GUARD_SAME, GUARD_GONE = "chuvadi-guard-ok.pdf", "chuvadi-guard-replaced.pdf", "chuvadi-guard-gone.pdf"
+MOVED_MSG = "isn't where it was opened from any more"
+REPLACED_MSG = "was changed on disk after you opened it"
+
+
+def guard_file(name, tail):
+    with open(os.path.join(OUT, SHARE_PDF), "rb") as f:
+        body = f.read()
+    with open(os.path.join(OUT, name), "wb") as f:
+        f.write(body + tail)
+    adb("push", os.path.join(OUT, name), f"/sdcard/Download/{name}")
+    return media_uri(name)
+
+
+def md5(name):
+    return (adb("shell", "md5sum", f"/sdcard/Download/{name}").split() or [""])[0]
+
+
+def open_for_writing(name, uri):
+    am_as_shell("start", "-a", "android.intent.action.VIEW", "-d", str(uri), "-t", "application/pdf", "-p", PKG,
+                "--grant-read-uri-permission", "--grant-write-uri-permission")
+    return wait_for(lambda s, n=name: s.get("tab") == n, 45, f"{name} to open").get("tab") == name
+
+
+def draw_box():
+    go_read()
+    tap_el(".ph-nav-b, .lb-btn", "Mark")
+    time.sleep(1.2)
+    tap_el(".rb", "Rectangle")
+    time.sleep(0.8)
+    pg = cdp.evaluate("(() => { const p = [...document.querySelectorAll('.rpage-wrap .rpage')].find(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.top < innerHeight && r.bottom > 0; });"
+                      " if (!p) return null; const r = p.getBoundingClientRect(); return [r.left, Math.max(r.top, 0), r.width, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0), devicePixelRatio]; })()")
+    if not pg:
+        return False
+    ox, oy = webview_origin()
+    x1, y1 = ox + (pg[0] + pg[2] * 0.3) * pg[4], oy + (pg[1] + pg[3] * 0.3) * pg[4]
+    x2, y2 = ox + (pg[0] + pg[2] * 0.55) * pg[4], oy + (pg[1] + pg[3] * 0.45) * pg[4]
+    ok = touch("swipe", round(x1), round(y1), round(x2), round(y2), 600)
+    time.sleep(1.2)
+    return ok
+
+
+def save_status():
+    tap_el(".rb", "Save")
+    end = time.time() + 30
+    st = None
+    while time.time() < end:
+        time.sleep(1)
+        try:
+            st = cdp.evaluate("(() => { const s = document.querySelector('.fc-status'); if (!s || !s.textContent.trim()) return null;"
+                              " const card = s.closest('.fcard, .float-card') || s.parentElement;"
+                              " return { text: s.textContent.trim(), err: s.classList.contains('err'),"
+                              " saveAs: [...card.querySelectorAll('button')].some(b => b.textContent.trim().startsWith('Save as')) }; })()")
+        except SystemExit:
+            st = None
+        if st:
+            return st
+    return st or {}
+
+
+if not phone():
+    # (a) An unchanged document: Save goes in, and a second Save after it too (the record follows each write).
+    u = guard_file(GUARD_OK, b"\n%chuvadi-guard-a\n")
+    before = md5(GUARD_OK)
+    opened = open_for_writing(GUARD_OK, u)
+    st1 = save_status() if draw_box() else {}
+    mid = md5(GUARD_OK)
+    st2 = save_status() if draw_box() else {}
+    shot("p12a-guard-ok")
+    check("AT-34 control: Save into an unchanged opened document goes in, twice in a row",
+          opened and "Saved to" in (st1.get("text") or "") and "Saved to" in (st2.get("text") or "")
+          and mid != before and md5(GUARD_OK) != mid, {"first": st1, "second": st2, "md5": [before, mid, md5(GUARD_OK)]})
+
+    # (b) Replaced after opening, same size: nothing written, Foundation's sentence, Save as offered.
+    u = guard_file(GUARD_SAME, b"\n%chuvadi-guard-a\n")
+    opened = open_for_writing(GUARD_SAME, u)
+    drew = draw_box()
+    with open(os.path.join(OUT, GUARD_SAME), "rb") as f:
+        body = f.read()
+    with open(os.path.join(OUT, GUARD_SAME + ".new"), "wb") as f:
+        f.write(body.replace(b"%chuvadi-guard-a", b"%chuvadi-guard-b"))   # same length, different bytes
+    adb("push", os.path.join(OUT, GUARD_SAME + ".new"), f"/sdcard/Download/{GUARD_SAME}")
+    replacement = md5(GUARD_SAME)
+    st = save_status() if drew else {}
+    shot("p12b-guard-replaced")
+    check("AT-34: Save into a document replaced after it was opened writes nothing, says so, offers Save as",
+          opened and REPLACED_MSG in (st.get("text") or "") and st.get("saveAs") and md5(GUARD_SAME) == replacement,
+          {"status": st, "md5": [replacement, md5(GUARD_SAME)]})
+
+    # (c) Deleted after opening: Foundation's "isn't where it was opened from", not the system's exception text.
+    u = guard_file(GUARD_GONE, b"\n%chuvadi-guard-c\n")
+    opened = open_for_writing(GUARD_GONE, u)
+    drew = draw_box()
+    adb("shell", "content", "delete", "--uri", str(u))
+    adb("shell", "rm", "-f", f"/sdcard/Download/{GUARD_GONE}")
+    st = save_status() if drew else {}
+    shot("p12c-guard-gone")
+    check("AT-35: Save into a document deleted after it was opened says Foundation's sentence (no exception text), offers Save as",
+          opened and MOVED_MSG in (st.get("text") or "") and "Exception" not in (st.get("text") or "") and st.get("saveAs"),
+          {"status": st})
 
 # ── 8. Split screen ──────────────────────────────────────────────────────────
 def task_id():

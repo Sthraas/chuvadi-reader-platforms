@@ -1017,3 +1017,21 @@ Step 68, result: run 43899989183 (head 60171388; Foundation 4b704c8d3d32c9c21c5c
 - **P-10 rewritten on patch 35:** the patch-34 version no longer applied. It also cancels patch 35's new choice question (D-223) on Back, as Escape does. Still pending with Foundation.
 - **Sandbox:** Debug 0 warnings; Core 489 (+6 skipped), Hosting 103, MobileUi 16, WebUi 41.
 - **Run 46444865372 failed at checkout:** `upload-pack: not our ref 4ffd755…`. CI checks Foundation out from this repo, so it waits until platform/foundation-pr (or another ref here) holds 4ffd755. The composition above was built and tested in the sandbox only. Emulators not run yet.
+
+## Step 76 — AT-34 (S1) and AT-35 fixed; patch 35 from platform/foundation-pr35; Mobile UI 6e1d634 — coordinator, 30 Nov 23:55 IST
+- **CI pin:** Foundation is now platform/foundation-pr35 **41e5285**, the same code as Reader main 4ffd755 (`git diff` of src and tests is empty), and it is in this repo.
+- **Mobile UI 6e1d634** contains 41e5285 (merged in 08249d3) and merges cleanly, so the H-32 workaround from step 75 is gone: the workflow no longer sets `MOBILEUI_THEIRS` / `MOBILEUI_RESOLVE`, and the resolution patch is deleted. compose.sh keeps both switches (off unless set), for a future overlap the coordinator is told of.
+- **AT-34 (S1, data safety):** Save on the tablet overwrote a picked document that had been replaced after it was opened. Foundation's SourceGuard checks the app's working copy, which nothing else changes, and the host wrote back without looking at the document.
+  - `DocumentLinks` now records, per opened document, its size and the SHA-256 of the bytes imported (hashed while copying, so no extra read). It updates the record after every write back. A document only just made with Save as has no record until its first write.
+  - `AndroidFileWriteBack`, before writing into an opened document: the provider's size first (a cheap query); if the size matches or is unknown, it reads the document (through a file descriptor, at native speed) and compares the hash.
+  - On a mismatch nothing is written. The host throws Foundation's own `SourceChangedException` with `SourceGuard.ReplacedMessage`, so the Reader shows Foundation's sentence and offers Save as, exactly as on desktop. This is Android Test's option (c): size, then the hash, which is always right.
+- **AT-35:** a document deleted after it was opened gave "java.io.FileNotFoundException: No item at content://…". Now FileNotFoundException (and a SecurityException where the document no longer exists), at the check or at the write, becomes `SourceChangedException` with `SourceGuard.MovedMessage`, and Save as is offered.
+  - A SecurityException on a document that still exists keeps the read-only sentence ("The app that shared this file allowed reading only. Use Save as…").
+  - A picked folder that is gone says so in plain words instead of the exception text.
+- **Device checks 7g (tablet):**
+  - an unchanged document saves, twice in a row;
+  - one replaced after opening **at the same size** (so only the hash can tell) is left as the replacement, with Foundation's sentence and Save as;
+  - a deleted one gets Foundation's "isn't where it was opened from", with no exception text, and Save as.
+- **Known, for Foundation (not data loss):** on a refused write back, Reader's `SaveInPlace` has already flattened the marks into the app's working copy before calling write-back. So until the tab is reloaded it shows the flattened marks under the still-unsaved ones. Save as is right (it writes from `WorkSource`), and the person's document is untouched. The clean fix is a host check before anything is written; see the reply to the coordinator.
+- **P-10** still applies on 41e5285.
+- **Sandbox:** Debug and Release 0 warnings; manifest check 20 PASS; Core 489 (+6), Hosting 103, MobileUi 16, WebUi 41.

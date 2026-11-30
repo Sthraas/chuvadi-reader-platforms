@@ -30,12 +30,10 @@ on:
         default: ""
 
 env:
-  # Reader main 4ffd755 (PR #29, patch 35: save safety, unlocked files in every tool, Windows test package findings, D-223).
-  # Not on platform/foundation-pr yet (still 5e63202), so CI cannot check it out until Foundation pushes it there.
-  FOUNDATION_REF: 4ffd755e75792ed2999abc13b29189cf3bf7a58c
-  # platform/mobile-ui: 135eb21 (patch 34 merged). It has not merged patch 35: the H-32 status-slot hook overlaps (see the two
-  # MOBILEUI_ settings in the compose step and BUILD-LOG step 75).
-  MOBILEUI_REF: 135eb21e1dea19326d445b30ad62d00626645ab0
+  # platform/foundation-pr35 41e5285: patch 35 (PR #29, with D-223), the same code as Reader main 4ffd755.
+  FOUNDATION_REF: 41e5285d1412cf39074b27343b80b93de687ffc2
+  # platform/mobile-ui: 6e1d634 (patch 35 merged; D-214 View options on the phone; 649 tests).
+  MOBILEUI_REF: 6e1d63497f2729b43aa394bbe057472048658090
   DOTNET_NOLOGO: '1'
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
 
@@ -76,10 +74,6 @@ jobs:
           fetch-depth: 0
 
       - name: Compose Foundation + Mobile UI (merged) + Android proposals + Android host
-        # Until Mobile UI merges patch 35: Foundation's H-32 placeholder and Mobile UI's real StatusSlot overlap in two files.
-        env:
-          MOBILEUI_THEIRS: src/ChuvadiReader.Ui/Components/Platform/Phone/TouchSupport.razor
-          MOBILEUI_RESOLVE: docs/android/integration/resolutions/H-32-phoneshell-placeholder.patch
         run: bash platforms/docs/android/integration/compose.sh reader ${{ env.MOBILEUI_REF }} platforms
 
       - uses: actions/setup-dotnet@v4

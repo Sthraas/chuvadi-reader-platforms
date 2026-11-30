@@ -1,3 +1,4 @@
+using ChuvadiReader.Core.Reader;
 using ChuvadiReader.Platform;
 using global::Android.Provider;
 using AUri = global::Android.Net.Uri;
@@ -14,6 +15,11 @@ namespace ChuvadiReader.Android.Platform;
 /// subfolders included, is created in the chosen folder or replaces its namesake there;</item>
 /// <item>a file inside such a folder (a save into the default save folder): that file alone, at its place in it.</item>
 /// </list>
+/// AT-34, AT-35 (BUG-23, BUG-24 on Android): the tab works on the app's own copy, which nothing else changes, so
+/// Foundation's SourceGuard can't see the person's document. Before writing back into an opened document this checks
+/// that the document still holds what was imported (its size, then the SHA-256 of its bytes). If it was replaced or
+/// is gone, nothing is written, and Foundation's <see cref="SourceChangedException"/> carries its own sentence to the
+/// Reader, which offers Save as.
 /// </summary>
 public sealed class AndroidFileWriteBack : IFileWriteBack
 {
@@ -50,7 +56,13 @@ public sealed class AndroidFileWriteBack : IFileWriteBack
         {
             if (!link.IsTree)
             {
-                WriteFile(resolver, uri, localPath, ct);
+                if (link.Content is { } imported)
+                {
+                    CheckStillImported(resolver, uri, imported, ct);
+                }
+
+                var written = WriteSource(resolver, uri, localPath, ct);
+                _links.SetContent(linkedPath, written);
                 return new WriteBackResult(WriteBackOutcome.Done);
             }
 
@@ -82,6 +94,14 @@ public sealed class AndroidFileWriteBack : IFileWriteBack
         {
             return new WriteBackResult(WriteBackOutcome.Cancelled);
         }
+        catch (SourceChangedException)
+        {
+            throw;   // Foundation's own sentence and Save as (it is an IOException: never fold it into the catch below)
+        }
+        catch (Exception ex) when (link.IsTree && IsGone(ex))
+        {
+            return new WriteBackResult(WriteBackOutcome.Failed, FolderGoneMessage);
+        }
         catch (Java.Lang.SecurityException)
         {
             return new WriteBackResult(WriteBackOutcome.Failed,
@@ -90,6 +110,118 @@ public sealed class AndroidFileWriteBack : IFileWriteBack
         catch (Exception ex) when (ex is IOException or Java.IO.IOException or Java.Lang.IllegalArgumentException)
         {
             return new WriteBackResult(WriteBackOutcome.Failed, "Couldn't save to the original location: " + ex.Message);
+        }
+    }
+
+    /// <summary>AT-35: said when a picked folder can't be written any more, instead of the system's exception text.</summary>
+    public const string FolderGoneMessage =
+        "The chosen folder isn't available any more: it was moved or deleted, or Chuvadi may no longer use it. Nothing more was saved there. Choose a folder again to save.";
+
+    private static bool IsGone(Exception ex) =>
+        ex is Java.IO.FileNotFoundException or System.IO.FileNotFoundException or Java.Lang.SecurityException;
+
+    /// <summary>AT-34: throws unless the document still holds <paramref name="imported"/>. The size first (a cheap query),
+    /// then the bytes' SHA-256, which is always right even where a provider reports no size or time.</summary>
+    private static void CheckStillImported(global::Android.Content.ContentResolver resolver, AUri uri, Fingerprint imported, CancellationToken ct)
+    {
+        if (QuerySize(resolver, uri) is { } size && size != imported.Length)
+        {
+            throw new SourceChangedException(false, SourceGuard.ReplacedMessage);
+        }
+
+        Fingerprint now;
+        try
+        {
+            now = Read(resolver, uri, ct);
+        }
+        catch (Exception ex) when (IsGone(ex))
+        {
+            throw new SourceChangedException(true, SourceGuard.MovedMessage);
+        }
+
+        if (now != imported)
+        {
+            throw new SourceChangedException(false, SourceGuard.ReplacedMessage);
+        }
+    }
+
+    /// <summary>The document's size as its provider reports it, or null when it reports none (or no row).</summary>
+    private static long? QuerySize(global::Android.Content.ContentResolver resolver, AUri uri)
+    {
+        try
+        {
+            using var cursor = resolver.Query(uri, [IOpenableColumns.Size], null, null, null);
+            if (cursor is not null && cursor.MoveToFirst())
+            {
+                var index = cursor.GetColumnIndex(IOpenableColumns.Size);
+                if (index >= 0 && !cursor.IsNull(index))
+                {
+                    return cursor.GetLong(index);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is Java.Lang.Exception or IOException)
+        {
+            // No answer: the hash decides.
+        }
+
+        return null;
+    }
+
+    /// <summary>Reads the whole document for its fingerprint: through a file descriptor where the provider gives one
+    /// (native reads; Java stream wrappers are far slower, see the D-202 probe), else through its stream.</summary>
+    private static Fingerprint Read(global::Android.Content.ContentResolver resolver, AUri uri, CancellationToken ct)
+    {
+        global::Android.OS.ParcelFileDescriptor? pfd = null;
+        try
+        {
+            pfd = resolver.OpenFileDescriptor(uri, "r");
+        }
+        catch (Java.Lang.UnsupportedOperationException)
+        {
+            // A stream-only provider.
+        }
+
+        if (pfd is not null)
+        {
+            using var file = new FileStream(new Microsoft.Win32.SafeHandles.SafeFileHandle((IntPtr)pfd.DetachFd(), true), FileAccess.Read, 0);
+            pfd.Dispose();
+            return Fingerprint.Copy(file, null, ct);
+        }
+
+        using var input = resolver.OpenInputStream(uri) ?? throw new System.IO.FileNotFoundException("No document at " + uri);
+        return Fingerprint.Copy(input, null, ct);
+    }
+
+    /// <summary>Writes the working copy into the opened document and returns what it now holds. A document that is
+    /// gone by now (deleted, or its grant ended with it) is Foundation's "isn't where it was opened from" (AT-35).</summary>
+    private static Fingerprint WriteSource(global::Android.Content.ContentResolver resolver, AUri uri, string localPath, CancellationToken ct)
+    {
+        try
+        {
+            using var output = resolver.OpenOutputStream(uri, "wt") ?? throw new IOException("The destination refused the write.");
+            using var input = File.OpenRead(localPath);
+            var written = Fingerprint.Copy(input, output, ct);
+            output.Flush();
+            return written;
+        }
+        catch (Exception ex) when (ex is Java.IO.FileNotFoundException or System.IO.FileNotFoundException
+                                   || (ex is Java.Lang.SecurityException && !Exists(resolver, uri)))
+        {
+            throw new SourceChangedException(true, SourceGuard.MovedMessage);
+        }
+    }
+
+    private static bool Exists(global::Android.Content.ContentResolver resolver, AUri uri)
+    {
+        try
+        {
+            using var cursor = resolver.Query(uri, [IOpenableColumns.DisplayName], null, null, null);
+            return cursor is not null && cursor.MoveToFirst();
+        }
+        catch (Exception ex) when (ex is Java.Lang.Exception or IOException)
+        {
+            return false;
         }
     }
 

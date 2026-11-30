@@ -159,12 +159,26 @@ public sealed class DocumentLinks
     public bool IsWorkingCopy(string localPath)
         => Path.GetFullPath(localPath).StartsWith(Path.GetFullPath(_workingRoot) + Path.DirectorySeparatorChar, StringComparison.Ordinal);
 
-    public void Add(string localPath, AUri uri, bool isTree, bool persisted)
+    public void Add(string localPath, AUri uri, bool isTree, bool persisted, Fingerprint? content = null)
     {
         lock (_gate)
         {
-            _links[Path.GetFullPath(localPath)] = new DocumentLink(uri.ToString()!, isTree, persisted);
+            _links[Path.GetFullPath(localPath)] = new DocumentLink(uri.ToString()!, isTree, persisted, content?.Sha256, content?.Length);
             Save();
+        }
+    }
+
+    /// <summary>AT-34: what the linked document now holds, after a write back to it went through.</summary>
+    public void SetContent(string localPath, Fingerprint content)
+    {
+        lock (_gate)
+        {
+            var key = Path.GetFullPath(localPath);
+            if (_links.TryGetValue(key, out var link))
+            {
+                _links[key] = link with { Sha256 = content.Sha256, Length = content.Length };
+                Save();
+            }
         }
     }
 
@@ -213,31 +227,33 @@ public sealed class DocumentLinks
         {
             if (isOpen?.Invoke(existing) == true)
             {
-                Add(existing, uri, isTree: false, persisted || Find(existing)?.Persisted == true);
+                // The tab works on the copy as it was imported: keep what the document held then (AT-34).
+                var known = Find(existing);
+                Add(existing, uri, isTree: false, persisted || known?.Persisted == true, known?.Content);
                 return existing;
             }
 
             // Not open: bring the copy up to date with the source, into a temporary file first so a
             // failed read leaves the previous copy whole.
             var fresh = existing + ".incoming";
-            if (!CopyFrom(resolver, uri, fresh))
+            if (CopyFrom(resolver, uri, fresh) is not { } refreshed)
             {
                 return null;
             }
 
             File.Move(fresh, existing, overwrite: true);
-            Add(existing, uri, isTree: false, persisted || Find(existing)?.Persisted == true);
+            Add(existing, uri, isTree: false, persisted || Find(existing)?.Persisted == true, refreshed);
             return existing;
         }
 
         var target = Path.Combine(NewWorkingFolder("open"), name);
-        if (!CopyFrom(resolver, uri, target))
+        if (CopyFrom(resolver, uri, target) is not { } imported)
         {
             TryDeleteFolder(Path.GetDirectoryName(target)!);
             return null;
         }
 
-        Add(target, uri, isTree: false, persisted);
+        Add(target, uri, isTree: false, persisted, imported);
         return target;
     }
 
@@ -253,19 +269,20 @@ public sealed class DocumentLinks
         }
     }
 
-    private static bool CopyFrom(ContentResolver resolver, AUri uri, string target)
+    /// <summary>Copies the document into <paramref name="target"/> and returns what it held (its size and SHA-256,
+    /// taken from the same bytes, so no second read), or null when the provider refused.</summary>
+    private static Fingerprint? CopyFrom(ContentResolver resolver, AUri uri, string target)
     {
         try
         {
             using var input = resolver.OpenInputStream(uri);
             if (input is null)
             {
-                return false;
+                return null;
             }
 
             using var output = File.Create(target);
-            input.CopyTo(output, CopyBufferBytes);
-            return true;
+            return Fingerprint.Copy(input, output, CancellationToken.None);
         }
         catch (Exception ex) when (ex is IOException or Java.Lang.SecurityException or Java.IO.FileNotFoundException)
         {
@@ -278,7 +295,7 @@ public sealed class DocumentLinks
                 // Best effort: a stray partial copy is never linked, so nothing opens it.
             }
 
-            return false;
+            return null;
         }
     }
 
@@ -377,8 +394,38 @@ public sealed class DocumentLinks
     }
 }
 
-/// <summary>Where a working copy really belongs.</summary>
-public sealed record DocumentLink(string Uri, bool IsTree, bool Persisted);
+/// <summary>Where a working copy really belongs. For a document (not a folder), <see cref="Sha256"/> and
+/// <see cref="Length"/> say what it held when it was imported or last written back (AT-34); null for a document
+/// only just created with Save as, or for a link recorded before AT-34.</summary>
+public sealed record DocumentLink(string Uri, bool IsTree, bool Persisted, string? Sha256 = null, long? Length = null)
+{
+    [JsonIgnore]
+    public Fingerprint? Content => Sha256 is { } sha && Length is { } length ? new Fingerprint(sha, length) : null;
+}
+
+/// <summary>A document's content in short: its size and the SHA-256 of its bytes.</summary>
+public sealed record Fingerprint(string Sha256, long Length)
+{
+    private const int BufferBytes = 81920;
+
+    /// <summary>Hashes <paramref name="input"/> to its end, copying it into <paramref name="output"/> when given.</summary>
+    public static Fingerprint Copy(Stream input, Stream? output, CancellationToken ct)
+    {
+        using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+        var buffer = new byte[BufferBytes];
+        long length = 0;
+        int read;
+        while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            ct.ThrowIfCancellationRequested();
+            hash.AppendData(buffer, 0, read);
+            output?.Write(buffer, 0, read);
+            length += read;
+        }
+
+        return new Fingerprint(Convert.ToHexString(hash.GetHashAndReset()), length);
+    }
+}
 
 [JsonSerializable(typeof(Dictionary<string, DocumentLink>))]
 internal sealed partial class LinksJson : JsonSerializerContext
