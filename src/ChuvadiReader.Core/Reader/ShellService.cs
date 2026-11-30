@@ -158,13 +158,55 @@ public sealed class ShellService
     /// app runs. True means go on.</summary>
     public async Task<bool> ConfirmPageOperationAsync(IEnumerable<string?> paths)
     {
-        var list = paths.Where(p => !string.IsNullOrEmpty(p)).Select(p => p!).Distinct(StringComparer.Ordinal).ToList();
+        var all = paths.Where(p => !string.IsNullOrEmpty(p)).Select(p => p!).Distinct(StringComparer.Ordinal).ToList();
+        var list = all.ToList();
         lock (_pageOpsAccepted) list.RemoveAll(_pageOpsAccepted.Contains);
-        if (list.Count == 0 || PageOperationAskHandler is not { } handler) return true;
+        if (list.Count > 0 && PageOperationAskHandler is { } handler)
+        {
+            var files = await Task.Run(() => list.Select(ChuvadiReader.Core.Documents.PageOperationCheck.Inspect).ToList()).ConfigureAwait(false);
+            if (!await handler(files).ConfigureAwait(false)) return false;
+            lock (_pageOpsAccepted) foreach (var path in list) _pageOpsAccepted.Add(path);
+        }
 
-        var files = await Task.Run(() => list.Select(ChuvadiReader.Core.Documents.PageOperationCheck.Inspect).ToList()).ConfigureAwait(false);
-        if (!await handler(files).ConfigureAwait(false)) return false;
-        lock (_pageOpsAccepted) foreach (var path in list) _pageOpsAccepted.Add(path);
+        return await ChooseNewFileLockAsync(all).ConfigureAwait(false);
+    }
+
+    /// <summary>Set by the layout: asks the person to pick one of a question's options; returns the index picked,
+    /// or null when they cancel (D-223).</summary>
+    public Func<ChoiceQuestion, Task<int?>>? ChoiceAskHandler { get; set; }
+
+    /// <summary>Asks <paramref name="question"/>; null when the person cancels or nothing can ask.</summary>
+    public Task<int?> AskChoiceAsync(ChoiceQuestion question) =>
+        ChoiceAskHandler is { } ask ? ask(question) : Task.FromResult<int?>(null);
+
+    /// <summary>D-223: the question when a new file's sources are locked in different ways.</summary>
+    public static ChoiceQuestion NewFileLockQuestion(IReadOnlyList<ChuvadiReader.Core.Documents.LockChoice> choices) => new(
+        "Which lock should the new file have?",
+        "These files are locked in different ways. The new file can keep only one lock: its open password and what it allows.",
+        choices.Select(c => new ChoiceOption(
+            "The lock of " + (c.FileNames.Count switch
+            {
+                1 => c.FileNames[0],
+                2 => $"{c.FileNames[0]} and {c.FileNames[1]}",
+                _ => $"{c.FileNames[0]} and {c.FileNames.Count - 1} more",
+            }),
+            char.ToUpperInvariant(c.Description[0]) + c.Description[1..] + ".")).ToList());
+
+    public async Task<bool> ChooseNewFileLockAsync(IReadOnlyList<string> paths)
+    {
+        IReadOnlyList<ChuvadiReader.Core.Documents.LockChoice> choices;
+        try
+        {
+            choices = await Task.Run(() => ChuvadiReader.Core.Documents.NewFileLock.Choices(paths)).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            return true;
+        }
+
+        if (choices.Count < 2) return true;
+        if (await AskChoiceAsync(NewFileLockQuestion(choices)).ConfigureAwait(false) is not { } picked) return false;
+        ChuvadiReader.Core.Documents.NewFileLock.Choose(choices, picked);
         return true;
     }
 
@@ -420,3 +462,9 @@ public sealed class ShellService
         }
     }
 }
+
+/// <summary>A question with one answer to pick (D-223): a title, a line, and the options in order.</summary>
+public sealed record ChoiceQuestion(string Title, string Text, IReadOnlyList<ChoiceOption> Options);
+
+/// <summary>One answer to a <see cref="ChoiceQuestion"/>, with a line saying what it does.</summary>
+public sealed record ChoiceOption(string Label, string? Detail = null);

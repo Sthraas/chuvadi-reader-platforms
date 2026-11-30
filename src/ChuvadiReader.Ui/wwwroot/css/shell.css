@@ -504,3 +504,8 @@ html[data-shell="phone"] .closeq-gap { display: none; }
 .pageopq-file, .pageopq-layers { display: block; margin-top: 8px; }
 .pageopq-list { margin: 8px 0 0; padding-left: 18px; }
 .pageopq-list li { margin: 2px 0; }
+/* D-223: one answer to pick — each option a full-width button with its line under the label. */
+.choiceq-options { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.choiceq-option { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; height: auto; padding: 8px 12px; text-align: left; white-space: normal; }
+html .closeq .fc-btn.choiceq-option { white-space: normal; }   /* the option's line wraps on the phone too */
+.choiceq-detail { font-weight: normal; opacity: .8; font-size: .92em; }

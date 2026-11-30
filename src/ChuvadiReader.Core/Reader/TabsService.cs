@@ -784,6 +784,14 @@ public sealed class TabsService : IDisposable
         // froze the Reader and every later open. Closing the tab cancels the wait at once; the stuck
         // read finishes (or not) on its own, and anything it opens later is disposed (DisposeWhenDone).
         var path = tab.Path;
+        if (string.IsNullOrEmpty(tab.Password) && NewFileLock.MadeHere(path, out var madeOpen, out var madeOwner))
+        {
+            // D-223: a locked working copy the app wrote (a desk opened in the Reader) opens with the passwords
+            // it was written with; the permissions one only when its source's was given.
+            tab.Password = madeOpen;
+            tab.OwnerPassword ??= madeOwner;
+        }
+
         var password = tab.Password;
         var token = cancel.Token;
         FileStamp? stamp = null;

@@ -10,6 +10,20 @@ namespace ChuvadiReader.Core.Documents;
 /// written file gets. <see cref="Encryption"/> null means the source had no lock and neither does the output.</summary>
 public sealed record SaveLock(string? OpenPassword, EncryptionOptions? Encryption, bool NewOwnerPassword = false)
 {
+    /// <summary>The open (user) password the written file gets; "" when it opens without one.</summary>
+    public string? User { get; init; }
+
+    /// <summary>The permissions (owner) password the written file gets (new and held by no one when
+    /// <see cref="NewOwnerPassword"/>).</summary>
+    public string? Owner { get; init; }
+
+    /// <summary>The permissions the written file keeps.</summary>
+    public PdfPermissions Flags { get; init; }
+
+    /// <summary>D-223: what makes two locks the same lock for a new file: the open password, the permissions, the
+    /// cipher strength written and the metadata setting (not the permissions password). In memory only.</summary>
+    public string? Key { get; init; }
+
     /// <summary>A source with no lock: read as it is, written as it is.</summary>
     public static SaveLock None { get; } = new(null, null);
 }
@@ -103,7 +117,10 @@ public static class SourceLock
     public static byte[] Lock(byte[] plain, SaveLock saveLock)
     {
         if (saveLock.Encryption is null) return plain;
-        using var doc = PdfDocument.Open(new MemoryStream(plain, writable: false));
+        // A desk that takes a locked file's pages as they are can hand back the source's own (locked) bytes.
+        using var doc = PdfDocument.RequiresPassword(new MemoryStream(plain, writable: false)) && !string.IsNullOrEmpty(saveLock.OpenPassword)
+            ? PdfDocument.Open(new MemoryStream(plain, writable: false), saveLock.OpenPassword, false)
+            : PdfDocument.Open(new MemoryStream(plain, writable: false));
         using var ms = new MemoryStream();
         doc.Save(ms, saveLock.Encryption);
         return ms.ToArray();
@@ -156,7 +173,13 @@ public static class SourceLock
             : EncryptionOptions.Aes128(user, owner);
         options = options.WithPermissions(e.Flags).WithEncryptMetadata(e.EncryptMetadata);
         // Reading needs whichever password the tab has; the lock is written from both.
-        return new SaveLock(string.IsNullOrEmpty(openPassword) ? (opensWithout ? null : user) : openPassword, options, newOwner);
+        return new SaveLock(string.IsNullOrEmpty(openPassword) ? (opensWithout ? null : user) : openPassword, options, newOwner)
+        {
+            User = user,
+            Owner = owner,
+            Flags = e.Flags,
+            Key = $"{(e.Algorithm == EncryptionAlgorithm.Aes_256 ? 256 : 128)}|{(long)e.Flags}|{e.EncryptMetadata}|{user}",
+        };
     }
 
     /// <summary>A line for the save's confirmation when <see cref="SaveLock.NewOwnerPassword"/> applies.</summary>

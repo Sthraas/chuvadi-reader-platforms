@@ -614,3 +614,38 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
 - **With the Windows chat:** BUG-25 (repeat on this build and record WebView2's memory) and AR51 (the Save session dialog).
 - **Not reproduced:** UI32. Home's 520 MB at idle on Windows is WebView2's own, not the app's.
 - **For the library:** PdfCounterSigner ignores SignatureFieldName; document dates can't be written back (BUG-03); DrawTextBlock has no LiPi.
+
+### 65. Patch 35 top-up: locked pages keep their lock, two page numbers ask first (D-223, 30 Nov)
+- **Base:** the patch 35 branch (PR 29). D-223 (1) and (3); (2) needs no change (page numbers refuse Tamil until 3.36, as built).
+- **A new file from a locked file's pages keeps its lock (D-223 (1), replaces D-207's stop).**
+  - **Which tools:** Merge, Split and extract, flatten, and everything Arrange writes (Bind, Bind all, Combine, Lift, Scatter, N-up and booklet, Export to PDF, Open in Reader).
+  - **What the new file gets:** the source's open password and permissions (`NewFileLock`, through `SourceLock.Plan` with the passwords given in this run). Its permissions password is the source's when that was given; otherwise it gets a new one that no one holds, as Save as does (D-210).
+  - **Unlocked sources** add no lock.
+  - **Sources locked in different ways:** the person is asked "Which lock should the new file have?", with one option per lock, named by its files ("The lock of b.pdf") and with a line saying what it allows ("Opens with its password; no printing, copying, changes."). This is asked at the moment page operations already ask (D-198), every time, since the answer is for that operation. Cancel or Esc writes nothing.
+  - **Nothing decrypted reaches the disk:** a desk's working files are written with the lock too, and their passwords are kept in memory so the next step can open them.
+  - **Desk working copy in the Reader:** it opens without asking, with the open password only. The permissions password goes with it only when the source's was given, so a copy never allows more than its source.
+  - **A desk that takes a locked file's pages unchanged** can hand back the source's own bytes; they are re-locked with the source's password.
+- **Two page numbers ask before Bind (D-223 (3), AR18).**
+  - **When it asks:** a desk has page numbering on and a footer slot showing `{page}`. Every Bind of that desk (Bind, Bind all, Combine, Lift, Open in Reader, N-up and booklet, Export to PDF) asks "Two page numbers on each page".
+  - **The answers:**
+    - **Both:** as set.
+    - **Page numbering only:** the footer slot that shows the page number is left out, and the rest of the footer stays. The option names the slot's text.
+    - **Footer only:** page numbering is left out.
+  - **For that file only:** the desk keeps its settings, so the next Bind asks again. Scatter and Export to images stamp no numbers and don't ask.
+- **The question card:** one card for a question with one answer to pick (`ShellService.AskChoiceAsync`, `ChoiceQuestion`). It looks like the close question: each option is a full-width button with its line under it, the keyboard starts on Cancel, Tab stays inside and Esc cancels.
+- **Tests:**
+  - NewFileLockTests (7): Merge keeps the lock and permissions password; Split with only the open password keeps the lock with a new permissions password; flatten keeps it; different locks write nothing until one is chosen; the same open password and permissions count as one lock; the shell asks, and Cancel stops; a desk working copy is locked, and its tab gets only the open password.
+  - TwoPageNumbersTests (2).
+  - UnlockedToolsTests drops the old stop.
+- **Proof:**
+  - Both solutions build with 0 warnings. 649 tests pass, 6 skipped.
+  - Trimmed probe: 57 of 57 services, the same 17 trim notes.
+  - `new-file-lock.js` 18 of 18 (new), with qpdf making the locked files and qpdf and pdftotext checking the written ones. The combined file opens with the chosen lock's password, not the other's, and keeps "no printing". Footer only gives "Pg 1" and no "NUM-1"; Page numbering only gives "NUM-1" and "Kept", and no "Pg 1".
+  - The preview gets two test-only hooks: `/__preview/password` and `/__preview/desk-numbers`.
+- **Windows and Linux behaviour changes:**
+  - Locked sources now give locked results instead of stopping.
+  - The lock question appears when sources differ.
+  - Bind asks about two page numbers.
+- **Found on the way, for the library:**
+  1. `HeaderFooter.Apply` drops a page's own fonts when its resources hold the font list by reference (`/Font 1 0 R`). The page then shows only the band, and its text is gone. This is on main as well, in the Reader's header/footer (when no watermark runs first) and in Arrange's desk footer. The test fixtures doc-4p and doc-12p are laid out this way.
+  2. A lock with printing off but the high-quality print bit on (/P bit 3 clear, bit 12 set) reads back as "everything allowed", so writing it again would allow printing. A lock made the usual way (both bits clear) reads correctly.
