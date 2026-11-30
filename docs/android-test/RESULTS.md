@@ -348,6 +348,18 @@ stays out); Open with / Share now also take text/plain, text/markdown, text/x-ma
 | Design / touch targets (shell) | 42 of 42 | 30 of 30 |
 | AT-13 | 5 of 5 (3.7–4.0 s) | 5 of 5 (6.2–7.1 s) |
 
+## Round 18-pre (run 46443515707, Android 797555c + Foundation 5e63202 (patch 34) + Mobile UI 49d38dc, Release, API 36) — D-205 and P-10 only
+I ran this before patch 35 because D-205 and P-10 are already in this app. The full round 18 runs on the patch 35 build.
+
+| Area | Phone | Tablet |
+|---|---|---|
+| D-205 Open with `.txt` / `.md` / `.html` | 3 of 3 (my content check said FAIL; screenshots show all three rendered; check fixed) | 3 of 3 (same) |
+| D-205 Share a file | not tested: shell can't grant the file (harness). Found AT-31 | same |
+| D-205 shared text, no file | PASS | PASS |
+| P-10 Back on the close question = Cancel; the next Back asks again | not reached: AT-32 (messages covered Open) | 3 of 3 |
+| P-10 Back on the page-operation question | not reached | not reached (my script; fixed) |
+| Device health after each case | PASS | PASS |
+
 ## Blocked in CI: Reader on Android 15 (API 35)
 The API 35 image ships WebView 124, so the app correctly shows only its update screen (D-105). Updating it in CI from the API 36
 image's WebView failed twice: that WebView needs the Trichrome static library, which my donor job couldn't locate on the API 36
@@ -363,3 +375,8 @@ WebView through Play. Recommendation: (c) now, (b) when such an image appears; (
 - R1: the audit's dex listing ran with a relative path from another folder; fixed. Startup stops a mode after three failed launches.
 - Round 10: the picker did not scroll to files below the fold (fixed 10b); Bind all asks for a folder, not a file name (fixed 10c);
   "Compress" is labelled "Reduce file size (Press)" and its card's `Press →` button is outside my card selector (still to fix).
+- Round 18-pre:
+  - Text, Markdown and HTML render where the page's `innerText` doesn't reach, so the content check now reads the accessibility tree.
+  - `am start` from the shell can't grant a MediaStore file, so Share now goes through the Files app by touch.
+  - My message selector missed `.msg`; fixed.
+  - The Split card needs "Use current" first; fixed.

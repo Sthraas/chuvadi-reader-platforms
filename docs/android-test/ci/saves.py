@@ -320,7 +320,7 @@ def card_away():
 def says():
     """Any message the app is showing (toast / status / alert), for the record."""
     try:
-        return cdp.js("[...document.querySelectorAll('.toast, [role=status], [role=alert], .rpage-toast, .bench-status-open')].map(e => (e.innerText || '').trim()).filter(t => t).slice(0, 4)")
+        return cdp.js("[...document.querySelectorAll('.msg .msg-t, .toast, [role=status], [role=alert], .rpage-toast, .bench-status-open')].map(e => (e.innerText || '').trim()).filter(t => t).slice(0, 4)")
     except Exception:
         return None
 
@@ -1256,6 +1256,42 @@ def resumed():
     return PKG in sh("dumpsys activity activities | grep -m1 topResumedActivity")
 
 
+def dismiss_messages():
+    """Close every message the app is showing (they stay until closed and can cover the Open button)."""
+    for _ in range(8):
+        x = RECT(".msg .msg-x, .toast button, .toast [aria-label*='Dismiss']")
+        if not x:
+            break
+        tap_xy(x["x"], x["y"])
+        time.sleep(0.4)
+
+
+def share_from_files(name):
+    """Android's Files app: Downloads, long-press the file, Share, then Chuvadi in the share sheet."""
+    sh("am start -a android.intent.action.VIEW -t vnd.android.document/root -d 'content://com.android.externalstorage.documents/root/primary' >/dev/null 2>&1")
+    time.sleep(3)
+    ui_tap_text("Downloads", "Download")
+    time.sleep(2)
+    ui_tap_text("List view")
+    for _ in range(12):
+        xml = ui_dump()
+        m = re.search(r'text="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(name), xml)
+        if m:
+            x1, y1, x2, y2 = map(int, m.groups())
+            sh(f"input swipe {(x1 + x2) // 2} {(y1 + y2) // 2} {(x1 + x2) // 2} {(y1 + y2) // 2} 900")
+            break
+        sh("input swipe 540 1600 540 900 300")
+        time.sleep(0.8)
+    time.sleep(1.5)
+    ui_tap_text("Share")
+    time.sleep(3)
+    for _ in range(4):
+        if ui_tap_text("Chuvadi", "Chuvadi Reader"):
+            break
+        sh("input swipe 540 1900 540 900 300")
+        time.sleep(1.2)
+
+
 def sv17_d205():
     """D-205: text, Markdown and HTML through Open with and through Share; shared text with no file says so."""
     files = {"r18-notes.txt": ("text/plain", "Chuvadi text file\nsecond line\n"),
@@ -1275,13 +1311,15 @@ def sv17_d205():
         if how == "Open with":
             open_with(uri, mime)
         else:
-            as_shell_user(f"am start -a android.intent.action.SEND -t {mime} --eu android.intent.extra.STREAM '{uri}' -p {PKG} --grant-read-uri-permission")
+            share_from_files(name)
         stem = name.rsplit(".", 1)[0]
         cdp.close()
         cdp.connect(60)
         ok = cdp.wait(f"{TABNAME}.startsWith('{stem}')", 40)
-        word = {"text/plain": "text", "text/markdown": "Shared notes" if "shared" in name else "Chuvadi notes", "text/html": "page"}[mime]
-        shown = word.lower() in (cdp.js(BODY) or "").lower()
+        word = {"r18-notes.txt": "Chuvadi text file", "r18-notes.md": "Chuvadi notes", "r18-page.html": "An HTML file",
+                "r18-shared.txt": "Shared text file", "r18-shared.md": "Sent with Share", "r18-shared.html": "Shared page"}[name]
+        time.sleep(2)
+        shown = word in ui_dump() or word in (cdp.js(BODY) or "")
         shot(f"r18-d205-{name}")
         R.check(f"SV-17 D-205 {how}: {name} ({mime}) opens in a tab and shows its content", bool(ok and shown),
                 {"uri": uri, "tab": cdp.js(TABNAME), "content_seen": shown, "tabs_before": before, "app_says": says()})
@@ -1295,11 +1333,24 @@ def sv17_d205():
     tabs1 = cdp.js("[...document.querySelectorAll('.rtab-name, .ph-row-l')].map(e => e.textContent.trim())")
     R.check("SV-17 D-205 shared text with no file: the message is on screen and no tab opens", bool(said) and tabs1 == tabs0,
             {"message_seen": bool(said), "app_says": says(), "tabs_before": tabs0, "tabs_after": tabs1})
+    # UI31 (patch 35): at most three messages at once, and error messages go by themselves after 15 s.
+    # Round 18-pre (patch 34) phone: four stayed up for 3+ minutes and covered the Open button.
+    for i in range(4):
+        as_shell_user(f"am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'https://example.org/{i}' -p {PKG}")
+        time.sleep(1.5)
+    n_up = cdp.js("document.querySelectorAll('.msg').length")
+    shot("r18-ui31-messages")
+    time.sleep(17)
+    n_later = cdp.js("document.querySelectorAll('.msg').length")
+    R.check("SV-17 UI31 four messages in a row: at most three shown, and they go by themselves within 15 s", n_up is not None and n_up <= 3 and n_later == 0,
+            {"shown_at_once": n_up, "still_up_after_17s": n_later})
+    dismiss_messages()
 
 
 def sv18_back_cancel():
     """P-10 / D-205: Back on a question card acts as Cancel; the next Back that would leave asks again."""
     name = "sv-back.pdf"
+    dismiss_messages()
     if not pick_open(name)["opened"]:
         R.check("SV-18 file opened through the picker", False, None)
         return
@@ -1352,6 +1403,8 @@ def sv18_back_cancel():
         mark_time()
         act = doc_action("Split pages…", "Split pages")
         time.sleep(2.5)
+        tap("Use current: sv-back2.pdf", "Use current", sel="main button, .chvd-card button, [role=dialog] button, .ph-sheet button")
+        time.sleep(2)
         btns = cdp.js("(() => { " + VIS + " return [...document.querySelectorAll('main button, .chvd-card button, [role=dialog] button, .ph-sheet button')].filter(vis).map(b => { const r = b.getBoundingClientRect(); return {t: (b.innerText || '').trim().slice(0, 40), x: r.left + r.width / 2, y: r.top + r.height / 2, disabled: b.disabled}; }).filter(b => b.t); })()") or []
         go = next((b for b in btns if not b["disabled"] and re.match(r"^(split|save|write)\b", b["t"], re.I)), None)
         pq = None
@@ -1523,6 +1576,8 @@ def sv21_locked():
     mark_time()
     act = doc_action("Split pages…", "Split pages")
     time.sleep(2.5)
+    tap("Use current: sv-locked.pdf", "Use current", sel="main button, .chvd-card button, [role=dialog] button, .ph-sheet button")
+    time.sleep(2)
     btns = cdp.js("(() => { " + VIS + " return [...document.querySelectorAll('main button, .chvd-card button, [role=dialog] button, .ph-sheet button')].filter(vis).map(b => { const r = b.getBoundingClientRect(); return {t: (b.innerText || '').trim().slice(0, 40), x: r.left + r.width / 2, y: r.top + r.height / 2, disabled: b.disabled}; }).filter(b => b.t); })()") or []
     go = next((b for b in btns if not b["disabled"] and re.match(r"^(split|save|write)\b", b["t"], re.I)), None)
     out = None

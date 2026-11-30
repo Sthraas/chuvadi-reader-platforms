@@ -740,6 +740,35 @@ turn, so there was no place to lose). Round 13's 3 → 1 therefore stands as one
 or show the line under the greyed tools on touch shells; hide "Save redacted copy" while `RedactionHeld`.
 **Round 17 (run 44361651321, Android 797555c + Foundation 5e63202 (patch 34) + Mobile UI 49d38dc, Release, API 36):** fixed on both. Phone: tap Box → the line shows. Tablet: tap Redaction → the line shows; Save redacted copy is disabled (its tooltip gives the same reason); nothing is written.
 
+## AT-31 · S4 · Android (host, DocumentImport) · **open** (round 18-pre, run 46443515707) — A shared file Chuvadi isn't allowed to read gets "Chuvadi couldn't open that file." instead of the reason
+**Seen:** phone and tablet, app 797555c. A Share with a file whose sender gave no read access. In the test the sender was the shell; a real app that forgets `FLAG_GRANT_READ_URI_PERMISSION` behaves the same.
+**Log:** `E DatabaseUtils: java.lang.SecurityException: in.chuvadi.reader has no access to content://media/external/downloads/53`, then
+`W Chuvadi : Open from another app: nothing imported from content://media/external/downloads/53 (type text/plain)`.
+**Why:** `_links.Import` takes the SecurityException inside and returns null. So `DocumentImport` reaches its "nothing imported" branch, not its catch.
+The sentence it already has for this case ("Chuvadi couldn't read that file: the app that sent it didn't give access.") never shows.
+**Good:** the app isn't silent (P-09 holds) and no tab opens. Only the reason is lost.
+**Fix options:**
+- (a) `Import` lets the SecurityException through to `DocumentImport`'s catch. This is the smallest change; the existing sentence then shows.
+- (b) `Import` returns a reason with the null. This is a wider change to the method's shape.
+
+Recommendation: (a).
+
+## AT-32 · S3 · Foundation UI31 (patch 35) · **fixed upstream, to verify in round 18** — Phone: error messages pile up (four at once) and never go, covering the Open button
+**Seen:** phone, app 797555c (patch 34). After three failed shares and one shared-text message, four error messages were still on screen 3+ minutes later.
+They covered a third of the Home screen and the **Open a document** button, so my next open through the picker couldn't reach it (screenshot `saves/10-picker-file-not-found.png`).
+**Fixed:** this is the Windows UI31 bug. Patch 35 (Reader main 4ffd755) caps messages at three and lets errors go after 15 s. Round 18 checks this on the phone and the tablet (SV-17 UI31).
+
+## D-205 and P-10 checks (not bugs) — round 18-pre, run 46443515707, app 797555c
+| Check | Phone | Tablet |
+|---|---|---|
+| Open with: `.txt`, `.md`, `.html` open in a tab with their content | PASS ×3 (text with line numbers, Markdown rendered, HTML with the "scripts … blocked" banner) | PASS ×3 |
+| Share a file: `.txt`, `.md`, `.html` | not tested yet: my shell can't grant a MediaStore file to the app (AT-31 is what that showed). Round 18 shares from the Files app by touch | same |
+| Shared text with no file: the "isn't a file" message, no tab opens | PASS | PASS |
+| P-10: Back that would leave with an unsaved mark asks first | not reached (AT-32 messages covered Open) | PASS |
+| P-10: Back on the question = Cancel (question goes, app, tab and mark stay) | not reached | PASS |
+| P-10: the next Back asks again | not reached | PASS |
+| P-10: Back on the page-operation question = Cancel | not reached | not reached: my script didn't press "Use current" on the Split card (fixed) |
+
 ## D-198 checks (not bugs) — patch 33, round 16
 - **Page operations ask first (Bind all):** PASS on phone and tablet. "The new file will not have everything", names the file and what it
   leaves out; Continue and Cancel 44 px (phone 168 wide, tablet 80); whole card on screen. Continue → Android's folder picker → the bound
