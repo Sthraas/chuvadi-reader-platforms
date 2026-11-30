@@ -960,3 +960,22 @@ On b08b0e5d (patch 31, signed off by Linux Test). Patch 32 is not merged here ye
   patch 34 (only Save redacted copy stays greyed, with its reason). Expected.
 - Not checked by hand beyond the pass: "Keep what you arranged?" on closing an Arrange tab or the window, the
   greyed Save redacted copy's reason, AT-24, M-29.
+
+### 67. Patch 35 merged (41e5285, Reader main 4ffd755, with D-223) (30 Nov)
+- **Merge of `platform/foundation-pr35` 41e5285d** (PR 29, merged into Reader main as 4ffd755: save safety
+  (D-207, D-210), unlocked files in every tool (BUG-19), group 3, D-214's hidden Excel parts and narrow side bar,
+  text a font can't hold refused (D-210, D-215 wording), HO16, PR21, RD47, RD35, BUG-02/05/10/20, UI30/31; and the
+  D-223 top-up: a new file from locked pages keeps the lock and asks which when sources differ, Bind asks before
+  two page numbers). Clean. Shared `src/ChuvadiReader.{Ui,Core,Platform}` and `tests/ChuvadiReader.Tests` are
+  identical to 41e5285d, and to Reader main 4ffd755 (checked against a read-only fetch of it). No platform
+  interface changed; no Linux host change.
+- Release build `-warnaserror` clean on SDK 10.0.403. Unit tests: Reader 489 passed / 6 skipped, host kit 103,
+  Linux 98, Web Ui 41, Mobile Ui 16.
+- **Full UI pass under Xvfb: 129/129.** A first run was 127/129: step 41 still looked for the Document menu's old
+  "Text encoding…", now "Read this file as…" (D-215), and stopped with its text file open, so step 39 counted
+  one tab too many. Step 41 now follows the new wording; both pass, and the whole pass was run again.
+- Not checked by hand beyond the pass, for Linux Test: a save into a file opened with only its open password
+  (asks for the owner password or offers Save as); a file changed or moved since it was opened; locked files in
+  every tool; D-223's lock question and the two-page-numbers question at Bind; hidden Excel parts and the switch;
+  links out asking first; tabs held after a crash offered at the next start; messages fading (three at most); the
+  narrow-window side bar below 760 px; memory on a long scroll (BUG-20).
