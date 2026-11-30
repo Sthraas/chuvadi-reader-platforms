@@ -1,5 +1,8 @@
 # Web — what remains for a Phase 1 sign-off (Web Test chat)
 
+> **1 Dec 2026 — SIGN-OFF WITHDRAWN. Web has no Phase 1 sign-off on any head until WT-34 is fixed and re-verified.** **WT-34 (High, security):** Arrange's Session… › Open session… reopens every PDF (and image) its uploaded session file names by path, with no check that the path is the person's own. Person B opened person A's upload and got a copy through Bind, and opened a PDF outside every session folder (`session_path_probe.py`). Shown on 1e25475d, and on a70d6940 with the menu clicked from the person's own browser. The code (`BenchService.ImportSessionAsync`) is the same on 0e971fa3, so the head I signed off carries it. My earlier security checks covered uploads, page images, print tickets and downloads, but not paths inside a session file; that was a gap in my testing.
+> On 1e25475d (D-206) **WT-30 is partly fixed**: the card is honest and its buttons work on desktop and phone, in three engines. But the saved session file brings back no pages from uploaded PDFs, even after the PDF is uploaded again; options (a)/(b)/(c) are with the coordinator, and I recommend (a), which also removes WT-34's paths. The sign-off can come back on the first head where WT-34 is fixed and re-verified, WT-30 is settled, and the regression is clean.
+
 > **1 Dec 2026 — patch 35 head 0957a50e tested; the sign-off stays on 0e971fa3, again only for WT-30.** The D-206 card is not on this head (Web UI's 0365031e hasn't reached `platform/web`; the coordinator has asked Web to take it). Everything else holds: build, tests, the full regression in three engines, M-27 on four, and D-223 on the portal. Two new Low bugs, not blocking: **WT-32** (Merge asks its question before refusing locked files) and **WT-33** (keys typed at once after Ctrl K now and then land out of order). WT-28 and WT-29 still open (Low). When the D-206 card lands and passes, the sign-off moves to that head.
 
 > **24 Nov 2026, 07:00 IST — a70d6940 tested: WT-31 verified fixed, regression clean.** The sign-off still stays on 0e971fa3 only for **WT-30**, decided as D-206 (option a); its card change (Web UI's diff) is not on `platform/web` yet. When it lands and passes, the sign-off moves to that head.
@@ -8,7 +11,7 @@
 
 > **Updated 18 Nov 2026, 05:30 IST** — head **0e971fa3** (patches 32 and 33; signed before on 21665a3 and 95c44b01). The section below supersedes everything after it.
 
-## Phase 1 sign-off for Web — signed off on 0e971fa3, with the limits below
+## Phase 1 sign-off for Web — signed off on 0e971fa3, with the limits below (WITHDRAWN 1 Dec 2026 for WT-34; see the top)
 **Web Test's finding:** on `platform/web` 0e971fa3 (first signed on 21665a3, then 95c44b01) the Web portal does what Phase 1 asks, in Chrome, Firefox and WebKit, with marks also checked on WebKit 17.4. Every bug I raised is fixed and re-verified: **WT-01 to WT-27, M-27, LIB-1, LIB-2 — fixed and re-verified.** Open, both Low and not blocking: **WT-28** (a reload within a second of a worker crash needs a second reload; Web) and **WT-29** (wording on the page-operation card; Foundation). Results table: `RESULTS.md`, 17 Nov (and 16 Nov on 3f80768 for design and speed).
 
 **What the sign-off rests on**
