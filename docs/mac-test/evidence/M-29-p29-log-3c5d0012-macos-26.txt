@@ -1,0 +1,36 @@
+# P29 with m29-pointer-log-v2, head 3c5d0012 (patch 35), run 46448894085, runner macos-26
+## p29-xlsx-0.txt
+M29 1 gridResize attached unz=null ua=AppleWebKit/605.1.15 (KHTML, like Gecko)
+## p29-xlsx-1.txt
+M29 1 gridResize attached unz=null ua=AppleWebKit/605.1.15 (KHTML, like Gecko)
+M29 2 doc pointerdown pt=mouse b=0 bs=1 x=307.0 y=49.0 sx=307 t=xv-colhdr trusted=true hdr=1 sr=244.0..308.0 gbcr=244.0..308.0 dFar=-1.0 dNear=63.0 unz=false ed
+M29 3 el pointerdown pt=mouse b=0 bs=1 x=307.0 y=49.0 sx=307 t=xv-colhdr trusted=true hdr=1 sr=244.0..308.0 gbcr=244.0..308.0 dFar=-1.0 dNear=63.0 unz=false edg
+M29 4 doc pointermove pt=mouse b=-1 bs=1 x=310.0 y=49.0 sx=310 t=xv-gridwrap xv-resizing trusted=true
+M29 5 doc pointermove pt=mouse b=-1 bs=1 x=334.0 y=49.0 sx=334 t=xv-gridwrap xv-resizing trusted=true
+M29 6 doc pointermove pt=mouse b=-1 bs=1 x=343.0 y=49.0 sx=343 t=xv-gridwrap xv-resizing trusted=true
+M29 7 doc pointermove pt=mouse b=-1 bs=1 x=349.0 y=49.0 sx=349 t=xv-gridwrap xv-resizing trusted=true
+M29 8 doc pointermove pt=mouse b=-1 bs=1 x=352.0 y=49.0 sx=352 t=xv-gridwrap xv-resizing trusted=true
+M29 9 doc pointermove pt=mouse b=-1 bs=1 x=364.0 y=49.0 sx=364 t=xv-gridwrap xv-resizing trusted=true
+M29 10 doc pointerup pt=mouse b=0 bs=0 x=367.0 y=49.0 sx=367 t=xv-gridwrap xv-resizing trusted=true
+M29 11 el pointerup pt=mouse b=0 bs=0 x=367.0 y=49.0 sx=367 t=xv-gridwrap xv-resizing trusted=true
+M29 12 finish commit=true moved=true col=true idx=1
+M29 13 doc lostpointercapture pt=mouse b=0 bs=0 x=0.0 y=0.0 sx=0 t=xv-gridwrap trusted=true
+## p29-xlsx-2.txt
+M29 1 gridResize attached unz=null ua=AppleWebKit/605.1.15 (KHTML, like Gecko)
+M29 2 doc pointerdown pt=mouse b=0 bs=1 x=307.0 y=49.0 sx=307 t=xv-colhdr trusted=true hdr=1 sr=244.0..308.0 gbcr=244.0..308.0 dFar=-1.0 dNear=63.0 unz=false ed
+M29 3 el pointerdown pt=mouse b=0 bs=1 x=307.0 y=49.0 sx=307 t=xv-colhdr trusted=true hdr=1 sr=244.0..308.0 gbcr=244.0..308.0 dFar=-1.0 dNear=63.0 unz=false edg
+M29 4 doc pointermove pt=mouse b=-1 bs=1 x=310.0 y=49.0 sx=310 t=xv-gridwrap xv-resizing trusted=true
+M29 5 doc pointermove pt=mouse b=-1 bs=1 x=334.0 y=49.0 sx=334 t=xv-gridwrap xv-resizing trusted=true
+M29 6 doc pointermove pt=mouse b=-1 bs=1 x=343.0 y=49.0 sx=343 t=xv-gridwrap xv-resizing trusted=true
+M29 7 doc pointermove pt=mouse b=-1 bs=1 x=349.0 y=49.0 sx=349 t=xv-gridwrap xv-resizing trusted=true
+M29 8 doc pointermove pt=mouse b=-1 bs=1 x=352.0 y=49.0 sx=352 t=xv-gridwrap xv-resizing trusted=true
+M29 9 doc pointermove pt=mouse b=-1 bs=1 x=364.0 y=49.0 sx=364 t=xv-gridwrap xv-resizing trusted=true
+M29 10 doc pointerup pt=mouse b=0 bs=0 x=367.0 y=49.0 sx=367 t=xv-gridwrap xv-resizing trusted=true
+M29 11 el pointerup pt=mouse b=0 bs=0 x=367.0 y=49.0 sx=367 t=xv-gridwrap xv-resizing trusted=true
+M29 12 finish commit=true moved=true col=true idx=1
+M29 13 doc lostpointercapture pt=mouse b=0 bs=0 x=0.0 y=0.0 sx=0 t=xv-gridwrap trusted=true
+M29 14 doc pointerdown pt=touch b=0 bs=1 x=272.0 y=676.0 sx=272 t=xv-resetsizes trusted=true edge=null dragBefore=false touchCapable=false dpr=1 zoomBody=1
+M29 15 doc pointerup pt=touch b=0 bs=0 x=272.0 y=676.0 sx=272 t=xv-resetsizes trusted=true
+M29 16 doc lostpointercapture pt=mouse b=0 bs=0 x=0.0 y=0.0 sx=0 t=xv-resetsizes trusted=true
+M29 17 doc mousedown pt=- b=0 bs=0 x=272.0 y=676.0 sx=272 t=xv-resetsizes trusted=true
+M29 18 doc mouseup pt=- b=0 bs=0 x=272.0 y=676.0 sx=272 t=xv-resetsizes trusted=true
