@@ -1,0 +1,20 @@
+diff --git a/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs b/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs
+index c0fe52c9..5cc4091a 100644
+--- a/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs
++++ b/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs
+@@ -498,10 +498,12 @@ public partial class Reader
+ 
+         if (tab.Format.IsViewOnly())
+         {
+-            yield return new("v.find", "Find in this file", "Read", "find-in-page", null, () => { OpenViewerFind(); return Task.CompletedTask; });
++            // H-33: run from outside the Reader (the phone's ⋮ sheet, a native menu, a palette) nothing redraws the
++            // Reader, so each asks for it, as OpenEncodingCard does.
++            yield return new("v.find", "Find in this file", "Read", "find-in-page", null, () => { OpenViewerFind(); StateHasChanged(); return Task.CompletedTask; });
+             yield return new("v.copy", "Copy all text", "Read", "copy", null, CopyAllViewerText);
+-            yield return new("v.outline", "Outline", "Read", "outline", null, () => { TogglePagesDrawer(); return Task.CompletedTask; }, _viewerOutline.Count == 0 ? "No headings in this file" : null);
+-            yield return new("v.view", "View options", "View", "sliders", null, () => { ToggleCard("view"); return Task.CompletedTask; });
++            yield return new("v.outline", "Outline", "Read", "outline", null, () => { TogglePagesDrawer(); StateHasChanged(); return Task.CompletedTask; }, _viewerOutline.Count == 0 ? "No headings in this file" : null);
++            yield return new("v.view", "View options", "View", "sliders", null, () => { ToggleCard("view"); StateHasChanged(); return Task.CompletedTask; });
+             yield break;
+         }
+ 

@@ -1,0 +1,41 @@
+diff --git a/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs b/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs
+index c0fe52c9..5cc4091a 100644
+--- a/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs
++++ b/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs
+@@ -498,10 +498,12 @@ public partial class Reader
+ 
+         if (tab.Format.IsViewOnly())
+         {
+-            yield return new("v.find", "Find in this file", "Read", "find-in-page", null, () => { OpenViewerFind(); return Task.CompletedTask; });
++            // H-33: run from outside the Reader (the phone's ⋮ sheet, a native menu, a palette) nothing redraws the
++            // Reader, so each asks for it, as OpenEncodingCard does.
++            yield return new("v.find", "Find in this file", "Read", "find-in-page", null, () => { OpenViewerFind(); StateHasChanged(); return Task.CompletedTask; });
+             yield return new("v.copy", "Copy all text", "Read", "copy", null, CopyAllViewerText);
+-            yield return new("v.outline", "Outline", "Read", "outline", null, () => { TogglePagesDrawer(); return Task.CompletedTask; }, _viewerOutline.Count == 0 ? "No headings in this file" : null);
+-            yield return new("v.view", "View options", "View", "sliders", null, () => { ToggleCard("view"); return Task.CompletedTask; });
++            yield return new("v.outline", "Outline", "Read", "outline", null, () => { TogglePagesDrawer(); StateHasChanged(); return Task.CompletedTask; }, _viewerOutline.Count == 0 ? "No headings in this file" : null);
++            yield return new("v.view", "View options", "View", "sliders", null, () => { ToggleCard("view"); StateHasChanged(); return Task.CompletedTask; });
+             yield break;
+         }
+ 
+diff --git a/docs/FEATURES.md b/docs/FEATURES.md
+index c1d81c48..e3b73856 100644
+--- a/docs/FEATURES.md
++++ b/docs/FEATURES.md
+@@ -149,3 +149,16 @@ chosen resolution, for all pages or just the selected ones.
+ ### 22. Reset the bench (new)
+ Clear every source and desk in one action (with a confirmation), to start a fresh
+ assembly. Files you've already saved are untouched.
++
++---
++
++## The viewers (Word, Excel, text — view only)
++
++### 23. Excel: hidden rows, columns and sheets stay hidden (new)
++An Excel workbook now shows every row of its sheets, and shows them as Excel does: rows,
++columns and sheets the file hides are not there, and a hidden sheet has no tab. To see
++them, turn on **Show hidden rows, columns and sheets** — then they appear greyed, and a
++hidden sheet's tab is marked "hidden"; they stay view only. The switch belongs to the
++open tab and starts off each time a workbook is opened. Where to find it: on a computer
++and on a tablet with the View rail open, a button on the View rail; on a tablet with the
++rail folded, the rail's View button › View card; on a phone, ⋮ › View options. (D-214)

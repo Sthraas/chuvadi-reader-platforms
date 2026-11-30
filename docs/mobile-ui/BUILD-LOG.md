@@ -858,3 +858,24 @@ Evidence:
   runs were before the tablet-only message rule; the tablet runs after it. One closework run on the tablet host
   crashed while it warmed up and left its tab open, which a later run read as "Discard did not close"; closed
   the stray tab and reran clean.
+
+## 30 Nov: Foundation 41e5285d (patch 35, PR #29 with the D-223 top-up) merged (08249d30)
+- Took `platform/foundation-pr35` 41e5285d, the PR #29 branch (the coordinator named Reader main 4ffd755, which is
+  in arunshivab/chuvadi-reader; its code is the same as pr35's). `platform/foundation` de1322fc has the same code
+  plus coordination and design-handoff docs not in the PR.
+- **H-31 and H-32 landed** (hooks-17) → `proposal/landed/`. D-205 now reaches Android builds. Conflict in
+  TouchSupport and a duplicate in PhoneShell: Foundation's bare `StatusSlot` parameter folded into mine.
+- mobile.css: the Signatures-card `.meta` stop-gap removed (H-31 is in).
+- **D-215**: the menu row is "Read this file as…" (id `doc.encoding` unchanged, so my row and its value and note
+  follow by themselves). `encnote.py` and `encpicker.py` look for the new name.
+- **D-214 (Excel hidden parts) on touch:** default checked at the four sizes (hidden row, column and sheets not
+  there). The switch: tablet — the View card's row (rail folded) or the View rail's own button (unfolded,
+  1280×800), 44 px, on top. **Phone: no way to it** — the ⋮ sheet's View row needs the phone View sheet's
+  commands, none of which exist for view-only files. Fixed in my files: a "View options" row in ⋮ (runs `v.view`)
+  for view-only files. That showed nothing until the Reader's next redraw: `v.view` (and `v.find`, `v.outline`)
+  don't redraw when run from outside the Reader → **H-33** (Reader.Shell.cs, `StateHasChanged()` in each).
+- **H-34**: docs/FEATURES.md feature 23 (D-214), the coordinator's "update the feature list"; FEATURES.md is
+  Foundation's, so as a diff. Outstanding: `mobile-ui-hooks-18.patch` = H-33 + H-34.
+- Found for Foundation: the sheet counter counts hidden sheets ("sheet 1 / 4", "4 sheets" with two tabs shown).
+- New check `tools/mobile-ui/xlhidden.py` (9 checks per size): all pass at the four sizes with hooks-18.
+- Tests (hooks-18 applied): 649 pass, 6 skipped by Foundation (489 + 103 + 41 + 16).

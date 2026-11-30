@@ -1,0 +1,21 @@
+diff --git a/docs/FEATURES.md b/docs/FEATURES.md
+index c1d81c48..e3b73856 100644
+--- a/docs/FEATURES.md
++++ b/docs/FEATURES.md
+@@ -149,3 +149,16 @@ chosen resolution, for all pages or just the selected ones.
+ ### 22. Reset the bench (new)
+ Clear every source and desk in one action (with a confirmation), to start a fresh
+ assembly. Files you've already saved are untouched.
++
++---
++
++## The viewers (Word, Excel, text — view only)
++
++### 23. Excel: hidden rows, columns and sheets stay hidden (new)
++An Excel workbook now shows every row of its sheets, and shows them as Excel does: rows,
++columns and sheets the file hides are not there, and a hidden sheet has no tab. To see
++them, turn on **Show hidden rows, columns and sheets** — then they appear greyed, and a
++hidden sheet's tab is marked "hidden"; they stay view only. The switch belongs to the
++open tab and starts off each time a workbook is opened. Where to find it: on a computer
++and on a tablet with the View rail open, a button on the View rail; on a tablet with the
++rail folded, the rail's View button › View card; on a phone, ⋮ › View options. (D-214)

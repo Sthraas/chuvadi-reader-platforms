@@ -71,6 +71,7 @@ Each prints PASS / FAIL lines and exits 1 on any FAIL. Run at 412×915, 915×412
 | `closework.py` | Bookmarks, Arrange questions; Protect's held redaction; phone Back from /redact | any PDF |
 | `pageop.py` | the page-operation question from Arrange, Merge, Split | any PDF |
 | `xlresize.py` | Excel resize by finger (hold), scroll and pinch stay theirs | |
+| `xlhidden.py` | D-214: Excel hides hidden rows, columns and sheets by default; the switch by finger (phone ⋮ › View options; tablet rail or View card), on / off; phone route needs H-33 | |
 | `cards.py` | Export and Press cards, Merge and Split pages | |
 | `encpicker.py` | "Read this file as" for text, Markdown, HTML | |
 | `encnote.py` | D-205: the encoding on the phone's ⋮ row (value + red note) and the tablet's chip beside the page box; needs H-32 (hooks-17) | |

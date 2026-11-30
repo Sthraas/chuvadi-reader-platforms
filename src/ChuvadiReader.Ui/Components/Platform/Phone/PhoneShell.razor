@@ -106,6 +106,12 @@
             {
                 <button class="ph-row" @onclick="() => ShowSheet(PhoneSheetKind.View)"><Icon Name="sliders" Size="18" /><span class="ph-row-l">View</span><Icon Name="chevron-right" Size="15" /></button>
             }
+            else if (OnDocView && PhoneCommands.Find(Shell.Commands, new[] { PhoneCommands.ViewOptions }) is { } viewOptions)
+            {
+                @* A view-only file (Excel, Word, text…) has none of the View sheet's rows; its View card (text size, and for
+                   Excel "Show hidden rows, columns and sheets", D-214) is reached from here, as the tablet's View button does. *@
+                <button class="ph-row" @onclick="() => Then(viewOptions.Run)"><Icon Name="sliders" Size="18" /><span class="ph-row-l">View options</span></button>
+            }
             @if (OnDocView && Shell.DocumentMenu.Count > 0)
             {
                 <span class="ph-sheet-h">Document</span>

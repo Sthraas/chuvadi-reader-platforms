@@ -1,12 +1,45 @@
-# Mobile app UI → Foundation: hooks and hand-off (updated 18 Nov, patch 34 merged)
+# Mobile app UI → Foundation: hooks and hand-off (updated 30 Nov, patch 35 merged)
 
 **Android's `compose.sh` does not apply these patches** (since 9 Nov). A hook reaches Android builds only when
 Foundation lands it. (Earlier rounds here said otherwise; that was wrong.)
 
-## Outstanding for Foundation: H-31 and H-32 (`proposal/mobile-ui-hooks-17.patch`)
-Against foundation-pr 5e63202 (patch 34, merged here as af1b700b). `mobile-ui-hooks-17.patch` is both; on their
-own: `proposal/H31-signatures-card-close-stays-in-the-card.patch`, `proposal/H32-touch-shells-get-the-status-slot.patch`.
-(hooks-16 = H-30 + H-31 + H-32 is replaced by hooks-17.)
+## Outstanding for Foundation: H-33 and H-34 (`proposal/mobile-ui-hooks-18.patch`)
+Against foundation-pr35 41e5285d (patch 35, PR #29, merged here as 08249d30). On their own:
+`proposal/H33-view-only-commands-redraw-the-reader.patch`, `proposal/H34-features-excel-hidden-parts.patch`.
+
+**Landed in patch 35:** H-31 and H-32 (hooks-17), both as sent; moved to `proposal/landed/`. With H-32 in, D-205
+(the encoding on the phone's ⋮ row and the tablet's chip) reaches Android builds. At the merge, Foundation's bare
+`StatusSlot` parameter on PhoneShell and TouchSupport was folded into mine (one declaration each, same name).
+
+### H-33: the view-only commands redraw the Reader (D-214 on the phone)
+(`Ui/Pages/Reader.Shell.cs`, 3 lines changed)
+- D-214's switch "Show hidden rows, columns and sheets" is in the View card (and on the unfolded View rail). The
+  phone has no rails, and none of its View sheet's commands exist for a view-only file, so the ⋮ sheet had no way
+  to it. My fix (PhoneShell, PhoneCommands): a "View options" row in ⋮ that runs `v.view`, for view-only files.
+- But `v.view` only sets `_card`; nothing redraws the Reader when the command is run from outside it (the ⋮
+  sheet, a native menu bar, a palette). The card appeared at the Reader's next redraw — on the phone, not at all
+  until something else changed. `v.find` and `v.outline` have the same gap.
+- The change: each of the three calls `StateHasChanged()` after its action, as `OpenEncodingCard` already does.
+- **For:** three one-word additions; the rail buttons behave the same (they redraw anyway). **Against:** none I
+  can see; a redraw the Reader would have done a moment later anyway.
+- Checked by finger with it applied (`tools/mobile-ui/xlhidden.py`): ⋮ › View options opens the View card at
+  412×915 and 915×412; the switch is a 44 px row, on top; hidden parts show greyed, and go again.
+
+### H-34: the feature list gets D-214 (`docs/FEATURES.md`, coordinator's ask of 30 Nov)
+- A new "The viewers" heading after the Bench, with feature 23: Excel shows every row of its sheets, as Excel
+  does — hidden rows, columns and sheets are not there until "Show hidden rows, columns and sheets" is on, then
+  greyed, view only, hidden sheets' tabs marked; where the switch is on a computer, a tablet and a phone.
+- Numbered 23 so the Bench's 9–22 keep their numbers. **Against:** FEATURES.md has no Word or text entries yet,
+  so the new heading starts with Excel alone.
+
+### Found, not mine to change: the sheet counter counts hidden sheets (D-214)
+- `XlsxView` reports `_wb.Sheets.Count` to the counter and the status line, and `i + 1` as the position. With
+  hidden sheets left out (D-214's default), a workbook showing two tabs says "sheet 1 / 4" (phone app bar,
+  desktop status bar) and "4 sheets"; a sheet after a hidden one would show a position one too high. (Not
+  checked: what typing a number in the counter does when it names a hidden sheet.) Seen with `layout.xlsx` (Secret hidden,
+  Deep very hidden). Counting the shown sheets would match the tabs; your call whether "4" is wanted.
+
+## Earlier
 
 **Landed in patch 34:**
 - **H-30** in Foundation's own form (B-36): the held Redaction button answers a tap (`SayRedactionHeld`), and
