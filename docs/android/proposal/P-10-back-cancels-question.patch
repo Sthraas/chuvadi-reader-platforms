@@ -1,5 +1,5 @@
 diff --git a/src/ChuvadiReader.Ui/Layout/MainLayout.razor b/src/ChuvadiReader.Ui/Layout/MainLayout.razor
-index 257ac7ac..841dd97a 100644
+index 32afd0c2..4e4ee91c 100644
 --- a/src/ChuvadiReader.Ui/Layout/MainLayout.razor
 +++ b/src/ChuvadiReader.Ui/Layout/MainLayout.razor
 @@ -17,6 +17,7 @@
@@ -10,7 +10,7 @@ index 257ac7ac..841dd97a 100644
  
  @*
      D-10 shell. One thin 40 px top bar (wordmark · tabs · ‹ n / N › · Document ▾ · Ctrl K ·
-@@ -694,6 +695,25 @@
+@@ -782,6 +783,31 @@
          if (e.Key == "Escape" && !_closeAskBusy) AnswerClose(CloseAnswer.Cancel);
      }
  
@@ -30,25 +30,31 @@ index 257ac7ac..841dd97a 100644
 +            return true;
 +        }
 +
++        if (_choiceAsk is not null)
++        {
++            _ = InvokeAsync(() => AnswerChoice(null));
++            return true;
++        }
++
 +        return false;
 +    }
 +
      // D-191: one status-bar button the page in view owns (the Reader's encoding button).
      private readonly StatusBarSlot _statusSlot = new();
  
-@@ -707,6 +727,7 @@
-         Tabs.CloseGuard = ConfirmCloseAsync;
+@@ -796,6 +822,7 @@
          Bench.CloseGuard = ConfirmArrangeCloseAsync;
          Shell.PageOperationAskHandler = AskAboutPageOpAsync;
+         Shell.ChoiceAskHandler = AskChoiceAsync;
 +        Life.BackRequested += OnBackOnQuestion;   // subscribed before the shells', so a question is answered first
          Theme.Changed += OnThemeChanged;
          Win.StateChanged += OnWinChanged;
          Tabs.Changed += OnTabsChanged;
-@@ -1240,6 +1261,7 @@
-         if (Bench.CloseGuard == ConfirmArrangeCloseAsync) Bench.CloseGuard = null;
+@@ -1348,6 +1375,7 @@
          _closeAnswer?.TrySetResult(CloseAnswer.Cancel);
          if (Shell.PageOperationAskHandler == AskAboutPageOpAsync) Shell.PageOperationAskHandler = null;
+         if (Shell.ChoiceAskHandler == AskChoiceAsync) Shell.ChoiceAskHandler = null;
 +        Life.BackRequested -= OnBackOnQuestion;
+         _choiceAnswer?.TrySetResult(null);
          _pageOpAnswer?.TrySetResult(false);
          Theme.Changed -= OnThemeChanged;
-         Win.StateChanged -= OnWinChanged;

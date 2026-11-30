@@ -195,9 +195,9 @@ markup; it catches all five old lines and none of the new ones. Not an API chang
 Hosting 92, MobileUi 16, WebUi 41 pass; Android Debug 0 warnings.
 
 ## P-10 Back while a question is on screen is Cancel (D-205) — **decided by Arun (D-205); pending, for Foundation**
-Patch: [`proposal/P-10-back-cancels-question.patch`](proposal/P-10-back-cancels-question.patch). Written against
-platform/foundation-pr **5e63202** (patch 34) and also applies to 9e00fdf (patch 33). One file,
-`src/ChuvadiReader.Ui/Layout/MainLayout.razor`, +22 −0.
+Patch: [`proposal/P-10-back-cancels-question.patch`](proposal/P-10-back-cancels-question.patch). **Rewritten 30 Nov on
+Reader main 4ffd755 (patch 35)**, where the patch-34 version no longer applied. Patch 35's new choice question (D-223,
+"which lock") is cancelled by Back too, as Escape does. One file, `src/ChuvadiReader.Ui/Layout/MainLayout.razor`, +28 −0.
 
 Today, Android's Back while the close question is showing does nothing. The question stays, and the host sees that one
 is already asked. The Ui already treats Escape there as Cancel. The patch:

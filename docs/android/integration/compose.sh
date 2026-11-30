@@ -21,8 +21,30 @@ if [ "$MOBILEUI_REF" = none ]; then
 else
     echo "Merge platform/mobile-ui $MOBILEUI_REF into Foundation $("${G[@]}" rev-parse --short HEAD)"
     "${G[@]}" cat-file -e "$MOBILEUI_REF^{commit}" 2>/dev/null || "${G[@]}" fetch -q origin "$MOBILEUI_REF"
-    "${G[@]}" merge --no-commit --no-ff "$MOBILEUI_REF" >/dev/null \
-        || { echo "platform/mobile-ui does not merge cleanly into Foundation"; "${G[@]}" diff --name-only --diff-filter=U; exit 1; }
+    if ! "${G[@]}" merge --no-commit --no-ff "$MOBILEUI_REF" >/dev/null; then
+        # MOBILEUI_THEIRS (space-separated paths): conflicts the coordinator has been told of where Mobile UI's side is
+        # the right one (a Foundation hook that only receives what Mobile UI's file then uses). Only those files take
+        # Mobile UI's side; any other conflict still stops the composition. Never pushed anywhere: Mobile UI merges
+        # Foundation themselves, and their resolution replaces this.
+        left="$("${G[@]}" diff --name-only --diff-filter=U)"
+        for f in ${MOBILEUI_THEIRS:-}; do
+            if grep -qxF "$f" <<<"$left"; then
+                "${G[@]}" checkout --theirs -- "$f" && "${G[@]}" add -- "$f"
+                echo "Conflict in $f: Mobile UI's side taken (MOBILEUI_THEIRS)"
+            fi
+        done
+        left="$("${G[@]}" diff --name-only --diff-filter=U)"
+        if [ -n "$left" ]; then
+            echo "platform/mobile-ui does not merge cleanly into Foundation"; echo "$left"; exit 1
+        fi
+    fi
+    # MOBILEUI_RESOLVE (space-separated patch files, relative to this repo): the rest of a recorded resolution, where
+    # the merge went through but left both sides' copy of one thing (e.g. a Foundation hook placeholder and Mobile
+    # UI's real declaration). Listed in docs/android/BUILD-LOG.md; dropped once Mobile UI merges that Foundation.
+    for r in ${MOBILEUI_RESOLVE:-}; do
+        "${G[@]}" apply "$ANDROID/$r" || { echo "resolution $r does not apply"; exit 1; }
+        echo "Resolution applied: $r"
+    done
 fi
 
 # 4. Android's own pending proposals for Foundation's combined patch (docs/android/proposal/*.patch),

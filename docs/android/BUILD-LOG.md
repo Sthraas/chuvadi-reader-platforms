@@ -1005,3 +1005,14 @@ Step 68, result: run 43899989183 (head 60171388; Foundation 4b704c8d3d32c9c21c5c
 - Run 44341679826 (head 6cec38d7, Mobile UI df420b5): all four green. Phone API 36: gestures 11/11, platform 46/46; tablet API 36: 13/13, 44/44; API 35: WebView gate 4/4.
 - Mobile UI then merged patch 34 (49d38dc, through af1b700). It merges cleanly, so the composition takes it. Sandbox: Debug 0 warnings; Core 449 (+6), Hosting 103, MobileUi 16, WebUi 41.
 - Result: run 44346677864 (head da53a253, Foundation 5e63202 + Mobile UI 49d38dc + P-10), all four green. Phone API 36: gestures 11/11, platform 46/46; tablet API 36: 13/13, 44/44; API 35 phone and tablet: WebView gate 4/4.
+
+## Step 75 — patch 35 (Reader main 4ffd755, PR #29, with D-223) — coordinator, 30 Nov
+- Foundation: Reader main **4ffd755**. platform/foundation-pr is still 5e63202, but 4ffd755 is reachable in this repo, so CI checks it out by SHA. Patch 35 changes nothing in Foundation's copy of the Android host; global.json is still 10.0.403.
+- **Mobile UI 135eb21 conflicts with patch 35.** Mobile UI hasn't merged patch 35 yet, and every head since 2e0a30a conflicts. Patch 35's H-32 adds a placeholder `StatusSlot` parameter to `TouchSupport.razor` and `PhoneShell.razor`, saying "Mobile UI's D-205 files read it; until those land it is only received". Mobile UI's 2e0a30a declares the same parameter and uses it.
+- **Resolution, in the composition only (nothing pushed to Foundation or Mobile UI):** Mobile UI's version stays and Foundation's placeholder goes.
+  - `TouchSupport.razor`: the file conflicts; compose.sh's new `MOBILEUI_THEIRS` takes Mobile UI's side for that one named file. Any other conflict still stops the build.
+  - `PhoneShell.razor`: it merged without a marker but declared the parameter twice; compose.sh's new `MOBILEUI_RESOLVE` applies `docs/android/integration/resolutions/H-32-phoneshell-placeholder.patch`, which drops Foundation's four placeholder lines.
+  - **Both go when Mobile UI merges patch 35**, and their resolution replaces this one.
+- **Why not build without Mobile UI:** 135eb21 carries about 530 lines of touch styling (mobile.css) and the D-205 encoding row and chip that Foundation doesn't have yet. A build without it would look like a regression to Android Test.
+- **P-10 rewritten on patch 35:** the patch-34 version no longer applied. It also cancels patch 35's new choice question (D-223) on Back, as Escape does. Still pending with Foundation.
+- **Sandbox:** Debug 0 warnings; Core 489 (+6 skipped), Hosting 103, MobileUi 16, WebUi 41.
