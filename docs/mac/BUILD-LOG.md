@@ -750,3 +750,13 @@ Trial patch kept as evidence: `docs/mac/trial-baked-heap-cap.patch` (not applied
 Rebased onto foundation-pr 5e63202 (patch 34: M-29 Excel resize, D-203 Arrange keeps desks, greyed redaction). No Mac
 code needed changing. Run 44340514459 (code 57400e5), as pushed: **0 failed on all four runners**; Core 458 passed,
 6 skipped; Mac 23; zip handed out. The smoke has no Excel column-drag check: M-29 is Mac Test's to verify.
+
+### 2026-11-30 — patch 35
+Rebased onto `platform/foundation-pr35` 41e5285 — the same source tree as Reader main 4ffd755 (PR #29, patch 35 with
+Foundation's D-223 top-up; `git diff` of src, tests and global.json between the two is empty). `platform/foundation-pr`
+itself is still at patch 34 (5e63202). No Mac code needed changing. Run 46442821579 (code 47391f2), as pushed, built
+on `xcode-27`: **0 failed on macos-26, macos-15, macos-15-intel and xcode-27**; Core 498 passed, 6 skipped; Mac 23;
+zip handed out.
+- **M-29:** patch 35 carries Foundation's option 1 (1b56950: on a host with no touch screen the column drag follows
+  either pointer of Catalyst's mouse-and-"touch" pair). The smoke has no column-drag check; Mac Test re-tests. D-213
+  (Arun): the `UIApplicationSupportsIndirectInputEvents` Info.plist trial only if this fails.
