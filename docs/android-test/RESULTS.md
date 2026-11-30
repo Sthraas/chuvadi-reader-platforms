@@ -348,6 +348,23 @@ stays out); Open with / Share now also take text/plain, text/markdown, text/x-ma
 | Design / touch targets (shell) | 42 of 42 | 30 of 30 |
 | AT-13 | 5 of 5 (3.7–4.0 s) | 5 of 5 (6.2–7.1 s) |
 
+## Round 19 (run 46489329454): Android afcbc6d (AT-34/AT-35 fixes) + Foundation 41e5285 (patch 35, platform/foundation-pr35) + Mobile UI 6e1d634, Release, API 36
+Built from clean; composition with no overlap workaround. 0 app crashes.
+
+| Area | Phone | Tablet |
+|---|---|---|
+| AT-34 Save onto a replaced file (through the picker) | n/a | **PASS**: refused with Foundation's sentence, file untouched, Save as 12 pages with the mark; the mark then shows twice (AT-38) |
+| AT-35 Save onto a deleted file | n/a | **PASS**: plain sentence, no exception text |
+| AT-36 Save as with a mark selected says where it went | PASS ("Saved → …") | still silent (AT-36) |
+| AT-33 refused Tamil save leaves a file | still 0 bytes (AT-33) | same |
+| Find jump (AT-24 check) | 5 of 5 | **1 of 5**: Find bar "1/1" but the view stays put (AT-37) |
+| Drift (rest) | 8 of 8 | 7 of 7 |
+| Function | 17 of 20: my print step ×2, my at-once rotation variant | 18 of 20: my print step ×2 |
+| Design / touch targets | 42 of 42 | 30 of 30 |
+| AT-13 | 5 of 5 | 5 of 5 |
+| Save suite | 87 pass. SV-12a: one pinch out didn't zoom (the later pinches in SV-15 did, 388 → 1242 → 388 px; on watch) | 91 pass |
+| Tamil desk page numbers | not reached (menu below the fold) | the Numbering card opened; the Prefix field belongs to the Bates style, which my script didn't pick (fixed) |
+
 ## Round 18 (run 46459293274) and 18b (run 46466539200): Android 4eb6636 + Foundation 4ffd755 (patch 35 + D-223) + Mobile UI 135eb21, Release, API 36
 Built from clean: 0 errors. Composition as the Android chat's (TouchSupport from Mobile UI; H-32 placeholder resolution). Foundation was read from
 `arunshivab/chuvadi-reader`, because `platform/foundation-pr` is still at 5e63202. 0 app crashes on either emulator.

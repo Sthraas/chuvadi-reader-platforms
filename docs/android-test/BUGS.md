@@ -753,6 +753,21 @@ The sentence it already has for this case ("Chuvadi couldn't read that file: the
 
 Recommendation: (a).
 
+## AT-37 · S3 · owner to find (first seen R19; Foundation code same as R18, so Mobile UI 6e1d634 or the Android host) · **open** (R19, tablet, 1 round) — Tablet: Find's Enter no longer goes back to the only match after scrolling away
+**Steps (tablet):**
+1. Find "zephyrine", which is on page 3 only. Enter jumps to page 3 (correct).
+2. Clear the field and swipe down a few pages.
+3. Type the word again and press Enter. Repeat 4 times.
+
+**Actual R19:** page 3, then 4, 4, 5, 5. The Find bar says "Zephyrine 1/1", but the view stays where the swipes left it (screenshot `screenshots/r19/tablet-find-stays-on-page-5.png`). The page box and the page on screen agree, so this isn't AT-24's drift. Find simply doesn't take the person back to the match.
+**Before:** R17 and R18 (6 of 6) on the same Foundation code (4ffd755 = 41e5285). The phone in R19: 5 of 5.
+**Next:** R19c repeats it, to tell a one-off from a regression. If it repeats, I'll ask Mobile UI first (6e1d634 is the only touch-layer change between R18 and R19).
+
+## AT-38 · S3 · Foundation (save in place) · **open** (R19, tablet; known to Android, BUILD-LOG step 76) — After a refused Save, the tab shows the mark twice
+**Seen:** after AT-34's correct refusal, the page shows "guardmark" twice, a flattened copy under the live mark (screenshot `screenshots/r19/tablet-guard-refused.png`). The file on disk is untouched and Save as writes the mark once.
+**Why (Android's note):** SaveInPlace flattens the marks into the working copy before the host's write-back refuses, so until the tab is reloaded both show.
+**Fix (Android's suggestion, which I agree with):** run the host's check before anything is written, so a refusal leaves the tab as it was.
+
 ## AT-36 · S3 · Foundation (shared Ui, tablet Mark) · **open** (R18c and R18d, tablet) — Tablet: Save as while a mark is selected says nothing about where the file went
 **Steps (tablet):** add a text mark, so its Text box card is up. Tap **Save as new PDF** and choose a place in Android's picker.
 **Actual:** the file is written correctly (R18d: `sv-locked-edited.pdf`, locked and with the mark; `sv-tamil-edited (1).pdf` with "café"). But from the moment the picker returns, nothing on screen says it was saved or where. I read the screen every 0.5 s for 6 s: no message, and the Text box card stays up. The "Saved → …" line lives on the Marks card, which the Text box card replaces (screenshot `screenshots/r18/tablet-saveas-with-mark-selected.png`).
@@ -763,7 +778,7 @@ Recommendation: (a).
 
 Recommendation: (a). It works the same on every shell and needs no change to what the person was editing.
 
-## AT-34 · **S1** · Android (host, save back to the picked file) · **open** (R18b run 46466539200 and R18c run 46474986899, tablet, 2 of 2) — Save overwrites a file that was replaced after it was opened (BUG-23's guard doesn't reach the picked file on Android)
+## AT-34 · **S1** · Android (host, save back to the picked file) · **fixed by Android afcbc6d, verified R19** (run 46489329454, tablet, opened through Android's file picker): Save onto the replaced file is refused with Foundation's sentence ("This file was changed on disk after you opened it, so nothing was saved into it…"), the file on disk is untouched, Save as is offered and writes 12 pages with the mark. The same-size replacement is in R19b · was: **open** (R18b and R18c, tablet, 2 of 2) — Save overwrites a file that was replaced after it was opened (BUG-23's guard doesn't reach the picked file on Android)
 **Steps:**
 1. Open `sv-guard.pdf` through Android's picker and add a text mark.
 2. Replace the file in Downloads with a different PDF. My test pushed `mixed-landscape.pdf` over it; another app, a sync client or a second download does the same.
@@ -783,7 +798,7 @@ Recommendation: (a). It works the same on every shell and needs no change to wha
 
 Recommendation: (c). Saving over someone else's newer file is the one thing this guard exists to stop.
 
-## AT-35 · S3 · Android (host) · **open** (R18b, tablet) — Save onto a deleted file: refused correctly, but the message is a raw Java exception
+## AT-35 · S3 · Android (host) · **fixed by Android afcbc6d, verified R19** (tablet, through the picker): "This file isn't where it was opened from any more: it was moved, renamed or deleted. Nothing was saved. Use Save as…", with no exception text; Save as writes 12 pages with the mark · was: **open** (R18b, tablet) — Save onto a deleted file: refused correctly, but the message is a raw Java exception
 **Steps:** open `sv-gone.pdf` through the picker, add a mark, delete the file, then tap **Save**.
 **Actual:** nothing is written, and Save as then works (12 pages, with the mark). But the card reads: "Couldn't save to the original location: java.io.FileNotFoundException: No item at content://media/external/downloads/49" (screenshot `screenshots/r18/tablet-guard-gone.png`).
 **Expected (patch 35, BUG-24):** Foundation's plain sentence, "…isn't where it was opened from… Nothing was saved", with Save as offered.
@@ -819,8 +834,8 @@ They covered a third of the Home screen and the **Open a document** button, so m
 | D-207/D-210: Save as of a locked file stays locked, opens with the same password, has the mark; the card says so ("Saved → sv-locked-edited.pdf. The copy opens with the same password…") | PASS | PASS (file right; what the screen said not captured, see "Every save says where it went") |
 | D-223: Split of a locked file keeps the lock | PASS (R18c: 12 files in `Download/at-bind`, every one encrypted, every one opens with the same password) | PASS (same) |
 | D-210: Tamil and emoji in a mark are refused with the sentence naming them; plain Latin "café" saves and reads back | PASS, but a 0-byte file is left behind (AT-33) | PASS, but a 0-byte file is left behind (AT-33) |
-| BUG-23: Save onto a file replaced after opening | n/a (the phone only has Save as) | **FAIL: overwritten (AT-34), 2 of 2** |
-| BUG-24: Save onto a file deleted after opening | n/a | refused, nothing written, Save as works; raw exception text (AT-35), 2 of 2 |
+| BUG-23: Save onto a file replaced after opening | n/a (the phone only has Save as) | R18b/c: overwritten (AT-34). **R19 (afcbc6d): PASS** through the picker |
+| BUG-24: Save onto a file deleted after opening | n/a | R18b/c: raw exception text (AT-35). **R19: PASS**, plain sentence |
 | Every save says where it went | PASS ("Saved → …" on the Marks sheet) | Save: PASS ("Saved to sv-guard.pdf"). Save as while a mark is selected: **nothing said** (R18d, read every 0.5 s for 6 s from the picker's return): AT-36 |
 | UI31: at most three messages, and they go by themselves | PASS (3, gone by 17 s) | PASS |
 | D-205: Open with and Share (from the Files app, by touch) for `.txt`, `.md`, `.html`; shared text with no file | 7 of 7 | 7 of 7 |

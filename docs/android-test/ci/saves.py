@@ -1724,10 +1724,14 @@ def sv20_desk_numbers():
     time.sleep(1.5)
     menu = cdp.js("(() => { const m = document.querySelector('.desk-menu'); if (!m) return null; const r = m.getBoundingClientRect(); const c = document.elementFromPoint(r.left + r.width / 2, r.top + 20); return {w: r.width, h: r.height, on_top: !!(c && m.contains(c)), covered_by: c && !m.contains(c) ? (c.className || c.tagName) : null}; })()")
     shot("r18-desk-menu")
+    cdp.js("(() => { const b = [...document.querySelectorAll('.desk-menu button')].find(e => /Number pages/.test(e.innerText)); if (b) b.scrollIntoView({block: 'center'}); })()")
+    time.sleep(0.8)
     hit = tap("Number pages", sel=".desk-menu button")
     if not hit:
         hit = tap("Page / Bates numbering", "Number", sel=".bt, .ph-sheet *, button")
     time.sleep(1.5)
+    tap("Bates", sel=".modal button, button")     # the Prefix field belongs to the Bates style (Page X has no text of its own)
+    time.sleep(1)
     put = cdp.js("(() => { const l = [...document.querySelectorAll('.imp-fld')].find(e => /Prefix/.test(e.innerText)); const i = l && l.querySelector('input'); if (!i) return null;"
                  " const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, 'பக்கம் '); i.dispatchEvent(new Event('input', {bubbles: true})); i.dispatchEvent(new Event('change', {bubbles: true})); return i.value; })()")
     shot("r18-desk-numbering")
