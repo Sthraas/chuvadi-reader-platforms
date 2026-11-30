@@ -1,5 +1,236 @@
 # Web portal UI — existing-file hooks
 
+## Overtaken — the Foundation fixed it its own way (patch 34, commit b892a07, AT-30; checked on 5e63202) — a tap on held Redaction says why, on tablet and phone (found 18 Nov, checking patch 33 / D-198, D-199)
+My diff below no longer applies and isn't needed. The Foundation's AT-30 goes wider: `RailButton` and the phone's tool strip make **every** greyed tool answer a tap with its reason on touch. Checked on 5e63202 in Chromium, Firefox and WebKit:
+- **Tablet:** a tap on Redaction says "Redaction comes back with the next update."
+- **Phone:** "Box" and "Find" say "Redact box: Redaction comes back…" and "Find & redact: …".
+- **Certificate:** as before.
+- **Desktop and Windows:** a mouse click on Redaction now says it too (pointer cursor, `aria-disabled`).
+- Every tap and click leaves the page where it was.
+
+**`proposal/web-ui-held-redaction-reason-on-tap.patch`**, against foundation-pr **9e00fdf** (applies cleanly). Two files in `Ui/Pages`, 5 lines added and 3 removed.
+
+Why: with redaction held, the greyed tools give their reason only as a tooltip, and a touch screen has no tooltip. A tap does nothing:
+- the tablet's Protect rail (Redaction);
+- the phone's Protect bar, where the two held tools read only "Box" and "Find".
+
+So on a tablet or phone a person sees dead tools and no reason. The certificate next to them does answer a tap (D-187), and patch 33's own comment says the reason shows "on hover and on a tap". The cause is in `RailButton`: a greyed button answers a tap only when it is not also `Disabled`, and the Redaction button passes `Disabled="true"` and no `OnClick`. The phone's tools come from the command list, where the two redaction commands carry their reason as a hard "off".
+
+The change, the same as the certificate:
+- **`Reader.razor`:** the Redaction rail button drops `Disabled="true"` and takes `ReasonOnTap="@PlatformText.ReasonOnTap(Platform)"` and `OnClick="() => GoRedact(false)"`. `GoRedact` already says `LibraryHolds.RedactionBack` when redaction is held.
+- **`Reader.Shell.cs`:** "Redact box" and "Find & redact" stay tappable but dimmed on a touch screen (`Dimmed`, reason passed as null), exactly as `p.cert` does.
+
+Measured (Chromium / Firefox / WebKit):
+- **Before (patch 33):** a tap on tablet Redaction or phone Box / Find shows nothing; the certificate shows its sentence.
+- **After:** each tap shows "Redaction comes back with the next update." The look is unchanged: greyed (opacity 0.38), "soon" on the tablet rail. The page doesn't move (`/reader`). The certificate is as before.
+- **Portal desktop and Windows profile:** unchanged. The button is still disabled, with the reason on hover and "soon" in the rail.
+- **Build and tests:** `-warnaserror` 0 warnings; 608 tests pass with the change in.
+- **Screenshot:** `screenshots/webkit-held-redaction-tap-phone.png` (before and after).
+
+Pros: the held tools explain themselves on touch, like the certificate; two small edits; nothing changes for a mouse. Cons: none found. The message comes as the app's usual note, which has a green tick (see OPTIONS).
+
+## Still to apply — D-215 wording: "language" and "Read this file as…" (written 24 Nov)
+**`proposal/web-ui-d215-wording.patch`**, against foundation-pr **5e63202** (applies cleanly, also together with the D-206 diff). Six files, 8 lines changed:
+- **`Core/Documents/PageOperationCheck.cs`:** "the document's language" → "language". The question now reads "…the bookmarks, page labels and language of rich.pdf." and "rich.pdf: its bookmarks, page labels and language".
+- **`Ui/Pages/Reader.Shell.cs`:** the `doc.encoding` command's label is "Text encoding…" → "Read this file as…". This is the Document menu, the phone's ⋮ and Ctrl K. Its search words become "text encoding charset code page", so Ctrl K still finds it by "encoding".
+- **`Ui/Pages/Reader.razor`:** the card's radio group is named "Read this file as" (was "Text encoding"), so a screen reader hears the same name as the title.
+- **Tests and proofs naming the old words:** `tests/ChuvadiReader.Tests/PageOperationAskTests.cs`, `tools/PixelProof/encoding-picker.js`, `tools/PixelProof/library-holds.js`. The two .js proofs are edited to match but not run here.
+
+Measured (Chromium / Firefox / WebKit × portal desktop, tablet, phone and Windows, 12 of 12):
+- The Document menu (⋮ on the phone) shows one row, "Read this file as…", which opens the card; the radio group is named "Read this file as".
+- Ctrl K with "encoding" finds "Read this file as…" (desktop and Windows).
+- The page-operation question says "page labels and language" for one file and for two; "the document's" appears nowhere.
+- Build `-warnaserror` 0 warnings; tests 449 + 16 + 41 + 103 = 609 pass, 6 skipped.
+- Screenshot: `screenshots/webkit-read-this-file-as-menu-phone.png`.
+
+**For Mobile UI:** `tools/mobile-ui/encnote.py` (on `platform/mobile-ui`) names the ⋮ row "Text encoding…" and will need the new name.
+
+## Applied on `platform/web-ui` for WT-30's re-test, not yet in the Foundation — Arrange's Session… menu could not be clicked (found 30 Nov)
+**`proposal/web-ui-arrange-session-menu-above-scrim.patch`**, against Reader main 4ffd755 / `platform/foundation` de1322f. One line in `Ui/Pages/Bench.razor.css`: `.pop.bench-sessionpop { z-index: 81; }`.
+
+Why: Arrange's Session… menu (Save session… / Open session…) is drawn at z-index 40, from Arrange's own `.pop` rule. The click-catcher behind it (`.pop-scrim`, shell.css) is at 80. So a click on either item lands on the catcher and only closes the menu. This has been so since the v3 revamp (d8f32d9), on every platform with a rail.
+
+WT-30's re-test needs it: its plan says the downloaded session file is opened again in Arrange. The shell's own `.pop` is 81, and the rule makes the session menu match. The rule needs two classes, because Arrange's scoped `.pop` comes later in the same file.
+
+Measured: before, the topmost element at "Open session…" is `.pop-scrim`; after, it's the item. Save session… and Open session… work by click and tap in three browsers on portal desktop and tablet, plus the round trip above. Nothing else in Arrange uses `.bench-sessionpop`.
+
+**Observation for the coordinator (no diff):** the phone has no way to open a session in Arrange. There's no rail, and the ⋮ sheet has no session entry. So on the phone, Save session… at Sign out downloads a file that only the tablet or desktop layout can open again. Web Test should re-test the round trip at desktop or tablet width.
+
+## Applied on `platform/web-ui` for Web to take (coordinator 30 Nov), not yet in the Foundation — D-206: on the portal the Arrange question at Sign out offers a download (written 24 Nov)
+**30 Nov, on patch 35 (Reader main 4ffd755):** the coordinator asked for the card on this branch so Web Test can re-test WT-30. It is committed here as written: the diff below applies to patch 35 unchanged (offsets only).
+Re-checked: Chromium / Firefox / WebKit × four profiles, results as on 24 Nov. The round trip works on portal desktop and tablet: Save session… at Sign out, a new start with nothing kept, then Arrange › Session… › Open session… brings the desk back ("Session opened — 1 source(s) restored", 13 pages); screenshot `screenshots/chromium-arrange-session-reopened-desktop.png`. Tests: 449→489 + 16 + 46 + 103 = 654 pass on patch 35 with it.
+The Foundation should still take the diff, so the shared Ui on every branch has it.
+**`proposal/web-ui-portal-arrange-signout-download.patch`**, against foundation-pr **5e63202** (applies cleanly). Three files, 68 lines added and 5 removed:
+- **`Ui/Components/Platform/PlatformText.cs`:** `ArrangeEndsWithSession(platform)` is true only for `PlatformKind.Web`; `ArrangeAtSignOut(desks)` gives the portal's sentence.
+- **`Ui/Layout/MainLayout.razor`:**
+  - On the portal, the card's text is "1 desk in Arrange has changed. Your desks go when you sign out. Save session… downloads them as a file you can open in Arrange again. Discard clears them." The title "Keep what you arranged?" is unchanged.
+  - The first button is "Save session…" instead of "Save".
+  - Its answer runs patch 32's route: `Picker.PickSaveSessionAsync` → `Sessions.SaveSessionAsync(path, Bench.ExportSession())` → `WriteBack.DeliverOrThrowAsync` → `Bench.MarkAllKept()`. This is the same as Arrange's own Save session. If the save is backed out, the question is asked again; if it fails, the card stays up and says "Couldn't save the session: …".
+  - The two injections patch 34 removed come back (`SessionService`, `IFileWriteBack`).
+  - Everywhere else the card and `Bench.KeepAsync()` are untouched.
+- **`tests/ChuvadiReader.WebUi.Tests/PortalWordingTests.cs`:** 5 new tests. D-203 stays on Windows, macOS, Linux and Android; the portal sentence is exact for 1 and 2 desks and never says "next time".
+
+Measured (Chromium / Firefox / WebKit; my preview with Sign out asking first and saves written to a folder):
+- **Portal desktop, tablet, phone:** the new text and buttons Save session… (main), Discard, Cancel, on one row, one line each, inside the screen (44 px on touch). The keyboard starts on Save session…; Tab cycles; Esc cancels and the person stays signed in.
+  - Save session… writes one `.chuvadi-session` file (the same format Arrange opens), writes **no** kept-desks file, and signs out.
+  - Cancel keeps the person signed in. Discard signs out and leaves no kept file. Two desks: "2 desks in Arrange have changed. …"
+- **Windows profile: unchanged.** All 12 checks give results identical to the run without the diff: card text, buttons, keyboard, Save writes `arrange-kept.json` and closes, Discard removes it. The card's screenshots are pixel-identical apart from the status-bar clock.
+- **Build and tests:** `-warnaserror` 0 warnings. Tests 449 + 16 + 46 + 103 = 614 pass, 6 skipped. In the first full run one Reader test failed once; it passed in three reruns of that project and my diff touches no Core code.
+- **Screenshots:** `screenshots/webkit-portal-arrange-signout-before-after-phone.png` (patch 34 left, with the diff right) and `screenshots/chromium-portal-arrange-signout-desktop.png`.
+
+**For Web:** no new host code should be needed. `WebPlatform.SignOutAsync` (744be4f) already waits after the card for the Ui's move Home, then `TransferRegistry.WaitForDownloadsAsync(connection)` before `/signout`. The session file goes through the same outbox as Save as. Please prove it with `close_card.py` on the real portal: arrange, Sign out, Save session…, and the file arrives before the session folder goes.
+
+Pros: the card tells the truth on the portal and the person keeps their work; nothing is stored per user on the server; desktop, Windows and Android are untouched. Cons: one portal-only branch in the card.
+
+## Applied by the Foundation (patch 34, commit ea191cf, as sent; checked on 5e63202) — the close card's long button labels stay on one line on the phone (found 18 Nov, checking patch 32 / D-194, D-195)
+**`proposal/web-ui-close-card-phone-labels.patch`**, against foundation-pr **149f4fc** (applies cleanly). One line in `Ui/wwwroot/css/shell.css`:
+`html[data-shell="phone"] .closeq .fc-btn { min-height: 44px; flex: 1; }` → `{ min-height: 44px; flex: 1 1 auto; white-space: nowrap; }`
+
+Why: `flex: 1` gives every button the same width whatever its label. The patch 32 cards have two long labels, and on the phone both break onto two lines: "Save / bookmarks" and "Save / session…" (screenshot: `screenshots/webkit-close-card-phone-labels.png`, before and after). With the change each button first takes its label's width, then they share the room left over.
+
+Measured (Chromium / Firefox / WebKit, phone at 360 and 390 px wide):
+- **Before:** three equal buttons, 91 px each (360) and 101 px each (390); "Save bookmarks" and "Save session…" on two lines.
+- **After:** one line each. At 390: Save bookmarks 138–140, Discard 84–85, Cancel 79–81 px; Save session… 131–134 px. Always one row, 44 px tall, inside the card.
+- **Four buttons, as on an Android phone (Save, Save as…, Discard, Cancel):** one row at 360 px in all three browsers; the smallest, Save, is 52 px wide.
+- Tablet, desktop and Windows: not touched (the rule is phone-only).
+- Pros: one line of CSS; no wording change. Cons: the buttons are no longer exactly equal widths (the primary one is the widest, which reads naturally).
+
+## Applied by the Foundation (patch 34, commit ea191cf, as sent; checked on 5e63202) — the encoding picker's rows are finger-sized on tablet and phone (found 16 Nov, checking patch 31 / D-191)
+**`proposal/web-ui-encoding-rows-finger-size.patch`**, against foundation-pr **b895750** (applies cleanly). One file, `Ui/wwwroot/css/shell.css`, 2 lines added after the `.enc-*` rules:
+`html[data-shell="tablet"] .enc-row, html[data-shell="phone"] .enc-row { min-height: 44px; }`, the same pattern as AT-25 and AT-26 in patch 31.
+
+Why: the five rows of "Read this file as" are 34 px tall on every profile. On the tablet and the phone they are worked by a finger, where the app's other rows are 44 px (`.pop-item`, the phone's tools) to 48 px.
+
+Measured (Chromium / Firefox / WebKit; the same in all three): rows 34 → **44 px** on portal tablet and portal phone; **34 px, unchanged**, on portal desktop and the Windows profile; the card stays inside the screen (phone: 410–764 of 844 px). Screenshot: `screenshots/webkit-encoding-rows-finger-phone.png`.
+
+## Applied by the Foundation (patch 31, commit 6f7790e, with AT-26's finger-sized buttons; checked on b895750) — the ask-before-closing card keeps the keyboard inside it (D-190)
+The two focus stops and `FocusCloseAskAsync` are in as sent. Checked on b895750: Tab goes Save › Save as… › Discard › Cancel › Save, Shift Tab the other way, and Esc cancels, in three browsers on the portal and Windows profiles.
+
+**`proposal/web-ui-close-card-keeps-focus.patch`**, against foundation **7c0b4bc** (= foundation-pr 71754e1 for `src`; applies cleanly, alone and with the two diffs below). Two files, 14 lines added and 1 removed:
+- `Ui/Layout/MainLayout.razor`: two focus stops (`<span class="closeq-edge" tabindex="0" aria-hidden="true">`), one before the first button and one after Cancel. The first sends focus to Cancel, the second to the first button (`FocusCloseAskAsync`); Cancel gets a `@ref`.
+- `Ui/wwwroot/css/shell.css`: `.closeq-edge` has no size and no outline.
+
+What it cures (patch 29 as merged; the same in Chromium and WebKit, on the portal and Windows profiles; in headless Firefox the focus leaves the page):
+- Tab from Cancel goes to the page behind the scrim (first the body, then the brand button; on a phone the Back button). Shift Tab from Save goes to a rail button behind ("More view options").
+- With the focus out there, **Esc no longer cancels** (the key handler is on the card), and **Enter works the control behind**: on the brand button the app goes to Home with the question still open on top.
+- Nothing is lost (the card stays and still needs its answer), but a modal question should hold the keyboard.
+
+With the patch (three browsers, portal and Windows profiles): Tab goes Save › Save as… › Discard › Cancel › Save › …; Shift Tab goes Save › Cancel › Discard › Save as… › Save; Esc cancels from anywhere in that cycle and the tab stays. Build `-warnaserror` 0 warnings; 593 tests pass with this and the two diffs below applied together.
+
+## Applied by the Foundation (patch 30, commit 188d986; checked on 6d80aa3) — the rail word for "Sign with certificate" on the portal: "soon", not "off"
+In exactly as sent (`git apply -R --check` succeeds). Checked on 6d80aa3: "soon" in the Reader's Protect rail and Redact's Tools rail in three browsers, inside the rail; all 12 certificate cases as D-187 says.
+
+**`proposal/web-ui-portal-certificate-rail-word.patch`**, against foundation **754d1e2**; it still applies cleanly to **7c0b4bc** (patch 29), where I re-checked it: the word reads "soon" in three browsers. Four files, 3 lines added and 11 removed. Routed to the Foundation by the coordinator, 16 Nov 14:33.
+
+Why it is needed: patch 28 (commit 7b3e1af, 15 Nov 19:00 UTC = 16 Nov 00:30 IST) applied the **first** version of my certificate diff, in which a greyed "Sign with certificate" shows the word "off". The coordinator's decision at 00:40 was to use the word every other unavailable rail item on the portal uses, which is "soon". My updated diff was pushed after the Foundation had applied the first one. This follow-up brings the code to the updated version:
+- `Ui/Components/Rails/RailButton.razor`: the `DisabledTag` parameter goes; a greyed button shows "soon", as before patch 28.
+- `Ui/Components/Platform/PlatformText.cs`: `CertificateSigningTag` goes.
+- `Ui/Pages/Reader.razor`, `Ui/Pages/Redact.razor`: the two buttons no longer pass `DisabledTag`.
+
+Nothing else changes: the sentence, the greyed state, the tap on touch and the card are as in patch 28.
+
+Proofs: with the patch, "Sign with certificate" shows "soon" in the Reader's Protect rail and Redact's Tools rail in Chromium, Firefox and WebKit, ending at x 1204 inside the rail's 1218. Build `-warnaserror` 0 warnings; 539 tests pass (no guard test names the word). Screenshot: `screenshots/chromium-u18-rail-hover.png`.
+
+## Applied by the Foundation (patch 30, commit b5ffad5, placed by hand; checked on 6d80aa3) — the hidden-matches line under the sheet instead of above it (U-20 a, D-192)
+The same change as sent (the block just above the sheet tabs, the border on its top edge); not byte-identical because the Foundation placed it by hand around the resize code. Checked on 6d80aa3: 0% of the sentence covered at 1280, 1920, tablet and phone sizes in three browsers; the right words in 9 of 9 cases, shown only when a match is in a hidden row or column.
+
+**`proposal/web-ui-xlsx-hidden-matches-under-sheet.patch`**, **regenerated 16 Nov against foundation 7c0b4bc (patch 29)**: the version written against 754d1e2 no longer applied, because patch 29 changed the lines around it for the resize. The change itself is the same. Two files, 9 lines added and 6 removed. Re-measured on patch 29: 0% of the sentence covered at 1280, 1920, tablet and phone sizes in three browsers.
+- `Ui/Components/Viewers/XlsxView.razor`: the `xv-hiddenhits` block moves from above the value bar to just above the sheet tabs.
+- `Ui/Components/Viewers/XlsxView.razor.css`: its border goes on the top edge instead of the bottom.
+
+What it cures: the Find box (`.rfind`, `position: absolute; top: 12px`, centred) floats over the top of the viewer, where patch 28 puts the line. Share of the sentence's text covered by the Find box (`layout.xlsx`, Find "hidden"; measured from the text's own rectangles):
+
+| Size | Patch 28 (line above the sheet) | With this patch (line under the sheet) |
+|---|---|---|
+| Desktop 1280×720 | 10% ("C6 (hid…" is cut) | 0% |
+| Desktop 1920×1080 | 0% | 0% |
+| Tablet 1024×768 | 18–20% | 0% |
+| Phone 390×844 | 43–48% (only "2 mat" and "colu" can be read) | 0% |
+
+The same in Chromium, Firefox and WebKit. Screenshots: `screenshots/webkit-u19-line-under-find-box.png` (patch 28), `screenshots/webkit-u19-line-under-sheet.png` (with this patch).
+
+## Applied by the Foundation (patch 28, commit 7b3e1af; checked on 754d1e2) — "Sign with certificate" off on the portal, greyed with its reason (U-18 b, D-187)
+**As the first version sent (rail word "off"); see the follow-up above.** Checked in the portal on 754d1e2: 12 of 12 cases behave as D-187 says (three browsers × portal desktop, tablet, phone and the Windows profile). The text below describes the updated version of the diff.
+
+**`proposal/web-ui-portal-certificate-off.patch`**, against foundation **7fd806f** (patch 27; applies cleanly; independent of the Find-focus patch below, and the two apply together). Nine files, 39 lines added and 6 removed. **Updated 16 Nov 00:40**: the rail word is the existing "soon", so `RailButton` no longer gets a word parameter.
+
+| File | Change |
+|---|---|
+| `Ui/Components/Platform/PlatformText.cs` | The sentence (`CertificateSigningOnPortal`), `CertificateSigningOff(platform)` (the sentence on Web, null elsewhere) and `ReasonOnTap(platform)` (true where `Input` has Touch) |
+| `Ui/Components/Rails/RailButton.razor` | One optional parameter, `ReasonOnTap`: with a `DisabledReason`, the button is not `disabled` but gets class `off` and `aria-disabled="true"`, so it looks greyed and still runs `OnClick`. The default leaves every existing button as it is |
+| `Ui/wwwroot/css/shell.css` | `.rb.off { opacity: 0.38; }`, the same grey as `.rb:disabled` |
+| `Ui/Pages/Reader.razor` | Protect rail's button gets `DisabledReason` and `ReasonOnTap`. The "cert" card: where signing is off it shows the sentence in place of the certificate, password, reason, location and Save controls |
+| `Ui/Pages/Redact.razor` | Tools rail's button gets the same two parameters |
+| `Ui/Pages/Reader.Shell.cs` | Command `p.cert` (Ctrl K, phone Protect strip): greyed with the reason; on a touch screen it runs and is marked `Dimmed` |
+| `Core/Reader/ShellService.cs` | `ShellCommand.Dimmed` (init-only, default false): shown greyed although it runs |
+| `Ui/Components/Platform/Phone/PhoneToolStrip.razor`, `Ui/wwwroot/css/mobile.css` | A `Dimmed` command's tool gets class `dim`; `.ph-tool.dim { opacity: .38; }` |
+
+Rail word (coordinator 16 Nov 00:40: use what other unavailable rail items on the portal already use): every greyed rail item on the portal has the same state and word. It is `disabled`, with the reason in the tooltip and "soon" where the shortcut would be: Highlight, Note and Fill form ("Coming soon"), and on Office files Print ("Convert to PDF first") and Convert to PDF ("Coming with the Layout library"). The same on the Windows profile. So "Sign with certificate" shows **"soon"** too. It fits: it ends at x 1204 of the rail's 1218 in all three browsers.
+
+Proofs (preview; Chromium / Firefox / WebKit; the same in all three):
+
+| Profile | Button | On click or tap |
+|---|---|---|
+| Portal, desktop 1280×720, mouse | Reader Protect rail and Redact Tools rail: `disabled`, opacity 0.38, tooltip "Sign with certificate — Certificate signing is in the desktop app. Your private key never leaves your computer.", word "soon" | Nothing (disabled) |
+| Portal, tablet 1024×768, touch | Both rails: not disabled, class `off`, `aria-disabled="true"`, opacity 0.38 | The card opens with the sentence; no "Choose certificate", no password box, no "Save signed copy" |
+| Portal, phone 390×844, touch | Protect strip "Sign": not disabled, class `dim`, opacity 0.38 | The card opens with the sentence; no fields |
+| Windows 1280×720 | Enabled, opacity 1, no word | The full card, as before |
+
+Re-run on the final patch over foundation 7fd806f: 12 of 12 cases as decided (three browsers × the four profiles above). Windows profile pixel check and the portal sweep: see the build log, sessions 22 and 23. Screenshots: `screenshots/chromium-u18-rail-hover.png`, `screenshots/webkit-u18-tablet-card.png`, `screenshots/webkit-u18-phone-card.png`.
+
+Not changed: the placed-signature card's note "For a certificate signature use Protect › Sign with certificate" still reads true (the button is there, with its reason). The Web host's `AllowCertificateUpload` stays as it is (off).
+
+## Applied by the Foundation (patch 28; checked on 754d1e2) — the Find box in Word, Excel, Markdown and text files takes the cursor (coordinator 15 Nov, D-187)
+In exactly as sent (`git apply -R --check` succeeds). With the Foundation's own Ctrl F change (63828b8) the key now opens the viewers' Find too. Checked on 754d1e2: 54 of 54 cases focus the box, and for Excel and Word typing without a click finds "4 found" / "1 found" (three browsers; left bar Find, Ctrl F, phone ⋮ › Find; portal desktop, tablet, phone and the Windows profile).
+
+**`proposal/web-ui-office-find-focus.patch`**, against foundation **7fd806f** (applies cleanly; unchanged since 15 Nov). Two files, 12 lines added:
+- `Ui/Pages/Reader.razor`: the viewers' Find box gets `@ref="_viewerFindBoxRef"`; `OnAfterRenderAsync` focuses it once after the render that draws it (`_focusViewerFind`), the same call the PDF Find box gets in `OpenFind`.
+- `Ui/Pages/Reader.Shell.cs`: `OpenViewerFind` sets `_focusViewerFind`.
+
+Proofs (preview; Chromium / Firefox / WebKit; the same in all three). "Focus" is `document.activeElement` 0.9 s after opening Find; then the query is typed **without clicking the box**:
+
+| Profile | How Find is opened | Excel (`layout.xlsx`) | Word (`discharge.docx`) | PDF |
+|---|---|---|---|---|
+| Portal desktop | Left bar Find | box focused; "hidden" + Enter → "4 found" | box focused; "discharge" → "1 found" | box focused (as before) |
+| Portal tablet (touch) | Left bar Find, tapped | focused; "4 found" | focused; "1 found" | focused |
+| Portal phone (touch) | ⋮ › Find, tapped | focused; "4 found" | focused; "1 found" | focused |
+| Windows | Left bar Find | focused; "4 found" | focused; "1 found" | focused |
+
+Before the patch the focus stayed on the Find button (or the page) in every Office case.
+
+**What I could not prove here:** that a real phone raises its keyboard. The box does take focus under touch emulation, and Android Chrome shows the keyboard on a focus like this. iOS Safari only does so when the focus happens inside the tap itself; on the portal (Blazor Server) the focus arrives one round trip later, exactly as it does for the PDF Find box today. This needs a look on a real iPhone (Web Test or Mobile Test). If iOS doesn't raise it, the PDF box has the same gap and the cure is the same for both: focus from a small script in the tap handler.
+
+## Applied by the Foundation (patch 26; checked on 37bd4a0) — the Word "left out" note is wider than the page on tablet and phone (D-168)
+In exactly as sent (`git apply -R --check` succeeds). Re-measured on 37bd4a0: the note and the page share the same edges at desktop, tablet and phone sizes in all three browsers.
+
+**`proposal/web-ui-docx-leftout-margins.patch`**, against foundation **382aada** (= foundation-pr 742a5da for `src`; applies cleanly). One of the Foundation's files, `Components/Viewers/DocxView.razor.css`, one rule:
+`.dv-leftout { max-width: 794px; … }` → `max-width: min(794px, calc(100% - 48px));`. The sheet is `width: 794px; max-width: calc(100% - 48px)`, so on a narrow stage the note was wider than the page. The colours and text are untouched.
+
+Measured (preview, `leftout-header.docx` = the tests' damaged-header copy of `discharge.docx`; left–right edges in px, the same in Chromium, Firefox and WebKit unless noted):
+
+| Size | Page | Note without the patch | Note with the patch |
+|---|---|---|---|
+| Desktop 1280 (Web and Windows profiles) | 288–1082 (WebKit 283–1077) | same as the page | same as the page (unchanged) |
+| Tablet 1024 touch | 96–868 | 85–879 (11 px wider each side) | 96–868 |
+| Phone 390 touch | 24–366 | 0–390 (edge to edge) | 24–366 |
+
+Screenshots: `screenshots/chromium-docx-leftout-phone-before-after.png`, `screenshots/chromium-docx-leftout-desktop.png`. Not a portal-only matter: Android phones and tablets get the same rule.
+
+## Applied by the Foundation (patch 26, reconciled with Mobile UI H-23; checked on 37bd4a0) — the Excel value bar often never turned on in the portal (D-161)
+The retry is in `XlsxView.OnAfterRenderAsync` (`JsAsync<bool>("gridValueBar")`, guarded by `_version`). Re-measured on 37bd4a0: the bar shows on the first click in 12 of 12 opens in each of Chromium, Firefox and WebKit (Web profile) and 3 of 3 in each on the Windows profile. It was 4 of 10, then 6 of 18.
+
+**`proposal/web-ui-xlsx-value-bar-race.patch`**, against foundation **ec09f4f** (= foundation-pr dd59362 for `src`; applies cleanly). Two of the Foundation's files, 12 lines added and 4 removed:
+- `Components/Viewers/XlsxView.razor`: `OnAfterRenderAsync` set `_valueBarOn = true` before calling the script. That call can belong to a render from before the grid was drawn: the workbook finishes loading while the "busy" render is on its way to the browser, which is the normal case on Blazor Server. The script then finds no grid and does nothing, and it is never asked again. Now the flag is set only when the script says the listener is on (`JsAsync<bool>`), and only if no reload happened meanwhile (`_version`).
+- `wwwroot/js/viewers.js` `gridValueBar`: returns `true` when the listener is on (already or newly) and `false` when the grid isn't connected or the bar isn't there. The behaviour is otherwise unchanged.
+
+Measured in the preview (Web profile, 1280×720; open `formats.xlsx` / `realistic.xlsx`, wait 2.5 s, click the first cell):
+- Without the patch: the listener is on, and the bar shows on click, in **4 of 10** opens in each of Chromium, Firefox and WebKit.
+- With the patch: **10 of 10** in each. Windows profile with the patch: 4 of 4 in each.
+- With the patch, at desktop, tablet and phone sizes in all three browsers: a 26 px bar in LiPi Sans 12 px, showing the address and the stored value (B2: shown 3.141592654, stored 3.14159265358979). The page never scrolls sideways, the selected cell is outlined in the binding colour, and there are no console errors.
+- Screenshots: `screenshots/webkit-xlsx-value-bar.png`, `screenshots/webkit-xlsx-value-bar-phone.png`.
+
+Not part of this diff, already recorded by the Foundation as library item **SH-L1** (Sheets 2.0.4): time-only cells show "########" and the value bar shows -0.25 where the file holds 0.75. It is visible in the portal on `formats.xlsx` B18, B19, B38 and B44.
+
 ## Applied by the Foundation (combined patch, D-26, `3358b00`)
 H1 account menu in the top bar · H2 "Upload" for Open · H3 signed-in user in the status bar · H4 blue server dot (CSS in `shell.css`, light `#2c3e8c`, dark `#8fa3e6`). The Foundation wrote them in its own form (a MainLayout `IsPortal` property; the user item wrapped in `sb-item` by MainLayout) and proved Windows pixel-identical. Also applied: `IAccount.Unit` and "· Unit" in `AccountMenu` (D-35).
 
