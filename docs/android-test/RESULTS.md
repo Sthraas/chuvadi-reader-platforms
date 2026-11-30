@@ -364,6 +364,11 @@ Package audit: 14 of 14, including D-202 (no `:engine` process, no EngineProbe) 
 | Save regression SV-1…16 | all PASS, except SV-13 (my tab-sheet scroll with 14 tabs open) and SV-12c (one finger of my pinch landed on the Save button) | all PASS |
 
 Round 18 stopped in my Files-app share step (the Files app kept the previous selection), so I re-ran the save suite as 18b.
+18c (run 46474986899) re-ran the save suite with my fixes. Phone 88 pass; tablet 82 pass.
+- New results: P-10 4 of 4 on the phone; D-223 locked Split PASS on both; BUG-19 tools PASS on both; SV-12c and SV-13 PASS on the phone after the fresh-app reset.
+- AT-33's left-behind file is 0 bytes.
+- AT-34 and AT-35 reproduced on the tablet.
+- Still open on my side: Tamil desk page numbers (wrong menu); the tablet's P-10 (my tab-name read crashed); whether the tablet shows a "Saved" line after Save as with a mark selected.
 
 ## Round 18-pre (run 46443515707, Android 797555c + Foundation 5e63202 (patch 34) + Mobile UI 49d38dc, Release, API 36) — D-205 and P-10 only
 I ran this before patch 35 because D-205 and P-10 are already in this app. The full round 18 runs on the patch 35 build.

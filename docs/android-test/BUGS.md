@@ -753,7 +753,7 @@ The sentence it already has for this case ("Chuvadi couldn't read that file: the
 
 Recommendation: (a).
 
-## AT-34 · **S1** · Android (host, save back to the picked file) · **open** (R18b, run 46466539200, tablet) — Save overwrites a file that was replaced after it was opened (BUG-23's guard doesn't reach the picked file on Android)
+## AT-34 · **S1** · Android (host, save back to the picked file) · **open** (R18b run 46466539200 and R18c run 46474986899, tablet, 2 of 2) — Save overwrites a file that was replaced after it was opened (BUG-23's guard doesn't reach the picked file on Android)
 **Steps:**
 1. Open `sv-guard.pdf` through Android's picker and add a text mark.
 2. Replace the file in Downloads with a different PDF. My test pushed `mixed-landscape.pdf` over it; another app, a sync client or a second download does the same.
@@ -787,7 +787,7 @@ Recommendation: (c). Saving over someone else's newer file is the one thing this
 **Actual:**
 - The card shows the right refusal: "These letters can't be saved into the file yet: சு வ டி 😀 … Nothing was saved; remove them to save now."
 - The picker had already created `Download/sv-tamil-edited.pdf`, and it stays there. The next Save as therefore became `sv-tamil-edited (1).pdf`.
-- The message says nothing was saved, but a file is left in the folder. I didn't record its size this round; round 19 does (most likely the empty file Android makes when a place is chosen).
+- The message says nothing was saved, but a file is left in the folder. **R18c measured it: 0 bytes**, on phone and tablet. It is the empty file Android makes when a place is chosen.
 
 **Why:** on Android the place is chosen, and so created, before the app checks the text.
 **Fix options:**
@@ -805,17 +805,18 @@ They covered a third of the Home screen and the **Open a document** button, so m
 | Check | Phone | Tablet |
 |---|---|---|
 | BUG-19: a password file asks first and shows nothing of its pages; a wrong password says "That password doesn't open this file." and the file stays locked; the right one opens it | PASS | PASS |
-| BUG-19: Properties, Outline and Find on the unlocked tab | not shown: my check matched too broadly; fixed for round 19 with a screenshot of each | same |
-| D-207/D-210: Save as of a locked file stays locked, opens with the same password, has the mark; the card says so ("Saved → sv-locked-edited.pdf. The copy opens with the same password…") | PASS | PASS |
-| D-223: Split of a locked file keeps the lock | not reached: Split asks for a folder and my folder didn't exist yet (fixed) | same |
-| D-210: Tamil and emoji in a mark are refused with the sentence naming them; plain Latin "café" saves and reads back | PASS, but a file is left behind (AT-33) | PASS, but a file is left behind (AT-33) |
-| BUG-23: Save onto a file replaced after opening | n/a (the phone only has Save as) | **FAIL: overwritten (AT-34)** |
-| BUG-24: Save onto a file deleted after opening | n/a | refused, nothing written, Save as works; raw exception text (AT-35) |
-| Every save says where it went | PASS on the card ("Saved to …", "Saved → …"); my check read the wrong place (fixed) | PASS |
+| BUG-19: Properties and Find on the unlocked tab | PASS (R18c: no error; Outline isn't offered, as this file has no bookmarks) | PASS |
+| D-207/D-210: Save as of a locked file stays locked, opens with the same password, has the mark; the card says so ("Saved → sv-locked-edited.pdf. The copy opens with the same password…") | PASS | PASS (file right; what the screen said not captured, see "Every save says where it went") |
+| D-223: Split of a locked file keeps the lock | PASS (R18c: 12 files in `Download/at-bind`, every one encrypted, every one opens with the same password) | PASS (same) |
+| D-210: Tamil and emoji in a mark are refused with the sentence naming them; plain Latin "café" saves and reads back | PASS, but a 0-byte file is left behind (AT-33) | PASS, but a 0-byte file is left behind (AT-33) |
+| BUG-23: Save onto a file replaced after opening | n/a (the phone only has Save as) | **FAIL: overwritten (AT-34), 2 of 2** |
+| BUG-24: Save onto a file deleted after opening | n/a | refused, nothing written, Save as works; raw exception text (AT-35), 2 of 2 |
+| Every save says where it went | PASS ("Saved → …" on the Marks sheet) | Save: PASS ("Saved to sv-guard.pdf"). Save as while a mark is selected: the Text box card is up and no "Saved" line was on screen when I looked (≈4 s later). R18d reads the screen every 0.5 s from the moment the picker returns, to tell a missing message from one that faded |
 | UI31: at most three messages, and they go by themselves | PASS (3, gone by 17 s) | PASS |
 | D-205: Open with and Share (from the Files app, by touch) for `.txt`, `.md`, `.html`; shared text with no file | 7 of 7 | 7 of 7 |
-| P-10: Back that would leave asks first | not reached: with 10+ tabs open, 4 Backs didn't get there; round 19 records each Back (up to 14) | same |
-| D-211/D-217: Tamil page numbers | not reached: the numbering is on the Arrange desk (Number › Prefix), not where I looked; round 19 tests it there | same |
+| P-10: Back that would leave asks first; Back on that question = Cancel (tab and mark stay); the next Back asks again; Back on the page-operation question = Cancel, nothing written | **4 of 4** (R18c) | 3 of 3 on patch 34 (R18-pre); R18c stopped on my tab-name read (fixed); R18d repeats |
+| SV-12c pinch while a mark is selected | PASS: both fingers on the page (R18b failed: one of my fingers was on the Save button, not the app) | PASS: one finger on the mark's handles, one on the page, and the page still zooms out |
+| D-211/D-217: Tamil page numbers | not reached: the numbering is in the desk's ⋯ menu › Number pages; my script now goes there (R18d) | same |
 | Multi-file Share (two files at once) | Chuvadi isn't offered (it takes one file per share). Question for the coordinator | — |
 
 ## D-205 and P-10 checks (not bugs) — round 18-pre, run 46443515707, app 797555c

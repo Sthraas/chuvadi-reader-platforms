@@ -283,9 +283,16 @@ def save_as():
         hit = tap("Save as new PDF", "Save as", sel=".ph-sheet *")
     time.sleep(2)
     picker = save_picker()
-    time.sleep(2)
+    # BUG-23/24: what the app says about this save, read every half second for 6 s from the moment the picker returns
+    heard = []
+    for _ in range(12):
+        t = cdp.js("[...document.querySelectorAll('.msg .msg-t, .fcard, .ph-sheet, .rpage-toast')].map(e => (e.innerText || '').trim()).filter(t => /saved|couldn|nothing was/i.test(t))") or []
+        for x in t:
+            if x not in heard:
+                heard.append(x[:200])
+        time.sleep(0.5)
     files = new_pdfs()
-    return {"button": hit, "picker": picker, "files": files, "app_says": says(), "mark_card_up": card_up, "save_reachable_with_card_up": bool(pre and not pre.get("covered")) if card_up else None, "mark_card_put_away_by": put_away}
+    return {"button": hit, "picker": picker, "files": files, "app_says": (says() or []) + heard, "mark_card_up": card_up, "save_reachable_with_card_up": bool(pre and not pre.get("covered")) if card_up else None, "mark_card_put_away_by": put_away}
 
 
 FCARD = "(() => { " + VIS + " const e = [...document.querySelectorAll('.fcard')].find(vis); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })()"
@@ -1242,7 +1249,7 @@ R18 = bool(RUNCFG.get("r18"))
 TAMIL = "சுவடி 😀"
 SHARED_TEXT_MSG = "Chuvadi opens shared files. Text or a link shared on its own isn't a file, so there is nothing to open."
 NOT_HELD = "can't be saved into the file yet"
-TABNAME = "(() => ((document.querySelector('.rtab.active .rtab-name') || document.querySelector('.ph-t')) || {}).textContent.trim())()"
+TABNAME = "(() => (((document.querySelector('.rtab.active .rtab-name') || document.querySelector('.ph-t')) || {}).textContent || '').trim())()"
 BODY = "(document.body.innerText || '')"
 
 
@@ -1578,7 +1585,7 @@ def sv21_locked():
         sh("input keyevent KEYCODE_ESCAPE"); time.sleep(1)
         if phone() and cdp.js("!!document.querySelector('.ph-sheet')"):
             sh("input keyevent KEYCODE_BACK"); time.sleep(1)
-    R.check("SV-21d BUG-19 once unlocked, Properties, Outline and Find work with no \"encrypted\" error", all(v["opened"] and not v["encrypted_error"] for v in seen.values()), seen)
+    R.check("SV-21d BUG-19 once unlocked, Properties and Find work with no \"encrypted\" error (Outline: recorded; this file has no bookmarks)", all(seen[k]["opened"] and not seen[k]["encrypted_error"] for k in ("Properties", "Find")) and not seen["Outline"]["encrypted_error"], seen)
     # mark + Save as keeps the lock (D-207 / D-210): same open password, never written unlocked
     new_text_mark()
     for ch in "lockmark":
@@ -1699,10 +1706,14 @@ def sv20_desk_numbers():
     """D-211 / D-217 / D-223(2): Tamil in a desk's page numbering (Arrange › Number › Prefix), then Bind. Runs on SV-5's desk."""
     mode("Arrange")
     time.sleep(1.5)
-    hit = tap("Page / Bates numbering", "Number", "Number pages", sel=".bt, .ph-sheet *, [role=menu] *, button")
-    if not hit and phone():
-        tap("More", sel=".ph-ib"); time.sleep(1)
-        hit = tap("Number pages", "Number", sel=".ph-sheet *, button")
+    # The desk's own ⋯ menu › Number pages (the shelf sheet may cover it: put it down first)
+    if cdp.js("!!document.querySelector('.ph-sheet, .shelf-sheet')"):
+        sh("input keyevent KEYCODE_BACK"); time.sleep(1)
+    more = tap("More actions", sel=".desk-more")
+    time.sleep(1)
+    hit = tap("Number pages", sel=".desk-menu button")
+    if not hit:
+        hit = tap("Page / Bates numbering", "Number", sel=".bt, .ph-sheet *, button")
     time.sleep(1.5)
     put = cdp.js("(() => { const l = [...document.querySelectorAll('.imp-fld')].find(e => /Prefix/.test(e.innerText)); const i = l && l.querySelector('input'); if (!i) return null;"
                  " const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, 'பக்கம் '); i.dispatchEvent(new Event('input', {bubbles: true})); i.dispatchEvent(new Event('change', {bubbles: true})); return i.value; })()")
