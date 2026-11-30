@@ -1301,3 +1301,124 @@ Patch 34 (5e63202, PR 27) changes shared `src`, so I rebuilt (`-p:UiTest=true`) 
   bda022c is green (x64 and arm64). Its package, SHA-256 `f28467ca…`, is now in Arun's checklist.
 
 No new bugs. Open: B-31 (library) and B-37 (Linux).
+
+## Linux Test — 30 Nov, build log 67 on `platform/linux` aed5c65e (patch 35 merged, with D-223)
+
+Patch 35 (41e5285, PR 29, Reader main 4ffd755) changes shared `src`, so I rebuilt (`-p:UiTest=true`, lx27) and
+re-tested everything. New: `tools/t_patch35.py` (patch 35 by hand, real mouse and keyboard) and `tools/inspect35.py`
+(reads saved files back with pikepdf, test only). Fixtures are made from `five-pages.pdf` with pikepdf: an open
+password with AES-128 and AES-256, and a file that opens freely but forbids changes and printing (AES-128 and
+AES-256). Outputs are `/home/claude/mk/out/27-*.txt`.
+
+- **Save into a file opened with only its open password (D-207, D-210): passes**, AES-128 and AES-256. Save asks
+  for the permissions password, offering Continue or Save as…. A wrong one gets "That isn't this file's permissions
+  password." and the file is untouched. With the right one the mark is saved into the file and the lock is the same:
+  same open password (opens as user), same permissions password (opens as owner), same cipher (R 4 / R 6) and the
+  same permissions (P −1028).
+- **Save as new PDF with only the open password: passes.** The copy opens with the same password, with the same
+  cipher and permissions, and its permissions password is new (the old one no longer opens it as owner). The
+  source is untouched. The note that says so isn't seen, though: B-39.
+- **A file whose permissions forbid changes (D-207): fails, B-38.** Mark asks for the permissions password first,
+  as designed, but nothing can be typed into the field, so the file can't be marked. Nothing is written.
+- **No save without asking (D-210, BUG-23/24/26): passes.**
+  - Marks then Close: asks Save / Save as… / Discard / Cancel; Discard leaves the file byte for byte.
+  - Marks then closing the window: asks the same; Discard ends the app and the file is byte for byte.
+  - The file changed on disk by another program after the marks began: Save stops with "This file was changed on
+    disk after you opened it, so nothing was saved into it…" and offers Save as…. The file on disk is still the
+    other program's version. Save as writes the version the marks began on, with the mark.
+  - The file moved away after the marks began: Save stops with "This file isn't where it was opened from any
+    more…". Nothing is written at the old place, and the moved file is untouched.
+  - A password file unlocked, paged through and closed, and a restricted file opened and closed, are byte for
+    byte with the same modified time.
+- **D-223, a new file from locked pages (Arrange, Weave then Bind): passes.**
+  - Locked with plain: no lock question (plain files add no lock, by design). The bound file has the locked file's
+    lock (opens freely, R 6, the same permissions), with a new permissions password.
+  - Two files with the same lock: no question, the same result.
+  - Locked two ways (a restricted file with an open-password file): it asks "Which lock should the new file have?"
+    and names each file's lock in words. The bound file has the lock picked.
+  - The originals are untouched every time. After Bind, Arrange says only "Bound → name": see B-39.
+- **Regression: the same as bda022c**, apart from what patch 35 changes on purpose:
+  - Redaction's reason now shows as a message on a tap, on Save redacted copy and on the R key.
+  - "the document's language" now reads "language" (D-215).
+  - Excel Find skips hidden sheets (D-214), and the View card has "Show hidden rows, columns and sheets".
+  - A file that couldn't be read now offers "Close this tab".
+  - The Excel sheet pager walks into a hidden sheet: B-40.
+- **AT-24 `findfoot`:** 10 of 10 on page 3, on screen.
+- **D-205 print:** `remote-cups-test.py` passes. B-37 is unchanged: `:631x` reaches the other machine (50
+  requests), and nothing is printed.
+- **The first Alt F4 in `t_patch32.py arrange`** left the app up three times running. A probe shows the very first
+  Alt F4 after opening two files is not acted on by uitest26 (bda022c) either, and the second one closes the app. So
+  it's the harness, not patch 35.
+- Linux CI [run 46452170070](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/46452170070) on
+  aed5c65e is green (x64 and arm64). Its package, SHA-256 `0c057009…`, is now in Arun's checklist.
+- **Not checked yet** (build log 67's list): links out asking first, tabs held after a crash, messages fading
+  (three at most), the side bar below 760 px, memory on a long scroll (BUG-20), Bind's two-page-numbers question,
+  and locked files in the other tools (Merge, Split, Press, Stamp).
+
+New: B-38 (S2), B-39 (S3), B-40 (S3), all in shared Ui, so not Linux only. Open: B-31 (library), B-37 (Linux).
+
+## B-38 — Mark on a file whose permissions forbid changes: the password can't be typed, and the card won't go (S2, shared Ui)
+
+**Steps:** open a PDF that opens without a password but whose permissions forbid changes (made with pikepdf:
+owner password `o-35`, no modify or print, AES-256 or AES-128). Press Mark (or key 2).
+
+**Seen:** the "Permissions password — keeps the file's lock" card asks for the password, as D-207 says. The field
+takes focus, but each character typed is gone at once. Key events reach the field with nothing prevented, and the
+field's value is the letter at its `input` event, but it reads empty a moment later. It's the same element each
+time, so the value is being set back. Continue stays greyed, so the file can't be marked. Escape on the card and
+Read mode don't remove it; only closing the tab does. The rail behind it is Read's. Nothing is written. Once, after
+closing such a tab and opening the next restricted file, the app didn't answer the driver for 40 s. I saw that
+once and didn't chase it. Asked from Save (a file with an open password), the same card works.
+
+**Likely cause:** `BeginMarkWorkAsync` sets `_markup = false` and calls `AskLock`, but the shell's mode stays
+Mark. The next render runs `ApplyShellMode`, sees Mark wanted and Read local, and calls `ToggleMarkup` again, which
+starts `BeginMarkWorkAsync`, which calls `AskLock`, which sets `_lockPw` to null. Typing renders, so every key
+starts the loop again. From Save, `_markup` stays true and the shell agrees, so nothing re-asks.
+
+| Option | For | Against |
+|---|---|---|
+| A. When Mark stops for the password, set the shell back to Read (`Shell.SetMode`), and set Mark again after Continue | Ends the loop at its cause; the rail and the mode buttons say the truth while the card is up | Two mode changes for one Mark; check the mode buttons and the shortcut 2 still behave |
+| B. Make `AskLock` keep the typed password and the card when the same need is already being asked | One line; a guard against any other re-ask | Leaves the loop running underneath (renders and `BeginMarkWork` calls on every key) |
+| C. Keep Mark on with its tools greyed until the password is given | No mode flip at all | More UI work; every tool must check the state |
+
+I'd take A, with B as well as a guard.
+
+## B-39 — Save as's note about the new permissions password isn't seen (S3, shared Ui)
+
+**Steps:** open a PDF with an open password, unlock it, Mark, place a text box (or a rectangle), Save as new PDF.
+
+**Seen:** the copy is right (see above), but the line "Saved → name. The copy opens with the same password and
+keeps the same permissions; its permissions password is new, and no one holds it." is never on screen. A mark
+just placed is selected, and its card takes the place of the Marks card that carries the line. Escape doesn't
+deselect, and a click on the page with the Text tool adds another text box. Leaving Mark clears the line. Arrange's
+Bind from a locked file also gives the copy a new permissions password and says only "Bound → name".
+
+**Why it matters:** D-210 tells the person that the copy's permissions password is new and no one holds it. As it
+stands they can't know, and they'd find out only when they try to change the copy's permissions.
+
+| Option | For | Against |
+|---|---|---|
+| A. On a successful save, clear the selection, as `ShowMarkSaveError` already does for errors (MK30) | One line; the Marks card and its Open it button show | The mark just placed is deselected after a save (which it is anyway after Save) |
+| B. Say the result as a shell message as well | Seen in every mode and in Arrange too | Messages fade; the note should stay until read |
+| C. Put the note in Arrange's status line after Bind, Merge and Split from a locked file | Covers D-223's new files | Arrange only |
+
+I'd take A for the Reader and C for Arrange.
+
+## B-40 — Excel: the sheet pager walks into a hidden sheet while hidden sheets are off (S3, shared Ui)
+
+**Steps:** open `layout.xlsx` (the head's fixture: Layout, Settings, a hidden sheet and a very hidden one), with
+"Show hidden rows, columns and sheets" off (the default). Press the title bar's Next twice.
+
+**Seen:** the bottom tabs show only Layout and Settings, as D-214 says. The pager says "sheet / 4", and the second
+Next goes to sheet 3 and shows the hidden sheet's cells ("in a hidden sheet" in A1) with no tab on. Find, by
+contrast, skips hidden sheets. On bda022c the hidden tab was shown dimmed, so this didn't arise.
+
+**Why:** `SelectAsync`/`GoToAsync` don't check `SheetShown`, and the counter reports `Sheets.Count`.
+
+| Option | For | Against |
+|---|---|---|
+| A. With the switch off, the pager counts and steps through only the shown sheets | Matches the tabs and Find; what D-214 says | The sheet number no longer matches the file's index |
+| B. When the pager lands on a hidden sheet, turn the switch on and show it greyed | Nothing is unreachable | Surprising; the switch changes by itself |
+| C. Leave it and mark the pager's hidden stops | No logic change | Still shows what the switch says is hidden |
+
+I'd take A.
