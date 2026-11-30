@@ -45,6 +45,21 @@ Measured (Chromium / Firefox / WebKit × portal desktop, tablet, phone and Windo
 
 **For Mobile UI:** `tools/mobile-ui/encnote.py` (on `platform/mobile-ui`) names the ⋮ row "Text encoding…" and will need the new name.
 
+## Applied on `platform/web-ui` (coordinator 1 Dec), not yet in the Foundation — D-227: the phone's Arrange gets "Open session…"
+**`proposal/web-ui-phone-arrange-open-session.patch`**, against Reader main 4ffd755 (on top of the D-206 card and the Session… menu fix; it touches different files). Three files, 18 lines:
+- **`Ui/Pages/Bench.Shell.cs`:** a new command `a.opensession` "Open session…" that runs Arrange's own `OpenSession`. It's registered **only when the layout is the phone** (`ShellLayouts.Shell(Platform) == ShellLayout.Phone`) and greyed while Arrange is busy.
+- **`Ui/Components/Platform/Phone/PhoneCommands.cs`:** `ArrangeOpenSession`, added to `AllIds`, so the phone contract test checks it is registered.
+- **`Ui/Components/Platform/Phone/PhoneShell.razor`:** in the ⋮ sheet, when that command is registered (Arrange is open), an "Arrange" heading and one row "Open session…", 44 px. A tap closes the sheet and opens the picker.
+
+Measured (Chromium / Firefox / WebKit, my preview):
+- **Phone in Arrange:** ⋮ shows Upload · Find · Library · Settings · **ARRANGE · Open session…** (44 px) · account.
+  - Round trip: arrange, Sign out › Save session…, a new start with an empty bench, ⋮ › Open session…. The sheet closes, "Session opened — 1 source(s) restored.", and the desk is back with 13 pages. Screenshots `screenshots/webkit-phone-arrange-menu-open-session.png` and `screenshots/webkit-phone-arrange-session-reopened.png`.
+- **Phone outside Arrange** (Read): no Arrange row.
+- **Tablet, portal desktop, Windows: unchanged.** Ctrl K "session" lists only "Session…" and "Save or open a bench session", as before; the rail's Session… menu is there.
+- **Build and tests:** `-warnaserror` 0 warnings; tests 489 + 16 + 46 + 103 = 654 pass (the phone contract test now covers the new id).
+
+**For Mobile UI:** Android's phone layout gets the same row from the shared Ui. Please check it on a device (the session file picker is the host's).
+
 ## Applied on `platform/web-ui` for WT-30's re-test, not yet in the Foundation — Arrange's Session… menu could not be clicked (found 30 Nov)
 **`proposal/web-ui-arrange-session-menu-above-scrim.patch`**, against Reader main 4ffd755 / `platform/foundation` de1322f. One line in `Ui/Pages/Bench.razor.css`: `.pop.bench-sessionpop { z-index: 81; }`.
 

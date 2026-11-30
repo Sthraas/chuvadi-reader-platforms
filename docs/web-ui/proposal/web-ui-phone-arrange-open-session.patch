@@ -1,0 +1,57 @@
+diff --git a/src/ChuvadiReader.Ui/Components/Platform/Phone/PhoneCommands.cs b/src/ChuvadiReader.Ui/Components/Platform/Phone/PhoneCommands.cs
+index ed61dcb1..2baa4ab5 100644
+--- a/src/ChuvadiReader.Ui/Components/Platform/Phone/PhoneCommands.cs
++++ b/src/ChuvadiReader.Ui/Components/Platform/Phone/PhoneCommands.cs
+@@ -64,12 +64,15 @@ public static class PhoneCommands
+     /// <summary>12i: "Bind all" sits where the page counter is.</summary>
+     public const string ArrangeBind = "a.bind";
+ 
++    /// <summary>D-227: "Open session…" in the ⋮ sheet while Arrange is open (registered on the phone only).</summary>
++    public const string ArrangeOpenSession = "a.opensession";
++
+     /// <summary>Every id the phone chrome uses (for the contract test).</summary>
+     public static IEnumerable<string> AllIds =>
+         Mark.SelectMany(i => i.CommandIds)
+             .Concat(Protect.SelectMany(i => i.CommandIds))
+             .Concat(View.SelectMany(r => r.CommandIds))
+-            .Append(MarkPrimary).Append(ArrangePrimary).Append(ProtectPrimary).Append(ArrangeBind)
++            .Append(MarkPrimary).Append(ArrangePrimary).Append(ProtectPrimary).Append(ArrangeBind).Append(ArrangeOpenSession)
+             .Distinct();
+ 
+     /// <summary>First registered command among <paramref name="ids"/>, or null.</summary>
+diff --git a/src/ChuvadiReader.Ui/Components/Platform/Phone/PhoneShell.razor b/src/ChuvadiReader.Ui/Components/Platform/Phone/PhoneShell.razor
+index 20eee874..5148871b 100644
+--- a/src/ChuvadiReader.Ui/Components/Platform/Phone/PhoneShell.razor
++++ b/src/ChuvadiReader.Ui/Components/Platform/Phone/PhoneShell.razor
+@@ -126,6 +126,14 @@
+                     </button>
+                 }
+             }
++            @if (PhoneCommands.Find(Shell.Commands, new[] { PhoneCommands.ArrangeOpenSession }) is { } openSession)
++            {
++                @* D-227: Arrange's sessions on the phone (the rail's Session… menu is not shown there). *@
++                <span class="ph-sheet-h">Arrange</span>
++                <button class="ph-row" disabled="@(!openSession.IsEnabled)" title="@(openSession.DisabledReason ?? openSession.Label)" @onclick="() => Then(openSession.Run)">
++                    <Icon Name="@openSession.Icon" Size="18" /><span class="ph-row-l">@openSession.Label</span>
++                </button>
++            }
+             @MenuFooter?.Invoke(EventCallback.Factory.Create(this, Close))
+         </PhoneSheet>
+     }
+diff --git a/src/ChuvadiReader.Ui/Pages/Bench.Shell.cs b/src/ChuvadiReader.Ui/Pages/Bench.Shell.cs
+index 1f93c997..2734e410 100644
+--- a/src/ChuvadiReader.Ui/Pages/Bench.Shell.cs
++++ b/src/ChuvadiReader.Ui/Pages/Bench.Shell.cs
+@@ -122,6 +122,12 @@ public partial class Bench
+         yield return new("a.blank", "Add a blank page", "Arrange", "page-add", null, T(AddBlankToFocused), FocusDeskId is null ? "No desk yet" : null);
+         yield return new("a.shelf", _shelfHidden ? "Show the shelf" : "Hide the shelf", "Arrange", "shelf", null, T(() => _shelfHidden = !_shelfHidden));
+         yield return new("a.session", "Save or open a bench session", "Arrange", "save", null, T(ToggleSessionMenu));
++        if (ChuvadiReader.Platform.ShellLayouts.Shell(Platform) == ChuvadiReader.Platform.ShellLayout.Phone)
++        {
++            // D-227: the phone has no rail for the Session… menu, so its ⋮ opens a saved session directly
++            // (the phone's Sign out card can save one, D-206). Desktop and tablet keep the rail's menu only.
++            yield return new("a.opensession", "Open session…", "Arrange", "folder", null, OpenSession, _busy ? "Arrange is busy" : null, "bench session load");
++        }
+         yield return new("a.reset", "Reset bench", "Arrange", "close", null, T(ConfirmReset));
+         yield return new("a.extract", "Move selected pages to a new desk", "Arrange", "page-extract", null, T(ExtractSelected), BenchSvc.SelectedCount == 0 ? "Select pages first" : null);
+         yield return new("a.compare", "Compare the two selected pages", "Arrange", "compare", null, OpenCompare, BenchSvc.SelectedCount == 2 ? null : "Select exactly two pages");

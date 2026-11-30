@@ -608,3 +608,10 @@ Branches checked: `platform/foundation-pr` 5e63202, `platform/foundation` e2fb8c
   - `d206.py`: three browsers × four profiles; the Windows profile is as D-203.
   - `rt.py`: Save session… at Sign out, a new start, Open session…, the desk is back; three browsers, desktop and tablet.
   - Build 0 warnings. Tests 489 + 16 + 46 + 103 = 654 pass.
+
+## 2026-12-01 — session 34 (coordinator 00:05: D-227, the phone's Arrange gets "Open session…")
+- **Branches:** `platform/foundation-pr` 5e63202, `platform/foundation` de1322f, `main` b979ccf (D-227), `platform/web` 0957a50, `platform/web-test` 258e96e, `platform/mobile-ui` 6e1d634.
+- **Change:** `proposal/web-ui-phone-arrange-open-session.patch`, applied here as asked. It registers the command on the phone layout only and adds a ⋮ row in Arrange.
+- **Proof:** `d227.py` (in `/home/claude/wk`), three browsers. The phone round trip works. Tablet, desktop and Windows are unchanged.
+- **Tests:** 654 pass.
+- **For the Foundation, three diffs on this branch:** the D-206 card, the Session… menu z-index fix (the same fix as the Windows chat's AR51), and this one.
