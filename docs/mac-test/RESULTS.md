@@ -1,6 +1,6 @@
 # Mac Test — results
 
-Subject: `platform/mac` **7a65178** → c6d7705 → 00a5975 → 83207af → b790370 → dd67166 → 812079f → 0ea9f09 → a7be951 → 3bc7f68 → **e2a1cc8** (signed off). Harness: `tests/mac/` + `.github/workflows/mac-test.yml` on `platform/mac-test`.
+Subject: `platform/mac` **7a65178** → c6d7705 → 00a5975 → 83207af → b790370 → dd67166 → 812079f → 0ea9f09 → a7be951 → 3bc7f68 → e2a1cc8 → … → 57400e56 → **3c5d0012** (signed off 30 Nov). Harness: `tests/mac/` + `.github/workflows/mac-test.yml` on `platform/mac-test`.
 Runs (one each, read before the next — no retries):
 
 | Round | Run | What changed in the harness |
@@ -10,6 +10,72 @@ Runs (one each, read before the next — no retries):
 | 2 | 42490785792 | menu bar and `open -a` found broken (M-01, M-02) → drive through ⌘O / ⌘K instead; quit-crash capture |
 | 3 | 42494662734 | ⌘O found not to open a panel → the Open button; app stdout per launch; diagnostic exception build |
 | 4 | 42517758923 | panel path set through Accessibility (typing into the Go-to field was lossy) → documents open; timing sets skipped |
+
+## SIGN-OFF — platform/mac 3c5d0012 (30 Nov 2026, patch 35 = Reader main 4ffd755 with D-223)
+
+**Verdict: ready**, on the three GitHub runners I can reach (macOS 26 Apple Silicon, macOS 15 Apple Silicon, macOS 15
+Intel). The app was built on `xcode-27` (macOS 27 SDK) from the repo's global.json as pushed, minimum macOS 14
+(Mac Catalyst 17.0). Nothing here ran on a real Mac, on macOS 14, on a Retina display or with a trackpad; those are
+Arun's checks below.
+
+Runs on 3c5d0012, one each, all three runners: **46448827468** (shared suite), **46448894085** (P29 with pointer
+logging), **46457462156** (m29 suite ×3 with logging), **46457565828** (full suite).
+
+| Area | Result on 3c5d0012 |
+|---|---|
+| Build, universal bundle, ad-hoc signature, Info.plist, minimum macOS 14 / minos 17.0, legal files, third-party audit | ✅ |
+| **M-29 Excel column resize** — P29 every run; m29 45 of 45 drags; 15-Intel included | ✅ |
+| Shared suite: ⌘O in five states, tab keys ⌃Tab ⌃⇧Tab ⌘1–⌘9, Immersive, labels, Details, marks kept with the tab, ask before closing, sheet pager | ✅ |
+| Full suite (17 cases on 15 and 15-Intel, 32 on 26): open, passwords, print (vector), clipboard, settings, themes, sizes, damaged/large files, locale, startup | ✅ apart from the two known harness items below |
+| M-25 (⌘O after Esc, Intel) | not seen this round |
+
+- **M-29 note:** on 15-Intel the P29 drag came wholly on the `touch` pointer and committed. The exact 18 Nov order (mouse
+  press, then a touch press, moves on touch) did not recur in this round; the fix covers it in code (a no-touch host
+  follows whichever pointer moves and ends on either release). It was intermittent before, so check it on a real
+  Intel Mac (below). D-213's Info.plist trial is not needed. Evidence: `evidence/M-29-p29-log-3c5d0012-*.txt`,
+  `evidence/M-29-m29-3c5d0012.md`.
+- **Not app bugs:** T4.6 (password typing in the long full run) and T4.9 (xlsx marker on sheet 2) on macOS 26 are my
+  known harness items; Windows startup and the Chromium reference job fail on the global.json pin (harness).
+
+**Open, not blocking**
+
+| Item | State |
+|---|---|
+| M-06 startup time | waiting on a real Mac |
+| M-25 ⌘O straight after Esc, Intel only | intermittent on the VM; needs a real Intel Mac |
+| M-20 heavy vector page never draws | library, with B-27; needs Arun's real CAD PDF |
+| M-18 | app recovers; root cause is Apple's accessibility layer on macOS 26; Apple Feedback still to file (D-154) |
+
+### For Arun: getting the app
+1. Open the Mac workflow run for this build: https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/46442821579
+   → Artifacts → **Chuvadi-mac-universal-unsigned** (48 MB, kept until 28 Feb 2027). That run built 47391f2a;
+   3c5d0012 after it adds only a build-log line, so it is the same app.
+2. Unzip until you see `Chuvadi.app` (GitHub wraps it in a second zip) and drag it into **Applications**.
+3. Double-click it. macOS will refuse the first time. Open **System Settings → Privacy & Security**, find the line
+   about Chuvadi, click **Open Anyway**, then **Open**. (Terminal alternative:
+   `xattr -dr com.apple.quarantine /Applications/Chuvadi.app`.) Only the first launch needs this.
+4. Note the Mac model, chip and macOS version (it needs macOS 14 Sonoma or later).
+
+### Ten things to try first
+1. **First launch:** no white flash, traffic lights on the left, and how long until the Home screen shows (M-06; a
+   stopwatch guess is fine; `~/Library/Logs/Chuvadi/startup.log` has the exact numbers).
+2. **Sharpness on Retina:** text, icons, and a PDF page at 100 % and 400 %. CI has no Retina display.
+3. **Open three ways:** ⌘O, drag a PDF from Finder onto the window, and right-click a PDF → Open With → Chuvadi while
+   it is running (new tab, no second Dock icon). Then several PDFs at once: they should open in Finder's name order.
+4. **Trackpad:** two-finger scroll, pinch to zoom the page. CI has no trackpad.
+5. **Tabs and keys:** ⌃Tab, ⌃⇧Tab, ⌘1…⌘9, ⌘K, ⌘F, ⌃⌘F into Immersive and Esc out; on an Intel Mac also ⌘K, Esc,
+   then ⌘O straight away (M-25).
+6. **Mark and save:** highlight, add a note, sign; Save, then Save as; reopen the saved file in Preview.
+7. **Print to a real printer:** the macOS panel, the local-network question on first use, and the paper — text
+   sharp (vector), marks included, a landscape page on a landscape sheet. A no-print-permission PDF must be refused.
+8. **Excel column resize (M-29):** open an .xlsx and drag the edge between two column letters with a mouse and with
+   the trackpad — the column should follow. Most important on an Intel Mac.
+9. **Word files, your real CAD PDF (M-20), a password-protected PDF and one damaged file** (plain message, no crash).
+10. **VoiceOver (⌘F5) on macOS 26:** Settings → Appearance and About → Licences with VO-Space. If the screen
+    reloads with "Part of Chuvadi stopped unexpectedly…", that is M-18 recovering as designed; note it.
+
+The full list is `docs/mac/REAL-MAC-CHECKS.md` on platform/mac. Real-Mac checks left for Arun: **M-06**, **M-25 and
+M-29 on a real Intel Mac**, **macOS 14**, **trackpad**, **Retina**, **a real printer**, **VoiceOver / M-18**.
 
 ## platform/mac 57400e56 (18 Nov, patch 34 = Reader main 5e632029, with Foundation's M-29 fix 5a500ec2) — NOT signed off: M-29
 
