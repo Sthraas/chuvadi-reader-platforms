@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  D-222: Chuvadi Reader as an MSIX (Microsoft's MakeAppx and SignTool; built by scripts/windows/build-installers.ps1).
+  {VERSION} is four numbers (1.0.0.0). {PUBLISHER} must be exactly the signing certificate's subject: the test
+  certificate until the OV certificate arrives (Phase 2), then the OV one.
+  The app runs as a normal desktop program (full trust). Windows keeps its AppData inside the package, so an
+  uninstall from Settings removes settings and cache with it; documents in Documents\Chuvadi Documents stay.
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap rescap">
+
+  <Identity Name="Sthraas.ChuvadiReader" Publisher="{PUBLISHER}" Version="{VERSION}" ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>Chuvadi Reader</DisplayName>
+    <PublisherDisplayName>Sthraas Intelligence Pvt Ltd</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+
+  <Applications>
+    <Application Id="Chuvadi" Executable="ChuvadiReader.Windows.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="Chuvadi Reader"
+        Description="Reads and works on PDF, Word, Excel, text, Markdown and web files."
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
+      </uap:VisualElements>
+      <Extensions>
+        <!-- D-222: offered in "Open with" for the seven types; Windows never makes it the default by itself. -->
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap:FileTypeAssociation Name="chuvadi-pdf">
+            <uap:DisplayName>PDF document</uap:DisplayName>
+            <uap:SupportedFileTypes><uap:FileType>.pdf</uap:FileType></uap:SupportedFileTypes>
+          </uap:FileTypeAssociation>
+        </uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap:FileTypeAssociation Name="chuvadi-office">
+            <uap:DisplayName>Word and Excel files</uap:DisplayName>
+            <uap:SupportedFileTypes><uap:FileType>.docx</uap:FileType><uap:FileType>.xlsx</uap:FileType></uap:SupportedFileTypes>
+          </uap:FileTypeAssociation>
+        </uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap:FileTypeAssociation Name="chuvadi-text">
+            <uap:DisplayName>Text and Markdown files</uap:DisplayName>
+            <uap:SupportedFileTypes><uap:FileType>.txt</uap:FileType><uap:FileType>.md</uap:FileType></uap:SupportedFileTypes>
+          </uap:FileTypeAssociation>
+        </uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap:FileTypeAssociation Name="chuvadi-web">
+            <uap:DisplayName>Web pages</uap:DisplayName>
+            <uap:SupportedFileTypes><uap:FileType>.html</uap:FileType><uap:FileType>.htm</uap:FileType></uap:SupportedFileTypes>
+          </uap:FileTypeAssociation>
+        </uap:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

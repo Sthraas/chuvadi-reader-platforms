@@ -1,0 +1,94 @@
+name: Release (Windows installers)
+
+# D-222: a version tag (v1.0.0, v1.0.0-rc.1) builds the Windows installers, checks them on a fresh Windows
+# machine and puts them in a DRAFT GitHub Release. Nothing is published to people until Arun publishes the draft.
+#
+# Signing: until the OV certificate (Phase 2) everything is signed with a TEST certificate made on the runner, and
+# the draft says so. With the OV certificate, the signing step changes (the certificate lives on a hardware token
+# or a cloud signing service, never in this repo) and the files get a timestamp.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to build (no tag is made; the draft is named after it)'
+        required: true
+        default: '1.0.0'
+
+permissions:
+  contents: write   # to make the draft release
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    name: Windows installers
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json   # D-178, D-186: the one SDK every build uses
+      - name: Install the pinned workload set
+        run: dotnet workload update
+
+      - name: Version
+        id: v
+        shell: pwsh
+        run: |
+          $v = if ('${{ github.event_name }}' -eq 'workflow_dispatch') { '${{ inputs.version }}' } else { '${{ github.ref_name }}'.TrimStart('v') }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          Write-Host "Building $v"
+
+      - name: Setup tests
+        run: dotnet test tests/ChuvadiReader.Setup.Tests/ChuvadiReader.Setup.Tests.csproj -c Release -p:RestoreConfigFile=${{ github.workspace }}/ci/nuget.config
+
+      - name: Build installers (TEST-signed)
+        shell: pwsh
+        run: ./scripts/windows/build-installers.ps1 -Version '${{ steps.v.outputs.version }}' -NuGetConfig ci/nuget.config
+
+      - name: Check them on this machine (install, uninstall, MSIX)
+        shell: pwsh
+        run: |
+          $v = '${{ steps.v.outputs.version }}'
+          ./scripts/windows/test-installer.ps1 -Setup "dist/windows/Chuvadi-Reader-Setup-$v-x64.exe" `
+            -Msix "dist/windows/Chuvadi-Reader-$v-x64.msix" -Cer dist/windows/Chuvadi-TEST-certificate.cer -ThrowawayMachine
+
+      - name: Keep the files with this run
+        uses: actions/upload-artifact@v7
+        with:
+          name: chuvadi-windows-${{ steps.v.outputs.version }}
+          path: dist/windows/*
+          if-no-files-found: error
+
+      - name: Draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = '${{ steps.v.outputs.version }}'
+          $tag = if ('${{ github.event_name }}' -eq 'workflow_dispatch') { "v$v" } else { '${{ github.ref_name }}' }
+          $notes = @"
+          Chuvadi Reader $v for Windows (x64).
+
+          **TEST-signed: for testing only, not for people to download.** Real installers go out after code signing
+          with the OV certificate (D-222). To try the MSIX, trust Chuvadi-TEST-certificate.cer first (administrator:
+          Import-Certificate -FilePath Chuvadi-TEST-certificate.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople).
+
+          - Chuvadi-Reader-Setup-$v-x64.exe: installs just for you, or for everyone (asks for administrator).
+          - Chuvadi-Reader-$v-x64.msix: the same app as an MSIX package.
+          - Chuvadi-Reader-$v-x64.zip: the app files, no installer.
+          - SHA256SUMS.txt: checksums.
+          "@
+          $ghArgs = @('release', 'create', $tag, '--draft', '--title', "Chuvadi Reader $v (TEST-signed)", '--notes', $notes)
+          if ($v -match '-') { $ghArgs += '--prerelease' }
+          if ('${{ github.event_name }}' -eq 'workflow_dispatch') { $ghArgs += @('--target', '${{ github.sha }}') } else { $ghArgs += '--verify-tag' }
+          $ghArgs += (Get-ChildItem dist/windows -File | ForEach-Object FullName)
+          gh @ghArgs
+          if ($LASTEXITCODE -ne 0) { throw "gh release create failed ($LASTEXITCODE)" }

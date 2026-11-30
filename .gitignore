@@ -6,3 +6,7 @@ obj/
 localpackages/
 
 APPLY.ps1
+
+# D-222: built installers, the TEST certificate and any signing file stay out of the repo.
+dist/windows/
+*.pfx

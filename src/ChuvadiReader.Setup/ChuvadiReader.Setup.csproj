@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    D-222: Chuvadi's own Windows setup, in C# with nothing but the .NET runtime and Windows itself
+    (no Inno Setup, no WiX, no third-party code). The window is Windows' own task dialog.
+
+    One project makes two programs:
+      * the uninstaller ("Uninstall Chuvadi.exe"), published without a payload and put beside the app;
+      * the setup ("Chuvadi-Setup-<version>-x64.exe"), published with the app's files inside it as one
+        zip resource: dotnet publish -p:SetupPayload=<path to the zip>.
+    scripts/windows/build-installers.ps1 does both, then the MSIX.
+
+    Self-contained, trimmed and single-file, so it runs on a PC with no .NET installed and stays small.
+    No Windows Forms or WPF: the task dialog, the registry and shortcuts are called directly.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- Builds and tests on Linux and macOS too (nothing here needs the Windows desktop pack). -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <RootNamespace>ChuvadiReader.Setup</RootNamespace>
+    <AssemblyName>ChuvadiReader.Setup</AssemblyName>
+    <AssemblyTitle>Chuvadi Setup</AssemblyTitle>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\ChuvadiReader.Windows\chuvadi.ico</ApplicationIcon>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(_IsPublishing)' == 'true'">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <PublishTrimmed>true</PublishTrimmed>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+    <PublishDocumentationFile>false</PublishDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="$(SetupPayload)" LogicalName="payload.zip" Condition="'$(SetupPayload)' != ''" />
+    <InternalsVisibleTo Include="ChuvadiReader.Setup.Tests" />
+  </ItemGroup>
+</Project>

@@ -3,8 +3,10 @@
     <Project Path="src/ChuvadiReader.Core/ChuvadiReader.Core.csproj" />
     <Project Path="src/ChuvadiReader.Ui/ChuvadiReader.Ui.csproj" />
     <Project Path="src/ChuvadiReader.Windows/ChuvadiReader.Windows.csproj" />
+    <Project Path="src/ChuvadiReader.Setup/ChuvadiReader.Setup.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/ChuvadiReader.Tests/ChuvadiReader.Tests.csproj" />
+    <Project Path="tests/ChuvadiReader.Setup.Tests/ChuvadiReader.Setup.Tests.csproj" />
   </Folder>
 </Solution>
