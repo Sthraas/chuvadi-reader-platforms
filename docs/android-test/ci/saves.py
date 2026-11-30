@@ -373,15 +373,33 @@ def case(name, fn):
         fn()
         health(name)
     except Exception as e:
-        shot(name + "-error")
-        R.check(f"{name}: the case ran to the end", False, {"error": repr(e)[:300], "controls": labels()})
-        cdp.close()
-        for _ in range(2):
-            if PKG not in sh("dumpsys activity activities | grep -m1 topResumedActivity"):
-                sh("input keyevent KEYCODE_BACK")
-                time.sleep(1)
-        sh(f"am start -n {COMP}")
-        time.sleep(2)
+        # Recover whatever happened (round 18: adb itself stopped answering), so one case can't end the suite.
+        try:
+            shot(name + "-error")
+        except Exception:
+            pass
+        try:
+            ctl = labels()
+        except Exception:
+            ctl = None
+        R.check(f"{name}: the case ran to the end", False, {"error": repr(e)[:300], "controls": ctl})
+        try:
+            cdp.close()
+        except Exception:
+            pass
+        try:
+            subprocess.run(["adb", "reconnect"], capture_output=True, timeout=30)
+            subprocess.run(["adb", "wait-for-device"], capture_output=True, timeout=120)
+            sh("am force-stop com.google.android.documentsui", timeout=30)
+            for _ in range(2):
+                if PKG not in sh("dumpsys activity activities | grep -m1 topResumedActivity", timeout=30):
+                    sh("input keyevent KEYCODE_BACK", timeout=30)
+                    time.sleep(1)
+            sh(f"am start -n {COMP}", timeout=60)
+            time.sleep(2)
+            cdp.connect(90)
+        except Exception as e2:
+            R.check(f"{name}: recovered the device for the next case", False, {"error": repr(e2)[:200]})
 
 
 set_rotation(portrait_rotation())
@@ -1267,7 +1285,10 @@ def dismiss_messages():
 
 
 def share_from_files(name):
-    """Android's Files app: Downloads, long-press the file, Share, then Chuvadi in the share sheet."""
+    """Android's Files app: Downloads, long-press the file, Share, then Chuvadi in the share sheet.
+    The Files app is stopped first: it keeps the last selection, and a second long-press then shares two files (round 18)."""
+    sh("am force-stop com.google.android.documentsui", timeout=30)
+    time.sleep(1)
     sh("am start -a android.intent.action.VIEW -t vnd.android.document/root -d 'content://com.android.externalstorage.documents/root/primary' >/dev/null 2>&1")
     time.sleep(3)
     ui_tap_text("Downloads", "Download")
@@ -1285,11 +1306,17 @@ def share_from_files(name):
     time.sleep(1.5)
     ui_tap_text("Share")
     time.sleep(3)
-    for _ in range(4):
-        if ui_tap_text("Chuvadi", "Chuvadi Reader"):
+    picked = None
+    for _ in range(3):
+        picked = ui_tap_text("Chuvadi", "Chuvadi Reader")
+        if picked:
             break
-        sh("input swipe 540 1900 540 900 300")
+        sh("input swipe 540 1900 540 1200 300", timeout=30)
         time.sleep(1.2)
+    if not picked:
+        sh("am force-stop com.google.android.documentsui", timeout=30)
+        sh(f"am start -n {COMP}", timeout=60)
+    return picked
 
 
 def sv17_d205():
@@ -1311,7 +1338,8 @@ def sv17_d205():
         if how == "Open with":
             open_with(uri, mime)
         else:
-            share_from_files(name)
+            if not share_from_files(name):
+                R.check(f"SV-17 D-205 Share: Chuvadi is in the share sheet for {name}", False, {"share_sheet": "Chuvadi not listed"})
         stem = name.rsplit(".", 1)[0]
         cdp.close()
         cdp.connect(60)
