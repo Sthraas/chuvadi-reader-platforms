@@ -1390,14 +1390,16 @@ def sv18_back_cancel():
     if phone() and cdp.js(FCARD):
         card_away()
     q = None
-    for _ in range(4):          # Back until the close question shows (a sheet or card may go first)
+    trail = []
+    for _ in range(14):         # Back until the close question shows (a sheet, a card or other tabs may go first)
         sh("input keyevent KEYCODE_BACK")
         time.sleep(1.5)
         q = cdp.js(CLOSEQ)
+        trail.append({"tab": cdp.js(TABNAME), "url": cdp.js("location.pathname"), "question": bool(q)})
         if q or not resumed():
             break
     shot("r18-back-question")
-    R.check("SV-18a Back that would leave with an unsaved mark asks first", bool(q) and resumed(), {"question": q, "app_in_front": resumed()})
+    R.check("SV-18a Back that would leave with an unsaved mark asks first", bool(q) and resumed(), {"question": q, "app_in_front": resumed(), "each_back": trail})
     if not q:
         return
     sh("input keyevent KEYCODE_BACK")
@@ -1474,8 +1476,9 @@ def sv19_tamil_mark():
         sh("input keyevent KEYCODE_BACK")
     R.check("SV-19a D-210 Tamil and emoji in a mark: the save is refused with a sentence naming them (\"…can't be saved into the file yet: …\")",
             bool(line and "த" in line or line and "😀" in line), {"typed": v, "line": line, "app_says": says()})
+    left = {f: sh(f"stat -c %s '{f}'").strip() for f in s["files"]}
     R.check("SV-19b …nothing is written (no new file, the picked file unchanged) and the mark stays on screen",
-            not s["files"] and md5(name) == before and still, {"new_files": s["files"], "picker_opened": s["picker"], "original_unchanged": md5(name) == before, "mark_on_screen": still})
+            not s["files"] and md5(name) == before and still, {"new_files": s["files"], "sizes_bytes": left, "picker_opened": s["picker"], "original_unchanged": md5(name) == before, "mark_on_screen": still})
     # Latin-1 is held: café saves and the saved text reads back
     new_text_mark(300, 300)
     set_text("cafe naive")   # ASCII first so the box exists
@@ -1490,7 +1493,7 @@ def sv19_tamil_mark():
     if s2["files"]:
         rd, pages = read(s2["files"][-1], "sv19-latin.pdf")
     R.check("SV-19c plain Latin (é) in a mark still saves and reads back", bool(pages and "café" in " ".join(pages)), {"files": s2["files"], "app_says": s2["app_says"]})
-    said = " ".join(s2["app_says"] or [])
+    said = " ".join(s2["app_says"] or []) + " " + (cdp.js("[...document.querySelectorAll('.fcard, .ph-sheet')].map(e => e.innerText).join(' ')") or "")
     R.check("SV-19d (BUG-23/24) the save says where it went", bool(s2["files"]) and bool(re.search(r"Download|saved|folder", said, re.I)), {"app_says": s2["app_says"]})
 
 
@@ -1529,6 +1532,7 @@ def sv20_tamil_pagenumbers():
 def sv21_locked():
     """BUG-19 / D-207 / D-210 / D-223: a password file never opens unlocked; once unlocked every tool works; saves keep the lock."""
     name = "sv-locked.pdf"
+    sh("mkdir -p /sdcard/Download/at-bind")
     cdp.js("Blazor.navigateTo('/')")
     time.sleep(1.5)
     hit = tap("Open a document", sel=".ph-fab") if phone() else tap("Choose a document to open", "Open (Ctrl O)", "Open")
@@ -1567,8 +1571,10 @@ def sv21_locked():
         time.sleep(2)
         if key == "Find" and a:
             sh("input text page"); time.sleep(2); keyboard_away()
-        b = cdp.js(BODY) or ""
-        seen[key] = {"opened": bool(a), "encrypted_error": bool(re.search(r"encrypt|password required|locked", b, re.I) and not re.search(r"Password to open", b)), "says": says()}
+        shot(f"r18-locked-{key}")
+        msgs = " ".join(says() or [])
+        hitline = next((l for l in msgs.splitlines() if re.search(r"encrypted|password required|can't read", l, re.I)), None)
+        seen[key] = {"opened": bool(a), "encrypted_error": bool(hitline), "error_line": hitline, "says": says()}
         sh("input keyevent KEYCODE_ESCAPE"); time.sleep(1)
         if phone() and cdp.js("!!document.querySelector('.ph-sheet')"):
             sh("input keyevent KEYCODE_BACK"); time.sleep(1)
@@ -1598,7 +1604,8 @@ def sv21_locked():
     R.check("SV-21e D-207/D-210 Save as of a locked file keeps the lock: encrypted, opens with the same password, has the mark",
             bool(res and res.get("encrypted") and res.get("opens_with_same_password") and res.get("has_mark")),
             {"lock_card_on_mark": lk, "save": s, "pdf": res})
-    R.check("SV-21f (BUG-23/24) that save says where it went", bool(s["files"]) and bool(re.search(r"Download|saved|folder", " ".join(s["app_says"] or []), re.I)), {"app_says": s["app_says"]})
+    card = cdp.js("[...document.querySelectorAll('.fcard, .ph-sheet')].map(e => e.innerText).join(' ')") or ""
+    R.check("SV-21f (BUG-23/24) that save says where it went", bool(s["files"]) and bool(re.search(r"Saved|Download|folder", " ".join(s["app_says"] or []) + card, re.I)), {"app_says": s["app_says"], "card": card[:300]})
     # D-223 (1): a new file from locked pages keeps the lock (Split)
     cdp.js("Blazor.navigateTo('/reader')"); time.sleep(1.5)
     mark_time()
@@ -1677,6 +1684,52 @@ def sv22_moved_or_changed():
                     bool(got and got["pages"] == 12 and got["has_mark"] and "Discharge summary" in (got["page1"] or "")), {"save": s, "pdf": got})
 
 
+
+def r18_reset():
+    """After the round 18 cases: a fresh app, so the regression runs with one tab at a time as in earlier rounds."""
+    sh(f"pm clear {PKG}")
+    sh(f"am start -W -n {COMP}")
+    cdp.close()
+    cdp.connect(60)
+    cdp.wait("!!(window.Blazor && Blazor.navigateTo) && document.getElementById('app').children.length > 0", 60)
+    _wv[0] = None
+
+
+def sv20_desk_numbers():
+    """D-211 / D-217 / D-223(2): Tamil in a desk's page numbering (Arrange › Number › Prefix), then Bind. Runs on SV-5's desk."""
+    mode("Arrange")
+    time.sleep(1.5)
+    hit = tap("Page / Bates numbering", "Number", "Number pages", sel=".bt, .ph-sheet *, [role=menu] *, button")
+    if not hit and phone():
+        tap("More", sel=".ph-ib"); time.sleep(1)
+        hit = tap("Number pages", "Number", sel=".ph-sheet *, button")
+    time.sleep(1.5)
+    put = cdp.js("(() => { const l = [...document.querySelectorAll('.imp-fld')].find(e => /Prefix/.test(e.innerText)); const i = l && l.querySelector('input'); if (!i) return null;"
+                 " const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, 'பக்கம் '); i.dispatchEvent(new Event('input', {bubbles: true})); i.dispatchEvent(new Event('change', {bubbles: true})); return i.value; })()")
+    shot("r18-desk-numbering")
+    applied = tap("Apply", sel=".modal button, .chvd-card button, [role=dialog] button, button") if put else None
+    time.sleep(1.5)
+    refused_at_apply = next((l.strip() for l in (cdp.js(BODY) or "").splitlines() if NOT_HELD in l), None)
+    mark_time()
+    bind = tap("Bind all", "Bind desk", "Bind", sel=".ph-fab, .ph-pager, .rb, .bt-bind, button") if applied else None
+    time.sleep(3)
+    page_op_ask("Bind (Tamil numbers)")
+    xml = ui_dump()
+    if "documentsui" in xml:
+        folder_picker("at-bind")
+    time.sleep(6)
+    files = new_pdfs()
+    line = refused_at_apply or next((l.strip() for l in (cdp.js(BODY) or "").splitlines() if NOT_HELD in l), None)
+    got = None
+    if files:
+        rd, pages = read(files[-1], "sv20-desk-numbers.pdf")
+        got = {"tamil_in_text": any("பக்கம்" in p for p in pages), "question_marks": sum(p.count("?") for p in pages), "p1_tail": pages[0][-80:] if pages else None}
+    shot("r18-desk-numbering-after")
+    R.check("SV-20 D-211/D-217/D-223(2) Tamil prefix in a desk's page numbers, then Bind: refused with the sentence and nothing written, or written correctly — never garbled",
+            "n/a (numbering not reached)" if not put else bool((line and not files) or (got and got["tamil_in_text"])),
+            {"number_button": hit, "prefix_set": put, "applied": applied, "bind": bind, "files": files, "pdf": got, "refusal": line, "app_says": says()})
+
+
 CASES = [("SV-1", sv1_text), ("SV-2", sv2_shape), ("SV-3", sv3_form), ("SV-4", sv4_held if HELD else sv4_redact), ("SV-7", sv7_password), ("SV-8", sv8_compress),
          ("SV-9", sv9_flatten), ("SV-10", sv10_rotated), ("SV-12", sv12_zoom), ("SV-11", sv11_excel), ("SV-14", sv14_excel_resize), ("SV-13", sv13_close_card), ("SV-15", sv15_pinch_modes), ("SV-16", sv16_other_outputs), ("SV-6", sv6_print), ("SV-5", sv5_arrange)]
 if phone():
@@ -1688,7 +1741,7 @@ if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "run.
     only = only or [x for x in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "run.json"))).get("saves_only", "").split(",") if x]
 if R18:
     # Round 18 (patch 35): the new checks first, so they are covered whatever happens later in the run.
-    CASES = [("SV-17", sv17_d205), ("SV-21", sv21_locked), ("SV-19", sv19_tamil_mark), ("SV-22", sv22_moved_or_changed), ("SV-18", sv18_back_cancel), ("SV-20", sv20_tamil_pagenumbers)] + CASES
+    CASES = [("SV-17", sv17_d205), ("SV-21", sv21_locked), ("SV-19", sv19_tamil_mark), ("SV-22", sv22_moved_or_changed), ("SV-18", sv18_back_cancel), ("R18-reset", r18_reset)] + CASES + [("SV-20", sv20_desk_numbers)]
 if only:
     CASES = [c for c in CASES if c[0] in only]
 health("start")

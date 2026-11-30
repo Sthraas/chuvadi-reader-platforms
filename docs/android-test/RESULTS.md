@@ -348,6 +348,23 @@ stays out); Open with / Share now also take text/plain, text/markdown, text/x-ma
 | Design / touch targets (shell) | 42 of 42 | 30 of 30 |
 | AT-13 | 5 of 5 (3.7–4.0 s) | 5 of 5 (6.2–7.1 s) |
 
+## Round 18 (run 46459293274) and 18b (run 46466539200): Android 4eb6636 + Foundation 4ffd755 (patch 35 + D-223) + Mobile UI 135eb21, Release, API 36
+Built from clean: 0 errors. Composition as the Android chat's (TouchSupport from Mobile UI; H-32 placeholder resolution). Foundation was read from
+`arunshivab/chuvadi-reader`, because `platform/foundation-pr` is still at 5e63202. 0 app crashes on either emulator.
+Package audit: 14 of 14, including D-202 (no `:engine` process, no EngineProbe) and D-205 (text, Markdown and HTML in Open with and Share).
+
+| Area | Phone | Tablet |
+|---|---|---|
+| Find jump (AT-24) | **6 of 6**: closed | **6 of 6**: closed |
+| Drift suite | 8 of 8 | 8 of 8 |
+| Function | 17 of 20: my print step ×2, my at-once rotation variant | 18 of 20: my print step ×2 |
+| Design / touch targets | 42 of 42 | 30 of 30 |
+| AT-13 (heavy image page, cold open) | 5 of 5 (3.7–4.3 s) | 5 of 5 (6.8–7.5 s) |
+| Patch 35 checks | see BUGS.md "Patch 35 checks": AT-33 | AT-33, **AT-34 (S1)**, AT-35 |
+| Save regression SV-1…16 | all PASS, except SV-13 (my tab-sheet scroll with 14 tabs open) and SV-12c (one finger of my pinch landed on the Save button) | all PASS |
+
+Round 18 stopped in my Files-app share step (the Files app kept the previous selection), so I re-ran the save suite as 18b.
+
 ## Round 18-pre (run 46443515707, Android 797555c + Foundation 5e63202 (patch 34) + Mobile UI 49d38dc, Release, API 36) — D-205 and P-10 only
 I ran this before patch 35 because D-205 and P-10 are already in this app. The full round 18 runs on the patch 35 build.
 
@@ -380,3 +397,10 @@ WebView through Play. Recommendation: (c) now, (b) when such an image appears; (
   - `am start` from the shell can't grant a MediaStore file, so Share now goes through the Files app by touch.
   - My message selector missed `.msg`; fixed.
   - The Split card needs "Use current" first; fixed.
+- Rounds 18 and 18b:
+  - The Files app kept its last selection, so a second share sent two files. It is now stopped before each share.
+  - A stuck adb call ended the whole suite; each case now recovers the device.
+  - "Says where it went" now reads the Marks card's status line.
+  - The locked-file tool check matched any "locked" text on screen; it now reads the app's messages only, with a screenshot of each tool.
+  - The regression now starts from a fresh app (it was run with 14 tabs open).
+  - Tamil page numbers are now tested on the Arrange desk.

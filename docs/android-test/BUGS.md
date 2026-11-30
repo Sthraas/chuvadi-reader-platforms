@@ -609,7 +609,7 @@ Merge reaches its page ("add at least two PDFs"); Split was not reached in this 
 kept, nothing left only inside the app; the card's folder chip reads "Documents/Chuvadi Documents/Compressed". Export: the PNG is under
 `Documents/Chuvadi Documents/Export`. Both devices. Closed. (Scatter, Lift, Snapshot go the same route; not separately exercised.)
 
-## AT-24 · S2 · Foundation (shared Ui, Find) · **verified** R17 (patch 34): 6 of 6 Find jumps on the right page on phone and tablet; one more clean round before closing — Phone: Find jumps to the wrong page and highlights the wrong words
+## AT-24 · S2 · Foundation (shared Ui, Find) · **verified, closed** R18 (patch 35): 6 of 6 Find jumps on the right page on phone and tablet, the second clean round (R17 was the first) — Phone: Find jumps to the wrong page and highlights the wrong words
 **Steps:** phone API 36, portrait. Open `drift-doc.pdf` (12 pages; the word "Zephyrine" is on page 3 only). More › Find, type
 `Zephyrine`.
 **Expected:** the view goes to page 3 and "Zephyrine" is highlighted (round 11, patch 27: box 3, page 3 — passed).
@@ -753,10 +753,70 @@ The sentence it already has for this case ("Chuvadi couldn't read that file: the
 
 Recommendation: (a).
 
-## AT-32 · S3 · Foundation UI31 (patch 35) · **fixed upstream, to verify in round 18** — Phone: error messages pile up (four at once) and never go, covering the Open button
+## AT-34 · **S1** · Android (host, save back to the picked file) · **open** (R18b, run 46466539200, tablet) — Save overwrites a file that was replaced after it was opened (BUG-23's guard doesn't reach the picked file on Android)
+**Steps:**
+1. Open `sv-guard.pdf` through Android's picker and add a text mark.
+2. Replace the file in Downloads with a different PDF. My test pushed `mixed-landscape.pdf` over it; another app, a sync client or a second download does the same.
+3. Tap **Save**.
+
+**Expected (patch 35, BUG-23):** "…changed on disk after you opened it… Nothing was saved", with the file untouched and Save as offered.
+**Actual:** the card says **"Saved to sv-guard.pdf"**. The file in Downloads now holds the old document plus the mark, and the replacement is gone. That is data loss, with no question asked (screenshot `screenshots/r18/tablet-guard-changed.png`).
+**Why (from the code):** the tab works on the app's own copy of the file. Foundation's SourceGuard compares against that copy, which nothing else changed. The Android host then writes the result back to the picked document without checking that the document is still what was imported.
+**Fix options:**
+- (a) At import, keep the document's size and last-modified time (DocumentsContract). Before writing back, compare them and refuse with Foundation's sentence if they differ.
+  - Pro: cheap.
+  - Con: some providers don't report a last-modified time, and a same-size rewrite within the same second slips through.
+- (b) At import, keep a hash of the imported bytes. Before writing back, read the document and compare.
+  - Pro: always right.
+  - Con: one extra read of the file per save.
+- (c) Both: (a) as a quick first check, (b) when (a) can't decide.
+
+Recommendation: (c). Saving over someone else's newer file is the one thing this guard exists to stop.
+
+## AT-35 · S3 · Android (host) · **open** (R18b, tablet) — Save onto a deleted file: refused correctly, but the message is a raw Java exception
+**Steps:** open `sv-gone.pdf` through the picker, add a mark, delete the file, then tap **Save**.
+**Actual:** nothing is written, and Save as then works (12 pages, with the mark). But the card reads: "Couldn't save to the original location: java.io.FileNotFoundException: No item at content://media/external/downloads/49" (screenshot `screenshots/r18/tablet-guard-gone.png`).
+**Expected (patch 35, BUG-24):** Foundation's plain sentence, "…isn't where it was opened from… Nothing was saved", with Save as offered.
+**Fix:** the host maps FileNotFoundException (and SecurityException) on write-back to Foundation's sentence instead of passing the exception text through. This is small, and the same place as AT-34.
+
+## AT-33 · S2 · Foundation (save flow) / Android (picker) · **open** (R18b, phone and tablet) — A save refused for Tamil or emoji still leaves a new file behind
+**Steps:**
+1. Add a text mark holding "சுவடி 😀".
+2. Tap **Save as new PDF** and choose a place in Android's picker.
+
+**Actual:**
+- The card shows the right refusal: "These letters can't be saved into the file yet: சு வ டி 😀 … Nothing was saved; remove them to save now."
+- The picker had already created `Download/sv-tamil-edited.pdf`, and it stays there. The next Save as therefore became `sv-tamil-edited (1).pdf`.
+- The message says nothing was saved, but a file is left in the folder. I didn't record its size this round; round 19 does (most likely the empty file Android makes when a place is chosen).
+
+**Why:** on Android the place is chosen, and so created, before the app checks the text.
+**Fix options:**
+- (a) Foundation runs the held-text check before asking for a place. This is the right order on every platform, and nothing is created.
+- (b) The Android host deletes the document it was given whenever the write is refused or fails. This is a safety net for every refused save, not only this one.
+
+Recommendation: (a) and (b).
+
+## AT-32 · S3 · Foundation UI31 (patch 35) · **verified, closed** R18b on phone and tablet: four messages in a row show three at once, and none is left after 17 s — Phone: error messages pile up (four at once) and never go, covering the Open button
 **Seen:** phone, app 797555c (patch 34). After three failed shares and one shared-text message, four error messages were still on screen 3+ minutes later.
 They covered a third of the Home screen and the **Open a document** button, so my next open through the picker couldn't reach it (screenshot `saves/10-picker-file-not-found.png`).
 **Fixed:** this is the Windows UI31 bug. Patch 35 (Reader main 4ffd755) caps messages at three and lets errors go after 15 s. Round 18 checks this on the phone and the tablet (SV-17 UI31).
+
+## Patch 35 checks (not bugs) — rounds 18 and 18b, app 4eb6636 (Foundation 4ffd755 + D-223, Mobile UI 135eb21, P-10)
+| Check | Phone | Tablet |
+|---|---|---|
+| BUG-19: a password file asks first and shows nothing of its pages; a wrong password says "That password doesn't open this file." and the file stays locked; the right one opens it | PASS | PASS |
+| BUG-19: Properties, Outline and Find on the unlocked tab | not shown: my check matched too broadly; fixed for round 19 with a screenshot of each | same |
+| D-207/D-210: Save as of a locked file stays locked, opens with the same password, has the mark; the card says so ("Saved → sv-locked-edited.pdf. The copy opens with the same password…") | PASS | PASS |
+| D-223: Split of a locked file keeps the lock | not reached: Split asks for a folder and my folder didn't exist yet (fixed) | same |
+| D-210: Tamil and emoji in a mark are refused with the sentence naming them; plain Latin "café" saves and reads back | PASS, but a file is left behind (AT-33) | PASS, but a file is left behind (AT-33) |
+| BUG-23: Save onto a file replaced after opening | n/a (the phone only has Save as) | **FAIL: overwritten (AT-34)** |
+| BUG-24: Save onto a file deleted after opening | n/a | refused, nothing written, Save as works; raw exception text (AT-35) |
+| Every save says where it went | PASS on the card ("Saved to …", "Saved → …"); my check read the wrong place (fixed) | PASS |
+| UI31: at most three messages, and they go by themselves | PASS (3, gone by 17 s) | PASS |
+| D-205: Open with and Share (from the Files app, by touch) for `.txt`, `.md`, `.html`; shared text with no file | 7 of 7 | 7 of 7 |
+| P-10: Back that would leave asks first | not reached: with 10+ tabs open, 4 Backs didn't get there; round 19 records each Back (up to 14) | same |
+| D-211/D-217: Tamil page numbers | not reached: the numbering is on the Arrange desk (Number › Prefix), not where I looked; round 19 tests it there | same |
+| Multi-file Share (two files at once) | Chuvadi isn't offered (it takes one file per share). Question for the coordinator | — |
 
 ## D-205 and P-10 checks (not bugs) — round 18-pre, run 46443515707, app 797555c
 | Check | Phone | Tablet |
