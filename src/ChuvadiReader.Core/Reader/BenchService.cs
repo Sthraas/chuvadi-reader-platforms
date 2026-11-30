@@ -1,3 +1,4 @@
+using ChuvadiReader.Core.Documents;
 using Chuvadi.Pdf.Authoring;
 using Chuvadi.Pdf.Documents;
 using Chuvadi.Pdf.Operations;
@@ -488,7 +489,7 @@ public sealed class BenchService
                                                     && string.Equals(s.Path, path, StringComparison.OrdinalIgnoreCase));
         if (existing is null)
         {
-            var session = await _reader.OpenAsync(path, fileName, null, ct).ConfigureAwait(false);
+            var session = await _reader.OpenAsync(path, fileName, PdfPasswords.For(path), ct).ConfigureAwait(false);   // BUG-19
             _sources.Add(new BenchSource
             {
                 Index = (_sources.Count == 0 ? 0 : _sources.Max(s => s.Index) + 1),
@@ -596,7 +597,7 @@ public sealed class BenchService
         if (s is null || string.IsNullOrWhiteSpace(query)) return System.Array.Empty<int>();
         var pages = new SortedSet<int>();
         var opts = new Chuvadi.Pdf.Rendering.DisplayList.SearchOptions { CaseSensitive = false, WholeWord = false };
-        using var doc = PdfDocument.Open(s.Path);
+        using var doc = PdfFiles.Open(s.Path);
         await foreach (var m in Chuvadi.Pdf.Rendering.DisplayList.DocumentSearch.SearchAsync(doc, query, opts, ct).WithCancellation(ct))
         {
             if (m.PageNumber >= 0 && m.PageNumber < s.PageCount) pages.Add(m.PageNumber);
@@ -844,6 +845,8 @@ public sealed class BenchService
 
     /// <summary>Drops a raw image straight into a desk as an image page. It is not
     /// converted to PDF until Bind.</summary>
+    /// <exception cref="InvalidOperationException">CR70 / CR71: the image is damaged, not one Chuvadi reads, or
+    /// too large; the message says which (<see cref="ImageCheck"/>). Nothing is added.</exception>
     public void AddImageToDesk(Guid deskId, string imagePath, int insertIndex = -1)
     {
         var desk = FindDesk(deskId);
@@ -851,6 +854,8 @@ public sealed class BenchService
         {
             return;
         }
+
+        if (ImageCheck.Refusal(imagePath) is { } why) throw new InvalidOperationException(why);
 
         var page = new BenchPage
         {
@@ -1266,6 +1271,7 @@ public sealed class BenchService
         }
         finally { try { File.Delete(flat); } catch { /* best effort */ } }
 
+        _madeHere.Add(nup);   // SC14
         var idx = await EnsureSourceAsync(nup, $"{SafeName(desk.Name)}-{cols}x{rows}up.pdf", ct).ConfigureAwait(false);
         if (idx < 0) return null;
         var newDesk = AddDesk();
@@ -1292,6 +1298,7 @@ public sealed class BenchService
         }
         finally { try { File.Delete(flat); } catch { /* best effort */ } }
 
+        _madeHere.Add(bk);   // SC14
         var idx = await EnsureSourceAsync(bk, $"{SafeName(desk.Name)}-booklet.pdf", ct).ConfigureAwait(false);
         if (idx < 0) return null;
         var newDesk = AddDesk();
@@ -1395,13 +1402,17 @@ public sealed class BenchService
             return;
         }
 
+        var newLock = await Task.Run(() => NewFileLockFor(desk.Pages), ct).ConfigureAwait(false);   // D-223
         var bytes = await _composer.ComposeAsync(desk.Pages, ct, desk.NormalizeSize).ConfigureAwait(false);
         bytes = ApplyWatermark(bytes, desk, desk.Pages, allComposed: true);
         bytes = ApplyHeaderFooter(bytes, desk, desk.Pages);
         bytes = ApplyNumbering(bytes, desk, desk.Pages);
         bytes = ApplyBookmarks(bytes, desk, desk.Pages);
-        await File.WriteAllBytesAsync(outputPath, bytes, ct).ConfigureAwait(false);
+        ChuvadiReader.Core.Documents.NewFileLock.WriteBytes(outputPath, bytes, newLock, ScratchFiles.IsWorkingCopy(_paths, outputPath));
     }
+
+    private static ChuvadiReader.Core.Documents.SaveLock NewFileLockFor(IEnumerable<BenchPage> pages) =>
+        ChuvadiReader.Core.Documents.NewFileLock.For(BenchComposer.SourcesOf(pages));
 
     public async Task LiftDeskAsync(Guid deskId, string outputPath, CancellationToken ct = default)
     {
@@ -1417,12 +1428,13 @@ public sealed class BenchService
             return;
         }
 
+        var newLock = await Task.Run(() => NewFileLockFor(selected), ct).ConfigureAwait(false);   // D-223
         var bytes = await _composer.ComposeAsync(selected, ct, desk.NormalizeSize).ConfigureAwait(false);
         bytes = ApplyWatermark(bytes, desk, selected, allComposed: true);
         bytes = ApplyHeaderFooter(bytes, desk, selected);
         bytes = ApplyNumbering(bytes, desk, selected);
         bytes = ApplyBookmarks(bytes, desk, selected);
-        await File.WriteAllBytesAsync(outputPath, bytes, ct).ConfigureAwait(false);
+        ChuvadiReader.Core.Documents.NewFileLock.WriteBytes(outputPath, bytes, newLock, ScratchFiles.IsWorkingCopy(_paths, outputPath));
     }
 
     /// <summary>Export with bookmarks (#47): builds a per-source-section outline (each source's
@@ -1552,7 +1564,7 @@ public sealed class BenchService
         var tmp = Path.Combine(ScratchFiles.Folder(_paths), $"chuvadi-bench-{Guid.NewGuid():N}.pdf");
         try
         {
-            await _composer.ComposeToFileAsync(pages, tmp, ct, desk.NormalizeSize).ConfigureAwait(false);
+            await _composer.ComposeToFileAsync(pages, tmp, ct, desk.NormalizeSize, working: true).ConfigureAwait(false);
             return await _export.ExportAsync(tmp, folder, format, allPages: true,
                 currentPageIndex: 0, dpi: dpi, baseNameOverride: SafeName(desk.Name), ct: ct).ConfigureAwait(false);
         }
@@ -1658,9 +1670,41 @@ public sealed class BenchService
         Raise();
     }
 
+    // ── two page numbers (AR18, D-223) ─────────────────────────────────────────────
+
+    private static readonly System.Text.RegularExpressions.Regex PageToken =
+        new(@"\{page(:[^}]*)?\}", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, PageNumberChoice> _pageNumberChoice = new();
+
+    /// <summary>The footer slots of <paramref name="desk"/> that show a page number while its page numbering is on
+    /// (AR18); empty when the desk numbers its pages once.</summary>
+    public static IReadOnlyList<string> FooterPageNumberSlots(Desk desk)
+    {
+        if (desk.Numbering is null || desk.HeaderFooter is not { FooterHasText: true } hf) return [];
+        return new[] { hf.FooterLeft, hf.FooterCenter, hf.FooterRight }.Where(t => !string.IsNullOrEmpty(t) && PageToken.IsMatch(t)).ToList();
+    }
+
+    /// <summary>AR18 (D-223): what the person chose, before this Bind, for a desk that numbers its pages twice.
+    /// It is for the operation about to run: the desk's own settings are never changed, and the next Bind asks
+    /// again. With no answer, both are kept, as set.</summary>
+    public void SetPageNumberChoice(Guid deskId, PageNumberChoice choice) => _pageNumberChoice[deskId] = choice;
+
+    private PageNumberChoice PageNumbersFor(Desk desk) =>
+        FooterPageNumberSlots(desk).Count == 0 ? PageNumberChoice.Both : _pageNumberChoice.GetValueOrDefault(desk.Id, PageNumberChoice.Both);
+
     private byte[] ApplyHeaderFooter(byte[] bytes, Desk desk, IReadOnlyList<BenchPage> composed)
     {
         var hf = desk.HeaderFooter;
+        if (hf is not null && PageNumbersFor(desk) == PageNumberChoice.NumberingOnly)
+        {
+            // The footer slots that show the page number are left out of this file; the rest of the footer stays.
+            hf = hf.Clone();
+            if (PageToken.IsMatch(hf.FooterLeft)) hf.FooterLeft = string.Empty;
+            if (PageToken.IsMatch(hf.FooterCenter)) hf.FooterCenter = string.Empty;
+            if (PageToken.IsMatch(hf.FooterRight)) hf.FooterRight = string.Empty;
+        }
+
         if (hf is null || !hf.HasAnyContent)
         {
             return bytes;
@@ -1713,7 +1757,7 @@ public sealed class BenchService
     private byte[] ApplyNumbering(byte[] bytes, Desk desk, IReadOnlyList<BenchPage> composed)
     {
         var num = desk.Numbering;
-        if (num is null)
+        if (num is null || PageNumbersFor(desk) == PageNumberChoice.FooterOnly)
         {
             return bytes;
         }
@@ -1813,7 +1857,7 @@ public sealed class BenchService
                     throw new FileNotFoundException(sd.Path);
                 }
 
-                var pdfSession = await _reader.OpenAsync(sd.Path, sd.FileName, null, ct).ConfigureAwait(false);
+                var pdfSession = await _reader.OpenAsync(sd.Path, sd.FileName, PdfPasswords.For(sd.Path), ct).ConfigureAwait(false);   // BUG-19
                 var src = new BenchSource
                 {
                     Index = _sources.Count == 0 ? 0 : _sources.Max(s => s.Index) + 1,
@@ -1963,12 +2007,23 @@ public sealed class BenchService
         Raise();
     }
 
+    /// <summary>SC14: the N-up and booklet files Arrange made in the working folder this run. Reset deletes them
+    /// (desks kept for the next start may still use them, so closing the app doesn't).</summary>
+    private readonly List<string> _madeHere = new();
+
     public void Reset()
     {
         foreach (var source in _sources)
         {
             source.Session.Dispose();
         }
+
+        foreach (var made in _madeHere)
+        {
+            try { if (File.Exists(made)) File.Delete(made); } catch { /* best effort */ }
+        }
+
+        _madeHere.Clear();
 
         _sources.Clear();
         _desks.Clear();
@@ -1990,4 +2045,17 @@ public sealed class BenchService
         HashSet<Guid> Selected,
         Guid? Anchor,
         Guid? ActiveDesk);
+}
+
+/// <summary>AR18 (D-223): for a desk whose page numbering and footer both show the page number, what one Bind keeps.</summary>
+public enum PageNumberChoice
+{
+    /// <summary>Both, as set.</summary>
+    Both,
+
+    /// <summary>The page numbering; the footer slot that shows the page number is left out.</summary>
+    NumberingOnly,
+
+    /// <summary>The footer; the page numbering is left out.</summary>
+    FooterOnly,
 }
