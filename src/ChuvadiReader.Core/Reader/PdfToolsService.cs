@@ -24,20 +24,18 @@ public sealed class PdfToolsService
     /// <summary>Merges the given PDFs (in order) into a single output file.</summary>
     public async Task MergeAsync(IReadOnlyList<string> inputPaths, string outputPath, CancellationToken ct = default)
     {
+        // D-223: the merged file keeps its sources' lock (the chosen one when they differ).
+        var newLock = await Task.Run(() => NewFileLock.For(inputPaths), ct).ConfigureAwait(false);
         var docs = new List<PdfDocument>(inputPaths.Count);
         try
         {
             foreach (var path in inputPaths)
             {
-                docs.Add(await PdfFiles.OpenForNewFileAsync(path, ct).ConfigureAwait(false));
+                docs.Add(await PdfFiles.OpenAsync(path, ct).ConfigureAwait(false));
             }
 
             var array = docs.ToArray();
-            await Task.Run(() =>
-            {
-                using var output = File.Create(outputPath);
-                PageOperations.Merge(output, array);
-            }, ct).ConfigureAwait(false);
+            await Task.Run(() => NewFileLock.Write(outputPath, output => PageOperations.Merge(output, array), newLock), ct).ConfigureAwait(false);
         }
         finally
         {
@@ -52,19 +50,17 @@ public sealed class PdfToolsService
     /// <paramref name="startIndex"/> is zero-based; <paramref name="count"/> pages are taken.</summary>
     public async Task ExtractRangeAsync(string inputPath, string outputPath, int startIndex, int count, CancellationToken ct = default)
     {
-        using var doc = await PdfFiles.OpenForNewFileAsync(inputPath, ct).ConfigureAwait(false);
-        await Task.Run(() =>
-        {
-            using var output = File.Create(outputPath);
-            PageOperations.ExtractPages(output, doc, startIndex, count);
-        }, ct).ConfigureAwait(false);
+        var newLock = await Task.Run(() => NewFileLock.For([inputPath]), ct).ConfigureAwait(false);   // D-223
+        using var doc = await PdfFiles.OpenAsync(inputPath, ct).ConfigureAwait(false);
+        await Task.Run(() => NewFileLock.Write(outputPath, output => PageOperations.ExtractPages(output, doc, startIndex, count), newLock), ct).ConfigureAwait(false);
     }
 
     /// <summary>Writes every page of the source PDF as its own single-page file in
     /// <paramref name="outputDir"/>, named "{source}_pNN.pdf". Returns the page count.</summary>
     public async Task<int> SplitToFolderAsync(string inputPath, string outputDir, CancellationToken ct = default)
     {
-        using var doc = await PdfFiles.OpenForNewFileAsync(inputPath, ct).ConfigureAwait(false);
+        var newLock = await Task.Run(() => NewFileLock.For([inputPath]), ct).ConfigureAwait(false);   // D-223
+        using var doc = await PdfFiles.OpenAsync(inputPath, ct).ConfigureAwait(false);
         var pageCount = doc.PageCount;
         var baseName = Path.GetFileNameWithoutExtension(inputPath);
         var width = pageCount.ToString().Length;
@@ -75,8 +71,8 @@ public sealed class PdfToolsService
             {
                 ct.ThrowIfCancellationRequested();
                 var name = $"{baseName}_p{(i + 1).ToString().PadLeft(width, '0')}.pdf";
-                using var output = File.Create(Path.Combine(outputDir, name));
-                PageOperations.ExtractPages(output, doc, i, 1);
+                var page = i;
+                NewFileLock.Write(Path.Combine(outputDir, name), output => PageOperations.ExtractPages(output, doc, page, 1), newLock);
             }
         }, ct).ConfigureAwait(false);
 

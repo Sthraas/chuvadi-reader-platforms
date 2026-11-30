@@ -91,27 +91,4 @@ public static class PdfFiles
             throw;
         }
     }
-
-    /// <summary>D-207: a new file made from a locked file's pages (merge, split, desk Bind and Lift, flatten) must
-    /// not come out unlocked, and how such a file is locked is still to be decided, so these tools stop here.</summary>
-    public static string LockedSourceText(string path) =>
-        $"{Path.GetFileName(path)} is locked with a password. A new file made from its pages has to be locked too, and how is still being decided, so this was stopped. Nothing was written.";
-
-    /// <summary>Opens a source for a tool that writes a new file from it: refused when the source is locked.</summary>
-    public static PdfDocument OpenForNewFile(string path)
-    {
-        var doc = Open(path);
-        if (doc.Encryption is null) return doc;
-        doc.Dispose();
-        throw new InvalidOperationException(LockedSourceText(path));
-    }
-
-    /// <summary>As <see cref="OpenForNewFile"/>.</summary>
-    public static async Task<PdfDocument> OpenForNewFileAsync(string path, CancellationToken ct = default)
-    {
-        var doc = await OpenAsync(path, ct).ConfigureAwait(false);
-        if (doc.Encryption is null) return doc;
-        doc.Dispose();
-        throw new InvalidOperationException(LockedSourceText(path));
-    }
 }

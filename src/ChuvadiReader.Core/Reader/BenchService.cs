@@ -1402,13 +1402,17 @@ public sealed class BenchService
             return;
         }
 
+        var newLock = await Task.Run(() => NewFileLockFor(desk.Pages), ct).ConfigureAwait(false);   // D-223
         var bytes = await _composer.ComposeAsync(desk.Pages, ct, desk.NormalizeSize).ConfigureAwait(false);
         bytes = ApplyWatermark(bytes, desk, desk.Pages, allComposed: true);
         bytes = ApplyHeaderFooter(bytes, desk, desk.Pages);
         bytes = ApplyNumbering(bytes, desk, desk.Pages);
         bytes = ApplyBookmarks(bytes, desk, desk.Pages);
-        await File.WriteAllBytesAsync(outputPath, bytes, ct).ConfigureAwait(false);
+        ChuvadiReader.Core.Documents.NewFileLock.WriteBytes(outputPath, bytes, newLock, ScratchFiles.IsWorkingCopy(_paths, outputPath));
     }
+
+    private static ChuvadiReader.Core.Documents.SaveLock NewFileLockFor(IEnumerable<BenchPage> pages) =>
+        ChuvadiReader.Core.Documents.NewFileLock.For(BenchComposer.SourcesOf(pages));
 
     public async Task LiftDeskAsync(Guid deskId, string outputPath, CancellationToken ct = default)
     {
@@ -1424,12 +1428,13 @@ public sealed class BenchService
             return;
         }
 
+        var newLock = await Task.Run(() => NewFileLockFor(selected), ct).ConfigureAwait(false);   // D-223
         var bytes = await _composer.ComposeAsync(selected, ct, desk.NormalizeSize).ConfigureAwait(false);
         bytes = ApplyWatermark(bytes, desk, selected, allComposed: true);
         bytes = ApplyHeaderFooter(bytes, desk, selected);
         bytes = ApplyNumbering(bytes, desk, selected);
         bytes = ApplyBookmarks(bytes, desk, selected);
-        await File.WriteAllBytesAsync(outputPath, bytes, ct).ConfigureAwait(false);
+        ChuvadiReader.Core.Documents.NewFileLock.WriteBytes(outputPath, bytes, newLock, ScratchFiles.IsWorkingCopy(_paths, outputPath));
     }
 
     /// <summary>Export with bookmarks (#47): builds a per-source-section outline (each source's
@@ -1559,7 +1564,7 @@ public sealed class BenchService
         var tmp = Path.Combine(ScratchFiles.Folder(_paths), $"chuvadi-bench-{Guid.NewGuid():N}.pdf");
         try
         {
-            await _composer.ComposeToFileAsync(pages, tmp, ct, desk.NormalizeSize).ConfigureAwait(false);
+            await _composer.ComposeToFileAsync(pages, tmp, ct, desk.NormalizeSize, working: true).ConfigureAwait(false);
             return await _export.ExportAsync(tmp, folder, format, allPages: true,
                 currentPageIndex: 0, dpi: dpi, baseNameOverride: SafeName(desk.Name), ct: ct).ConfigureAwait(false);
         }
@@ -1665,9 +1670,41 @@ public sealed class BenchService
         Raise();
     }
 
+    // ── two page numbers (AR18, D-223) ─────────────────────────────────────────────
+
+    private static readonly System.Text.RegularExpressions.Regex PageToken =
+        new(@"\{page(:[^}]*)?\}", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, PageNumberChoice> _pageNumberChoice = new();
+
+    /// <summary>The footer slots of <paramref name="desk"/> that show a page number while its page numbering is on
+    /// (AR18); empty when the desk numbers its pages once.</summary>
+    public static IReadOnlyList<string> FooterPageNumberSlots(Desk desk)
+    {
+        if (desk.Numbering is null || desk.HeaderFooter is not { FooterHasText: true } hf) return [];
+        return new[] { hf.FooterLeft, hf.FooterCenter, hf.FooterRight }.Where(t => !string.IsNullOrEmpty(t) && PageToken.IsMatch(t)).ToList();
+    }
+
+    /// <summary>AR18 (D-223): what the person chose, before this Bind, for a desk that numbers its pages twice.
+    /// It is for the operation about to run: the desk's own settings are never changed, and the next Bind asks
+    /// again. With no answer, both are kept, as set.</summary>
+    public void SetPageNumberChoice(Guid deskId, PageNumberChoice choice) => _pageNumberChoice[deskId] = choice;
+
+    private PageNumberChoice PageNumbersFor(Desk desk) =>
+        FooterPageNumberSlots(desk).Count == 0 ? PageNumberChoice.Both : _pageNumberChoice.GetValueOrDefault(desk.Id, PageNumberChoice.Both);
+
     private byte[] ApplyHeaderFooter(byte[] bytes, Desk desk, IReadOnlyList<BenchPage> composed)
     {
         var hf = desk.HeaderFooter;
+        if (hf is not null && PageNumbersFor(desk) == PageNumberChoice.NumberingOnly)
+        {
+            // The footer slots that show the page number are left out of this file; the rest of the footer stays.
+            hf = hf.Clone();
+            if (PageToken.IsMatch(hf.FooterLeft)) hf.FooterLeft = string.Empty;
+            if (PageToken.IsMatch(hf.FooterCenter)) hf.FooterCenter = string.Empty;
+            if (PageToken.IsMatch(hf.FooterRight)) hf.FooterRight = string.Empty;
+        }
+
         if (hf is null || !hf.HasAnyContent)
         {
             return bytes;
@@ -1720,7 +1757,7 @@ public sealed class BenchService
     private byte[] ApplyNumbering(byte[] bytes, Desk desk, IReadOnlyList<BenchPage> composed)
     {
         var num = desk.Numbering;
-        if (num is null)
+        if (num is null || PageNumbersFor(desk) == PageNumberChoice.FooterOnly)
         {
             return bytes;
         }
@@ -2008,4 +2045,17 @@ public sealed class BenchService
         HashSet<Guid> Selected,
         Guid? Anchor,
         Guid? ActiveDesk);
+}
+
+/// <summary>AR18 (D-223): for a desk whose page numbering and footer both show the page number, what one Bind keeps.</summary>
+public enum PageNumberChoice
+{
+    /// <summary>Both, as set.</summary>
+    Both,
+
+    /// <summary>The page numbering; the footer slot that shows the page number is left out.</summary>
+    NumberingOnly,
+
+    /// <summary>The footer; the page numbering is left out.</summary>
+    FooterOnly,
 }

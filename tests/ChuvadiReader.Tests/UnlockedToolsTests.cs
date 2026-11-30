@@ -9,7 +9,7 @@ using Xunit;
 namespace ChuvadiReader.Tests;
 
 /// <summary>BUG-19 / PR15 (D-207): once a file is unlocked, every tool that opens it by its path reuses the password;
-/// what a tool writes from it keeps the lock or is stopped, never unlocked; Press says honestly when it didn't shrink.</summary>
+/// what a tool writes from it keeps the lock, never unlocked (D-223, NewFileLockTests); Press says honestly when it didn't shrink.</summary>
 [Collection("PdfPasswords")]
 public class UnlockedToolsTests
 {
@@ -64,21 +64,6 @@ public class UnlockedToolsTests
         Assert.Equal("no smaller: 0.3% bigger", bigger.SavedLabel.Replace(',', '.'));
         Assert.Equal("no smaller", new PressResult("x.pdf", 1000, 1000, 0, 0, 0).SavedLabel);
         Assert.StartsWith("50", new PressResult("x.pdf", 1000, 500, 0, 0, 0).SavedLabel);
-    }
-
-    [Fact]
-    public async Task A_new_file_from_a_locked_files_pages_is_stopped_not_written_unlocked()
-    {
-        PdfPasswords.ForgetAll();
-        var path = LockedFile("open-me", "own", PdfPermissions.All);
-        PdfPasswords.Remember(path, "open-me");
-        var output = TestPdf.TempOutput();
-        var tools = new PdfToolsService();
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => tools.MergeAsync(new[] { path, TestPdf.TextPage("Plain") }, output));
-        Assert.Equal(PdfFiles.LockedSourceText(path), ex.Message);
-        Assert.False(File.Exists(output) && new FileInfo(output).Length > 0);
-        Assert.Equal(1, await tools.GetPageCountAsync(path));   // reading it is fine
-        PdfPasswords.ForgetAll();
     }
 
     [Fact]

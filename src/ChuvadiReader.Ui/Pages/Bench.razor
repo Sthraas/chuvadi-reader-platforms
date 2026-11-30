@@ -2158,8 +2158,38 @@
 
     // D-198, until Pdf 3.35.1: every page operation asks first, naming what each file will lose. The files asked
     // about are the ones this desk (or, for all desks, any desk) takes pages from; each is asked about once per run.
-    private Task<bool> PageOpsOkAsync(Guid? deskId) =>
-        Shell.ConfirmPageOperationAsync(BenchSvc.Desks.Where(d => deskId is null || d.Id == deskId).SelectMany(d => d.Pages).Select(pg => pg.SourcePath));
+    // D-223: the same call asks which lock the new file gets when the desk's PDFs are locked in different ways. AR18: before a Bind (numbers: the operation stamps the desk's page numbers),
+    // a desk whose numbering and footer both show the page number asks which to keep, for this Bind only.
+    private async Task<bool> PageOpsOkAsync(Guid? deskId, bool numbers = true)
+    {
+        var desks = BenchSvc.Desks.Where(d => (deskId is null || d.Id == deskId) && !d.IsEmpty).ToList();
+        if (!await Shell.ConfirmPageOperationAsync(desks.SelectMany(d => d.Pages).Select(pg => pg.SourcePath))) return false;
+        if (!numbers) return true;
+        foreach (var desk in desks)
+        {
+            var slots = ChuvadiReader.Core.Reader.BenchService.FooterPageNumberSlots(desk);
+            if (slots.Count == 0) continue;
+            var picked = await Shell.AskChoiceAsync(TwoPageNumbersQuestion(desk, slots));
+            if (picked is not { } i) return false;
+            BenchSvc.SetPageNumberChoice(desk.Id, (ChuvadiReader.Core.Reader.PageNumberChoice)i);
+        }
+
+        return true;
+    }
+
+    private static ChuvadiReader.Core.Reader.ChoiceQuestion TwoPageNumbersQuestion(ChuvadiReader.Core.Reader.Desk desk, IReadOnlyList<string> slots)
+    {
+        var name = string.IsNullOrWhiteSpace(desk.Name) ? "This desk" : $"“{desk.Name.Trim()}”";
+        var shown = string.Join("”, “", slots);
+        return new(
+            "Two page numbers on each page",
+            $"{name} has page numbering on, and its footer also shows the page number. What should the new file have? This is for this file only; the desk keeps its settings.",
+            [
+                new("Both", "Page numbering and the footer, as set."),
+                new("Page numbering only", $"The footer’s “{shown}” is left out; the rest of the footer stays."),
+                new("Footer only", "Page numbering is left out."),
+            ]);
+    }
 
     private async Task BindDesk(Guid deskId)
     {
@@ -2745,7 +2775,7 @@
 
     private async Task RunScatter(Guid deskId)
     {
-        if (!await PageOpsOkAsync(deskId)) return;   // D-198
+        if (!await PageOpsOkAsync(deskId, numbers: false)) return;   // D-198
         _busy = true; StateHasChanged();
         try
         {
@@ -2786,7 +2816,7 @@
 
     private async Task RunExport(Guid deskId)
     {
-        if (!await PageOpsOkAsync(deskId)) return;   // D-198
+        if (!await PageOpsOkAsync(deskId, numbers: _expPdf)) return;   // D-198
         if (_expPdf)
         {
             var path = await Picker.PickSavePdfAsync(SafeFileName(DeskName(deskId)));

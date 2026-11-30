@@ -29,28 +29,31 @@ public sealed class BenchComposer
     /// <param name="paths">Host folders; intermediate files go to its working folder (system temp when null).</param>
     public BenchComposer(IAppPaths? paths = null) => _paths = paths;
 
-    public Task ComposeToFileAsync(IReadOnlyList<BenchPage> pages, string outputPath, CancellationToken ct = default, string? normalizeSize = null)
+    /// <param name="working">The file is one the app works from (D-223: its passwords are noted).</param>
+    public Task ComposeToFileAsync(IReadOnlyList<BenchPage> pages, string outputPath, CancellationToken ct = default, string? normalizeSize = null, bool working = false)
         => Task.Run(async () =>
         {
+            var newLock = NewFileLock.For(SourcesOf(pages));   // D-223
             var bytes = await ComposeAsync(pages, ct, normalizeSize).ConfigureAwait(false);
-            await File.WriteAllBytesAsync(outputPath, bytes, ct).ConfigureAwait(false);
+            NewFileLock.WriteBytes(outputPath, bytes, newLock, working);
         }, ct);
+
+    /// <summary>The PDF files <paramref name="pages"/> take pages from (not blanks or pictures).</summary>
+    public static IEnumerable<string?> SourcesOf(IEnumerable<BenchPage> pages) =>
+        pages.Where(p => !p.IsBlank && !p.IsImage).Select(p => p.SourcePath);
 
     /// <summary>Merges already-built PDF files (in order) into one output file, object-level
     /// (preserving each input's pages as-is). Used to combine every desk into a single PDF.</summary>
     public async Task MergeFilesAsync(IReadOnlyList<string> inputPaths, string outputPath, CancellationToken ct = default)
     {
+        var newLock = await Task.Run(() => NewFileLock.For(inputPaths), ct).ConfigureAwait(false);   // D-223
         var docs = new List<PdfDocument>(inputPaths.Count);
         try
         {
             foreach (var path in inputPaths)
-                docs.Add(await PdfFiles.OpenForNewFileAsync(path, ct).ConfigureAwait(false));
+                docs.Add(await PdfFiles.OpenAsync(path, ct).ConfigureAwait(false));
             var array = docs.ToArray();
-            await Task.Run(() =>
-            {
-                using var output = File.Create(outputPath);
-                PageOperations.Merge(output, array);
-            }, ct).ConfigureAwait(false);
+            await Task.Run(() => NewFileLock.Write(outputPath, output => PageOperations.Merge(output, array), newLock), ct).ConfigureAwait(false);
         }
         finally
         {
@@ -66,7 +69,8 @@ public sealed class BenchComposer
         => Task.Run(() =>
         {
             rows = Math.Max(1, rows); cols = Math.Max(1, cols);
-            using var src = PdfFiles.OpenForNewFile(inputPath);
+            var newLock = NewFileLock.For([inputPath]);   // D-223
+            using var src = PdfFiles.Open(inputPath);
             int per = rows * cols, total = src.PageCount;
             double cellW = (sheetW - 2 * margin - (cols - 1) * gutter) / cols;
             double cellH = (sheetH - 2 * margin - (rows - 1) * gutter) / rows;
@@ -86,8 +90,7 @@ public sealed class BenchComposer
                     pc.PlacePage(src, pi, FitShown(src.Pages[pi], cellX, cellBottom, cellW, cellH));
                 }
             }
-            using var fs = File.Create(outputPath);
-            pc.Write(fs);
+            NewFileLock.Write(outputPath, fs => pc.Write(fs), newLock, working: true);   // the new desk's source
         }, ct);
 
     /// <summary>Booklet (saddle-stitch) imposition (#39): pads the input to a multiple of four
@@ -97,7 +100,8 @@ public sealed class BenchComposer
         double sheetW, double sheetH, double gutter, double margin, CancellationToken ct = default)
         => Task.Run(() =>
         {
-            using var src = PdfFiles.OpenForNewFile(inputPath);
+            var newLock = NewFileLock.For([inputPath]);   // D-223
+            using var src = PdfFiles.Open(inputPath);
             int n = src.PageCount;
             int padded = ((n + 3) / 4) * 4;
 
@@ -123,8 +127,7 @@ public sealed class BenchComposer
                 PlaceCell(pc, src, order[i], n, margin, bottom, cellW, cellH);
                 PlaceCell(pc, src, order[i + 1], n, margin + cellW + gutter, bottom, cellW, cellH);
             }
-            using var fs = File.Create(outputPath);
-            pc.Write(fs);
+            NewFileLock.Write(outputPath, fs => pc.Write(fs), newLock, working: true);   // the new desk's source
         }, ct);
 
     private static void PlaceCell(PageComposer pc, PdfDocument src, int pageIndex, int realCount,
@@ -206,7 +209,7 @@ public sealed class BenchComposer
             {
                 foreach (var path in sourceOrder)
                 {
-                    docs.Add(await PdfFiles.OpenForNewFileAsync(path, ct).ConfigureAwait(false));
+                    docs.Add(await PdfFiles.OpenAsync(path, ct).ConfigureAwait(false));
                 }
 
                 var offset = new Dictionary<string, int>(sourceOrder.Count);
