@@ -753,7 +753,7 @@ The sentence it already has for this case ("Chuvadi couldn't read that file: the
 
 Recommendation: (a).
 
-## AT-37 · S3 · owner to find (first seen R19; Foundation code same as R18, so Mobile UI 6e1d634 or the Android host) · **open** (R19, tablet, 1 round) — Tablet: Find's Enter no longer goes back to the only match after scrolling away
+## AT-37 · S3 · owner to find (first seen R19; Foundation code same as R18, so Mobile UI 6e1d634 or the Android host) · **open, confirmed** (R19 1 of 5, R20 3 of 5: pages 3, 3, 3, 4, 7; tablet only; the phone 5 of 5 both rounds) — Tablet: Find's Enter no longer goes back to the only match after scrolling away
 **Steps (tablet):**
 1. Find "zephyrine", which is on page 3 only. Enter jumps to page 3 (correct).
 2. Clear the field and swipe down a few pages.
@@ -763,10 +763,36 @@ Recommendation: (a).
 **Before:** R17 and R18 (6 of 6) on the same Foundation code (4ffd755 = 41e5285). The phone in R19: 5 of 5.
 **Next:** R19c repeats it, to tell a one-off from a regression. If it repeats, I'll ask Mobile UI first (6e1d634 is the only touch-layer change between R18 and R19).
 
-## AT-38 · S3 · Foundation (save in place) · **open** (R19, tablet; known to Android, BUILD-LOG step 76) — After a refused Save, the tab shows the mark twice
+## AT-38 · S3 · Foundation (save in place) · **fixed by Android's P-11 (applied in the composition until Foundation takes it), verified, closed** R20 (run 46522471004, tablet): after the refused Save the page shows "guardmark" once (screenshot `screenshots/r20/tablet-guard-refused-once.png`) · was: **open** (R19, tablet; known to Android, BUILD-LOG step 76) — After a refused Save, the tab shows the mark twice
 **Seen:** after AT-34's correct refusal, the page shows "guardmark" twice, a flattened copy under the live mark (screenshot `screenshots/r19/tablet-guard-refused.png`). The file on disk is untouched and Save as writes the mark once.
 **Why (Android's note):** SaveInPlace flattens the marks into the working copy before the host's write-back refuses, so until the tab is reloaded both show.
 **Fix (Android's suggestion, which I agree with):** run the host's check before anything is written, so a refusal leaves the tab as it was.
+
+## AT-39 · S2 · Foundation (Bind numbering) · **open** (R20, phone and tablet) — Bind with a Tamil Bates prefix writes the file with no page numbers at all, and says nothing
+**Steps:**
+1. Arrange desk › ⋯ › Number pages › **Bates**.
+2. Set Prefix "பக்கம் ". The card's preview reads "Preview: பக்கம் 1".
+3. Tap **Apply**. The desk shows the numbering badge.
+4. Tap **Bind all**.
+
+**Actual:** `Download/at-bind/sv-arrange (1).pdf` is written with **no number on either page**, and no refusal sentence. Rendered, page 1's bottom right is empty (`screenshots/r20/bound-tamil-prefix-page1.png`; the big grey "1" is the fixture's own watermark).
+**Expected (D-217 / D-223 (2)):** "These letters can't be saved into the file yet…" with nothing written, or (D-211) the numbers written correctly. Either way, never a quietly un-numbered file.
+**Not yet known:** whether numbering reaches a bound file on Android at all. Round 21 runs the same steps with a Latin prefix ("Pg ") as a control (SV-20c). If that numbers the pages, this is the Tamil path dropping the numbering silently. If it doesn't, numbering is lost on every Bind.
+
+## AT-40 · S3 · Foundation/Android (Back) · **open** (R20, tablet, 1 round) — Tablet: with many files open, Back walks the whole Home ↔ Reader history and never reaches "leave"
+**Seen:** 12 files open, an unsaved mark on `sv-back.pdf`. Fourteen presses of Back went Home, Reader, Home, Reader… (with one `/split` from an earlier page) and the app never asked to leave (`each_back` in SV-18a; screenshot `screenshots/r20/tablet-back-14-presses.png`).
+**In 18d:** with fewer files open, the third Back asked, as P-10 says.
+**The phone in R20:** P-10 passed.
+**Why (likely):** every file opened adds a Home → Reader step to the web view's history, and Back walks it one step at a time.
+**Fix options:**
+- (a) Back from the Reader goes to Home, and Back on Home is "leave" (asking first if anything is unsaved).
+  - Pro: it matches the phone and Android's usual pattern.
+  - Con: it changes what Back does today on the tablet.
+- (b) Opening a file replaces the history entry instead of adding one.
+  - Pro: smaller.
+  - Con: in-app back-and-forth between tools still adds steps.
+
+Recommendation: (a).
 
 ## AT-36 · S3 · Foundation (shared Ui, tablet Mark) · **open** (R18c and R18d, tablet) — Tablet: Save as while a mark is selected says nothing about where the file went
 **Steps (tablet):** add a text mark, so its Text box card is up. Tap **Save as new PDF** and choose a place in Android's picker.

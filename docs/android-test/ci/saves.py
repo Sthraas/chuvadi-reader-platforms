@@ -929,10 +929,11 @@ def sv12_zoom():
     R.check("SV-12b a rectangle drawn by finger at the pinched zoom is saved where it was drawn (within 6 pt)", off is not None and off <= 6,
             {"page": page_i + 1, "zoomed_page_css": [round(v) for v in r[:4]], "page_moved_during_draw": [round(v) for v in r2[:4]] != [round(v) for v in r[:4]], "drawn_pt": want, "saved_pt": got, "largest_offset_pt": off, "save": s})
     away = card_away() if phone() and cdp.js(FCARD) else None       # the phone's mark card lies over the middle of the screen
-    c2 = to_screen(r0[4] / 2, r0[5] * 0.36)
-    k = span * 0.4 * r0[4] / to_screen(r0[4], 0)[0]       # half the finger spread, in page px
-    under = cdp.js(f"(() => [{r0[4] / 2 - k}, {r0[4] / 2 + k}].map(x => {{ const e = document.elementFromPoint(x, {r0[5] * 0.36}); return e ? (e.closest('.fcard') ? 'mark card' : e.closest('.mk-layer *, [data-mark], .mk-sel, .mk-handle') ? 'a mark or its handles' : e.closest('.rpage') ? 'page' : (e.className || e.tagName).toString().slice(0, 40)) : null; }}))()")
-    touch("pinch", c2[0], c2[1], round(span * 0.8), round(span * 0.25), 600)
+    # Fingers high and close together: on the phone the round Save button sits over the lower right of the page (R18b, R20)
+    c2 = to_screen(r0[4] / 2, r0[5] * 0.22)
+    k = span * 0.3 * r0[4] / to_screen(r0[4], 0)[0]       # half the finger spread, in page px
+    under = cdp.js(f"(() => [{r0[4] / 2 - k}, {r0[4] / 2 + k}].map(x => {{ const e = document.elementFromPoint(x, {r0[5] * 0.22}); return e ? (e.closest('.fcard') ? 'mark card' : e.closest('.mk-layer *, [data-mark], .mk-sel, .mk-handle') ? 'a mark or its handles' : e.closest('.rpage') ? 'page' : (e.className || e.tagName).toString().slice(0, 40)) : null; }}))()")
+    touch("pinch", c2[0], c2[1], round(span * 0.6), round(span * 0.2), 600)
     time.sleep(2)
     r3 = cdp.js(PAGE0)
     R.check("SV-12c pinch in makes it smaller again", r3[2] < r1[2] * 0.9, {"page_w_zoomed": round(r1[2]), "page_w_after_pinch_in": round(r3[2]), "mark_card_put_away_by": away, "under_the_two_fingers": under, "mode": "Mark"})
@@ -1588,8 +1589,7 @@ def sv21_locked():
     R.check("SV-21d BUG-19 once unlocked, Properties and Find work with no \"encrypted\" error (Outline: recorded; this file has no bookmarks)", all(seen[k]["opened"] and not seen[k]["encrypted_error"] for k in ("Properties", "Find")) and not seen["Outline"]["encrypted_error"], seen)
     # mark + Save as keeps the lock (D-207 / D-210): same open password, never written unlocked
     new_text_mark()
-    for ch in "lockmark":
-        sh(f"input text {ch}"); time.sleep(0.15)
+    set_text("lockmark")
     keyboard_away()
     lk = cdp.js("(() => { const c = [...document.querySelectorAll('.fcard')].find(e => /Permissions password|Open password/.test(e.innerText)); return c ? c.innerText.slice(0, 300) : null; })()")
     if phone() and cdp.js(FCARD):
@@ -1712,8 +1712,9 @@ def r18_reset():
     _wv[0] = None
 
 
-def sv20_desk_numbers():
-    """D-211 / D-217 / D-223(2): Tamil in a desk's page numbering (Arrange › Number › Prefix), then Bind. Runs on SV-5's desk."""
+def sv20_desk_numbers(prefix="பக்கம் ", control=False):
+    """D-211 / D-217 / D-223(2): Tamil in a desk's page numbering (Arrange › Number › Bates › Prefix), then Bind. Runs on SV-5's desk.
+    control=True: the same steps with a plain Latin prefix, to show numbering reaches the bound file at all (AT-39)."""
     mode("Arrange")
     time.sleep(1.5)
     # The desk's own ⋯ menu › Number pages (the shelf sheet may cover it: put it down first)
@@ -1733,7 +1734,7 @@ def sv20_desk_numbers():
     tap("Bates", sel=".modal button, button")     # the Prefix field belongs to the Bates style (Page X has no text of its own)
     time.sleep(1)
     put = cdp.js("(() => { const l = [...document.querySelectorAll('.imp-fld')].find(e => /Prefix/.test(e.innerText)); const i = l && l.querySelector('input'); if (!i) return null;"
-                 " const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, 'பக்கம் '); i.dispatchEvent(new Event('input', {bubbles: true})); i.dispatchEvent(new Event('change', {bubbles: true})); return i.value; })()")
+                 " const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, " + json.dumps(prefix) + "); i.dispatchEvent(new Event('input', {bubbles: true})); i.dispatchEvent(new Event('change', {bubbles: true})); return i.value; })()")
     shot("r18-desk-numbering")
     applied = tap("Apply", sel=".modal button, .chvd-card button, [role=dialog] button, button") if put else None
     time.sleep(1.5)
@@ -1752,7 +1753,16 @@ def sv20_desk_numbers():
     if files:
         rd, pages = read(files[-1], "sv20-desk-numbers.pdf")
         got = {"tamil_in_text": any("பக்கம்" in p for p in pages), "question_marks": sum(p.count("?") for p in pages), "p1_tail": pages[0][-80:] if pages else None}
-    shot("r18-desk-numbering-after")
+    shot("r18-desk-numbering-after" + ("-latin" if control else ""))
+    if control:
+        rendered = None
+        if files:
+            rd, pages = read(files[-1], "sv20-desk-numbers-latin.pdf")
+            rendered = [p[-40:] for p in pages]
+        R.check("SV-20 control: a Latin Bates prefix (\"Pg \") reaches the bound file as Pg 1, Pg 2",
+                bool(files) and all(f"Pg {n}" in p for n, p in zip((1, 2), [pp for pp in (pages if files else [])])),
+                {"prefix_set": put, "files": files, "page_tails": rendered, "app_says": says()})
+        return
     R.check("SV-20 D-211/D-217/D-223(2) Tamil prefix in a desk's page numbers, then Bind: refused with the sentence and nothing written, or written correctly — never garbled",
             "n/a (numbering not reached)" if not put else bool((line and not files) or (got and got["tamil_in_text"])),
             {"desk_more": more, "desk_menu": menu, "number_button": hit, "prefix_set": put, "applied": applied, "bind": bind, "files": files, "pdf": got, "refusal": line, "app_says": says()})
@@ -1769,7 +1779,7 @@ if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "run.
     only = only or [x for x in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "run.json"))).get("saves_only", "").split(",") if x]
 if R18:
     # Round 18 (patch 35): the new checks first, so they are covered whatever happens later in the run.
-    CASES = [("SV-17", sv17_d205), ("SV-21", sv21_locked), ("SV-19", sv19_tamil_mark), ("SV-22", sv22_moved_or_changed), ("SV-18", sv18_back_cancel), ("R18-reset", r18_reset)] + CASES + [("SV-20", sv20_desk_numbers)]
+    CASES = [("SV-17", sv17_d205), ("SV-21", sv21_locked), ("SV-19", sv19_tamil_mark), ("SV-22", sv22_moved_or_changed), ("SV-18", sv18_back_cancel), ("R18-reset", r18_reset)] + CASES + [("SV-20", sv20_desk_numbers), ("SV-20c", lambda: sv20_desk_numbers("Pg ", control=True))]
 if only:
     CASES = [c for c in CASES if c[0] in only]
 health("start")
@@ -1777,5 +1787,14 @@ for name, fn in CASES:
     case(name, fn)
 
 log = adb("logcat", "-d", "-v", "epoch")
-fatal = [l for l in log.splitlines() if "FATAL EXCEPTION" in l or f"ANR in {PKG}" in l]
-R.check("R-10 no crash / ANR in the save suite", not fatal, fatal[:5])
+# Only the app's own crashes count: a FATAL EXCEPTION is followed by "Process: <name>". The test's uiautomator
+# (an app_process run as root) can die too (round 20: "UiAutomation … Bad file descriptor"); that one is mine.
+lines = log.splitlines()
+fatal, harness = [], []
+for i, l in enumerate(lines):
+    if "FATAL EXCEPTION" in l:
+        proc = next((x for x in lines[i + 1:i + 4] if "Process:" in x), "")
+        (fatal if PKG in proc else harness).append(l.strip()[-120:] + " | " + proc.strip()[-80:])
+    elif f"ANR in {PKG}" in l:
+        fatal.append(l.strip()[-160:])
+R.check("R-10 no crash / ANR in the save suite (the app's own)", not fatal, {"app": fatal[:5], "test_tools_not_counted": harness[:3]})

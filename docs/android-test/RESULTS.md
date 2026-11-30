@@ -348,6 +348,22 @@ stays out); Open with / Share now also take text/plain, text/markdown, text/x-ma
 | Design / touch targets (shell) | 42 of 42 | 30 of 30 |
 | AT-13 | 5 of 5 (3.7–4.0 s) | 5 of 5 (6.2–7.1 s) |
 
+## Round 20 (run 46522471004): Android 91784aa (afcbc6d app + P-11 for Foundation, applied in the composition: "Android proposal: P-11-check-source-before-writing.patch") + Foundation 41e5285 + Mobile UI 6e1d634, Release, API 36
+| Area | Phone | Tablet |
+|---|---|---|
+| AT-38 (mark twice after a refused Save) | n/a | **fixed**: once |
+| AT-34 / AT-35 through the picker (replaced, same size, deleted) | n/a | 3 of 3 refused right; Save as right ×3 |
+| AT-37 Find jump | 5 of 5 | **3 of 5**: confirmed |
+| AT-36 tablet Save as with a mark selected | PASS ("Saved → …") | still silent |
+| AT-33 refused Tamil save leaves a file | 0 bytes, still | 0 bytes, still |
+| Tamil desk page numbers (Bates prefix) | reached: **no numbers written, nothing said** (AT-39) | same |
+| P-10 Back | PASS | Back walks Home ↔ Reader 14 times, never asks (AT-40) |
+| Locked Save as keeps the lock | PASS (lock and password right; my typed mark lost its first letter, "ockmark"; now typed as one commit) | PASS |
+| SV-12c pinch in | my fingers touched the round Save button again (moved higher for round 21) | PASS |
+| Drift | 8 of 8 | 7 of 8 (AT-37) |
+| Function / design / AT-13 | 17 of 20 (my print ×2, my at-once rotation) / 42 of 42 / 5 of 5 | 18 of 20 (my print ×2) / 30 of 30 / 5 of 5 |
+| Crashes | none from the app. R-10's one "FATAL EXCEPTION" was my uiautomator (app_process as root, "Bad file descriptor"); R-10 now counts the app's own only | same |
+
 ## Round 19b (run 46496550043): tablet only, AT-34 and AT-35 through Android's file picker, app 7ad006f (= afcbc6d app)
 | Case | Result |
 |---|---|
