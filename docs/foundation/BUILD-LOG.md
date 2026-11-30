@@ -650,7 +650,7 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
   1. `HeaderFooter.Apply` drops a page's own fonts when its resources hold the font list by reference (`/Font 1 0 R`). The page then shows only the band, and its text is gone. This is on main as well, in the Reader's header/footer (when no watermark runs first) and in Arrange's desk footer. The test fixtures doc-4p and doc-12p are laid out this way.
   2. A lock with printing off but the high-quality print bit on (/P bit 3 clear, bit 12 set) reads back as "everything allowed", so writing it again would allow printing. A lock made the usual way (both bits clear) reads correctly.
 
-### 66. Patch 36: the patch 35 re-test bugs, D-225, WT-32, Web UI's diffs (D-206, AR51, D-227), Android's P-10 (1 Dec)
+### 66. Patch 36: the patch 35 re-test bugs, D-225, WT-32, Web UI's diffs (D-206, AR51, D-227), Android's P-10 and P-11 (1 Dec)
 - **Base:** Reader main 4ffd755 (patch 35 merged with the D-223 top-up). The work branch matched it file for file, so there was nothing to bring in.
 - **B-38 (S2, Linux Test). Mark's permissions-password field couldn't be typed into.**
   - **Cause:** when Mark on a file that forbids changes stopped to ask, it cleared the page's own Mark flag but left the shell's mode at Mark. The next render brought Mark back, the check asked again, and the field was emptied with every key.
@@ -677,13 +677,17 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
   - **The new file:** it keeps the same permissions (D-223).
 - **WT-32: the lock checks come before D-198's question.** A file still locked with an open password nobody gave stops the operation at once, with "…is locked with a password. Open and unlock it first, then try again."
 - **D-227 (Web UI 2e84c27):** the phone's Arrange gets Open session… in its ⋮ sheet.
+- **Android P-11 (platform/android 812d645), AT-34: a refused save writes nothing, not even the working copy.**
+  - **Why:** on Android the tab works on a copy, so SourceGuard can't see the person's document. The three saves into the opened file used to replace the working copy before the host refused.
+  - **Fix:** `IFileWriteBack.CheckSourceAsync` has a do-nothing default, so desktop, Mac and Web are unchanged. `CheckSourceOrThrowAsync` is called right after `TabSave.Prepare(…, intoSource: true)` and before anything is written: Save with marks, the stamp into the file, and Save bookmarks into the file. These are the only saves that write over the opened file.
+  - **Tests:** WriteBackCheckTests (5).
 - **Fixed on the way:** B-39's note had first reused the existing `.fc-note` class and would have restyled the 9 notes that use it. It has its own class now (`.fc-savenote`), and `.fc-note` is as it was.
 - **Tests:** Patch36FixesTests (AT-33), HeaderFooterHeldTests, and NewFileLockTests (+4 for D-225 (2) and WT-32). Browser proofs: `locked-mark.js` (new, B-38 and B-39), with qpdf making a file that forbids changes and one that allows them; `excel-grid.js` with three B-40 checks; `new-file-lock.js` now shows the hold and D-225 (2).
 - **Proof:**
-  - Both solutions build with 0 warnings. 656 tests pass, 10 skipped.
+  - Both solutions build with 0 warnings. 661 tests pass, 10 skipped.
   - Trimmed probe: 57 of 57 services, the same 17 trim notes.
   - Browser proofs: locked-mark 12, excel-grid 23, new-file-lock 24, close-guard 24, close-guard-work 7 plus 1 skipped, library-holds 14, Arrange close 25, find-short-screen 4. All pass.
   - Desktop screens against main: Arrange differs only by the greyed Footer button (intended), Home by its clock, and Library by a 14 px flicker seen before. The rest are identical.
 - **Windows and Linux behaviour changes:** B-38, B-39, B-40, AT-33, AR51, D-225 (1) and (2), and WT-32 as above.
-- **Android:** P-10, AT-33 and D-227 change behaviour.
+- **Android:** P-10, P-11, AT-33 and D-227 change behaviour.
 - **Portal:** D-206 changes behaviour.
