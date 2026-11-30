@@ -1035,3 +1035,6 @@ Step 68, result: run 43899989183 (head 60171388; Foundation 4b704c8d3d32c9c21c5c
 - **Known, for Foundation (not data loss):** on a refused write back, Reader's `SaveInPlace` has already flattened the marks into the app's working copy before calling write-back. So until the tab is reloaded it shows the flattened marks under the still-unsaved ones. Save as is right (it writes from `WorkSource`), and the person's document is untouched. The clean fix is a host check before anything is written; see the reply to the coordinator.
 - **P-10** still applies on 41e5285.
 - **Sandbox:** Debug and Release 0 warnings; manifest check 20 PASS; Core 489 (+6), Hosting 103, MobileUi 16, WebUi 41.
+- Run 46485981660 (head afcbc6d4): API 35 phone and tablet green; API 36 phone 11/11 gestures, 43/46 platform; tablet 13/13, 42/47.
+  - **AT-34 and AT-35 pass on the tablet:** unchanged saves twice; replaced at the same size left as the replacement with Foundation's sentence and Save as; deleted gets "isn't where it was opened from" and Save as.
+  - The failures were my check: patch 35 renamed the Document menu's "Text encoding…" to "Read this file as…", so the card never opened (rows: []). On the tablet the Back that followed left the app and the next check (.md by Open with) failed with it. The check now taps "Read this file as".

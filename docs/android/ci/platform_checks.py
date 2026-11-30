@@ -1016,16 +1016,16 @@ if phone():
         if wait_for(lambda s: s.get("sheet"), 6, "the ⋮ menu").get("sheet"):
             break
     shot("p11e-menu")
-    tap_el(".ph-row", "Text encoding")
+    tap_el(".ph-row", "Read this file as")
 else:
     tap_el(".tb-doc")
     time.sleep(1)
     shot("p11e-menu")
-    tap_el(".tb-docmenu .pop-item", "Text encoding")
+    tap_el(".tb-docmenu .pop-item", "Read this file as")
 time.sleep(1.5)
 rows = enc_rows()
 shot("p11f-encoding-card")
-check("Document menu → Text encoding… opens Read this file as: Automatic (detected Windows-1252, marked) and four more",
+check("Document menu → Read this file as… opens the card: Automatic (detected Windows-1252, marked) and four more",
       len(rows) == 5 and rows[0]["t"] == "Automatic Windows-1252" and rows[0]["on"], {"rows": rows})
 
 tap_el(".enc-row", "UTF-8")
