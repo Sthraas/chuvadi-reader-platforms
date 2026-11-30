@@ -930,9 +930,9 @@ def sv12_zoom():
             {"page": page_i + 1, "zoomed_page_css": [round(v) for v in r[:4]], "page_moved_during_draw": [round(v) for v in r2[:4]] != [round(v) for v in r[:4]], "drawn_pt": want, "saved_pt": got, "largest_offset_pt": off, "save": s})
     away = card_away() if phone() and cdp.js(FCARD) else None       # the phone's mark card lies over the middle of the screen
     # Fingers high and close together: on the phone the round Save button sits over the lower right of the page (R18b, R20)
-    c2 = to_screen(r0[4] / 2, r0[5] * 0.22)
+    c2 = to_screen(r0[4] / 2, r0[5] * (0.22 if phone() else 0.36))
     k = span * 0.3 * r0[4] / to_screen(r0[4], 0)[0]       # half the finger spread, in page px
-    under = cdp.js(f"(() => [{r0[4] / 2 - k}, {r0[4] / 2 + k}].map(x => {{ const e = document.elementFromPoint(x, {r0[5] * 0.22}); return e ? (e.closest('.fcard') ? 'mark card' : e.closest('.mk-layer *, [data-mark], .mk-sel, .mk-handle') ? 'a mark or its handles' : e.closest('.rpage') ? 'page' : (e.className || e.tagName).toString().slice(0, 40)) : null; }}))()")
+    under = cdp.js(f"(() => [{r0[4] / 2 - k}, {r0[4] / 2 + k}].map(x => {{ const e = document.elementFromPoint(x, {r0[5] * (0.22 if phone() else 0.36)}); return e ? (e.closest('.fcard') ? 'mark card' : e.closest('.mk-layer *, [data-mark], .mk-sel, .mk-handle') ? 'a mark or its handles' : e.closest('.rpage') ? 'page' : (e.className || e.tagName).toString().slice(0, 40)) : null; }}))()")
     touch("pinch", c2[0], c2[1], round(span * 0.6), round(span * 0.2), 600)
     time.sleep(2)
     r3 = cdp.js(PAGE0)

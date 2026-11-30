@@ -348,6 +348,16 @@ stays out); Open with / Share now also take text/plain, text/markdown, text/x-ma
 | Design / touch targets (shell) | 42 of 42 | 30 of 30 |
 | AT-13 | 5 of 5 (3.7–4.0 s) | 5 of 5 (6.2–7.1 s) |
 
+## Round 20b (run 46534741537): app 91784aa, five save cases
+| Case | Phone | Tablet |
+|---|---|---|
+| SV-20c control: Latin Bates prefix "Pg " | **Pg 1, Pg 2** in the bound file | same |
+| SV-20 Tamil Bates prefix | no numbers, nothing said (AT-39, 2 of 2) | same |
+| SV-21e locked Save as (mark typed as one commit) | PASS: locked, same password, mark | PASS |
+| SV-12 pinch out / draw at zoom (0.2 pt) / pinch in | 3 of 3 (fingers clear of the Save button) | 2 of 3: my higher fingers landed on the mark card (tablet back at the old height) |
+| AT-36 tablet Save as with a mark selected | — | silent, still |
+| R-10 the app's own crashes | none | none |
+
 ## Round 20 (run 46522471004): Android 91784aa (afcbc6d app + P-11 for Foundation, applied in the composition: "Android proposal: P-11-check-source-before-writing.patch") + Foundation 41e5285 + Mobile UI 6e1d634, Release, API 36
 | Area | Phone | Tablet |
 |---|---|---|

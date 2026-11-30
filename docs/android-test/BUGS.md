@@ -768,7 +768,7 @@ Recommendation: (a).
 **Why (Android's note):** SaveInPlace flattens the marks into the working copy before the host's write-back refuses, so until the tab is reloaded both show.
 **Fix (Android's suggestion, which I agree with):** run the host's check before anything is written, so a refusal leaves the tab as it was.
 
-## AT-39 · S2 · Foundation (Bind numbering) · **open** (R20, phone and tablet) — Bind with a Tamil Bates prefix writes the file with no page numbers at all, and says nothing
+## AT-39 · S2 · Foundation (Bind numbering, D-217 refusal missing) · **open** (R20 + R20b, phone and tablet, 2 of 2) — Bind with a Tamil Bates prefix writes the file with no page numbers at all, and says nothing
 **Steps:**
 1. Arrange desk › ⋯ › Number pages › **Bates**.
 2. Set Prefix "பக்கம் ". The card's preview reads "Preview: பக்கம் 1".
@@ -777,7 +777,8 @@ Recommendation: (a).
 
 **Actual:** `Download/at-bind/sv-arrange (1).pdf` is written with **no number on either page**, and no refusal sentence. Rendered, page 1's bottom right is empty (`screenshots/r20/bound-tamil-prefix-page1.png`; the big grey "1" is the fixture's own watermark).
 **Expected (D-217 / D-223 (2)):** "These letters can't be saved into the file yet…" with nothing written, or (D-211) the numbers written correctly. Either way, never a quietly un-numbered file.
-**Not yet known:** whether numbering reaches a bound file on Android at all. Round 21 runs the same steps with a Latin prefix ("Pg ") as a control (SV-20c). If that numbers the pages, this is the Tamil path dropping the numbering silently. If it doesn't, numbering is lost on every Bind.
+**Control (R20b, SV-20c), same desk and steps with the prefix "Pg ":** the bound file reads "Pg 1" and "Pg 2" on both devices. So numbering works, and only the Tamil prefix is dropped, with no word to the person. The refusal D-217 / D-223 (2) promise for page numbers doesn't happen on Bind.
+**Fix:** Foundation runs the held-text check on the numbering prefix, at Apply (best, the card can say it there) or at Bind, and refuses with the D-210 sentence instead of binding without numbers.
 
 ## AT-40 · S3 · Foundation/Android (Back) · **open** (R20, tablet, 1 round) — Tablet: with many files open, Back walks the whole Home ↔ Reader history and never reaches "leave"
 **Seen:** 12 files open, an unsaved mark on `sv-back.pdf`. Fourteen presses of Back went Home, Reader, Home, Reader… (with one `/split` from an earlier page) and the app never asked to leave (`each_back` in SV-18a; screenshot `screenshots/r20/tablet-back-14-presses.png`).
