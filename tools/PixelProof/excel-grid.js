@@ -29,6 +29,20 @@ const port = process.argv[2];
   await p.click('.srail-view .rb[aria-label^="Show hidden rows"], .srail-view button:has-text("Show hidden rows")').catch(() => {}); await p.waitForTimeout(500);
   check('D-214 the switch shows them, dimmed and marked', await p.evaluate(() => [...document.querySelectorAll('.xv-tab')].map(t => t.classList.contains('hidden-sheet')).join() === 'false,false,true,true' && document.querySelectorAll('.xv-tab-hidden').length === 2));
   await p.click('.srail-view .rb[aria-label^="Show hidden rows"], .srail-view button:has-text("Show hidden rows")').catch(() => {}); await p.waitForTimeout(500);
+  // B-40: the title bar's sheet pager, the number box and the outline skip hidden sheets.
+  { const tabs = () => p.evaluate(() => [...document.querySelectorAll('.xv-tab')].map(t => (t.classList.contains('on') || t.getAttribute('aria-selected') === 'true' ? '*' : '') + t.textContent.trim()));
+    const num = () => p.inputValue('.tb-pg-box');
+    const next = 'button.tb-pg-btn[aria-label^="Next"]', prev = 'button.tb-pg-btn[aria-label^="Previous"]';
+    await p.click(prev).catch(() => {}); await p.waitForTimeout(400);
+    await p.click(next); await p.waitForTimeout(500);
+    const onSecond = await tabs(), n2 = await num();
+    await p.click(next).catch(() => {}); await p.waitForTimeout(600);
+    const after = await tabs(), n3 = await num();
+    check('B-40 › from the last shown sheet stays there (the next two are hidden)', JSON.stringify(after) === JSON.stringify(onSecond) && n3 === n2 && after.filter(t => t.startsWith('*')).length === 1, `${onSecond} → ${after}; number ${n2} → ${n3}`);
+    await p.fill('.tb-pg-box', '4'); await p.press('.tb-pg-box', 'Enter'); await p.waitForTimeout(600);
+    check('B-40 typing a hidden sheet\'s number leaves the view and the number where they were', JSON.stringify(await tabs()) === JSON.stringify(onSecond) && (await num()) === n2, `${await tabs()} ${await num()}`);
+    await p.click(prev); await p.waitForTimeout(500);
+    check('B-40 ‹ still moves between shown sheets', (await num()) === '1', await num()); }
 
   // The value bar, with the link.
   await p.click('.xv-cell[data-a="A13"]');
