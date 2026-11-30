@@ -1039,3 +1039,18 @@ Step 68, result: run 43899989183 (head 60171388; Foundation 4b704c8d3d32c9c21c5c
   - **AT-34 and AT-35 pass on the tablet:** unchanged saves twice; replaced at the same size left as the replacement with Foundation's sentence and Save as; deleted gets "isn't where it was opened from" and Save as.
   - The failures were my check: patch 35 renamed the Document menu's "Text encoding…" to "Read this file as…", so the card never opened (rows: []). On the tablet the Back that followed left the app and the next check (.md by Open with) failed with it. The check now taps "Read this file as".
 - Run 46489882713 (head 4cd2cc7c, API 36): all green. Phone: gestures 11/11, platform 46/46; tablet: gestures 13/13, platform 47/47 (AT-34 control, AT-34 and AT-35 pass). API 35 phone and tablet green in 46485981660 on the same app code (only a test changed since).
+
+## Step 77 — P-11 for Foundation: a refused save writes nothing, not even the working copy — coordinator, 1 Dec 01:10 IST
+- **P-11** (`docs/android/proposal/P-11-check-source-before-writing.patch`, written on platform/foundation-pr36 63472eb):
+  - `IFileWriteBack.CheckSourceAsync`, with a no-op default;
+  - `WriteBack.CheckSourceOrThrowAsync`;
+  - called by the three saves into the opened file (SaveInPlace, RunStamp into the source, Save bookmarks into the
+    file) before anything is written;
+  - 5 tests. Write-up in EXISTING-FILE-PROPOSAL.md.
+- **Host:** `AndroidFileWriteBack.CheckSourceAsync`, the same size-then-hash check as AT-34. CommitAsync keeps its own.
+- **The composition** applies P-10 and P-11 (both pending; P-11 applies on 41e5285 too).
+- **Device check 7g** now also requires the app's working copy to be unchanged after the refused save (md5 through
+  run-as, debug build).
+- **Sandbox:**
+  - 63472eb + P-11: 0 warnings; Core 490 (+6), Hosting 103, MobileUi 16, WebUi 51.
+  - Composition: Android Debug 0 warnings, WebUi 46.

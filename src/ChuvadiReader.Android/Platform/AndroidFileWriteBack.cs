@@ -34,6 +34,23 @@ public sealed class AndroidFileWriteBack : IFileWriteBack
     public Task<WriteBackResult> CommitAsync(string localPath, CancellationToken ct = default)
         => Task.Run(() => Commit(localPath, ct), ct);
 
+    /// <summary>
+    /// P-11 (IFileWriteBack.CheckSourceAsync, once Foundation takes it): before a save writes into an opened document,
+    /// the same check CommitAsync makes, done first, so a refused save writes nothing, not even the working copy.
+    /// CommitAsync still checks again (the document can change between the two).
+    /// </summary>
+    public Task CheckSourceAsync(string localPath, CancellationToken ct = default) => Task.Run(() =>
+    {
+        if (_links.FindOwner(localPath) is not { Link: { IsTree: false, Content: { } imported } link }
+            || global::Android.App.Application.Context.ContentResolver is not { } resolver
+            || AUri.Parse(link.Uri) is not { } uri)
+        {
+            return;   // not an opened document, or one only just made with Save as: nothing to compare
+        }
+
+        CheckStillImported(resolver, uri, imported, ct);
+    }, ct);
+
     private WriteBackResult Commit(string localPath, CancellationToken ct)
     {
         var owner = _links.FindOwner(localPath);

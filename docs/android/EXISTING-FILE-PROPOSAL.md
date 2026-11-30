@@ -224,3 +224,41 @@ D-190 path already stays in the app when `ConfirmCloseAsync` returns false.
   (+6 skipped), Hosting 103, MobileUi 16, WebUi 41 pass.
 - On device: `platform_checks.py` 7e, "Back on the close question is Cancel" and "…the next Back asks again"
   (see the build log for the run).
+
+## P-11 A save into the opened file asks the host first, so a refused save writes nothing (AT-34) — **asked for by the coordinator (1 Dec); pending, for Foundation**
+Patch: [`proposal/P-11-check-source-before-writing.patch`](proposal/P-11-check-source-before-writing.patch). Written
+against platform/foundation-pr36 **63472eb** (patch 36, which carries P-10). It also applies to 41e5285 (patch 35)
+with P-10. 4 files, +102 −0.
+
+**Why.** On Android the tab works on a copy, so `SourceGuard` can't see the person's document. Since AT-34 the Android
+host refuses the write-back when the document was replaced or deleted, and the person's file is safe. But the three
+saves into the opened file have already replaced the working copy by then (`SourceGuard.ReplaceAtomically` inside
+`Tabs.ReloadActiveAsync`). After a refusal, the tab therefore shows the marks flattened into the page *and* still
+waiting to be saved. Save as is still right, because it writes from `WorkSource`.
+
+**The change.**
+- `src/ChuvadiReader.Platform/Services.cs`, `IFileWriteBack`: new member
+  `Task CheckSourceAsync(string localPath, CancellationToken ct = default)`, with a default body that does nothing.
+  So the desktop hosts, Web and Mac need no change, and nothing else changes for them.
+- `src/ChuvadiReader.Ui/Components/Platform/WriteBackExtensions.cs`: `CheckSourceOrThrowAsync(path)`, the twin of
+  `DeliverOrThrowAsync`. It returns at once where `IsNeeded` is false or there's no path.
+- `src/ChuvadiReader.Ui/Pages/Reader.razor`: the three saves that write into the opened file call it right after
+  `TabSave.Prepare(…, intoSource: true)`, before anything is written: Save with marks (`SaveInPlace`), the stamp
+  (`RunStamp`, when into the source) and Save bookmarks into the file.
+  - The host throws Core's `SourceChangedException` with SourceGuard's own sentence. Each site's existing catch shows
+    it, and SaveInPlace offers Save as, exactly as for D-210 on desktop.
+- `tests/ChuvadiReader.WebUi.Tests/WriteBackCheckTests.cs`: 5 tests covering:
+  - replaced and moved: the sentence comes through;
+  - desktop: a no-op;
+  - a host without its own check: the default lets the save go on;
+  - no path: no call.
+
+**The Android host side is already on platform/android.** `AndroidFileWriteBack.CheckSourceAsync` makes the same
+size-then-hash check as `CommitAsync`. Until P-11 is in Foundation it is just a public method; once it is, it
+implements the interface member. `CommitAsync` keeps its own check, because the document can change between the two.
+
+**Verified:**
+- On 63472eb + P-11: Core, Hosting, Platform and Ui build with `-warnaserror` and 0 warnings; Core 490 (+6), Hosting
+  103, MobileUi 16, WebUi 51.
+- In the Android composition (41e5285 + Mobile UI 6e1d634 + P-10 + P-11): Android Debug 0 warnings, WebUi 46.
+- On the tablet emulator, check 7g: after a refused save, the app's working copy has the same md5 as before.

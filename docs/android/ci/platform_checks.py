@@ -18,7 +18,8 @@ app produced. Screenshots and raw evidence go to the results folder.
   7f. Encoding picker (D-191) by touch: a Windows-1252 .txt by Open with, Document menu → Text encoding…, UTF-8,
      Automatic, Back closes the card; D-205: .md and .html by Open with, .md by Share, shared text answered in words
   7g. AT-34, AT-35 (tablet): Save into an opened document that is unchanged (goes in, twice), replaced at the same
-     size (nothing written, Foundation's sentence, Save as), deleted (Foundation's sentence, no exception text)
+     size (nothing written, Foundation's sentence, Save as; P-11: the working copy untouched too), deleted (Foundation's
+     sentence, no exception text)
   8. Split screen → the app re-lays out to the half window, same process, no sideways overflow;
      back to full screen
 Writes platform.json; exits 1 if any check fails.
@@ -1110,6 +1111,12 @@ def guard_file(name, tail):
     return media_uri(name)
 
 
+def working_md5(name):
+    """md5 of the app's working copy of an opened document (debug build: run-as reads the app's own files)."""
+    out = adb("shell", "run-as", PKG, "sh", "-c", f"md5sum $(find . -path '*/open/*' -name '{name}' | head -1)")
+    return (out.split() or [""])[0] if "No such" not in out else ""
+
+
 def md5(name):
     return (adb("shell", "md5sum", f"/sdcard/Download/{name}").split() or [""])[0]
 
@@ -1179,11 +1186,15 @@ if not phone():
         f.write(body.replace(b"%chuvadi-guard-a", b"%chuvadi-guard-b"))   # same length, different bytes
     adb("push", os.path.join(OUT, GUARD_SAME + ".new"), f"/sdcard/Download/{GUARD_SAME}")
     replacement = md5(GUARD_SAME)
+    work_before = working_md5(GUARD_SAME)
     st = save_status() if drew else {}
     shot("p12b-guard-replaced")
     check("AT-34: Save into a document replaced after it was opened writes nothing, says so, offers Save as",
           opened and REPLACED_MSG in (st.get("text") or "") and st.get("saveAs") and md5(GUARD_SAME) == replacement,
           {"status": st, "md5": [replacement, md5(GUARD_SAME)]})
+    work_after = working_md5(GUARD_SAME)
+    check("P-11: the refused save left the app's own working copy untouched too (no marks flattened into it)",
+          bool(work_before) and work_before == work_after, {"working copy md5": [work_before, work_after]})
 
     # (c) Deleted after opening: Foundation's "isn't where it was opened from", not the system's exception text.
     u = guard_file(GUARD_GONE, b"\n%chuvadi-guard-c\n")

@@ -1,0 +1,153 @@
+diff --git a/src/ChuvadiReader.Platform/Services.cs b/src/ChuvadiReader.Platform/Services.cs
+index b4b9839c..772ede88 100644
+--- a/src/ChuvadiReader.Platform/Services.cs
++++ b/src/ChuvadiReader.Platform/Services.cs
+@@ -48,6 +48,15 @@ public interface IFileWriteBack
+ 
+     /// <summary>Commits one file, or every file inside a folder path returned by a folder picker.</summary>
+     Task<WriteBackResult> CommitAsync(string localPath, CancellationToken ct = default);
++
++    /// <summary>
++    /// P-11: before a save writes into the file the person opened (<paramref name="localPath"/> is the path the tab
++    /// works on), the host checks that the file behind it is still the one that was opened. On Android the tab works on
++    /// a copy, so Core's SourceGuard can't see the person's document (AT-34). Throws Core's <c>SourceChangedException</c>
++    /// with SourceGuard's sentence when it was replaced, moved or deleted, so nothing at all is written: not the person's
++    /// file, and not the working copy either. Hosts whose paths are the real file have nothing to add.
++    /// </summary>
++    Task CheckSourceAsync(string localPath, CancellationToken ct = default) => Task.CompletedTask;
+ }
+ 
+ /// <summary>Host default for desktop: paths are real files.</summary>
+diff --git a/src/ChuvadiReader.Ui/Components/Platform/WriteBackExtensions.cs b/src/ChuvadiReader.Ui/Components/Platform/WriteBackExtensions.cs
+index c53e3a16..d847379a 100644
+--- a/src/ChuvadiReader.Ui/Components/Platform/WriteBackExtensions.cs
++++ b/src/ChuvadiReader.Ui/Components/Platform/WriteBackExtensions.cs
+@@ -26,4 +26,12 @@ public static class WriteBackExtensions
+             throw new IOException(result.Message ?? "The file was written here but couldn't be delivered.");
+         }
+     }
++
++    /// <summary>
++    /// P-11: call before a save writes into the opened file (after <c>TabSave.Prepare(tab, intoSource: true)</c>, before
++    /// anything is written). Throws <c>SourceChangedException</c> when the host finds the file behind the tab replaced,
++    /// moved or deleted (Android, AT-34); returns at once where the path is the real file.
++    /// </summary>
++    public static Task CheckSourceOrThrowAsync(this IFileWriteBack writeBack, string? path, CancellationToken ct = default)
++        => !writeBack.IsNeeded || string.IsNullOrWhiteSpace(path) ? Task.CompletedTask : writeBack.CheckSourceAsync(path, ct);
+ }
+diff --git a/src/ChuvadiReader.Ui/Pages/Reader.razor b/src/ChuvadiReader.Ui/Pages/Reader.razor
+index af83ef4e..b103b4a6 100644
+--- a/src/ChuvadiReader.Ui/Pages/Reader.razor
++++ b/src/ChuvadiReader.Ui/Pages/Reader.razor
+@@ -2135,6 +2135,7 @@
+             var into = inPlace || string.Equals(System.IO.Path.GetFullPath(output), System.IO.Path.GetFullPath(active.Path), StringComparison.OrdinalIgnoreCase);
+             // D-210: never onto a file that moved or changed since it was opened; D-207: the same lock.
+             var (source, saveLock) = await Task.Run(() => TabSave.Prepare(active, intoSource: into));
++            if (into) await WriteBack.CheckSourceOrThrowAsync(active.Path);   // P-11: nothing written if it changed
+             var bytes = await Stamp.ApplyAsync(source, saveLock, wm, hf, active.FileName);
+ 
+             if (into)
+@@ -2643,6 +2644,7 @@
+             // D-210: into the file only while it is still the one opened; D-207: it keeps its lock.
+             bool into = target == path;
+             var (source, saveLock) = await Task.Run(() => TabSave.Prepare(tab, intoSource: into));
++            if (into) await WriteBack.CheckSourceOrThrowAsync(path);   // P-11: nothing written if it changed
+             var bytes = await Task.Run(() => SourceLock.Lock(_outline.Write(SourceLock.Plain(source, saveLock.OpenPassword), tree), saveLock));
+             if (into)
+             {
+@@ -3486,6 +3488,7 @@
+ 
+             // D-210: the file must still be the one the marks were placed on, and (D-207) it keeps its lock.
+             var (source, saveLock) = await Task.Run(() => TabSave.Prepare(active, intoSource: true));
++            await WriteBack.CheckSourceOrThrowAsync(src);   // P-11: nothing written, not even the working copy, if it changed
+             var bytes = await Redact.FlattenAsync(source, saveLock, new Dictionary<int, PageRedaction>(), _mkColor, texts, imgs, shps);
+ 
+             // Release the open document, swap the file in (through a temporary file beside it), then reopen in place.
+diff --git a/tests/ChuvadiReader.WebUi.Tests/WriteBackCheckTests.cs b/tests/ChuvadiReader.WebUi.Tests/WriteBackCheckTests.cs
+new file mode 100644
+index 00000000..79b444d4
+--- /dev/null
++++ b/tests/ChuvadiReader.WebUi.Tests/WriteBackCheckTests.cs
+@@ -0,0 +1,82 @@
++using ChuvadiReader.Core.Reader;
++using ChuvadiReader.Platform;
++using ChuvadiReader.Ui.Components.Platform;
++using Xunit;
++
++namespace ChuvadiReader.WebUi.Tests;
++
++/// <summary>P-11 (AT-34): a save into the opened file asks the host first, so a refused save writes nothing at all.</summary>
++public sealed class WriteBackCheckTests
++{
++    [Fact]
++    public async Task A_host_that_finds_the_file_replaced_stops_the_save_with_SourceGuards_sentence()
++    {
++        var host = new Refusing(new SourceChangedException(false, SourceGuard.ReplacedMessage));
++
++        var ex = await Assert.ThrowsAsync<SourceChangedException>(() => host.CheckSourceOrThrowAsync("/work/open/a.pdf"));
++
++        Assert.False(ex.Missing);
++        Assert.Equal(SourceGuard.ReplacedMessage, ex.Message);
++        Assert.Equal(["/work/open/a.pdf"], host.Checked);
++    }
++
++    [Fact]
++    public async Task A_host_that_finds_the_file_gone_says_it_moved()
++    {
++        var host = new Refusing(new SourceChangedException(true, SourceGuard.MovedMessage));
++
++        var ex = await Assert.ThrowsAsync<SourceChangedException>(() => host.CheckSourceOrThrowAsync("/work/open/b.pdf"));
++
++        Assert.True(ex.Missing);
++        Assert.Equal(SourceGuard.MovedMessage, ex.Message);
++    }
++
++    [Fact]
++    public async Task Desktop_hosts_have_nothing_to_check()
++    {
++        await new NoFileWriteBack().CheckSourceOrThrowAsync("C:/docs/a.pdf");   // returns, never throws
++    }
++
++    [Fact]
++    public async Task A_host_without_its_own_check_lets_the_save_go_on()
++    {
++        IFileWriteBack host = new DeliversOnly();
++
++        await host.CheckSourceOrThrowAsync("/work/open/c.pdf");   // the interface's default: nothing to add
++    }
++
++    [Fact]
++    public async Task No_path_no_check()
++    {
++        var host = new Refusing(new SourceChangedException(false, SourceGuard.ReplacedMessage));
++
++        await host.CheckSourceOrThrowAsync(null);
++        await host.CheckSourceOrThrowAsync("  ");
++
++        Assert.Empty(host.Checked);
++    }
++
++    private sealed class Refusing(Exception refusal) : IFileWriteBack
++    {
++        public List<string> Checked { get; } = [];
++
++        public bool IsNeeded => true;
++
++        public Task<WriteBackResult> CommitAsync(string localPath, CancellationToken ct = default)
++            => Task.FromResult(new WriteBackResult(WriteBackOutcome.Done));
++
++        public Task CheckSourceAsync(string localPath, CancellationToken ct = default)
++        {
++            Checked.Add(localPath);
++            return Task.FromException(refusal);
++        }
++    }
++
++    private sealed class DeliversOnly : IFileWriteBack
++    {
++        public bool IsNeeded => true;
++
++        public Task<WriteBackResult> CommitAsync(string localPath, CancellationToken ct = default)
++            => Task.FromResult(new WriteBackResult(WriteBackOutcome.Done));
++    }
++}
