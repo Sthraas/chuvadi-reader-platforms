@@ -92,6 +92,9 @@ jobs:
           sed -e 's#echo "$(basename "$PATCH") does not apply"; exit 1#echo "WARNING: $(basename "$PATCH") does not apply either way: skipped (reported landed in Foundation)"#' \
               -e 's#echo "$(basename "$P") does not apply"; exit 1#echo "WARNING: $(basename "$P") does not apply either way: skipped (reported landed in Foundation)"#' \
             android/docs/android/integration/compose.sh > compose-test.sh
+          # Foundation may come from the Reader repo; Mobile UI and the Android branches live here, so compose fetches from here.
+          git -C reader config --unset-all http.https://github.com/.extraheader || true
+          git -C reader remote set-url origin "https://github.com/${GITHUB_REPOSITORY}"
           # The Android chat's compose settings for this head (e.g. MOBILEUI_THEIRS / MOBILEUI_RESOLVE), copied into run.json.
           eval "$(python3 -c 'import json,shlex; [print(f"export {k}={shlex.quote(v)}") for k, v in json.load(open("test/docs/android-test/ci/run.json")).get("compose_env", {}).items()]')"
           bash compose-test.sh reader ${{ steps.plan.outputs.mobileui_ref }} android 2>&1 | tee compose.txt
