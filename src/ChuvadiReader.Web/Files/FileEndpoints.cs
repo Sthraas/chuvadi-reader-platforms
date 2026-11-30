@@ -115,17 +115,24 @@ public static class FileEndpoints
             var d = reg.TakeDownload(token, UserKey.From(http.User) ?? string.Empty);
             if (d is null || !File.Exists(d.Path))
             {
+                if (d is not null)
+                {
+                    reg.DownloadSent(d.Id);
+                }
+
                 return Results.NotFound();
             }
 
-            if (d.DeleteAfter)
+            http.Response.OnCompleted(() =>
             {
-                http.Response.OnCompleted(() =>
+                reg.DownloadSent(d.Id); // D-206: Sign out waits for this
+                if (d.DeleteAfter)
                 {
                     TryDeleteFileAndEmptyParent(d.Path);
-                    return Task.CompletedTask;
-                });
-            }
+                }
+
+                return Task.CompletedTask;
+            });
 
             http.Response.Headers.CacheControl = "no-store";
             return Results.File(d.Path, ContentTypeFor(d.FileName), d.FileName, enableRangeProcessing: false);

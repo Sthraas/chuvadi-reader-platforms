@@ -207,6 +207,11 @@ public sealed class SignOutTests : IDisposable
         Assert.Empty(_nav.Went);
 
         Assert.NotNull(_registry.TakeDownload(ticket!.Id, _space.UserKey)); // the browser's request arrives
+        await Task.Delay(300);
+        Assert.False(signingOut.IsCompleted); // D-206: asked for is not yet arrived: still held
+        Assert.Empty(_nav.Went);
+
+        _registry.DownloadSent(ticket.Id);    // the whole file has gone
         await signingOut.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(["/signout (full load)"], _nav.Went);
     }

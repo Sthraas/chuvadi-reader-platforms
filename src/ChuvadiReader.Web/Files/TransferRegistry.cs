@@ -47,7 +47,7 @@ public sealed class TransferRegistry
     }
 
     /// <summary>
-    /// Waits, at most <paramref name="limit"/>, until the browser has asked for every download just handed to
+    /// Waits, at most <paramref name="limit"/>, until the browser has asked for, and received, every download just handed to
     /// this connection (D-194: "Save as" on the card before Sign out). A download is a link the page clicks;
     /// the browser's request for it and the navigation to sign-out that follows are separate requests, and
     /// signing out deletes the session's files. Once the request has arrived the file is open and the download
@@ -64,6 +64,18 @@ public sealed class TransferRegistry
             foreach (var (_, t) in _downloads)
             {
                 if (t.SessionId == sessionId && t.IssuedAt > now - recent && t.ExpiresAt > now)
+                {
+                    waiting = true;
+                    break;
+                }
+            }
+
+            // D-206: asked for is not yet arrived. Until the response is complete the browser's download is a
+            // navigation in progress, and a page load started over it can cancel the one or the other (seen in
+            // Chromium and WebKit with Arrange's session file at Sign out).
+            foreach (var (_, t) in _sending)
+            {
+                if (t.SessionId == sessionId && t.IssuedAt > now - recent)
                 {
                     waiting = true;
                     break;
@@ -104,8 +116,19 @@ public sealed class TransferRegistry
             return null;
         }
 
-        return t.ExpiresAt > _time.GetUtcNow() ? t : null;
+        if (t.ExpiresAt <= _time.GetUtcNow())
+        {
+            return null;
+        }
+
+        _sending[id] = t; // until the endpoint says the whole file has gone (DownloadSent)
+        return t;
     }
+
+    private readonly ConcurrentDictionary<string, DownloadTicket> _sending = new(StringComparer.Ordinal);
+
+    /// <summary>The download's response is complete (or was abandoned): the browser has the file.</summary>
+    public void DownloadSent(string id) => _sending.TryRemove(id, out _);
 
     // ── print ────────────────────────────────────────────────────────────────
 

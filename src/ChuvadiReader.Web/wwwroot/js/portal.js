@@ -359,9 +359,20 @@
         });
     }
 
+    // WT-30: Sign out ends the person's tabs while this tab's own load of the sign-out address is still on its
+    // way (Development ends them in /signout itself, Sangam on the way back), and the ended tab is then sent to
+    // the signed-out page. Sent now, that move cancelled the sign-out load ("Navigation canceled by policy
+    // check" in WebKit, ERR_ABORTED in Chromium). A tab already leaving ends on the signed-out page anyway, so
+    // it is left to finish; only if it is somehow still here a while later is it sent.
+    var departLeaveDelayMs = 10000;
     function leave(path) {
         if (typeof path !== 'string' || path.charAt(0) !== '/' || path.charAt(1) === '/') return;
         unsavedMarks = false; // the portal itself is leaving (the session ended): no question
+        if (departing) {
+            setTimeout(function () { window.location.replace(path); }, departLeaveDelayMs);
+            return;
+        }
+        departing = true;
         setTimeout(function () { window.location.replace(path); }, 0);
     }
 
