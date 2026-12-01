@@ -16,6 +16,22 @@ public static class LibraryHolds
     public const string RedactionWhy =
         "Until then a redacted copy could still hold the text it should remove, so it is switched off. Stamp, watermark, flatten, password and signing are in Protect as before.";
 
+    /// <summary>D-225 (1): headers and footers are held, in Protect's stamp and on Arrange's desks, until the library
+    /// fix is released and taken: on Pdf 3.32.0 HeaderFooter.Apply drops a page's own fonts when the page keeps its
+    /// font list by reference (/Font 1 0 R), so the page's text disappears and only the band is left. Nothing writes a
+    /// header or footer while held; one already set on a desk or a tab is kept, left out of what is saved, and said.</summary>
+    public static bool HeaderFooterHeld => true;
+
+    /// <summary>Said where headers and footers are.</summary>
+    public const string HeaderFooterBack = "Headers and footers come back with the next update.";
+
+    /// <summary>Why, in one line.</summary>
+    public const string HeaderFooterWhy =
+        "Until then adding one could remove a page's own text, so they are switched off. Watermarks and page numbers work as before.";
+
+    /// <summary>Said when a desk or tab has one set and it is left out of what is saved.</summary>
+    public const string HeaderFooterLeftOut = "The header and footer were left out: they come back with the next update.";
+
     /// <summary>D-200: Excel's conditional formats are not evaluated, for every file, until the Sheets release that
     /// fixes SEC-08 and SEC-10 is taken: on Sheets 2.0.4 evaluating them can end the process (sec08) or run past a
     /// minute uncancellably (SEC-10). Cell values and their shown text are unchanged; only the conditional colours

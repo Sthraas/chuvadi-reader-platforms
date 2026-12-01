@@ -1681,7 +1681,7 @@ public sealed class BenchService
     /// (AR18); empty when the desk numbers its pages once.</summary>
     public static IReadOnlyList<string> FooterPageNumberSlots(Desk desk)
     {
-        if (desk.Numbering is null || desk.HeaderFooter is not { FooterHasText: true } hf) return [];
+        if (desk.Numbering is null || desk.HeaderFooter is not { FooterHasText: true } hf || ChuvadiReader.Core.Documents.LibraryHolds.HeaderFooterHeld) return [];
         return new[] { hf.FooterLeft, hf.FooterCenter, hf.FooterRight }.Where(t => !string.IsNullOrEmpty(t) && PageToken.IsMatch(t)).ToList();
     }
 
@@ -1689,6 +1689,10 @@ public sealed class BenchService
     /// It is for the operation about to run: the desk's own settings are never changed, and the next Bind asks
     /// again. With no answer, both are kept, as set.</summary>
     public void SetPageNumberChoice(Guid deskId, PageNumberChoice choice) => _pageNumberChoice[deskId] = choice;
+
+    /// <summary>D-225: the desk has a header or footer set that is left out of what is saved while they are held.</summary>
+    public static bool HeaderFooterLeftOut(Desk desk) =>
+        ChuvadiReader.Core.Documents.LibraryHolds.HeaderFooterHeld && desk.HeaderFooter is { HasAnyContent: true };
 
     private PageNumberChoice PageNumbersFor(Desk desk) =>
         FooterPageNumberSlots(desk).Count == 0 ? PageNumberChoice.Both : _pageNumberChoice.GetValueOrDefault(desk.Id, PageNumberChoice.Both);
