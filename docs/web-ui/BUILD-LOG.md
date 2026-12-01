@@ -626,3 +626,10 @@ Branches checked: `platform/foundation-pr` 5e63202, `platform/foundation` e2fb8c
   - There's no Arrange row outside Arrange.
   - Tablet, desktop and Windows are as before: Ctrl K lists the same two session entries, and the Session… menu is on the side bar.
 - **For Web Test:** re-test WT-30 on this head.
+
+## 2026-12-01 — session 36 (coordinator 11:25: patch 37 merged at Reader main e2c5f7d; take it, run CI, push the build log)
+- **Branches:** `platform/foundation-pr37` 5266b15, `platform/foundation` 6f1db22 (newer work after patch 37, not merged here), `main` 376530b, `platform/web` 6a2e6e7, `platform/web-test` 23a0e99, `platform/mobile-ui` f4f6ad6, Reader main e2c5f7d (fetched read-only).
+- **Merge:** `platform/foundation` b9208a6 ("Patch 37: WT-34 and D-230") has exactly Reader main e2c5f7d's code, the same as `platform/foundation-pr37` 5266b15, so I merged that commit, not the branch head. It was clean. The shared code is **byte-identical to e2c5f7d**.
+- **What patch 37 changes:** Core, Platform and Hosting only (`ISessionSources`); no shared Ui file. The portal's own `ISessionSources` (paths never trusted) is Web's.
+- **Build and tests:** `-warnaserror` 0 warnings. Tests 497 + 16 + 51 + 103 = **667 pass**, 0 fail, 10 skipped (the Foundation's).
+- **Smoke check** (`d227.py`, Chromium / Firefox / WebKit): my preview uses the default, which trusts paths, as desktop does. Save session… at Sign out, then Open session… brings the desk back ("1 source(s) restored"), and desktop's Ctrl K is as before. The portal's no-paths behaviour can only be proved on the real portal (Web Test, WT-34).
