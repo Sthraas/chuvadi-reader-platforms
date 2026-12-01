@@ -103,6 +103,32 @@ public sealed class LocalPageImageOwner : IPageImageOwner
     public string Current => "local";
 }
 
+/// <summary>
+/// WT-34 / D-230: where Arrange's Open session… may take a session file's PDFs and pictures from. A session file is
+/// something a person hands in, so on a host shared by many people (the portal) the paths inside it are never
+/// trusted: each source is matched by its file name to a file the person has in this session, and the session file
+/// written for download carries no paths. On a person's own device (Windows, macOS, Linux, Android) the paths are
+/// their own files and are trusted, as before.
+/// </summary>
+public interface ISessionSources
+{
+    /// <summary>True: open what a session file names by its path. False: match by file name to <see cref="PersonsFiles"/>
+    /// only, and write no paths into a session file.</summary>
+    bool TrustsPaths { get; }
+
+    /// <summary>When <see cref="TrustsPaths"/> is false: the full paths of the files the person has in this session
+    /// (their uploads), newest first. Nothing else is ever opened from a session file.</summary>
+    IReadOnlyList<string> PersonsFiles();
+}
+
+/// <summary>Default for the app hosts (Windows, macOS, Linux, Android): one person, their own files.</summary>
+public sealed class OwnSessionSources : ISessionSources
+{
+    public bool TrustsPaths => true;
+
+    public IReadOnlyList<string> PersonsFiles() => [];
+}
+
 /// <summary>Folders the app uses. Replaces direct use of Environment.SpecialFolder in Core and Ui.</summary>
 public interface IAppPaths
 {
