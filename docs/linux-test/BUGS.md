@@ -1422,3 +1422,107 @@ contrast, skips hidden sheets. On bda022c the hidden tab was shown dimmed, so th
 | C. Leave it and mark the pager's hidden stops | No logic change | Still shows what the switch says is hidden |
 
 I'd take A.
+
+## Linux Test — 1 Dec, build log 68 on `platform/linux` 5133b4b3 (patch 36 merged)
+
+Patch 36 (13c25c3, PR 30, Reader main 666d28f) changes shared `src`, so I rebuilt (`-p:UiTest=true`, lx28) and
+re-tested everything. New: `tools/t_patch36.py` (patch 36 by hand, real mouse and keyboard: `d225a`, `stampcard`,
+`merge`, `split`, `bind`, `wt32`, `at33`, `b40`, `b39`). `t_patch35.py`'s Arrange parts now answer D-225 (2)'s
+password card. Outputs are `/home/claude/mk/out/28-*.txt`.
+
+- **B-38: fixed.** On a file that forbids changes, Mark's permissions-password field takes typing: each key stays
+  in the same field (`nopea`, `nopeab`, `nopeabc`). A wrong password gets "That isn't this file's permissions
+  password." With o-35 the card goes, the mark goes on, and Save writes it into the file with the same lock (no
+  open password, same permissions password, R 6 and R 4, P −3088), with the mark's text on page 1.
+- **B-39: fixed for shapes, still seen with a text box** (details below). After Save as with a rectangle just
+  drawn, the Marks card shows "Saved → name" and the note on its own line. With a text box just typed, the note
+  is seen in only 2 of 8 tries.
+- **B-40: fixed.** With the switch off, Next from Settings stays on Settings, and Previous goes back to Layout. The
+  sheet list shows only Layout and Settings. The number box puts back the sheet in view for 3, 4, 9 and `abc`, and
+  goes to Settings for 2. One small thing is left: the counter still says "/ 4" (B-41).
+- **AT-33: passes on Linux.** A text mark with Tamil and an emoji typed on the real keyboard: Save as new PDF
+  shows "These letters can't be saved into the file yet: த மி ழ் 😀…". No save dialog opens and no file is
+  written. Save into the file refuses the same way and leaves the file untouched. The stamp's Save as with a Tamil
+  watermark (வரைவு) refuses before the picker in the same way.
+- **AT-34 via P-11:** the Linux host adds nothing (its paths are the real files, as build log 68 says). The saves
+  into the opened file behave as on aed5c65e: same lock in and out, and a file changed or moved after the marks
+  began is refused with nothing written (`t_patch35.py userpw` and `silent`, unchanged).
+- **WT-32: passes.** Merge with a plain file and an open-password file never unlocked stops at once with
+  "wt-userpw.pdf is locked with a password. Open and unlock it first, then try again." No page-operation question,
+  no password card and no save dialog. Nothing is written, and both files are untouched.
+- **D-225 (1), headers and footers held: passes.**
+  - Protect's stamp card has no header or footer fields. In their place it says "Headers and footers come back with
+    the next update. Until then adding one could remove a page's own text, so they are switched off. Watermarks and
+    page numbers work as before."
+  - Arrange's Footer button is greyed (`aria-disabled`, opacity 0.38) with that reason as its tip. Pressing it shows
+    the reason as a message and opens nothing.
+  - A watermark still previews and saves through the stamp's Save as, and the source is untouched.
+- **D-225 (2), the permissions password before page operations: passes.** I checked Merge, Split (extract page 1)
+  and Arrange's Bind, each with a file that forbids assembling pages and a plain one.
+  - The first question is "Permissions password", with the reason. The field has the keyboard, and Continue is
+    greyed until something is typed.
+  - A wrong password asks again with "That isn't this file's permissions password."
+  - Escape and Cancel each stop the operation with nothing written.
+  - With o-35 comes the page-operation question, then the save dialog. The new file keeps the source's lock (R 6,
+    P −3088, the same permissions password), with 10, 5 and 10 pages. The originals are untouched.
+  - With two locked files each asks in turn. With an open-password file and a restricted one, Arrange then asks
+    which lock to keep (D-223), and the bound file has the lock picked.
+  - Plain with plain asks no password (`d223c`).
+- **D-227 (the phone's Arrange ⋮ → Open session…): not applicable.** The Linux host is always desktop form factor
+  (`Defaults.FormFactor => Desktop`), so the phone shell never shows.
+- **Regression: the same as aed5c65e**, apart from patch 36's intended changes and dictionary order in the logs:
+  - The Excel pager (B-40 above).
+  - In `t_patch32.py arrange`, Alt F4 with nothing unsaved now closes the app at once (on aed5c65e and bda022c the
+    first Alt F4 was ignored), which is what the step expects.
+- **AT-24 `findfoot`:** 5 of 5 at both zooms. **D-205 print:** unchanged, and B-37 is unchanged (51 requests reach
+  the other machine; nothing prints).
+- **Not checked yet**, from build log 67's list:
+  - links out asking first
+  - tabs held after a crash
+  - messages fading (three at most)
+  - the side bar below 760 px
+  - memory on a long scroll (BUG-20)
+  - Bind's two-page-numbers question
+  - locked files in Press and Stamp (Merge, Split and Arrange are covered above)
+
+New: B-41 (S4). B-39 is partly fixed (S3, text box only). Fixed: B-38 and B-40. Open: B-31 (library), B-37
+(Linux), B-39 and B-41.
+
+## B-39 (re-test on 5133b4b3) — with a text box, the note is still lost when the window gets its focus back (S3, shared Ui)
+
+**Steps:** open `userpw-aes128.pdf` with its open password, then Mark → Text. Type a few letters and press Escape.
+The text box stays selected, with its `textarea` focused. Press Save as new PDF and save in GTK's dialog.
+
+**Seen:** it varies (`28-p35-note*.txt`, `28-p35-userpw.txt`, `28-p36-b39*.txt`). In 2 of 8 tries the Marks card shows "Saved →
+b39-as.pdf" and the note. In the others the Text box card is back, and "Saved…" and the note are gone. A page
+watcher shows the order: the window gets its focus back as the dialog closes, the Marks card appears (the patch 36
+fix works), and 15 ms later the Text box card replaces it. With a rectangle the note stays every time.
+
+**Why:** the text box's `textarea` keeps the keyboard focus through the dialog. When the window gets focus back,
+the browser fires `focus` on it again. Its `@onfocus="() => SelectText(n, tb)"` selects the box again, and
+`SelectText` also clears `_mkStatus`, `_mkNote` and `_mkSavedPath`. So the save's result and D-210's note are wiped,
+not just hidden. Whether the save's render or the focus comes first decides the run. The same can happen on any
+desktop where a native dialog gives focus back.
+
+| Option | For | Against |
+|---|---|---|
+| A. Before opening the picker, take the keyboard focus off the text box (blur it, focus the desk) | Removes the cause; a small change | Every save path with a picker needs it (Mark's Save as, the stamp's) |
+| B. In `SelectText`, don't clear the save result when the box is already selected, or when focus came back without a pointer | The note survives even if the box is selected again | The Text box card can still cover the Marks card |
+| C. Also show the save result and the note as a message | Seen whatever card is up | Messages fade, and the note should stay until read |
+
+I'd take A with B.
+
+## B-41 — Excel: the sheet counter still counts hidden sheets (S4, shared Ui)
+
+**Steps:** `layout.xlsx` with "Show hidden rows, columns and sheets" off, as for B-40.
+
+**Seen:** the tabs, the outline and the arrows know only Layout and Settings, but the title bar says "1 / 4" and
+"2 / 4". You can't reach 3 or 4, and typing them puts back the sheet in view.
+
+| Option | For | Against |
+|---|---|---|
+| A. With the switch off, count only the shown sheets ("2 / 2") | Matches what can be reached | The number no longer matches the sheet's place in the file |
+| B. Keep "/ 4" but add "(2 hidden)" | Honest about the file | Longer label in a small box |
+| C. Leave it | No change | A count you can't reach looks like a fault |
+
+I'd take B, or A if Excel's own numbering doesn't matter here.

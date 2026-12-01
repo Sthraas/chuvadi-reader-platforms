@@ -241,6 +241,13 @@ try:
                 if [x for x in h.native_windows() if "save" in x[1].lower()]: P("  (no question: the save dialog is up)"); h.file_dialog("Save", out); time.sleep(3)
                 else: P("  (no question, no save dialog) status:", a.js("return [...document.querySelectorAll('.bt-status, .bench-status, .msgs .msg, [role=status]')].map(e=>e.innerText.trim()).filter(t=>t).slice(-3)"), "| windows:", h.native_windows())
                 break
+            if a.js("var c=document.querySelector('.closeq.pwq'); return !!(c && c.getClientRects().length)"):
+                # Patch 36, D-225 (2): a file whose permissions forbid assembling pages asks for its permissions password.
+                P("  answering the permissions password card with o-35")
+                h.focus_main(); a.click_real(".closeq.pwq .pwq-in"); time.sleep(0.3); a.type("o-35"); time.sleep(0.4); a.key("Return"); time.sleep(2)
+                if [x for x in h.native_windows() if "save" in x[1].lower()]:
+                    h.file_dialog("Save", out); time.sleep(3); break
+                continue
             btns = a.js("return [...document.querySelectorAll('.pageopq button, .closeq button, .lockq button')].filter(b=>b.getClientRects().length).map(b=>b.textContent.trim())")
             pick = next((b for b in btns if b.startswith("Continue") or b.startswith("Keep")), next((b for b in btns if b != "Cancel"), None))
             P("  answering:", pick)
