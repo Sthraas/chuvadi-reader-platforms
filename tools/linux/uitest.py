@@ -366,9 +366,22 @@ for idx, label in enumerate(["Rotate this page", "Snapshot a region", "Bookmark 
 
 
 def doc_menu_item(label):
+    """Opens the Document menu and presses one item. Waits for the item itself rather than a fixed time: on the
+    slower ARM64 runner the menu was not yet open after 0.5 s (CI, 1 Dec), and a click while the last item's card
+    was closing could leave it shut, so the menu is opened again once if the item hasn't appeared."""
     ensure_reader()
-    app.click(".tb-doc")
-    time.sleep(0.5)
+    item = ("return [...document.querySelectorAll('.pop button')].some(b => b.offsetParent !== null && "
+            f"(b.getAttribute('aria-label')||b.title||b.innerText||'').trim().replace(/\\s+/g,' ').startsWith({json.dumps(label)}))")
+    for attempt in range(2):
+        app.click(".tb-doc")
+        try:
+            app.wait(lambda: app.js(item), 5, f"'{label}' in the Document menu")
+            break
+        except TimeoutError:
+            if attempt:
+                raise AssertionError(f"no button '{label}' in .pop")
+            app.key("Escape")
+            time.sleep(0.5)
     click_label(".pop", label)
     time.sleep(1)
     return label

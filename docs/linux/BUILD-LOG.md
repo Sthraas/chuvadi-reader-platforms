@@ -1004,3 +1004,8 @@ On b08b0e5d (patch 31, signed off by Linux Test). Patch 32 is not merged here ye
   Linux 98, Web Ui 51, Mobile Ui 16. Full UI pass under Xvfb: **129/129**.
 - For Linux Test: Arrange's Open session… still opens the files a session names, and Save session still writes
   their paths (desktop unchanged).
+- **CI on b39de149:** x64 passed; ARM64's full UI pass was 128/129. Step 15 opened the Document menu and pressed
+  "Password-protect a copy" after a fixed 0.5 s, and on the slower ARM64 runner the menu was not open yet (the
+  items before and after it passed in the same run; it has passed on every earlier run). A test timing fault,
+  not the app: `doc_menu_item` now waits up to 5 s for the item itself and opens the menu again once if it has
+  not appeared. Step 15 passes here; CI re-run on the next commit.
