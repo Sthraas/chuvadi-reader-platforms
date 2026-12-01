@@ -348,6 +348,16 @@ stays out); Open with / Share now also take text/plain, text/markdown, text/x-ma
 | Design / touch targets (shell) | 42 of 42 | 30 of 30 |
 | AT-13 | 5 of 5 (3.7–4.0 s) | 5 of 5 (6.2–7.1 s) |
 
+## Round 22b (run 46624019347): app a941cff (patch 37), SV-23 and SV-24, Continue now tapped in the modal
+| Check | Phone | Tablet |
+|---|---|---|
+| B-38 Mark's permissions password: field keeps each key (1…6); right one turns Mark on | PASS | PASS |
+| D-225 (2) permissions password first, before any question or picker | PASS | PASS |
+| …a wrong one: "That isn't this file's permissions password.", asked again, nothing written | **PASS** | **PASS** |
+| …then D-198's question (names what is left out; Continue and Cancel 44 px, on screen) | PASS | PASS |
+| …the right one goes on: 12 files, each encrypted with the same restrictions (/P −1036: no changes, no assembling) | **PASS** | **PASS** |
+| App crashes | none | none |
+
 ## Round 22 (run 46611187621): Android a941cff = patch 37 (platform/foundation-pr37 5266b15: WT-34, D-230) + Mobile UI f4f6ad6, no composition workarounds. Full suites
 | Area | Phone | Tablet |
 |---|---|---|
@@ -369,7 +379,7 @@ stays out); Open with / Share now also take text/plain, text/markdown, text/x-ma
 | Check | Phone | Tablet |
 |---|---|---|
 | D-225 (2) permissions password first | PASS | PASS |
-| …wrong asks again, nothing written | unverified: my Continue tap found no button (seen in R22) | same |
+| …wrong asks again, nothing written | unverified here (my Continue tap found no button); **verified R22b** | same |
 | …the right one goes on | **inconclusive**: after a wrong try, the field cleared (0) and "owner1" typed (6 dots), Continue; the card stayed with no word. Either the right password isn't taken after a wrong one, or my Continue missed (not recorded). R22 types the right one first and records the tap | same |
 | WT-32 via Split › Choose file… | **silent** (AT-43) | **silent** (AT-43) |
 | D-225 (1) Arrange Header / footer greyed, reason on press | **PASS** | PASS |

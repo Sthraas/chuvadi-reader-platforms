@@ -9,6 +9,17 @@ run [42518447149](https://github.com/Sthraas/chuvadi-reader-platforms/actions/ru
 
 ---
 
+## Patch 36/37 checks verified (not bugs), R21–R22b
+- **B-38** Mark's permissions-password field keeps every key; the right one turns Mark on. Phone and tablet.
+- **D-225 (1)** headers and footers held: Protect's stamp card says why; Arrange's Header / footer greyed and answers a press. Phone and tablet.
+- **D-225 (2)** a file that forbids assembling pages asks for its permissions password first.
+  - A wrong one says "That isn't this file's permissions password." and writes nothing.
+  - The right one goes on, and every new file keeps the same restrictions.
+  - Phone and tablet (R22b).
+- **B-40** the sheet pager skips a hidden sheet both ways. Phone and tablet.
+- **D-227** phone Arrange ⋮ › Open session…, on patch 36 and patch 37.
+- **AT-33, AT-36 / B-39, AT-39, AT-34 via P-11**: closed (see their entries).
+
 ## Decisions recorded (D-232, 1 Dec 2026)
 - **Share:** one file at a time in Phase 1. Multi-file Share is not a bug. My checks share one file per case.
 - **"Saved → <file>" after every save:** yes. Foundation adds it to the shared Ui in the patch after engine step 1. I'll check it as a message on both devices then (AT-36 is already closed by B-39 on the card).
