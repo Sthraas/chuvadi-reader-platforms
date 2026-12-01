@@ -1702,13 +1702,23 @@ def p26():
     # "Show hidden rows, columns and sheets" lists it, dimmed, and it opens view-only.
     # the View rail's eye button: its label overflows the 54 px rail, so a click at the frame's centre misses it;
     # click near its left edge instead
+    # the rail's label slides out on hover (the frame moves left), so hover first, let it settle, find it again,
+    # then click inside the icon at the right end of the frame
+    mm = None
     rc, o = find("Show hidden rows, columns and sheets", timeout=3)
-    mm = re.search(r"@(-?\d+),(-?\d+) (\d+)x(\d+)", o)
-    if mm:
-        bx, by, bw, bh = map(int, mm.groups())
-        drive("click", bx + 18, by + bh // 2)
+    m0 = re.search(r"@(-?\d+),(-?\d+) (\d+)x(\d+)", o)
+    if m0:
+        bx, by, bw, bh = map(int, m0.groups())
+        drive("move", bx + 18, by + bh // 2)
+        time.sleep(1.5)
+        rc, o = find("Show hidden rows, columns and sheets", timeout=3)
+        mm = re.search(r"@(-?\d+),(-?\d+) (\d+)x(\d+)", o)
+        if mm:
+            bx, by, bw, bh = map(int, mm.groups())
+            x["show_hidden_frame"] = [bx, by, bw, bh]
+            drive("click", bx + bw - 18, by + bh // 2)
     x["show_hidden_pressed"] = bool(mm)
-    time.sleep(1.5)
+    time.sleep(3)
     st = axdump("p26-xlsx-show-hidden")
     x["hidden_listed_when_shown"] = "Hidden notes" in st
     rc, o = press("Hidden notes", contains=True, click=True)
