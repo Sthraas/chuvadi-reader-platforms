@@ -646,5 +646,8 @@ Arun asked that all chats use Opus 5.5: the coordinator switched all twelve chat
 ## D-230 — Reopening a portal session matches PDFs by name (WT-30, closes WT-34's paths)
 1 Dec 2026, 08:22 IST. Arun chose (a). When a downloaded session file is opened again in Arrange, each missing source is matched by its file name to a PDF the person has uploaded in this session. It is never opened by a path from the file. The skip line says plainly which file to upload again to bring its pages back ("upload text-13.pdf again to bring its pages back"). The session file no longer carries server paths, so the files stay small and nothing extra is kept on the server. This is the same change as the WT-34 fix (High, security): on the portal, sources and image pages open only from the person's own session. Foundation (Core BenchService.ImportSessionAsync) and Web build it first in patch 37, before any portal deploy. Not chosen: (b) embedding the PDFs in the session file (big downloads, a format change on every platform) and (c) rewording only.
 
+## D-231 — Order after patch 36
+1 Dec 2026, 08:44 IST. Arun reordered the work. WT-34 + D-230 (portal security) go alone as patch 37, so it can merge soon. Then engine step 1 with the D-219 limits, proved on Windows by the Windows chat and Arun as soon as the Windows host part is pushed. Then AT-39, AT-37, AT-40, D-228 and D-226 as the next patch.
+
 ## Blocker for Arun
 - GitHub Actions on Sthraas stopped ~20:10 UTC 6 Nov: "recent account payments have failed or your spending limit needs to be increased". Options: pay/raise limit, make the working repo public (free minutes), or move. **Update 04:46 IST:** Arun made it public; coordinator asked him to revert to private (library DLLs in ci/packages) and cut minutes (D-90).
