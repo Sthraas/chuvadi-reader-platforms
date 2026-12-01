@@ -1,5 +1,7 @@
 # Web — what remains for a Phase 1 sign-off (Web Test chat)
 
+> **1 Dec 2026 — SIGNED OFF AGAIN, on `platform/web` 4219487e (patch 37).** WT-34 (the security hole that withdrew the sign-off) is verified fixed: a session file can no longer open another person's file or any server file, by path, by name, through `../`, or as an image page, and the answer is the same whether a path exists. WT-30 is verified fixed under D-230: the Sign out card is honest, the saved session file holds names only, and reopening it after uploading the PDF again gives back the same desks and pages; desktop in three engines and phone in three. Patch 36's claims hold on this head (31/31 × 3), and the full regression is clean. **Open, all Low, not blocking:** WT-28, WT-29, WT-33 (WT-32 is fixed). The limits below still apply, plus: my security checks now include paths inside session files, which they missed before 1 Dec.
+
 > **1 Dec 2026 (later) — patch 36 head 6a2e6e7d tested: all its claims pass (B-38, B-39, B-40, AT-33, WT-32 fixed, D-225, D-227), regression clean; still withdrawn for WT-34, whose fix (with D-230 for WT-30) is patch 37.**
 
 > **1 Dec 2026 — SIGN-OFF WITHDRAWN. Web has no Phase 1 sign-off on any head until WT-34 is fixed and re-verified.** **WT-34 (High, security):** Arrange's Session… › Open session… reopens every PDF (and image) its uploaded session file names by path, with no check that the path is the person's own. Person B opened person A's upload and got a copy through Bind, and opened a PDF outside every session folder (`session_path_probe.py`). Shown on 1e25475d, and on a70d6940 with the menu clicked from the person's own browser. The code (`BenchService.ImportSessionAsync`) is the same on 0e971fa3, so the head I signed off carries it. My earlier security checks covered uploads, page images, print tickets and downloads, but not paths inside a session file; that was a gap in my testing.
@@ -13,13 +15,14 @@
 
 > **Updated 18 Nov 2026, 05:30 IST** — head **0e971fa3** (patches 32 and 33; signed before on 21665a3 and 95c44b01). The section below supersedes everything after it.
 
-## Phase 1 sign-off for Web — signed off on 0e971fa3, with the limits below (WITHDRAWN 1 Dec 2026 for WT-34; see the top)
-**Web Test's finding:** on `platform/web` 0e971fa3 (first signed on 21665a3, then 95c44b01) the Web portal does what Phase 1 asks, in Chrome, Firefox and WebKit, with marks also checked on WebKit 17.4. Every bug I raised is fixed and re-verified: **WT-01 to WT-27, M-27, LIB-1, LIB-2 — fixed and re-verified.** Open, both Low and not blocking: **WT-28** (a reload within a second of a worker crash needs a second reload; Web) and **WT-29** (wording on the page-operation card; Foundation). Results table: `RESULTS.md`, 17 Nov (and 16 Nov on 3f80768 for design and speed).
+## Phase 1 sign-off for Web — signed off on 4219487e (1 Dec 2026), with the limits below
+(History: 21665a3 → 95c44b01 → 0e971fa3; withdrawn 1 Dec for WT-34, which was in every head since Open session… reached the portal; restored on 4219487e.)
+**Web Test's finding:** on `platform/web` 4219487e (earlier 21665a3, 95c44b01, 0e971fa3) the Web portal does what Phase 1 asks, in Chrome, Firefox and WebKit, with marks also checked on WebKit 17.4. Every bug I raised is fixed and re-verified: **WT-01 to WT-27, M-27, LIB-1, LIB-2 — fixed and re-verified.** Open, both Low and not blocking: **WT-28** (a reload within a second of a worker crash needs a second reload; Web) and **WT-29** (wording on the page-operation card; Foundation). Results table: `RESULTS.md`, 17 Nov (and 16 Nov on 3f80768 for design and speed).
 
 **What the sign-off rests on**
 - Build from clean, 0 warnings, all tests pass, package holds only .NET / ASP.NET Core and the product's own assemblies.
 - Sign-in against a real Sangam (rc.16), sessions, idle and 8-hour expiry, reload, come-back — including a worker killed or frozen while a session ends.
-- One person can't reach another's files, page images or print tickets; hostile files are refused cleanly while others keep working.
+- One person can't reach another's files, page images or print tickets — nor, since patch 37, any file through a session file's paths or names (WT-34); hostile files are refused cleanly while others keep working.
 - PDF, Word and Excel open and show the file's own content; marks land under the pointer at every zoom; save, print, close card (redaction verified at every zoom up to 21665a3, held on this head).
 
 **What patch 33 holds back on this head (D-198, until Pdf 3.35.1):** redaction is off; signatures are shown without a verdict; every page operation asks first; Excel conditional colours are not drawn. These come back with the patched libraries in Phase 2 and must be re-tested then (Redact at a zoom included).
@@ -36,7 +39,7 @@
 | When | What |
 |---|---|
 | Phase 2, with the patched libraries | Lift the D-198 holds; re-test redaction (and Redact at a zoom on WebKit 17.4), the signature verdict, page operations without the card, Excel conditional colours |
-| Web / Foundation | WT-28, WT-29 (Low) |
+| Web / Foundation | WT-28, WT-29, WT-33 (Low) |
 | Phase 2, production server | 40-person load (sessions kept 30 min after a browser closes count against `MaxWorkers = 40`), V-1 to V-7, https back-channel, M-1 to M-4 incl. Safari 17/18 devices, G-12, speed at 20–40 people |
 | Runbook | `dotnet workload update` once per build machine; `Workers:ControlTimeout` (10 s) is a new setting |
 

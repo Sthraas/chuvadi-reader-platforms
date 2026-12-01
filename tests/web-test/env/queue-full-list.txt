@@ -104,3 +104,12 @@ c webkit p34
 c webkit d206
 c webkit d223
 c webkit typeahead
+c chromium restart
+c chromium p36
+c chromium sessionpath
+c firefox restart
+c firefox p36
+c firefox sessionpath
+c webkit restart
+c webkit p36
+c webkit sessionpath

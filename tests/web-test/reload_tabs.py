@@ -24,6 +24,15 @@ def upload(pg, base, f):
     pg.wait_for_function("(n) => [...document.querySelectorAll('header [data-tab-id]')].some(t => t.textContent.includes(n))", arg=name, timeout=90000)
     pg.wait_for_selector(".rpage svg, td.xv-cell", timeout=90000); pg.wait_for_timeout(1500)
 
+def goto_new_tab(tab, url, **kw):
+    """Web's helper (sangam_signin.py, step 51): Firefox under Playwright now and then never starts a new tab's first
+    navigation (stays on about:blank, sends nothing). Only then is it asked once more; a slow page still fails."""
+    sent = []; tab.on("request", lambda r: sent.append(r.url))
+    try: return tab.goto(url, **kw)
+    except Exception:
+        if sent or tab.url != "about:blank": raise
+        print("note: the new tab never started loading " + url + "; asked once more"); return tab.goto(url, **kw)
+
 with sync_playwright() as p:
     b = getattr(p, engine).launch()
     # ---- 1. reload keeps the tabs, the page position and unsaved marks ----
@@ -46,7 +55,7 @@ with sync_playwright() as p:
     n1 = pg.evaluate("document.querySelectorAll('.mk-shape.rect:not(.draft)').length")
     check("reload: an unsaved mark is NOT kept (documented in the Web build log §34) — recorded, see WT-23", n0 == 1 and n1 == 0, (n0, n1, [l for l in pg.evaluate("document.body.innerText").splitlines() if "unsaved" in l or "shape" in l][:2]))
     # second browser tab of the same person sees the same tabs
-    p2 = c.new_page(); p2.goto(B + "/"); p2.wait_for_selector("nav.leftbar"); p2.wait_for_timeout(2500)
+    p2 = c.new_page(); goto_new_tab(p2, B + "/", wait_until="commit"); p2.wait_for_selector("nav.leftbar", timeout=30000)   # OBS-1: wait for the page, not the load event; p2.wait_for_timeout(2500)
     check("a second browser tab of the same person shows the same tabs", len(p2.evaluate(TABS)) == 2, p2.evaluate(TABS))
     # another person sees none
     c2 = b.new_context(); sign_in_as(c2, B, "rl2-" + engine); q = c2.new_page(); q.goto(B + "/"); q.wait_for_selector("nav.leftbar"); q.wait_for_timeout(2000)

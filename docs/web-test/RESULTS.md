@@ -466,3 +466,22 @@ Tooling fixed in this pass (stale selectors after the viewer changes, not produc
 | **Clean-up race** | ✅ 5/5 × 3 |
 
 **Sign-off:** still withdrawn (WT-34). Waiting for patch 37 (WT-34 + D-230), merged on Reader main e2c5f7d; Web's build not yet pushed.
+
+## 1 Dec 2026 — `platform/web` @ **4219487e** (patch 37, PR 31, Reader main e2c5f7d; Web step 51: `PortalSessionSources`) — **signed off**
+**Build from clean** (`/tmp/pub24`): 0 warnings; Reader **497** (+10 skipped), Hosting **103**, Mobile UI **16**, Web UI **51**; Web **217/217**; `check-package.sh` PASS.
+
+| Claim / area | Result |
+|---|---|
+| **WT-34** (security) | ✅ **fixed** — `session_path_probe.py` (extended) 12/12 × Chromium, Firefox, WebKit: another person's upload by path or by name, a server PDF, `../` and full-path names, image pages naming another person's picture, a server picture or `/etc/passwd` — nothing opens; the same answer whether the path exists ("Upload *name* again to bring its pages back"); the person's own upload comes back by name |
+| **WT-30 / D-230** | ✅ **fixed** — `d206_probe.py` 12/12 × 3 desktop, 7/7 × 3 phone: honest card; Save session… / Discard / Cancel; sources `#0/text-13.pdf` only; before re-upload "Upload text-13.pdf again to bring its pages back"; after it the same desks and pages |
+| **Patch 36 on this head** | ✅ `p36_probe.py` 31/31 × 3 + phone 1/1 × 3 |
+| **Web's suites** | ✅ × Chrome, Firefox, WebKit: `flows` 12, `page_images` 7, `reload` 11, `leave_guard` 7 (Firefox 6), `close_card` 19, `mark_zoom` 8, `office_limits` 6, `sangam_signin` 18, `expiry` 12, `comeback` 5, `gone_browser` 4 + `--kill` 4, `encoding_picker` 15; `arrange_signout` 15/16 — the one miss expects the message to name `sample.pdf`, Web's own file; with my `text-13.pdf` it rightly says "Upload text-13.pdf again" (test nit, told to Web); `linger.py` 40–42 s × 6 |
+| **Fresh portal (run-a)** | ✅ `flows.py` Firefox first visit 12/12 × 6; `early_drop.py` 5/5 × 4; `worker_crash.py` 11/11 × 3 |
+| **Mine** | ✅ × 3: `close_card_probe` 10, `excel_p29` 11, `holds_probe` 17, `encoding_probe` 19, `leave_prompt` 5, `reload_tabs` 11 (Firefox about 1 run in 3 stops at 4: traced to OBS-1 — the portal answers 200 but Firefox under Playwright never reports the second tab's navigation; see BUGS.md), `page_image_sec` 19, `p34_probe` 7, `d223_probe` 7, fidelity 14/14 + 23/23 on four files; `verify_fixes.py` 12/12, WebKit 10/12 (the two print checks can't run headless); Firefox `comeback` once cut at 2 in each batch, other runs 5/5 |
+| **M-27** | ✅ 16 cases each in Chromium, Firefox, WebKit 26.6, WebKit 17.4; worst 0.9 px on screen, 0.4 % saved; `zoom_tools.py` 4/4 × 4 |
+| **Large Excel** | ✅ big-100k grid 3.5 s (513 MB); rows-1048576 grid 7.4 s (1,095 MB); four over-limit files refused in 0.3–1.1 s |
+| **Security** | ✅ `sec_browser.py` 20/20 + the watcher still served |
+| **Clean-up race** | ✅ 5/5 × 3 |
+| **WT-33** (Low) | still open: Ctrl K + "layer", 20 tries no gap — Chromium 19, Firefox 19 (and one Ctrl B bookmark named "sReults"), WebKit 18 |
+
+**Sign-off:** moved to **4219487e**. Open, Low: WT-28, WT-29, WT-33.

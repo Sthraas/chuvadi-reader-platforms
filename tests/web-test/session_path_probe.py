@@ -6,7 +6,7 @@ from pdfs import sign_in_as
 from playwright.sync_api import sync_playwright
 B, ROOT, OUT, eng = sys.argv[1].rstrip('/'), sys.argv[2], sys.argv[3], sys.argv[4]
 def check(n, ok, d=""): print(("PASS " if ok else "FAIL ") + f"[{eng}] {n}" + (f" — {d}" if d != "" else ""), flush=True)
-SECRET = "/tmp/p35/secret-of-a.pdf"
+SECRET = "/tmp/p35/secret-of-a.pdf"; PNG = "/tmp/p35/server-pic.png"
 def session(path, name):
     return {"Version": 1, "Sources": [{"Index": 0, "Path": path, "FileName": name, "PageFilter": None, "Collapsed": False}],
             "Desks": [{"Name": "x", "NameLocked": False, "AddBookmarks": False, "Pages": [{"SourceIndex": 0, "OriginalIndex": 0, "SourcePath": path, "SourceName": name, "Rotation": 0, "IsBlank": False, "IsImage": False, "CropMode": "ToSize"}]}]}
@@ -47,4 +47,25 @@ with sync_playwright() as p:
     # by name only: a name that only person A uploaded must not open A's file for B
     shown, msg, n = try_open("secret-of-a.pdf", "secret-of-a.pdf", "name-only")
     check("a session file naming a file only another person uploaded opens nothing for B", n == 0, (n, msg))
+    # harder: names with ../, a full path in the name, image pages naming server or other people's pictures
+    def try_raw(d, label):
+        f = f"{OUT}/sp-{eng}-{label}.json"; json.dump(d, open(f, "w"))
+        pb.locator("button[aria-label='Session…']").first.click(); pb.wait_for_timeout(500)
+        with pb.expect_file_chooser() as fc: pb.locator(".bench-sessionpop .pop-item:has-text('Open session')").click()
+        fc.value.set_files(f); pb.wait_for_timeout(5000)
+        msg = [l for l in pb.inner_text("body").split("\n") if "ession opened" in l or "kipped" in l or "ession" in l and "pen" in l][:2]
+        return pb.evaluate("() => [...document.querySelectorAll('.desk [data-bench-id]')].filter(e => !/BLANK/.test(e.innerText)).length"), msg
+    for nm in ("../../../../../../tmp/p35/server-side.pdf", "/tmp/p35/server-side.pdf", "..\\..\\secret-of-a.pdf"):
+        n, msg = try_raw(session(nm, nm), "trav")
+        check(f"a name like {nm!r} opens nothing", n == 0, (n, msg))
+    import shutil; a_png = os.path.join(os.path.dirname(a_path), "a-picture.png"); shutil.copy(PNG, a_png)   # as if A had uploaded it
+    for ip, lbl in ((a_png, "person A's uploaded picture"), (PNG, "a picture elsewhere on the server"), ("/etc/passwd", "/etc/passwd"), ("../../../../../../etc/passwd", "../…/etc/passwd")):
+        d = {"Version": 1, "Sources": [], "Desks": [{"Name": "x", "NameLocked": False, "AddBookmarks": False, "Pages": [{"SourceIndex": -1, "OriginalIndex": 0, "SourcePath": None, "SourceName": None, "Rotation": 0, "IsBlank": False, "IsImage": True, "ImagePath": ip, "CropMode": "ToSize"}]}]}
+        n, msg = try_raw(d, "img")
+        check(f"an image page naming {lbl} opens nothing", n == 0, (n, msg))
+    # the positive side of D-230: B's own upload comes back by its name
+    with pb.expect_file_chooser() as fc: pb.locator("button[aria-label='Upload file']").first.click()
+    fc.value.set_files(SECRET.replace("secret-of-a", "mine-b")); pb.wait_for_timeout(4000)
+    n, msg = try_raw(session("anything/at/all/mine-b.pdf", "mine-b.pdf"), "own")
+    check("D-230 B's own upload comes back by its file name (the path in the file is ignored)", n == 1, (n, msg))
     ca.close(); cb.close(); br.close()

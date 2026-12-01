@@ -80,7 +80,7 @@ with sync_playwright() as p:
     paths = sorted(set(re.findall(r'"Path"\s*:\s*"([^"]+)"', raw)))
     server = [x for x in paths if "/workers/" in x or "/sessions/" in x or x.startswith("/dev/shm")]
     check("the session file carries no server folder paths", not server and "/dev/shm" not in raw and "/workers/" not in raw, server[:2])
-    check("D-230 sources are named, not pathed (no '/' in any Path)", all("/" not in x for x in paths), paths[:3])
+    check("D-230 sources are named, not pathed (only '#n/name')", all(__import__('re').fullmatch(r'#\d+/[^/]+', x) for x in paths), paths[:3])
     check("no page errors before sign-out", not pg.errs, pg.errs[:2]); c.close()
     # a new sign-in: no desks; open the session file
     c, pg = ctx(who)
