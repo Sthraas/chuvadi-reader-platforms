@@ -1559,3 +1559,8 @@ changed, so the app is the same as b39de149 and the sign-off carries. The commit
 step 15, which waited a fixed 0.5 s for the Document menu. On b39de149's CI the ARM64 job failed at 128/129 because
 the menu wasn't open yet on the slower runner; x64 passed. That's a timing fault in the harness, not the app. The
 checklist package moves once a Linux CI run on d42208bc is green on both x64 and ARM64.
+
+**B-41 decision (D-234, platforms main 210f602, Arun via the coordinator, 1 Dec 23:10 IST):** option A. With
+hidden sheets off, the counter counts only the shown sheets ("1 / 2"). It comes in the patch after engine step 1,
+together with the rest of B-39. I'll check both on that build: the counter with the switch off and on, and the
+note after Save as with a text box.
