@@ -649,5 +649,8 @@ Arun asked that all chats use Opus 5.5: the coordinator switched all twelve chat
 ## D-231 — Order after patch 36
 1 Dec 2026, 08:44 IST. Arun reordered the work. WT-34 + D-230 (portal security) go alone as patch 37, so it can merge soon. Then engine step 1 with the D-219 limits, proved on Windows by the Windows chat and Arun as soon as the Windows host part is pushed. Then AT-39, AT-37, AT-40, D-228 and D-226 as the next patch.
 
+## D-232 — Android Test's three questions
+1 Dec 2026, 11:18 IST. Arun took the coordinator's leans. (1) Share takes one file at a time in Phase 1; multi-file Share comes later. (2) Every save shows a short "Saved → <file>" message, so it's always clear where the file went. This is shared Ui (Foundation), in the patch after engine step 1. (3) AT-14 (C), where the first page waits for the Ready signal (0.5 s on the phone, 1.8 s on the tablet), is deferred to the Android engine step, which rebuilds how files open on Android. Fixing it now would be redone.
+
 ## Blocker for Arun
 - GitHub Actions on Sthraas stopped ~20:10 UTC 6 Nov: "recent account payments have failed or your spending limit needs to be increased". Options: pay/raise limit, make the working repo public (free minutes), or move. **Update 04:46 IST:** Arun made it public; coordinator asked him to revert to private (library DLLs in ci/packages) and cut minutes (D-90).
