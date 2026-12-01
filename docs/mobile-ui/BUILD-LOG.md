@@ -902,3 +902,12 @@ Evidence:
 - H-33 + H-34 still outstanding (hooks-18). B-40 answers the hidden-sheet navigation; the counter still counts
   every sheet (Foundation's choice).
 - Touch at the four sizes on fresh hosts (hooks-18 applied): 636 checks pass, 0 fail across 18 scripts; box audit clean.
+
+## 1 Dec, 11:25: Foundation 5266b15 (patch 37, PR #31: WT-34, D-230) merged
+- Clean merge; no UI files in it (BenchService, Platform services, hosting registration, tests). H-33 + H-34
+  (hooks-18) still outstanding and still apply.
+- CI as the workflows run it, on the branch as pushed (no hooks): restore from ci/nuget.config, build Core / Ui /
+  Tests (0 warnings, 0 errors); ChuvadiReader.Tests 497 pass, 10 skipped; TrimProbe linux-x64 with -warnaserror,
+  run clean (58 registrations, 58 services, 38 encodings); Hosting 103, WebUi 51, MobileUi 16 pass.
+- Sessions on touch after the BenchService change (fresh previews, hooks-18): opensession.py and closework.py at
+  412×915 and 1280×800 — 34 checks pass, 0 fail.
