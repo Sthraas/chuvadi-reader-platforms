@@ -1,0 +1,237 @@
+using System.Collections.Concurrent;
+using ChuvadiReader.Core.Engine;
+using ChuvadiReader.Core.Reader;
+using ChuvadiReader.Platform;
+
+namespace ChuvadiReader.Hosting.Engine;
+
+/// <summary>
+/// D-202, engine step 1: the app's <see cref="IPdfReader"/>. Where the host has an engine, files are read there and
+/// only text and bytes come back; where it has none, the app's own reader is used, exactly as before. The Ui sees the
+/// same <see cref="IPdfSession"/> either way.
+/// </summary>
+public sealed class EnginePdfReader : IPdfReader, IDisposable
+{
+    private readonly ChuvadiPdfReader _inApp;
+    private readonly EngineConnection? _engine;
+    private readonly PageImages _images;
+    private readonly IPageImageOwner _owner;
+
+    public EnginePdfReader(IParseEngineHost host, PageImages images, IPageImageOwner owner)
+    {
+        _images = images;
+        _owner = owner;
+        _inApp = new ChuvadiPdfReader(images, owner);
+        if (host.HasEngine)
+        {
+            _engine = new EngineConnection(host, EngineLimits.Desktop);
+            _engine.WarmUpSoon();   // E1: started about a second after the first screen, never in its way
+        }
+    }
+
+    /// <summary>The engine connection, when there is one (tests and the crash proofs look at it).</summary>
+    public EngineConnection? Engine => _engine;
+
+    public async Task<IPdfSession> OpenAsync(string path, string fileName, string? password = null,
+        CancellationToken cancellationToken = default, bool transparentBackground = false)
+    {
+        if (_engine is null) return await _inApp.OpenAsync(path, fileName, password, cancellationToken, transparentBackground).ConfigureAwait(false);
+        var request = new OpenRequest(path, fileName, password, transparentBackground);
+        var session = new EngineSession(_engine, request, _images, _owner.Current);
+        await session.OpenAsync(cancellationToken).ConfigureAwait(false);
+        return session;
+    }
+
+    public void Dispose() => _engine?.Dispose();
+}
+
+/// <summary>D-219: the desktop engine's limits; D-221's Android ones come with the Android step.</summary>
+public static class EngineLimits
+{
+    public static readonly EngineStart Desktop = new(HeapLimitBytes: 1L << 30, HardLimitBytes: 3L << 29);
+
+    /// <summary>Per request (section 3).</summary>
+    public static readonly TimeSpan Open = TimeSpan.FromSeconds(30), Render = TimeSpan.FromSeconds(30), Small = TimeSpan.FromSeconds(10);
+}
+
+/// <summary>One file open in the engine, as the Ui's <see cref="IPdfSession"/>. Everything the person did lives in the
+/// app; the engine holds only the open file and its caches, so after a restart the session quietly opens the file
+/// again (and puts its layers back) before its next request.</summary>
+public sealed class EngineSession : IPdfSession
+{
+    private const int KeepPages = 24;   // as BUG-20's in-app limit
+    private readonly EngineConnection _engine;
+    private readonly OpenRequest _request;
+    private readonly PageImages _images;
+    private readonly string _owner;
+    private readonly ConcurrentDictionary<int, (string Svg, string[] Tokens)> _pages = new();
+    private readonly Dictionary<string, bool> _layerChanges = new(StringComparer.Ordinal);
+    private int _id;
+    private int _openedOn = -1;
+    private int _focus;
+    private int _generation;
+    private bool _closed;
+
+    internal EngineSession(EngineConnection engine, OpenRequest request, PageImages images, string owner)
+    {
+        _engine = engine;
+        _request = request;
+        _images = images;
+        _owner = owner;
+    }
+
+    public PdfDocumentVm Document { get; private set; } = new() { FileName = string.Empty, PageCount = 0 };
+
+    public IReadOnlyList<PdfLayerInfo> Layers { get; private set; } = [];
+
+    public bool CanToggleLayers { get; private set; }
+
+    public int RenderGeneration => _generation;
+
+    public event EventHandler? RenderInvalidated;
+
+    internal async Task OpenAsync(CancellationToken ct)
+    {
+        var reply = EngineWire.Read<OpenReply>(await _engine.SendAsync(EngineWire.Open, Json(_request), EngineLimits.Open, _request.FileName, ct).ConfigureAwait(false));
+        _id = reply.Id;
+        _openedOn = _engine.Generation;
+        Document = new PdfDocumentVm
+        {
+            FileName = reply.FileName, PageCount = reply.PageCount, IsEncrypted = reply.IsEncrypted,
+            AllowsPrinting = reply.AllowsPrinting, IsXfaForm = reply.IsXfaForm,
+        };
+        CanToggleLayers = reply.CanToggleLayers;
+        Layers = ToInfo(reply.Layers);
+
+        // After a restart: the layers the person changed, back as they were.
+        foreach (var (layer, visible) in _layerChanges.ToList())
+        {
+            var r = EngineWire.Read<LayersReply>(await _engine.SendAsync(EngineWire.Layers, Json(new LayerRequest(_id, layer, visible, false)), EngineLimits.Small, _request.FileName, ct).ConfigureAwait(false));
+            Layers = ToInfo(r.Layers);
+        }
+    }
+
+    private async Task EnsureOpenAsync(CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(_closed, this);
+        if (_openedOn != _engine.Generation || !_engine.IsRunning) await OpenAsync(ct).ConfigureAwait(false);
+    }
+
+    public bool TryGetRenderedSvg(int pageNumber, out string svg)
+    {
+        if (_pages.TryGetValue(pageNumber, out var page))
+        {
+            svg = page.Svg;
+            return true;
+        }
+
+        svg = string.Empty;
+        return false;
+    }
+
+    public async Task<string> RenderPageSvgAsync(int pageNumber, CancellationToken cancellationToken = default)
+    {
+        if (_pages.TryGetValue(pageNumber, out var cached)) return cached.Svg;
+        var generation = _generation;
+        await EnsureOpenAsync(cancellationToken).ConfigureAwait(false);
+        var payload = await _engine.SendAsync(EngineWire.Render, Json(new PageRequest(_id, pageNumber)), EngineLimits.Render, _request.FileName, cancellationToken).ConfigureAwait(false);
+        var (head, images) = EngineWire.UnpackPage(payload);
+
+        // The page's images go into the app's own store, under this tab's owner, and the page points at them there:
+        // the app's image address (D-158) serves them as before.
+        var svg = head.Svg;
+        var tokens = new string[head.Images.Length];
+        for (var i = 0; i < head.Images.Length; i++)
+        {
+            tokens[i] = _images.Add(_owner, images[i]);
+            svg = svg.Replace(PageImages.AddressOf(head.Images[i].Token), PageImages.AddressOf(tokens[i]), StringComparison.Ordinal);
+        }
+
+        if (generation != _generation || _closed)
+        {
+            foreach (var t in tokens) _images.Remove(t);   // the layers changed while it was drawn: not kept
+            return svg;
+        }
+
+        _pages[pageNumber] = (svg, tokens);
+        KeepNear(_focus);
+        return svg;
+    }
+
+    public void SetFocusPage(int? pageNumber)
+    {
+        if (pageNumber is not { } p) return;
+        _focus = p;
+        KeepNear(p);
+        _engine.Post(EngineWire.Focus, Json(new FocusRequest(_id, p)));
+    }
+
+    /// <summary>BUG-20: the app keeps the drawn pages nearest the view, and lets the far ones' images go.</summary>
+    private void KeepNear(int focus)
+    {
+        if (_pages.Count <= KeepPages) return;
+        foreach (var far in _pages.Keys.OrderByDescending(k => Math.Abs(k - focus)).Take(_pages.Count - KeepPages).ToList())
+        {
+            if (_pages.TryRemove(far, out var gone))
+                foreach (var t in gone.Tokens) _images.Remove(t);
+        }
+    }
+
+    public void DropRenderCache()
+    {
+        ClearPages();
+        _engine.Post(EngineWire.DropCache, Json(new IdRequest(_id)));
+    }
+
+    private void ClearPages()
+    {
+        foreach (var key in _pages.Keys.ToList())
+        {
+            if (_pages.TryRemove(key, out var gone))
+                foreach (var t in gone.Tokens) _images.Remove(t);
+        }
+    }
+
+    public void SetLayerVisible(string layerId, bool visible)
+    {
+        _layerChanges[layerId] = visible;
+        ChangeLayers(new LayerRequest(_id, layerId, visible, false));
+    }
+
+    public void ResetLayerVisibility()
+    {
+        _layerChanges.Clear();
+        ChangeLayers(new LayerRequest(_id, null, false, true));
+    }
+
+    private void ChangeLayers(LayerRequest request)
+    {
+        try
+        {
+            var r = EngineWire.Read<LayersReply>(_engine.SendAsync(EngineWire.Layers, Json(request), EngineLimits.Small, _request.FileName).GetAwaiter().GetResult());
+            Layers = ToInfo(r.Layers);
+        }
+        catch (EngineStoppedException)
+        {
+            // Kept in _layerChanges and put back when the file opens again.
+        }
+
+        Interlocked.Increment(ref _generation);
+        ClearPages();
+        RenderInvalidated?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void Dispose()
+    {
+        if (_closed) return;
+        _closed = true;
+        ClearPages();
+        if (_openedOn == _engine.Generation) _engine.Post(EngineWire.Close, Json(new IdRequest(_id)));
+    }
+
+    private static IReadOnlyList<PdfLayerInfo> ToInfo(LayerDto[] layers) =>
+        layers.Select(l => new PdfLayerInfo(l.Id, l.Name, l.IsVisibleByDefault, l.IsVisible, l.IsLocked, l.Intents, l.GroupCount)).ToList();
+
+    private static byte[] Json<T>(T value) =>
+        System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(value, typeof(T), EngineJson.Default);
+}

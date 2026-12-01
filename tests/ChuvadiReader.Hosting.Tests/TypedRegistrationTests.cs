@@ -31,7 +31,7 @@ public sealed class TypedRegistrationTests
         "FlattenService = FlattenService",
         "RecoveryService = RecoveryService",
         "PressService = PressService",
-        "IPdfReader = ChuvadiPdfReader",
+        "IPdfReader = EnginePdfReader",
         "TabsService = TabsService",
         "PdfToolsService = PdfToolsService",
         "BenchComposer = BenchComposer",
@@ -67,6 +67,7 @@ public sealed class TypedRegistrationTests
         "IPathLabels = PlainPathLabels", // P-08 (D-146), the first default added after this test
         "IPageImageOwner = LocalPageImageOwner", // D-158
         "ISessionSources = OwnSessionSources", // WT-34
+        "IParseEngineHost = NoParseEngineHost", // D-202
         "PageImages = PageImages",               // D-158: one per process
     ];
 
