@@ -100,3 +100,45 @@ git merge origin/platform/foundation-pr37 -m "Take patch 37 (Reader main e2c5f7d
   hold and the known library items); setup tests 10 of 10. Pushed as platform/windows **74a419b**.
 - **Windows CI run 46707120897: success.** `build and test` 3 m 33 s; `installers (TEST-signed) checked on the
   runner` 3 m 47 s. Ready for the Windows Test chat to re-test on patch 37.
+
+## 2 Dec — engine step 1 proved on Windows (platform/foundation 5715fde, pieces 1 to 5, checked out detached)
+
+Proof tool beside the repo, never in it (`C:\Users\aruns\Documents\ChuvadiReader\engine-proof`): it drives the app's own
+`EnginePdfReader` and `ProcessParseEngineHost` against the engine the Windows build puts beside the app. Probe files:
+the library chat's three crafted PDF crash reproducers (c08_softmask_cycle, c09_type3_self, c23_cff_subr_self_call,
+about 1 KB each, no real content). sec01 and sec-s1 are Excel and go through the engine only in step 2 (sec-s1 would
+still end the app today), so they were not run.
+
+```powershell
+git switch --detach origin/platform/foundation
+dotnet build .\ChuvadiReader.slnx -c Release
+cd C:\Users\aruns\Documents\ChuvadiReader\engine-proof
+dotnet run -c Release --no-build -- job    <app bin folder>
+dotnet run -c Release --no-build -- probes <app bin folder> <F01> <c08> <c09> <c23>
+dotnet run -c Release --no-build -- pages  <app bin folder> C:\Users\aruns\Documents\ChuvadiReader\ClaudeTesting\fixtures
+```
+
+1. **Job object** (read back from Windows): the engine is in a job; kill on close yes; die on unhandled exception yes
+   (no error-reporting round); process memory limit 1,536 MB. In the app the engine's parent is Chuvadi, and ending
+   Chuvadi (Stop-Process) took the engine with it within 2 s.
+2. **Crash files** (each in its own reader, so the back-off doesn't start): all three "The reader stopped while reading
+   it", last words "Stack overflow.", the tool kept running.
+   - **Crash noticed: 490–562 ms** (bench before, without the crash watch: 5.7–7.4 s).
+   - **Crash to the next file's first page: 2.6–2.7 s, not under 1 s.** The time is the new engine's start: the same
+     F01 on a fresh engine took 2.1–2.2 s with no crash at all (the very first engine 19.9 s, a first-run cost, likely
+     Windows Defender scanning the new program). Linux: 0.2–0.4 s for the same step. A plain Release build, no
+     ReadyToRun, so most of it is likely JIT in the new process.
+   - Two suggestions for Foundation: start the replacement engine as soon as the crash is noticed, not when the next
+     file is asked for; and measure the engine's start in a ReadyToRun published build.
+3. **Pages:** 10 files, 592 pages, **0 different** between the engine and the app's own reader (F04 and F05b need
+   their passwords and were not compared).
+4. **The bar in the app:** c08 dragged in: "This file stopped Chuvadi's reader. Your marks and changes are kept. The
+   reader stopped while reading it." with Try again and Close the file; Chuvadi stayed up. Try again: "This file stops
+   the reader each time. It may be damaged or made to attack the reader." F01 then opened. (Polish note: under the
+   bar the stopped file shows a blank page marked "page 1", 1 of 1.)
+5. **Memory** after F02 opened and scrolled (eight tabs open): Chuvadi 657 MB, engine 80 MB.
+6. **Startup** (`measure-startup.ps1 -Runs 5`, JIT publish): with the engine median 7,609 ms (7,535–17,454);
+   `CHVD_NO_ENGINE=1` median 8,951 ms (8,253–16,225). The engine adds nothing to the first window (it starts after
+   it). Both are slow in absolute terms on this PC (JIT build, PC near full memory); the first run of each is a cold start.
+
+Back on platform/windows afterwards, status clean.
