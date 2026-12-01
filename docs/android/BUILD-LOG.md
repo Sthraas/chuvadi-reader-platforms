@@ -1083,3 +1083,14 @@ Step 68, result: run 43899989183 (head 60171388; Foundation 4b704c8d3d32c9c21c5c
 - Share stays one file at a time in Phase 1. AT-14 (C) is deferred to the Android engine step, with a plan in the
   D-198 note. "Saved → <file>" comes from Foundation after engine step 1. Recorded as A-11 in `DECISIONS.md`.
   No code change.
+
+## Step 80 — patch 37 (Reader main e2c5f7d, PR #31: WT-34 + D-230) — coordinator, 1 Dec 11:25 IST
+- **Foundation:** platform/foundation-pr37 **5266b15**, the same code as Reader main e2c5f7d. Patch 37 adds the
+  `ISessionSources` seam (where Arrange's Open session… may take a session file's files from). Its default,
+  `OwnSessionSources` (trust the person's own paths), is what Android needs, so the host registers nothing. Foundation's
+  copy of the Android host and global.json are unchanged.
+- **Mobile UI f4f6ad6** has merged patch 36 and merges cleanly with patch 37, so step 78's recorded resolution of
+  `PhoneCommands.cs` is gone: the workflow no longer sets `MOBILEUI_RESOLVED`, and the file is deleted. Mobile UI kept
+  both command ids, as the resolution did.
+- **Sandbox:** Debug and Release 0 warnings; manifest check 20/20; Core 497 (+10 skipped), Hosting 103, MobileUi 16,
+  WebUi 51.
