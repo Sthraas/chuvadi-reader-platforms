@@ -1077,3 +1077,4 @@ Step 68, result: run 43899989183 (head 60171388; Foundation 4b704c8d3d32c9c21c5c
   the composition only, nothing pushed to Foundation or Mobile UI. It goes when Mobile UI merges patch 36.
 - **Sandbox:** Debug and Release 0 warnings; manifest check 20/20; Core 491 (+10 skipped), Hosting 103, MobileUi 16
   (the command-id contract test included), WebUi 51.
+- Run 46565904315 (head 20337aae): all four green. Phone API 36: gestures 11/11, platform 46/46; tablet API 36: gestures 13/13, platform 48/48 (D-205 Back = Cancel, AT-34, AT-35 and P-11's working-copy check, now on Foundation's own code); API 35 phone and tablet: WebView gate 4/4.
