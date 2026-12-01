@@ -110,3 +110,16 @@ The app's own process, for comparison: PSS 93–100 MB on API 35 (the update-Web
 - Requests go over Binder, with a hand-written Binder in C#; there's no AIDL.
 - Files go in as open handles (`ParcelFileDescriptor`), pages come back over the pipe on plain file descriptors, and the app watches `binderDied`.
 - The app ends the engine with `Process.KillProcess` on its pid (same user: allowed); this worked in the probe.
+
+## AT-14 (C) in the engine step (Arun, D-232: deferred to here)
+
+AT-14 (C) is the wait for the first page on a cold Open with. Our timeline puts it after the Ui is up: the Reader's
+route, then reading the document (about 2 s on the tablet emulator). With E2, the engine starts when the first document
+opens, which adds the engine's own start-up on top (0.2–0.7 s on the emulators, measured above). Plan for the Android
+step:
+- **Measure first:** extend `cold_open_timeline.py` with the engine stages (bind, engine ready, first page from the
+  engine), so the before and after are the same test.
+- **Overlap the engine start with the app's own:** on an Open with intent the host knows a document is coming before
+  the Ui exists, so it can bind the engine there (E2 still holds: nothing starts until a document opens).
+- **What's left of (C), the document read itself,** moves into the engine; whether it can show the first page before
+  the whole file is read is Foundation's design question for step 4.

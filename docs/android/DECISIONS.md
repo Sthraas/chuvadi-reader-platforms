@@ -64,3 +64,10 @@ sizes (≤ 32 px) — Android launchers don't use them.
 No name on Android until the person sets one. Foundation's `UserProfileService` already reads
 `IAccount.DisplayName` first, so the host's `AndroidAccount` returns an empty name — no Core edit;
 P-05 withdrawn.
+
+## A-11 Android Test's questions — DECIDED by Arun (D-232, coordinator, 1 Dec)
+- **Share to Chuvadi stays one file at a time in Phase 1.** The SEND filter is unchanged; no SEND_MULTIPLE.
+- **AT-14 (C), the wait for the first page on a cold Open with, is deferred to the Android engine step** (D-202 step 4).
+  It is planned there: see "AT-14 (C) in the engine step" in `D-198-ANDROID-HELPER-PROCESS.md`.
+- **A "Saved → <file>" message** comes from Foundation after engine step 1. Nothing for the Android host; the device
+  checks read `.fc-status` and will follow Foundation's wording when it lands.
