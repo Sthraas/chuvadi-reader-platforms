@@ -1,6 +1,6 @@
 # Mac Test — results
 
-Subject: `platform/mac` **7a65178** → c6d7705 → 00a5975 → 83207af → b790370 → dd67166 → 812079f → 0ea9f09 → a7be951 → 3bc7f68 → e2a1cc8 → … → 57400e56 → **3c5d0012** (signed off 30 Nov). Harness: `tests/mac/` + `.github/workflows/mac-test.yml` on `platform/mac-test`.
+Subject: `platform/mac` **7a65178** → c6d7705 → 00a5975 → 83207af → b790370 → dd67166 → 812079f → 0ea9f09 → a7be951 → 3bc7f68 → e2a1cc8 → … → 57400e56 → 3c5d0012 (signed off 30 Nov) → 40e92a94 → **a8dcea36** (M-30 open). Harness: `tests/mac/` + `.github/workflows/mac-test.yml` on `platform/mac-test`.
 Runs (one each, read before the next — no retries):
 
 | Round | Run | What changed in the harness |
@@ -10,6 +10,51 @@ Runs (one each, read before the next — no retries):
 | 2 | 42490785792 | menu bar and `open -a` found broken (M-01, M-02) → drive through ⌘O / ⌘K instead; quit-crash capture |
 | 3 | 42494662734 | ⌘O found not to open a panel → the Open button; app stdout per launch; diagnostic exception build |
 | 4 | 42517758923 | panel path set through Accessibility (typing into the Go-to field was lossy) → documents open; timing sets skipped |
+
+## platform/mac a8dcea36 (1 Dec, patch 37 = Reader main e2c5f7d, on top of patch 36) — NOT signed off: M-30 (15-Intel)
+
+Built on `xcode-27`, minimum macOS 14; the Mac chat's own run 46586936437 on a8dcea36 is green. 7a08a105 after it adds only the
+Mac smoke script (d7af1e03) and a build-log line. No Mac or Ui file changed from 40e92a94 (patch 36) to a8dcea36.
+Runs, one each, macOS 26 / 15 / 15-Intel: shared **46587670179**, full **46587717223**, P36 **46594655598**, shared **46598339247**.
+
+- **Patch 36 items hold on patch 37** (P36 46594655598, all three runners): B-38, B-39, B-40, D-225 (1), D-225 (2), WT-32 — see the 40e92a94 section.
+- **Full suite clean** (46587717223) apart from the two known macOS 26 harness items (T4.6, T4.9). Windows startup and the Chromium
+  reference job fail on the global.json pin (harness).
+- **New: M-30 (15-Intel).** A mouse click on the View rail's "Show hidden rows, columns and sheets" doesn't switch it on. The rail widens
+  only on CSS `:hover`; on 15-Intel a mouse move doesn't hover it, the click opens the rail instead, and neither that click nor a second one on
+  the opened item acts. macOS 26 and 15: one click works, the hidden sheet is listed and opens. Seen in 2 of 2 runs. Likely the same root as
+  M-29 (the VM's mouse arrives as a touch-type pointer; WebKit drops a tap whose `:hover` changes the layout). Other rail items not yet tried
+  with a real click (earlier cases press rail buttons through Accessibility, which this doesn't affect).
+- **Options for M-30** (for the coordinator):
+  1. *Runner-only trial of `UIApplicationSupportsIndirectInputEvents` in the Mac Info.plist* (the key D-213 parked). Pros: one test-side
+     run; if the mouse arrives as a mouse, it settles the root of both M-29 and M-30. Cons: D-213 said "only if patch 35 fails"; it changes
+     how Catalyst delivers pointer input app-wide, so the full suite must pass with it before anyone adopts it.
+  2. *Foundation: widen the rail on `pointerenter` from a mouse or pen (a class), not on `:hover`; a tap acts at once.* Pros: fixes the rail
+     whatever the pointer type; shared code, helps tablets too. Cons: Ui change across every platform; needs Windows/Linux/Android re-tests.
+  3. *Foundation: keep `:hover` but only under `@media (hover: hover) and (pointer: fine)`.* Pros: CSS only. Cons: depends on what Catalyst
+     reports for those media features on Intel — unknown until tried; if it reports none, the labels never show on that Mac.
+  - **Recommendation: 1 first** (cheap, test-side, tells us whether real Intel Macs are likely affected at all), then 2 if the key isn't
+    adopted. In every case a real Intel Mac check is needed: if a real mouse there acts on the first click, M-30 is a VM artefact (S3).
+- **Not run on Mac:** AT-33 (coordinator: skip), AT-34 / P-11 (Android only), D-227 (phone shell), WT-34 / D-230 (portal session files;
+  asked the coordinator, no answer yet).
+
+## platform/mac 40e92a94 (1 Dec, patch 36 = Reader main 666d28f) — all patch 36 items pass; superseded by a8dcea36
+
+App 9b64a480 (40e92a94 adds a build-log line); Mac chat's run 46564736355 green. Runs: shared **46565123023**, P36 **46565175164**,
+P36 **46571725164**, shared **46571777363**, full **46574977988**, P36 **46581496022**, shared **46581551336**.
+
+- **P36 (new case for patch 36) passes on all three runners** (46581496022); details in `evidence/P36-40e92a94.md`:
+  B-38 (the permissions-password field keeps typing; right password turns Mark on), B-39 (after Save as with a mark still selected,
+  the note "…its permissions password is new, and no one holds it." shows on its own line; the copy keeps the same permissions),
+  B-40 (pager and number box skip the hidden sheet), D-225 (1) (Footer greyed, pressing it gives the reason; Stamp card says so),
+  D-225 (2) (Split's Extract range asks the permissions password first; wrong asks again; Cancel stops; right goes on), WT-32 (Merge
+  with a still-locked file stops at once, before D-198's question).
+- **Full suite clean** apart from T4.6 and T4.9 on macOS 26 (harness).
+- **P26 follows D-214/B-40:** the hidden sheet is no longer listed by default (intended); with Show hidden it is listed and opens
+  (macOS 26 and 15). 15-Intel: see M-30 above.
+- **Harness changes (test-side only):** a89c0cee P36 case and `noassemble.pdf`; e55156ae B-39 and `allowed-locked.pdf`; 8be27c41 P26
+  expects the hidden sheet unlisted by default; f7156e51 Split/Merge through the Document menu (⌘K matched Document properties);
+  f4f3e51c D-198 wording and the Save panel's folder/name; ee8e2a23 → f1a14a17 → 4196f4ba the rail click (and M-30's evidence).
 
 ## SIGN-OFF — platform/mac 3c5d0012 (30 Nov 2026, patch 35 = Reader main 4ffd755 with D-223)
 
