@@ -2036,7 +2036,7 @@ def panel_path(path):
     time.sleep(2.5)
 
 
-@case("P36 patch 36: B-38, B-40, D-225 holds, WT-32")
+@case("P36 patch 36: B-38, B-39, B-40, D-225 holds, WT-32")
 def p36():
     ev, bad = {}, []
     LOCKED_FIRST = "is locked with a password. Open and unlock it first"
@@ -2077,6 +2077,60 @@ def p36():
     ev["B-38"] = b
     if not (b["asked"] and b["typed_kept"] and b["card_gone"] and b["mark_on"] and not b["ui_error"]):
         bad.append(f"B-38 (asked={b['asked']}, typed kept={b['typed_kept']} {b['field_values']}, card gone={b['card_gone']}, Mark on={b['mark_on']})")
+
+    # ── B-39: Save as from a locked file whose permissions password wasn't given: the note is seen, on its own line ──
+    n = {}
+    src = f"{FX}/p36-allowed-locked.pdf"
+    shutil.copy(f"{FX}/allowed-locked.pdf", src)
+    out = f"{FX}/p36-b39-copy.pdf"
+    if os.path.exists(out):
+        os.remove(out)
+    NOTE = "its permissions password is new, and no one holds it"
+    reset_state({"theme": "light"})
+    launch(settle=4)
+    ok, _ = open_doc(src, settle=4)
+    n["opened"] = ok
+    press("Mark ", contains=True)
+    time.sleep(2)
+    t = axdump("p36-b39-mark")
+    n["asked_password"] = "Permissions password" in t and "AXSecureTextField" in t
+    n["mark_on"] = 'AXButton desc="Rectangle"' in t
+    press("Rectangle", role="AXButton")
+    time.sleep(0.8)
+    _, _, win = main_centre()
+    drive("drag", win[0] + 470, win[1] + 260, win[0] + 590, win[1] + 360)
+    time.sleep(1)
+    drive("click", win[0] + 530, win[1] + 262)   # leave the mark selected, as a person does (the bug hid the note behind its card)
+    time.sleep(1)
+    n["selected_shot"] = shot("p36-b39-selected")
+    run_cmd("Save as new PDF", settle=3)
+    n["panel"] = extra_windows() > 0
+    if n["panel"]:
+        drive("activate", NAME)
+        drive("key", "cmd+a")
+        rc, o = drive("focusset", NAME, out)
+        if "set: ok" not in o:
+            drive("type", out)
+        time.sleep(1.2)
+        drive("key", "return")
+        time.sleep(4)
+        if extra_windows() > 0:      # a "replace?" or a Go-to sheet: one more Return
+            drive("key", "return")
+            time.sleep(3)
+    n["copy_written"] = os.path.exists(out)
+    if n["copy_written"]:
+        _, n["copy_encryption"] = sh(f"qpdf --show-encryption '{out}' | head -4", timeout=30)
+    t = axdump("p36-b39-saved")
+    n["saved_status"] = ax_lines(t, r"Saved", 3)
+    n["note_seen"] = NOTE in t
+    n["note_lines"] = ax_lines(t, re.escape(NOTE), 2, 260)
+    n["saved_shot"] = shot("p36-b39-saved")
+    n["ui_error"] = ui_error()
+    quit_app()
+    ev["B-39"] = n
+    if not (n["mark_on"] and not n["asked_password"] and n["copy_written"] and n["note_seen"] and not n["ui_error"]):
+        bad.append(f"B-39 (Mark on={n['mark_on']}, asked password={n['asked_password']}, save panel={n['panel']}, "
+                   f"copy written={n['copy_written']}, note seen={n['note_seen']})")
 
     # ── B-40: the sheet pager and the number box skip the hidden sheet (formats.xlsx: 2 shown, 3rd hidden) ──
     x = {}
@@ -2240,8 +2294,8 @@ def p36():
     if not (all(m["listed"]) and m["said"] and not m["d198_asked"] and not m["panel"]):
         bad.append(f"WT-32 (both listed={m['listed']}, said locked first={m['said']}, D-198 asked={m['d198_asked']}, save panel={m['panel']})")
 
-    record("P36 patch 36: B-38, B-40, D-225 holds, WT-32", "fail" if bad else "pass",
-           f"failed: {bad}" if bad else "B-38 field keeps typing, Mark on; B-40 pager and box skip the hidden sheet; "
+    record("P36 patch 36: B-38, B-39, B-40, D-225 holds, WT-32", "fail" if bad else "pass",
+           f"failed: {bad}" if bad else "B-38 field keeps typing, Mark on; B-39 Save as note seen; B-40 pager and box skip the hidden sheet; "
            "D-225 (1) Footer greyed with reason, stamp card says; D-225 (2) asks first, wrong asks again, Cancel stops, right goes on; "
            "WT-32 locked file stops Merge at once", **ev)
 
