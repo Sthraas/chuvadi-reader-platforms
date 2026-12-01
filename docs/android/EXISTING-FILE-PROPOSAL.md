@@ -262,3 +262,37 @@ implements the interface member. `CommitAsync` keeps its own check, because the 
   103, MobileUi 16, WebUi 51.
 - In the Android composition (41e5285 + Mobile UI 6e1d634 + P-10 + P-11): Android Debug 0 warnings, WebUi 46.
 - On the tablet emulator, check 7g: after a refused save, the app's working copy has the same md5 as before.
+
+## P-12 Back nothing on screen took goes Home; on Home it leaves (D-234, AT-40) — **decided by Arun (D-234); pending, for Foundation (the patch after engine step 1)**
+Patch: [`proposal/P-12-back-goes-home.patch`](proposal/P-12-back-goes-home.patch). Written against
+platform/foundation-pr37 **5266b15** (patch 37). 3 files, +21 −1.
+
+**Why.** AT-40: on Android, when nothing on screen took Back, the host passed it to the web view's history. Every file
+opened adds a Home → Reader step to that history, so with 12 files open Back went Home, Reader, Home, Reader… and never
+left. D-234 (option a): Back from any screen goes to Home, and Back on Home leaves the app, asking first if anything is
+unsaved. The host stops walking the history. The host can't tell where the Ui is or send it Home itself (the
+navigation lives in the Ui's scope), so it needs this hook.
+
+**The change.**
+- **`src/ChuvadiReader.Platform/Services.cs`, `IAppLifecycle`:** a new `event Func<bool>? HomeRequested`, raised by the
+  host only after `BackRequested` found no taker. Hosts without Back never raise it. Only two classes implement
+  `IAppLifecycle` on any branch: the default below, and the Android host.
+- **`src/ChuvadiReader.Hosting/Defaults.cs`, `NoAppLifecycle`:** the event, empty like the others.
+- **`src/ChuvadiReader.Ui/Layout/MainLayout.razor`:** `OnBackGoHome` returns false on Home (`Path == "/"`); anywhere
+  else it navigates to "/" and returns true. It is subscribed in `OnInitialized` and unsubscribed in `DisposeAsync`.
+  Questions, sheets and cards still take Back first: they are `BackRequested` handlers, so they run before it.
+
+**The Android host side** is on platform/android:
+- `AndroidLifecycle.HomeRequested` / `RaiseHomeRequested`.
+- `MainActivity`'s Back:
+  1. `BackRequested`; if nothing took it,
+  2. `HomeRequested`; if not taken (on Home),
+  3. ask if anything is unsaved (D-190, D-194), then leave with `MoveTaskToBack(true)`, which is what Android does
+     itself for a root activity's Back on 12 and later. MAUI's history callback is never reached.
+- `SessionRoute.CanGoBack` is gone.
+
+**Verified:**
+- On 5266b15 + P-12: Platform, Hosting and Ui build with `-warnaserror` and 0 warnings.
+- Composition (+ Mobile UI f4f6ad6): Android Debug 0 warnings; Core 497 (+10), Hosting 103, MobileUi 16, WebUi 51.
+- Device check 7 now requires, with files open: one Back goes Home, the next leaves from Home (after the Arrange
+  question), and no more than 3 presses in all. See the build log for the run.

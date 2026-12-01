@@ -132,29 +132,35 @@ public sealed class MainActivity : MauiAppCompatActivity
     {
         public override void HandleOnBackPressed()
         {
-            if (Service<AndroidLifecycle>()?.RaiseBackRequested() == true)
+            var lifecycle = Service<AndroidLifecycle>();
+            if (lifecycle?.RaiseBackRequested() == true)
+            {
+                return;   // a question, a sheet, a card or measure took it
+            }
+
+            // D-234 (AT-40): the web view's history is never walked (every file opened added a Home → Reader step to
+            // it, so Back went on and on). Anywhere but Home, Back goes Home; on Home it leaves the app.
+            if (lifecycle?.RaiseHomeRequested() == true)
             {
                 return;
             }
 
-            // D-190: the Back that would leave the app (nothing left to close, no page to go back to) with
-            // unsaved marks is held; the Ui asks about each file, and the app leaves only when the person
-            // has answered for all of them. Anything else goes on exactly as before.
-            if (!SessionRoute.CanGoBack() && Service<IUnsavedWork>() is { HasUnsavedWork: true } work)
+            // D-190: leaving with unsaved work is held; the Ui asks about it, and the app leaves only when the
+            // person has answered.
+            if (Service<IUnsavedWork>() is { HasUnsavedWork: true } work)
             {
                 AskThenLeave(work);
                 return;
             }
 
-            PassOn();
+            Leave();
         }
 
-        private void PassOn()
+        private void Leave()
         {
-            // Hand the gesture to the next handler (MAUI's WebView history, then the system: leave the app).
-            Enabled = false;
-            activity.OnBackPressedDispatcher.OnBackPressed();
-            Enabled = true;
+            // What Android itself does for a root activity's Back (Android 12 and later): the task goes to the back and
+            // the app stays as it was, so opening it again returns to Home. Nothing else (MAUI's history) sees it.
+            activity.MoveTaskToBack(true);
         }
 
         private bool _asking;
@@ -185,7 +191,7 @@ public sealed class MainActivity : MauiAppCompatActivity
 
             if (go)
             {
-                activity.RunOnUiThread(PassOn);
+                activity.RunOnUiThread(Leave);
             }
         }
     }

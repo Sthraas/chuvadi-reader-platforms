@@ -1095,3 +1095,13 @@ Step 68, result: run 43899989183 (head 60171388; Foundation 4b704c8d3d32c9c21c5c
 - **Sandbox:** Debug and Release 0 warnings; manifest check 20/20; Core 497 (+10 skipped), Hosting 103, MobileUi 16,
   WebUi 51.
 - Run 46587986171 (head 1c0961d4): all four green. Phone API 36: gestures 11/11, platform 46/46; tablet API 36: gestures 13/13, platform 48/48; API 35 phone and tablet: WebView gate.
+
+## Step 81 — D-234 (AT-40): Back goes Home, then leaves; the host stops walking the web view's history — coordinator, 1 Dec 23:10 IST
+- **P-12 for Foundation** (`docs/android/proposal/P-12-back-goes-home.patch`, on 5266b15): `IAppLifecycle.HomeRequested`;
+  `NoAppLifecycle`; MainLayout's `OnBackGoHome` (Home: false; elsewhere: go to "/", true). Pending; compose.sh applies it.
+- **Host:** `AndroidLifecycle.RaiseHomeRequested`. MainActivity's Back is now BackRequested, then HomeRequested, then
+  (on Home) the unsaved question if needed, then `MoveTaskToBack(true)`. `PassOn` to MAUI's history and
+  `SessionRoute.CanGoBack` are removed.
+- **Device check 7** rewritten for D-234: with the files the checks have opened, Back goes Home in one press, then
+  leaves from Home (Arrange asked first), in no more than 3 presses. Relaunch comes back on Home.
+- **Sandbox:** Debug 0 warnings; Core 497 (+10), Hosting 103, MobileUi 16, WebUi 51.

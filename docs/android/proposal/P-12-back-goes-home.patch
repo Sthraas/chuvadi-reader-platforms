@@ -1,0 +1,71 @@
+diff --git a/src/ChuvadiReader.Hosting/Defaults.cs b/src/ChuvadiReader.Hosting/Defaults.cs
+index 40f96c91..2c98909b 100644
+--- a/src/ChuvadiReader.Hosting/Defaults.cs
++++ b/src/ChuvadiReader.Hosting/Defaults.cs
+@@ -59,6 +59,8 @@ public sealed class NoAppLifecycle : IAppLifecycle
+     public event Action? Resumed { add { } remove { } }
+ 
+     public event Func<bool>? BackRequested { add { } remove { } }
++
++    public event Func<bool>? HomeRequested { add { } remove { } }
+ }
+ 
+ /// <summary>Desktop account until Sangam arrives: the local user name, never signed in.</summary>
+diff --git a/src/ChuvadiReader.Platform/Services.cs b/src/ChuvadiReader.Platform/Services.cs
+index 996472ba..d47490e9 100644
+--- a/src/ChuvadiReader.Platform/Services.cs
++++ b/src/ChuvadiReader.Platform/Services.cs
+@@ -215,9 +215,17 @@ public interface IAppLifecycle
+ 
+     /// <summary>
+     /// Android back button / gesture. Handlers return true when they consumed it (closed a sheet,
+-    /// a card or a drawer). When nobody does, the host performs its default (leave the app).
++    /// a card or a drawer). When nobody does, the host raises <see cref="HomeRequested"/>.
+     /// </summary>
+     event Func<bool>? BackRequested;
++
++    /// <summary>
++    /// D-234 (AT-40): Android's Back that nothing on screen took. The Ui goes to Home and returns true, or returns
++    /// false when it is already on Home; then the host leaves the app, asking first if anything is unsaved
++    /// (<see cref="IUnsavedWork"/>). The host never walks the web view's history, so opening many files never makes
++    /// Back long. Hosts without Back never raise it.
++    /// </summary>
++    event Func<bool>? HomeRequested;
+ }
+ 
+ /// <summary>
+diff --git a/src/ChuvadiReader.Ui/Layout/MainLayout.razor b/src/ChuvadiReader.Ui/Layout/MainLayout.razor
+index 184f8c90..d409358f 100644
+--- a/src/ChuvadiReader.Ui/Layout/MainLayout.razor
++++ b/src/ChuvadiReader.Ui/Layout/MainLayout.razor
+@@ -880,6 +880,14 @@
+         if (e.Key == "Escape" && !_closeAskBusy) AnswerClose(CloseAnswer.Cancel);
+     }
+ 
++    // D-234 (AT-40): Android's Back that nothing on screen took goes to Home; on Home it is the host's (leave the app).
++    private bool OnBackGoHome()
++    {
++        if (Path == "/") return false;
++        _ = InvokeAsync(() => Nav.NavigateTo("/"));
++        return true;
++    }
++
+     // D-205: Android's Back (button or gesture) while a question is on screen is Cancel, as Escape is. It is
+     // consumed even while a save runs, so the screen never moves under the question. Hosts without Back never raise it.
+     private bool OnBackOnQuestion()
+@@ -927,6 +935,7 @@
+         Shell.ChoiceAskHandler = AskChoiceAsync;
+         Shell.PasswordAskHandler = AskPasswordAsync;
+         Life.BackRequested += OnBackOnQuestion;   // subscribed before the shells', so a question is answered first
++        Life.HomeRequested += OnBackGoHome;
+         Theme.Changed += OnThemeChanged;
+         Win.StateChanged += OnWinChanged;
+         Tabs.Changed += OnTabsChanged;
+@@ -1497,6 +1506,7 @@
+         if (Shell.PasswordAskHandler == AskPasswordAsync) Shell.PasswordAskHandler = null;
+         _pwAnswer?.TrySetResult(null);
+         Life.BackRequested -= OnBackOnQuestion;
++        Life.HomeRequested -= OnBackGoHome;
+         _choiceAnswer?.TrySetResult(null);
+         _pageOpAnswer?.TrySetResult(false);
+         Theme.Changed -= OnThemeChanged;

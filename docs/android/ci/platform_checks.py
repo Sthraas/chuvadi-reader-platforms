@@ -722,7 +722,8 @@ r0 = safe_state()
 pid0 = pid()
 steps = []
 arrange_asked = []
-for _ in range(12):   # back steps through the app's own screens (WebView history), then leaves
+tabs_open = (r0 or {}).get("tabs")
+for _ in range(12):   # D-234 (AT-40): Back goes Home from any screen, then leaves from Home (never the history)
     before = safe_state() if resumed() == PKG else {}
     key("KEYCODE_BACK")
     time.sleep(0.8)
@@ -746,9 +747,11 @@ check("the last Back with an arrangement not saved asks about Arrange first (D-1
       bool(arrange_asked) and "arranged" in arrange_asked[0], {"asked": arrange_asked})
 left = steps[-1]["resumed"] if steps else None
 dead = [st_ for st_ in steps if st_["resumed"] == PKG and st_["from"] == st_["to"] and not st_.get("asked")]
-check("back steps back through the app's screens, then leaves the app; the process stays",
-      left not in (PKG, None) and pid() == pid0 and not dead,
-      {"steps": steps, "pid": [pid0, pid()], "deadPresses": len(dead)})
+moves = [st_ for st_ in steps if st_["resumed"] == PKG and not st_.get("asked")]
+check("D-234 (AT-40): with files open, Back goes Home in one press, then leaves from Home (asking first); the process stays",
+      left not in (PKG, None) and pid() == pid0 and not dead and len(moves) <= 1
+      and all(st_["to"] == "/" for st_ in moves) and len(steps) <= 3,
+      {"tabsOpen": tabs_open, "steps": steps, "pid": [pid0, pid()], "deadPresses": len(dead)})
 launch()
 r1 = wait_for(lambda s: s.get("route"), 20, "the app to come back")
 shot("p10-relaunched")

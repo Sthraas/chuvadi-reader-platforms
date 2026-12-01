@@ -106,6 +106,9 @@ public sealed class AndroidLifecycle : IAppLifecycle
 
     public event Func<bool>? BackRequested;
 
+    /// <summary>D-234 (AT-40, P-12): the Back nothing on screen took; the Ui goes Home, or answers false on Home.</summary>
+    public event Func<bool>? HomeRequested;
+
     /// <summary>Runs every Suspending handler; called from MainActivity.OnPause.</summary>
     public async Task RaiseSuspendingAsync()
     {
@@ -139,6 +142,25 @@ public sealed class AndroidLifecycle : IAppLifecycle
         }
 
         foreach (var handler in BackRequested.GetInvocationList().Cast<Func<bool>>())
+        {
+            if (handler())
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>D-234: true when the Ui took the Back to go Home; false on Home (or with no Ui listening).</summary>
+    public bool RaiseHomeRequested()
+    {
+        if (HomeRequested is null)
+        {
+            return false;
+        }
+
+        foreach (var handler in HomeRequested.GetInvocationList().Cast<Func<bool>>())
         {
             if (handler())
             {
