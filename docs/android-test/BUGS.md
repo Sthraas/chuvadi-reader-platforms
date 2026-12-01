@@ -25,6 +25,13 @@ run [42518447149](https://github.com/Sthraas/chuvadi-reader-platforms/actions/ru
 - **"Saved → <file>" after every save:** yes. Foundation adds it to the shared Ui in the patch after engine step 1. I'll check it as a message on both devices then (AT-36 is already closed by B-39 on the card).
 - **AT-14 (C):** deferred to the Android engine step, which rebuilds how files open. It doesn't block the Phase 1 sign-off. I keep recording the times every round (AT-13 cold open: phone 3.7–4.3 s, tablet 6.8–7.5 s).
 
+## Decisions recorded (D-234, 1 Dec 2026, platforms main 210f602)
+- **AT-40:** option (a). Back in the Reader goes to Home; Back on Home leaves, asking first if anything is unsaved. Comes in the patch after engine step 1.
+  - Re-test then, phone and tablet: 12 files open, an unsaved mark. Expect Reader → Home on the first Back, the question on the second, and Cancel keeps the app (P-10). Also with nothing unsaved: the second Back leaves with no question.
+- **B-41:** with hidden sheets off, the Excel sheet counter counts only the shown sheets. Same patch.
+  - I already see it on patch 37: on `sv-hidden.xlsx` (3 sheets, 1 hidden) the counter read "sheet 3 / 3" on SheetThree (R22, RESULTS.md). Expected "2 / 2".
+  - New automatic check SV-27b from round 23: SheetOne 1 / 2, Next → SheetThree 2 / 2, Previous → 1 / 2. It will fail until the patch lands; that is expected, not a new bug.
+
 ## AT-03 · S1 · Foundation (+ Android CI) · **verified** (Foundation f88f9ef + Mobile UI d34d542 + Android d134c74, run 42739175820: as-built Release 0 crashes in 3 launches on phone API 35, phone API 36, tablet API 36) — The Release app crashes at every launch (trimmed constructor)
 **Steps:** install the Release `.apk` from the build above (the same build as the Play `.aab`) on any emulator; tap the icon,
 or Open with a PDF.
@@ -826,7 +833,7 @@ Recommendation: (a).
 **Control (R20b, SV-20c), same desk and steps with the prefix "Pg ":** the bound file reads "Pg 1" and "Pg 2" on both devices. So numbering works, and only the Tamil prefix is dropped, with no word to the person. The refusal D-217 / D-223 (2) promise for page numbers doesn't happen on Bind.
 **Fix:** Foundation runs the held-text check on the numbering prefix, at Apply (best, the card can say it there) or at Bind, and refuses with the D-210 sentence instead of binding without numbers.
 
-## AT-40 · S3 · Foundation/Android (Back) · **open** (R20, tablet, 1 round) — Tablet: with many files open, Back walks the whole Home ↔ Reader history and never reaches "leave"
+## AT-40 · S3 · Foundation/Android (Back) · **open, fix decided** (D-234: option (a), in the patch after engine step 1; R20, tablet, 1 round) — Tablet: with many files open, Back walks the whole Home ↔ Reader history and never reaches "leave"
 **Seen:** 12 files open, an unsaved mark on `sv-back.pdf`. Fourteen presses of Back went Home, Reader, Home, Reader… (with one `/split` from an earlier page) and the app never asked to leave (`each_back` in SV-18a; screenshot `screenshots/r20/tablet-back-14-presses.png`).
 **In 18d:** with fewer files open, the third Back asked, as P-10 says.
 **The phone in R20:** P-10 passed.

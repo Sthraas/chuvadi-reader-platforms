@@ -112,6 +112,9 @@ after the UI was ready are reported separately as upper bounds.
 | R-09 | Uninstall leaves nothing in shared storage |
 | R-10 | No crash / ANR / console error over the whole run (logcat FATAL, ANR, chromium console errors) |
 
+## Re-tests waiting for the patch after engine step 1
+- AT-37 (tablet Find Enter back to the only match), AT-40 (Back per D-234 (a)), B-41 (sheet counter, SV-27b), AT-42 and AT-43 if fixed, D-232 "Saved → <file>" message after Save, Save as and page operations, on phone and tablet.
+
 ## Rounds
 1. Build + audit, startup, design sweep (all four emulators).
 2. Function suite (F-01..F-18).

@@ -1994,6 +1994,15 @@ def sv27_b40_hidden_sheet():
     R.check("SV-27 B-40 Next from SheetOne skips the hidden sheet to SheetThree; Previous comes back to SheetOne; the hidden sheet is never shown",
             w0["a1"] == "SheetOne" and w1["a1"] == "SheetThree" and w2["a1"] == "SheetOne" and "SheetHidden" not in (w1["sees"] + w2["sees"]),
             {"start": w0, "after_next": w1, "after_previous": w2, "next": nx, "previous": pv})
+    # B-41 (D-234): with hidden sheets off, the counter counts only shown sheets: SheetOne 1 of 2, SheetThree 2 of 2.
+    import re as _re
+    def nums(w):
+        d = [int(n) for n in _re.findall(r"\d+", w.get("counter") or "")]
+        return [d[0], d[-1]] if d else []   # position first (input or text), total last
+    n0, n1, n2 = nums(w0), nums(w1), nums(w2)
+    R.check("SV-27b B-41 the sheet counter counts only shown sheets (SheetOne 1 / 2, SheetThree 2 / 2, back 1 / 2)",
+            n0[:2] == [1, 2] and n1[:2] == [2, 2] and n2[:2] == [1, 2],
+            {"start": w0["counter"], "after_next": w1["counter"], "after_previous": w2["counter"]})
 
 
 def sv28_d227_open_session():
