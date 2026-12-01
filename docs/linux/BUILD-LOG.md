@@ -992,3 +992,15 @@ On b08b0e5d (patch 31, signed off by Linux Test). Patch 32 is not merged here ye
   Linux 98, Web Ui 51, Mobile Ui 16. Full UI pass under Xvfb: **129/129**.
 - Not checked by hand beyond the pass, for Linux Test: B-38 (typing into Mark's permissions-password field),
   B-39, B-40, AT-33, AR51, D-225 (1) and (2), WT-32.
+
+### 69. Patch 37 merged (5266b15, Reader main e2c5f7d) (1 Dec)
+- **Merge of `platform/foundation-pr37` 5266b15f** (PR 31, merged into Reader main as e2c5f7d: WT-34 and D-230,
+  on the portal a session file never opens a path). Clean. Shared `src/ChuvadiReader.{Ui,Core,Platform}` and
+  `tests/ChuvadiReader.Tests` are identical to 5266b15f and to Reader main e2c5f7d (read-only fetch).
+- **The platform change:** a new `ISessionSources` (where Arrange's Open session… may take a session file's
+  files from). The shared registration gives every app host `OwnSessionSources` (paths trusted, as before); only
+  the portal registers its own. No Linux host change: Linux opens a session file's own paths, as before.
+- Release build `-warnaserror` clean on SDK 10.0.403. Unit tests: Reader 497 passed / 10 skipped, host kit 103,
+  Linux 98, Web Ui 51, Mobile Ui 16. Full UI pass under Xvfb: **129/129**.
+- For Linux Test: Arrange's Open session… still opens the files a session names, and Save session still writes
+  their paths (desktop unchanged).
