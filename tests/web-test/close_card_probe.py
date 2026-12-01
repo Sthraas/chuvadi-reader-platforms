@@ -17,9 +17,9 @@ def draw(pg):
     bx = pg.locator(".rpage").first.bounding_box(); x, y = bx["x"] + bx["width"] * .3, bx["y"] + min(bx["height"], 600) * .3
     pg.mouse.move(x, y); pg.mouse.down(); pg.mouse.move(x + 120, y + 80, steps=6); pg.mouse.up(); pg.wait_for_selector(".mk-shape.rect", timeout=10000)
 def marks(pg): return pg.locator(".mk-shape.rect").count()
-def start(p, base, vw=(1400, 900)):
+def start(p, base, vw=(1400, 900), ready="nav.leftbar >> text=Upload"):
     b = getattr(p, eng).launch(); c = b.new_context(viewport={"width": vw[0], "height": vw[1]}, accept_downloads=True); sign_in_as(c, base, "ccp-" + eng); pg = c.new_page()
-    pg.goto(base + "/"); pg.wait_for_selector("nav.leftbar >> text=Upload", timeout=30000); return b, c, pg
+    pg.goto(base + "/"); pg.wait_for_selector(ready, timeout=30000); return b, c, pg
 with sync_playwright() as p:
     # 1. marks stay with the tab; reload from the other tab asks
     b, c, pg = start(p, B); up(pg, A); draw(pg); up(pg, Bf)
@@ -55,9 +55,9 @@ with sync_playwright() as p:
     except Exception: pass
     pg.wait_for_timeout(1000); check("nothing unsaved now: reload asks nothing", seen == [], seen); b.close()
     # 3. phone width: the card fits
-    b, c, pg = start(p, B, (390, 844))
+    b, c, pg = start(p, B, (390, 844), "text=Upload a file…")   # 390 px: the phone layout (no left bar)
     try:
-        with pg.expect_file_chooser() as fc: pg.locator("text=Upload").first.click()
+        with pg.expect_file_chooser() as fc: pg.locator("text=Upload a file…").first.click()
         fc.value.set_files(A); pg.wait_for_selector(".rpage", timeout=60000)
         pg.screenshot(path=f"{OUT}/phone-open-{eng}.png")
     except Exception as ex: print("phone open:", str(ex)[:120])

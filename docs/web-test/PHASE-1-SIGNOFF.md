@@ -1,5 +1,7 @@
 # Web — what remains for a Phase 1 sign-off (Web Test chat)
 
+> **1 Dec 2026 (later) — patch 36 head 6a2e6e7d tested: all its claims pass (B-38, B-39, B-40, AT-33, WT-32 fixed, D-225, D-227), regression clean; still withdrawn for WT-34, whose fix (with D-230 for WT-30) is patch 37.**
+
 > **1 Dec 2026 — SIGN-OFF WITHDRAWN. Web has no Phase 1 sign-off on any head until WT-34 is fixed and re-verified.** **WT-34 (High, security):** Arrange's Session… › Open session… reopens every PDF (and image) its uploaded session file names by path, with no check that the path is the person's own. Person B opened person A's upload and got a copy through Bind, and opened a PDF outside every session folder (`session_path_probe.py`). Shown on 1e25475d, and on a70d6940 with the menu clicked from the person's own browser. The code (`BenchService.ImportSessionAsync`) is the same on 0e971fa3, so the head I signed off carries it. My earlier security checks covered uploads, page images, print tickets and downloads, but not paths inside a session file; that was a gap in my testing.
 > On 1e25475d (D-206) **WT-30 is partly fixed**: the card is honest and its buttons work on desktop and phone, in three engines. But the saved session file brings back no pages from uploaded PDFs, even after the PDF is uploaded again; options (a)/(b)/(c) are with the coordinator, and I recommend (a), which also removes WT-34's paths. The sign-off can come back on the first head where WT-34 is fixed and re-verified, WT-30 is settled, and the regression is clean.
 

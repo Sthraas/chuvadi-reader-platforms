@@ -445,3 +445,24 @@ Tooling fixed in this pass (stale selectors after the viewer changes, not produc
 | **Carried from 0957a50e** (no change in viewers, uploads, Excel or marks between the two heads) | M-27 × 4, fidelity, large Excel, `sec_browser.py`, `page_image_sec.py`, `verify_fixes.py`, `excel_p29.py`, `encoding_probe.py`, `zoom_tools.py` |
 
 **Sign-off:** withdrawn (WT-34). Open: WT-34 (High), WT-30 (Medium, partly fixed), WT-28, WT-29, WT-32, WT-33 (Low).
+
+## 1 Dec 2026 — `platform/web` @ **6a2e6e7d** (patch 36, PR 30, Reader main 666d28f; Web step 50)
+**Build from clean** (`/tmp/pub23`): 0 warnings; Reader **491** (+10 skipped), Hosting **103**, Mobile UI **16**, Web UI **51**; Web **211/211**; `check-package.sh` PASS.
+
+| Claim / area | Result |
+|---|---|
+| **Patch 36 on the portal** — new `p36_probe.py` (fixtures `p36/`, owner password "own-pw") | ✅ **31/31** in Chromium, Firefox and WebKit: **B-38** (Mark on a file that forbids changes: the permissions-password field keeps typing; wrong says so; right turns Mark on) · **B-39** (Save as with a mark selected: "Saved →", the new-permissions-password note on its own line at 12 px; the copy downloads, opens with no password and keeps the permissions) · **B-40** (tabs list only shown sheets; › and ‹ skip hidden sheets; the number box goes on past a hidden sheet the way it was going; a number that leads nowhere or a word leaves view and number; first sheet hidden → opens on the shown one) · **AT-33** (a stamp with Tamil and emoji refused before anything downloads, naming the letters; plain text saves) · **WT-32** (fixed) · **D-225** (Protect's stamp card and Arrange's greyed Footer say headers and footers come back with the next update; Merge and Arrange's Bind ask for the permissions password first, keyboard in the field; Cancel writes nothing; wrong asks again; right goes on and the new file still forbids assembling — qpdf) |
+| **D-227** | ✅ the phone's More sheet in Arrange has Open session… — Chromium, Firefox, WebKit (it is also a second way into WT-34 until patch 37) |
+| **AT-34 / P-11** | Android only; on the portal, saves into the opened file are covered by the regression (`flows`, `close_card`) ✅ |
+| **WT-34** | ❌ still open as expected (`session_path_probe.py`: B opens A's upload and binds a copy; a server PDF opens) — patch 37 |
+| **WT-30** | ❌ as on 1e25475d (`d206_probe.py` 7/11 × 3: the card, Save session…, Discard, Cancel ✅; PDF pages not restored, server paths in the file) — D-230 comes with patch 37; phone 7/7 × 3 |
+| **WT-33** | still open: Ctrl K + "layer" with no gap, 20 tries — Chromium 19, Firefox 19, WebKit 16 |
+| **M-27** | ✅ 16 cases each in Chromium, Firefox, WebKit 26.6 and WebKit 17.4; worst 0.9 px on screen, 0.5 % saved; `zoom_tools.py` 4/4 × 4 |
+| **Fresh portal (run-a)** | ✅ `flows.py` Firefox first visit 12/12 × 6; `early_drop.py` 5/5 × 4; `worker_crash.py` 11/11 × 3 |
+| **Web's suites** | ✅ × Chrome, Firefox, WebKit: `flows` 12, `page_images` 7, `reload` 11, `leave_guard` 7 (Firefox 6), `close_card` 19, `mark_zoom` 8, `office_limits` 6, `sangam_signin` 18, `expiry` 12, `comeback` 5, `gone_browser` 4 + `--kill` 4, `arrange_signout` 12, `encoding_picker` 15; `linger.py` 40–42 s × 6 |
+| **Mine** | ✅ × 3: `close_card_probe` 10 (its 390 px step now waits for the phone layout's Upload — it had waited for the desktop left bar and caught it only when the page drew the desktop layout first; same on 1e25475d, not a product change), `excel_p29` 11, `holds_probe` 17, `encoding_probe` 19, `leave_prompt` 5, `reload_tabs` 11 (Firefox once cut at 4 by OBS-1), `page_image_sec` 19, `p34_probe` 7, `d223_probe` 7 (WebKit once 0/0 in the queue, then 7/7 twice), fidelity 14/14 + 23/23 on four files; `verify_fixes.py` 12/12, WebKit 10/12 (the two print checks can't run headless); Firefox `comeback` once cut at 2 in the queue, then 5/5 three times |
+| **Large Excel** | ✅ big-100k grid 4.1 s (605 MB), rows-1048576 grid 5.9 s (1,164 MB); over-limit files refused |
+| **Security** | ✅ `sec_browser.py` 20/20 + the watcher still served; second person's next page 71–103 ms |
+| **Clean-up race** | ✅ 5/5 × 3 |
+
+**Sign-off:** still withdrawn (WT-34). Waiting for patch 37 (WT-34 + D-230), merged on Reader main e2c5f7d; Web's build not yet pushed.

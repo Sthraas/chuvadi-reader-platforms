@@ -1,8 +1,30 @@
+chrome flows
+chrome page_images
+chrome reload
+chrome leave_guard
+chrome close_card
+chrome mark_zoom
+chrome office_limits
+chrome sangam
+chrome expiry
+chrome comeback
+chrome gone_browser
+chrome gone_browser_kill
+chrome arrange_signout
+chrome encoding_picker
+firefox flows
+firefox page_images
+firefox reload
+firefox leave_guard
+firefox close_card
+firefox mark_zoom
+firefox office_limits
 firefox sangam
 firefox expiry
 firefox comeback
 firefox gone_browser
 firefox gone_browser_kill
+firefox arrange_signout
 firefox encoding_picker
 webkit flows
 webkit page_images
@@ -16,6 +38,7 @@ webkit expiry
 webkit comeback
 webkit gone_browser
 webkit gone_browser_kill
+webkit arrange_signout
 webkit encoding_picker
 linger chromium pageclose
 linger firefox pageclose
@@ -66,3 +89,18 @@ c sec
 c cleanup chromium
 c cleanup firefox
 c cleanup webkit
+c chromium restart
+c chromium p34
+c chromium d206
+c chromium d223
+c chromium typeahead
+c firefox restart
+c firefox p34
+c firefox d206
+c firefox d223
+c firefox typeahead
+c webkit restart
+c webkit p34
+c webkit d206
+c webkit d223
+c webkit typeahead
