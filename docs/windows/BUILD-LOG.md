@@ -142,3 +142,32 @@ dotnet run -c Release --no-build -- pages  <app bin folder> C:\Users\aruns\Docum
    it). Both are slow in absolute terms on this PC (JIT build, PC near full memory); the first run of each is a cold start.
 
 Back on platform/windows afterwards, status clean.
+
+## 2 Dec, after a restart — BUG-21 panel on a real crash; engine restart with ReadyToRun
+
+**BUG-21 (platform/windows 89a70bd, Release build).** Chuvadi open with its tabs; its WebView2 page process ended:
+
+```powershell
+Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -match 'webview-exe-name=ChuvadiReader.Windows.exe' -and $_.CommandLine -match '--type=renderer' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+```
+
+- The native panel came at once: "Chuvadi's window stopped working", why, that open files and unsaved changes are kept,
+  with **Reopen the window** and **Close Chuvadi** ("Keep waiting" is offered only when the page hangs, not when its
+  process is gone, as designed). Reopen brought Chuvadi back with its tabs; a second crash, then Close Chuvadi closed
+  it. First seen on Windows (PR 28 had it proved only in the preview).
+
+**Engine restart, plain build against ReadyToRun** (platform/foundation 5715fde; ReadyToRun = the app published with
+`-r win-x64 --self-contained false -p:PublishReadyToRun=true`, the engine beside it compiled ahead too):
+
+| | Plain Release build | ReadyToRun publish |
+|---|---|---|
+| Fresh engine: open F01, draw page 1 (no crash) | 1,880–1,903 ms | 1,331–1,346 ms |
+| Crash noticed | 475–540 ms | 200–766 ms |
+| Crash to the next file's first page | 2,372–2,406 ms | 1,525–2,087 ms |
+| First engine of the run (cold) | 11,033 ms | 5,168 ms |
+
+- ReadyToRun takes about 0.55 s off a fresh engine, but a fresh engine still costs about 1.3 s before it draws (process
+  and runtime start, then the PDF code's first use), so crash to next file stays above 1 s.
+- **For Foundation:** starting the replacement engine as soon as the crash is noticed (not when the next file is asked
+  for) moves that 1.3 s off the person's wait; with the shipped installers being ReadyToRun, the next file should then
+  open about as fast as on a warm engine.
