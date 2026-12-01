@@ -765,3 +765,13 @@ zip handed out.
 Rebased onto `platform/foundation-pr36` 13c25c3 — the same source tree as Reader main 666d28f (PR #30; `git diff` of
 src, tests and global.json is empty). No Mac code needed changing. Run 46564736355 (code 9b64a48), as pushed, built on
 `xcode-27`: **0 failed on macos-26, macos-15, macos-15-intel and xcode-27**; Mac 23 passed on all four; zip handed out.
+
+### 2026-12-01 (later) — patch 37
+Rebased onto `platform/foundation-pr37` 5266b15 — the same source tree as Reader main e2c5f7d (PR #31; `git diff` of
+src, tests and global.json is empty). No Mac code needed changing. Core 506 passed, 10 skipped; Mac 23 — on all four.
+- Run 46586936437: macos-26, macos-15, macos-15-intel **0 failed**; xcode-27 1 failed — **M-04, the check**: it read
+  the last line starting `CHUVADI webview`, which on that run was a later `webview-focus` line, not the geometry. Now
+  it reads `CHUVADI webview top=` only (d7af1e0).
+- Run 46589665086 (code d7af1e0): macos-26, macos-15-intel, xcode-27 **0 failed** (M-04 passes on all four); macos-15
+  1 failed — **the last of ten files never drawn** (zoom 1.000 → 1.000 → 1.000 in the several-files phase). Fourth
+  sighting (macos-26 twice, xcode-27, now macos-15); shared, still with Foundation. Zip handed out by both runs.
