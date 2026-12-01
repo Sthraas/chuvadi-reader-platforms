@@ -2111,7 +2111,11 @@ def p36():
     drive("click", win[0] + 530, win[1] + 262)   # leave the mark selected, as a person does (the bug hid the note behind its card)
     time.sleep(1)
     n["selected_shot"] = shot("p36-b39-selected")
-    run_cmd("Save as new PDF", settle=3)
+    rc, o = press("Save as", contains=True, role="AXButton")
+    n["save_as_button"] = o[:120]
+    if rc != 0:
+        run_cmd("Save as new PDF", settle=3)
+    time.sleep(3)
     n["panel"] = extra_windows() > 0
     if n["panel"]:
         drive("activate", NAME)
@@ -2225,7 +2229,8 @@ def p36():
     launch(settle=4)
     ok, _ = open_doc(src, settle=4)
     d["opened"] = ok
-    run_cmd("Split pages", settle=2.5)
+    d["menu"] = menu("Document", "Split pages…")[1][:120]   # the native menu (⌘K's fuzzy match picked Document properties)
+    time.sleep(2.5)
     press("Use current", contains=True, role="AXButton")
     time.sleep(2)
     press("Extract a page range", contains=True, click=True)
@@ -2278,7 +2283,9 @@ def p36():
     m = {}
     reset_state({"theme": "light"})
     launch(settle=4)
-    run_cmd("Merge files", settle=2.5)
+    open_doc(f"{FX}/five-pages.pdf", settle=4)   # the Document menu is there with a document open
+    m["menu"] = menu("Document", "Merge files…")[1][:120]
+    time.sleep(2.5)
     for f in ("aes256.pdf", "five-pages.pdf"):
         press("Add files", role="AXButton")
         time.sleep(2)
