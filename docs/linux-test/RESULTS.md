@@ -713,7 +713,7 @@ Patch 35 merged (41e5285 = Reader main 4ffd755, with D-223). Re-built and re-tes
 **Ready for Arun's check**, with the holds, B-31, B-37, B-38, B-39 and B-40 known. B-38 fails safe: such a file
 still opens and reads, and nothing is written to it; it just can't be marked yet.
 
-## Sign-off — Linux 5133b4b3 (1 Dec, build log 68, patch 36): ready for Arun, with B-39 (text box) to know
+## Sign-off — Linux 5133b4b3 (1 Dec, build log 68, patch 36) — carried to b39de149 below
 
 Patch 36 merged (13c25c3 = Reader main 666d28f). Re-built and re-tested in full, plus patch 36 by hand
 (`t_patch36.py`, files read back with `inspect35.py`):
@@ -738,6 +738,22 @@ Patch 36 merged (13c25c3 = Reader main 666d28f). Re-built and re-tested in full,
   5133b4b3 is green, and Arun's checklist below uses its package.
 
 **Ready for Arun's check**, with the holds, B-31, B-37, B-39 (text box) and B-41 known.
+
+## Sign-off — Linux b39de149 (1 Dec, build log 69, patch 37): carried from 5133b4b3
+
+Patch 37 merged (5266b15 = Reader main e2c5f7d): on the portal, a session file never opens a path (WT-34, D-230).
+On the desktop every host keeps trusting a session file's own paths. I checked this on a `-p:UiTest=true` build
+of b39de149 (`t_patch37.py session`):
+- Arrange's Save session… still writes the sources' paths.
+- Open session… still brings the desks back.
+- A moved file is skipped and named.
+- Arrange's restart, Bind and D-225 (2) checks are unchanged.
+
+The full regression was not re-run, because disk is under 200 MB; see `BUGS.md`. Everything else in 5133b4b3's
+sign-off stands.
+
+**Ready for Arun's check**, with the holds, B-31, B-37, B-39 (text box) and B-41 known. The checklist below still
+uses 5133b4b3's package until b39de149's Linux CI run finishes green.
 
 ## Arun's check — Linux 5133b4b3
 

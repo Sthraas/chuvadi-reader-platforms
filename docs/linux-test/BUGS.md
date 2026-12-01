@@ -1526,3 +1526,28 @@ I'd take A with B.
 | C. Leave it | No change | A count you can't reach looks like a fault |
 
 I'd take B, or A if Excel's own numbering doesn't matter here.
+
+## Linux Test — 1 Dec, build log 69 on `platform/linux` b39de149 (patch 37 merged)
+
+Patch 37 (5266b15, PR 31, Reader main e2c5f7d: WT-34 and D-230) changes shared `src`: `BenchService`, a new
+`ISessionSources` seam and its registration. On the portal, a session file's paths are no longer trusted. Every app
+host gets `OwnSessionSources`, so the desktop should be unchanged.
+
+Disk here is under 200 MB, so I didn't make a second full build or run the full regression. Instead I moved my
+scratch worktree `/home/claude/lx28` to b39de149 and built `-p:UiTest=true` into `/home/claude/uitest29`, which is
+incremental and about 30 MB. Then I checked what the patch touches. Outputs are `/home/claude/mk/out/29-*.txt`.
+
+- **Arrange's Save session… and Open session… on the desktop: unchanged, passes** (new `tools/t_patch37.py
+  session`).
+  - I wove two PDFs onto a desk. Session… → Save session… → GTK's dialog gave "Session saved to s37-session.json."
+    The file names both sources by their full paths, as before (`Version`, `SavedAtUtc`, `Sources`, `Desks`).
+  - On a fresh profile, Open session… with that file gives "Session opened — 2 source(s) restored." and the desks
+    come back.
+  - With one source moved away, it opens the rest and says "Skipped 1 missing source(s) and 5 page(s): Source not
+    found — skipped: s37-b.pdf". The sources are untouched.
+- **Arrange regression:** `t_patch32.py arrange` (desks kept across a real restart, the close questions),
+  `t_patch33.py bind` and `t_patch36.py bind` (D-225 (2)) give the same results as 5133b4b3.
+- **Not re-run on this head:** the rest of the regression. Patch 37 changes nothing outside Arrange's sessions, and
+  the Linux chat's UI pass is 129/129. I'll do a full run when disk allows.
+
+No new bugs. Open: B-31 (library), B-37 (Linux), B-39 (text box), B-41.
