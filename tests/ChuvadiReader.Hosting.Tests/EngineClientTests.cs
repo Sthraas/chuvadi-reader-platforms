@@ -1,0 +1,151 @@
+using System.Diagnostics;
+using Chuvadi.Pdf.Authoring;
+using Chuvadi.Pdf.Graphics;
+using ChuvadiReader.Core.Engine;
+using ChuvadiReader.Core.Reader;
+using ChuvadiReader.Hosting.Engine;
+using ChuvadiReader.Platform;
+using Xunit;
+using Path = System.IO.Path;
+
+namespace ChuvadiReader.Hosting.Tests;
+
+/// <summary>D-202, engine step 1, piece 2: the app's client against the real engine program (built beside these
+/// tests). Pages are the app's own, a crash or a runaway request ends only the engine, the next request starts
+/// another, and files that were open come back on it by themselves.</summary>
+[Collection("Engine")]
+public class EngineClientTests
+{
+    private static string EngineFolder()
+    {
+        var here = AppContext.BaseDirectory;   // tests/ChuvadiReader.Hosting.Tests/bin/<Config>/net10.0/
+        var config = new DirectoryInfo(here).Parent!.Name;
+        var root = Path.GetFullPath(Path.Combine(here, "..", "..", "..", "..", ".."));
+        return Path.Combine(root, "src", "ChuvadiReader.Engine", "bin", config, "net10.0");
+    }
+
+    private static ProcessParseEngineHost Host(bool tests = false)
+    {
+        var host = new ProcessParseEngineHost(EngineFolder());
+        Assert.True(host.HasEngine, "The engine program wasn't built beside the tests: " + EngineFolder());
+        if (tests) host.Environment["CHVD_ENGINE_TESTS"] = "1";
+        return host;
+    }
+
+    private static string Pdf(string text, int pages = 1)
+    {
+        var b = PdfDocumentBuilder.Create();
+        for (var i = 0; i < pages; i++)
+            b.AddPage(new PageSize(300, 300)).DrawText($"{text} {i + 1}", 20, 150, "Helvetica-Bold", 24, Color.FromHex("#000000"));
+        var path = Path.Combine(Path.GetTempPath(), $"chvd-engine-{Guid.NewGuid():N}.pdf");
+        File.WriteAllBytes(path, b.ToByteArray());
+        return path;
+    }
+
+    private sealed class Owner : IPageImageOwner
+    {
+        public string Current => "test";
+    }
+
+    [Fact]
+    public async Task A_page_read_in_the_engine_is_the_apps_own_page()
+    {
+        var path = Pdf("Engine", 3);
+        using var reader = new EnginePdfReader(Host(), new PageImages(), new Owner());
+        Assert.NotNull(reader.Engine);
+        using var session = await reader.OpenAsync(path, "e.pdf");
+        Assert.IsType<EngineSession>(session);
+        Assert.Equal(3, session.Document.PageCount);
+
+        using var inApp = await new ChuvadiPdfReader().OpenAsync(path, "e.pdf");
+        for (var p = 0; p < 3; p++) Assert.Equal(await inApp.RenderPageSvgAsync(p), await session.RenderPageSvgAsync(p));
+        Assert.True(session.TryGetRenderedSvg(1, out _));
+    }
+
+    [Fact]
+    public async Task Without_an_engine_the_app_reads_as_before()
+    {
+        using var reader = new EnginePdfReader(new NoParseEngineHost(), new PageImages(), new Owner());
+        Assert.Null(reader.Engine);
+        using var session = await reader.OpenAsync(Pdf("Plain"), "p.pdf");
+        Assert.IsNotType<EngineSession>(session);
+    }
+
+    [Fact]
+    public async Task Errors_read_as_they_do_in_the_app()
+    {
+        using var reader = new EnginePdfReader(Host(), new PageImages(), new Owner());
+        await Assert.ThrowsAsync<FileNotFoundException>(() => reader.OpenAsync("/no/such.pdf", "n.pdf"));
+
+        var junk = Path.Combine(Path.GetTempPath(), $"junk-{Guid.NewGuid():N}.pdf");
+        File.WriteAllText(junk, "not a pdf");
+        await Assert.ThrowsAsync<Chuvadi.Pdf.Primitives.PdfCorruptionException>(() => reader.OpenAsync(junk, "j.pdf"));
+
+        var locked = Path.Combine(Path.GetTempPath(), $"locked-{Guid.NewGuid():N}.pdf");
+        using (var d = Chuvadi.Pdf.Documents.PdfDocument.Open(Pdf("L")))
+        using (var f = File.Create(locked))
+            d.Save(f, Chuvadi.Pdf.IO.EncryptionOptions.Aes256("pw", "own"));
+        Assert.False((await Assert.ThrowsAsync<PasswordNeededException>(() => reader.OpenAsync(locked, "l.pdf"))).PasswordSupplied);
+        Assert.True((await Assert.ThrowsAsync<PasswordNeededException>(() => reader.OpenAsync(locked, "l.pdf", "nope"))).PasswordSupplied);
+        using var ok = await reader.OpenAsync(locked, "l.pdf", "pw");
+        Assert.Equal(1, ok.Document.PageCount);
+    }
+
+    [Fact]
+    public async Task A_crash_ends_only_the_engine_is_noticed_at_once_and_open_files_come_back()
+    {
+        var path = Pdf("Before", 2);
+        using var reader = new EnginePdfReader(Host(tests: true), new PageImages(), new Owner());
+        using var session = await reader.OpenAsync(path, "b.pdf");
+        var before = await session.RenderPageSvgAsync(0);
+        var engine = reader.Engine!;
+        var generation = engine.Generation;
+
+        var clock = Stopwatch.StartNew();
+        var stopped = await Assert.ThrowsAsync<EngineStoppedException>(() =>
+            engine.SendAsync(EngineWire.TestCrash, Json(new TestRequest(1)), TimeSpan.FromSeconds(30), "c.pdf"));   // a real stack overflow
+        clock.Stop();
+        Assert.Equal("stopped", stopped.Reason);
+        Assert.Equal("c.pdf", stopped.FileName);
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5), $"noticed after {clock.Elapsed.TotalMilliseconds:0} ms");
+        Assert.Contains("Stack overflow", engine.LastDyingLine ?? "");
+
+        // The file that was open comes back by itself on the next engine, and draws the same.
+        session.DropRenderCache();
+        Assert.Equal(before, await session.RenderPageSvgAsync(0));
+        Assert.True(engine.Generation > generation);
+        Assert.Equal(1, engine.Stops);
+    }
+
+    [Fact]
+    public async Task A_request_past_its_time_ends_the_engine_and_the_next_one_works()
+    {
+        using var reader = new EnginePdfReader(Host(tests: true), new PageImages(), new Owner());
+        var engine = reader.Engine!;
+        var clock = Stopwatch.StartNew();
+        var stopped = await Assert.ThrowsAsync<EngineStoppedException>(() =>
+            engine.SendAsync(EngineWire.TestSpin, Json(new TestRequest(60_000)), TimeSpan.FromMilliseconds(800), "slow.pdf"));
+        Assert.Equal("time", stopped.Reason);
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(4), $"{clock.Elapsed.TotalMilliseconds:0} ms");
+
+        using var session = await reader.OpenAsync(Pdf("After"), "a.pdf");
+        Assert.Equal(1, session.Document.PageCount);
+    }
+
+    [Fact]
+    public async Task Too_much_memory_is_refused_under_the_heap_cap_and_the_engine_stays_up()
+    {
+        using var reader = new EnginePdfReader(Host(tests: true), new PageImages(), new Owner());
+        var engine = reader.Engine!;
+        await engine.SendAsync(EngineWire.Ping, [], TimeSpan.FromSeconds(30), null);
+        var generation = engine.Generation;
+        var stopped = await Assert.ThrowsAsync<EngineStoppedException>(() =>
+            engine.SendAsync(EngineWire.TestAllocate, Json(new TestRequest(1500)), TimeSpan.FromSeconds(30), "big.pdf"));   // 1.5 GB against D-219's 1 GB
+        Assert.Equal("memory", stopped.Reason);
+        await engine.SendAsync(EngineWire.Ping, [], TimeSpan.FromSeconds(30), null);
+        Assert.Equal(generation, engine.Generation);   // the same engine answered: refused, not ended
+    }
+
+    private static byte[] Json<T>(T value) =>
+        System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(value, typeof(T), EngineJson.Default);
+}

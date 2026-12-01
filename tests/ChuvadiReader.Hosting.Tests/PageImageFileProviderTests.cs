@@ -92,7 +92,10 @@ public sealed class PageImageFileProviderTests
         services.AddChuvadiReader(AppStateLifetime.Process);
         using var sp = services.BuildServiceProvider();
 
-        Assert.IsType<ChuvadiPdfReader>(sp.GetRequiredService<IPdfReader>());
+        // D-202: the kit's reader is the engine client; with the default host (no engine) it reads in the app, with
+        // the app's page-image store, as before.
+        var reader = Assert.IsType<ChuvadiReader.Hosting.Engine.EnginePdfReader>(sp.GetRequiredService<IPdfReader>());
+        Assert.Null(reader.Engine);
         Assert.Same(sp.GetRequiredService<PageImages>(), sp.GetRequiredService<PageImages>());
         Assert.Equal("local", sp.GetRequiredService<IPageImageOwner>().Current);
         await Task.CompletedTask;

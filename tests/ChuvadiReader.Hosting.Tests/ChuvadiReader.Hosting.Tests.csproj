@@ -12,6 +12,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\ChuvadiReader.Hosting\ChuvadiReader.Hosting.csproj" />
+    <!-- Built first, not referenced: the engine tests start the real engine program from its own output. -->
+    <ProjectReference Include="..\..\src\ChuvadiReader.Engine\ChuvadiReader.Engine.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <ItemGroup>
     <!-- The Windows host's registration list, read as text by the drift test. -->

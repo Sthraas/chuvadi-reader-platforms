@@ -760,3 +760,40 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
   - 3: time limits, the crash watch, restart and reopen, no loops, back-off.
   - 4: the bar on the tab.
   - 5: proofs (every existing proof pixel-identical, crash checks, startup unchanged).
+
+### 70. Engine step 1, piece 2: the client and the Windows and Linux process host (1 Dec)
+- **The kit's `IPdfReader` is now `EnginePdfReader`.** With the default host (no engine) it is the app's own reader, as before: nothing changes on Android, Mac or the portal. With an engine it opens files there and returns an `EngineSession`, the same `IPdfSession` to the Ui.
+  - **Pages:** each page's images move into the app's own store under the tab's owner, and the page points at them there, so D-158's image address serves them as before. The 24 nearest pages are kept (BUG-20).
+  - **Layers:** the person's layer changes are kept in the app and put back after a restart.
+  - **Errors read as today:** a missing file, a damaged file (the library's public `PdfCorruptionException`), a read error, and a password needed or wrong (`PasswordNeededException`, carrying whether one was given). TabsService accepts it in piece 3.
+- **`EngineConnection`: one request at a time, and the app keeps the clock** (open 30 s, a page 30 s, small requests 10 s).
+  - **Crash watch:** it reads the engine's stderr. On "Stack overflow", "Fatal error", "Process terminated" or "Out of memory" it ends the engine at once and fails the request with `EngineStoppedException`, without waiting for the process to finish dying.
+  - **Time limit:** past it, the engine is ended ("time").
+  - **Memory:** a refusal under the heap cap is reported as "memory", and that engine stays.
+  - **Restart:** the next request starts a new engine, and an open session opens its file again by itself. Warm start (E1): about a second after the reader is first made, in the background.
+- **`ProcessParseEngineHost` (kit, used by Windows and Linux):**
+  - **The program:** `ChuvadiReader.Engine(.exe)` beside the app, with `DOTNET_GCHeapHardLimit` at 1 GB (D-219) and the app's process id for the Linux death check.
+  - **Windows:** every engine goes into one job object, with kill on job close, die on unhandled exception (no error-reporting round), and a per-process memory limit of 1.5 GB (D-219's hard cap).
+  - **Switch:** `CHVD_NO_ENGINE=1` reads in the app as before, for before-and-after comparisons.
+- **Windows host:** registers `ProcessParseEngineHost` and references the engine project, so the build copies `ChuvadiReader.Engine.exe`, its runtimeconfig (with the 16 MB stack) and deps beside the app. Linux's host (its own branch) needs the same two lines.
+- **Fixed on the way:** ending the engine could be entered twice at once (the time-out path and Dispose). It now takes the process once.
+- **Tests:** EngineClientTests (6), against the real engine program:
+  - pages identical to the app's own;
+  - no engine reads in the app;
+  - errors read as today;
+  - a real stack overflow is noticed at once (well inside the 5 s bound), the open file comes back by itself on the next engine, and it draws the same;
+  - a runaway request ends at its limit, and the next works;
+  - 1.5 GB is refused under the 1 GB cap, and the same engine stays.
+- **Proof:** both solutions build with 0 warnings. 688 tests pass, 10 skipped (Hosting four runs in a row clean). Trimmed probe 59 of 59 services (the engine host seam), the same 17 trim notes.
+- **For the Windows chat and Arun (proving piece 2 on Windows):**
+  1. **The setup:** build and run the Windows app. In Task Manager, `ChuvadiReader.Engine.exe` should appear about a second after the window, under Chuvadi Reader. In Process Explorer, its job should show "kill on close", "die on unhandled exception" and a 1.5 GB process memory limit.
+  2. **The probe files** (c08, c09, c23, sec01, sec-s1, and the 11-million-paragraph bomb when Word moves in step 2). Each must leave the app up: the engine is ended, and the next file opens.
+     - **Until the bar arrives in piece 4:** the tab says "couldn't open" with the reason under Details.
+     - **The number that matters:** how long from the crash to the next file opening. It was 5.7–7.4 s in the bench without the crash watch; it should now be under a second.
+  3. **Pages:** every Windows pixel proof should be identical with the engine, and identical with `CHVD_NO_ENGINE=1`.
+  4. **Startup:** the time to the first window, with and without `CHVD_NO_ENGINE=1`. The engine starts after the first screen, so it should be the same.
+  5. **Memory:** the app and the engine's working sets, after opening F02 and scrolling it through.
+- **Still to come in step 1:**
+  - 3: TabsService and the other open paths accept the engine's exceptions; no loops (a file that stops the engine twice isn't reopened); back-off after 3 deaths in a minute.
+  - 4: the bar on the tab.
+  - 5: the full proofs.
