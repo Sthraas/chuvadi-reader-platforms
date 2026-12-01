@@ -143,8 +143,18 @@ for k in range(4):
     landed.append(w5[-1] if w5 else None)
     screencap(os.path.join(OUT, f"after-find-{k + 2}.png"))
 R.check("DR-7x5 (AT-24) Find lands on page 3 every time, 5 of 5", all(x and list(x) == [3, 3] for x in landed), {"(box, on screen) after each Find": landed})
+# D-234 (AT-44): Back with the Find bar open. Recorded: does it close Find first, or go Home?
+FINDBAR = "(() => { const i = [...document.querySelectorAll('input')].find(e => e.offsetParent && /zephyrine/i.test(e.value)); return !!i; })()"
+find_open = cdp.js(FINDBAR)
 sh("input keyevent KEYCODE_BACK")
-time.sleep(1)
+time.sleep(1.5)
+after = {"path": cdp.js("location.pathname"), "find_still_open": cdp.js(FINDBAR)}
+R.check("DR-8 (AT-44) Back with the Find bar open closes Find and keeps the document", bool(find_open) and (after["path"] or "").startswith("/reader") and not after["find_still_open"],
+        {"find_open_before": find_open, "after_back": after})
+if not (after["path"] or "").startswith("/reader"):
+    cdp.js("Blazor.navigateTo('/reader')")     # back to the document so the rotation check measures rotation, not Home
+    cdp.wait("document.querySelectorAll('.rpage svg').length > 0", 20)
+    time.sleep(1.5)
 cdp.js("document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))")
 time.sleep(1)
 

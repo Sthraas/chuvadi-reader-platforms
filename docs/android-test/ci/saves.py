@@ -1191,13 +1191,13 @@ except Exception:
 HELD = bool(RUNCFG.get("patch33"))          # D-198: redaction held back, page operations ask first, conditional colours skipped
 
 
-def page_op_ask(where):
+def page_op_ask(where, record=True):
     """D-198: before a page operation the Reader names what the new file leaves out. Record it, answer Continue."""
     q = cdp.js("(() => { const c = document.querySelector('.pageopq'); if (!c) return null; const r = c.getBoundingClientRect();"
                " return {title: (c.querySelector('.closeq-title') || {}).innerText, text: (c.querySelector('.closeq-text') || {}).innerText.slice(0, 400),"
                " inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1,"
                " buttons: [...c.querySelectorAll('button')].map(b => { const k = b.getBoundingClientRect(); return {t: b.innerText.trim(), x: k.left + k.width / 2, y: k.top + k.height / 2, w: Math.round(k.width), h: Math.round(k.height)}; })}; })()")
-    if HELD:
+    if HELD and record:
         small = [b for b in (q or {}).get("buttons", []) if b["h"] < 44]
         R.check(f"D-198 {where}: asks first, names what the new file leaves out, Continue and Cancel at least 44 px, whole on screen",
                 bool(q and "will not have" in (q.get("title") or "") and q["inside"] and not small and {"Continue", "Cancel"} <= {b["t"] for b in q["buttons"]}), q)
@@ -1491,11 +1491,7 @@ def sv19_tamil_mark():
     if in_picker():
         sh("input keyevent KEYCODE_BACK")
     in_sheet = None
-    if phone() and not line:
-        tap(sel=".ph-sub, .ph-t") if False else cdp.js("(() => { const e = document.querySelector('.ph-sub, .ph-head .ph-s, .ph-title small'); if (e) e.click(); })()")
-        time.sleep(1.5)
-        in_sheet = next((l.strip() for l in (cdp.js(BODY) or "").splitlines() if NOT_HELD in l), None)
-        shot("r18-tamil-marks-sheet")
+    # R23: the old "open the Marks sheet" click hit the phone's tab line and switched to another tab; dropped (AT-42 is filed)
     R.check("SV-19a D-210 Tamil and emoji in a mark: the save is refused with a sentence naming them (\"…can't be saved into the file yet: …\"), on screen when it happens",
             bool(line and "த" in line or line and "😀" in line), {"typed": v, "line": line, "button": s.get("button"), "picker": s.get("picker"), "app_says": s.get("app_says"), "in_marks_sheet_when_opened": in_sheet})
     left = {f: sh(f"stat -c %s '{f}'").strip() for f in s["files"]}
@@ -1981,7 +1977,7 @@ def sv27_b40_hidden_sheet():
     def where():
         return {"a1": cdp.js("(() => { const c = [...document.querySelectorAll('.xv-cell')].find(e => /^Sheet/.test(e.textContent.trim())); return c ? c.textContent.trim() : null; })()"),
                 "tabs": cdp.js("[...document.querySelectorAll('.xv-tab, .xv-tabs button, .sheet-tab')].map(e => e.textContent.trim())"),
-                "counter": cdp.js("(() => { const i = document.querySelector('.tb-pg input, .ph-pager input, input.tb-pg-in'); const t = document.querySelector('.tb-pg, .ph-pager'); return (i ? i.value : '') + ' | ' + (t ? t.innerText.replace(/\\s+/g, ' ').trim() : ''); })()"),
+                "counter": cdp.js("(() => { const b = document.querySelector('[aria-label=\\'Next sheet\\'], [title=\\'Next sheet\\']'); let t = b && b.parentElement; while (t && !t.querySelector('input') && t.parentElement) t = t.parentElement; const i = t && t.querySelector('input'); return (i ? i.value : '') + ' | ' + (t ? t.innerText.replace(/\\s+/g, ' ').trim() : ''); })()"),
                 "sees": [n for n in ("SheetOne", "SheetHidden", "SheetThree") if n in (cdp.js(BODY) or "") or n in ui_dump()]}
     w0 = where()
     nx = tap("Next sheet", sel=".tb-pg-btn, .ph-pager button, button") or tap("SheetThree", sel=".xv-tab, .xv-tabs button, button")
@@ -2061,7 +2057,7 @@ def sv20_desk_numbers(prefix="பக்கம் ", control=False):
     mark_time()
     bind = tap("Bind all", "Bind desk", "Bind", sel=".ph-fab, .ph-pager, .rb, .bt-bind, button") if applied else None
     time.sleep(3)
-    page_op_ask("Bind (Tamil numbers)")
+    page_op_ask("Bind (Tamil numbers)", record=False)   # Tamil: refused before any question (D-223); "Pg ": the desk was already asked about in SV-5c
     xml = ui_dump()
     if "documentsui" in xml:
         folder_picker("at-bind")
