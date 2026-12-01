@@ -1703,7 +1703,7 @@ def p26():
     # the View rail's eye button: its label overflows the 54 px rail, so a click at the frame's centre misses it;
     # click near its left edge instead
     # the rail's label slides out on hover (the frame moves left), so hover first, let it settle, find it again,
-    # then click inside the icon at the right end of the frame
+    # then click the icon, which stays where it was in the rail
     mm = None
     rc, o = find("Show hidden rows, columns and sheets", timeout=3)
     m0 = re.search(r"@(-?\d+),(-?\d+) (\d+)x(\d+)", o)
@@ -1716,7 +1716,9 @@ def p26():
         if mm:
             bx, by, bw, bh = map(int, mm.groups())
             x["show_hidden_frame"] = [bx, by, bw, bh]
-            drive("click", bx + bw - 18, by + bh // 2)
+            ix, iy = int(m0.group(1)) + 18, int(m0.group(2)) + int(m0.group(4)) // 2   # the icon stays in the rail
+            x["show_hidden_click"] = [ix, iy]
+            drive("click", ix, iy)
     x["show_hidden_pressed"] = bool(mm)
     time.sleep(3)
     st = axdump("p26-xlsx-show-hidden")
