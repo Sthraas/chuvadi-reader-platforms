@@ -1698,6 +1698,13 @@ def p26():
         x[f"find_{tag}_shot"] = shot(f"p26-xlsx-find-{tag}")
         drive("key", "escape")
         time.sleep(0.8)
+    # D-214 / B-40 (patch 36): off by default the workbook shows as Excel does, the hidden sheet is not listed;
+    # "Show hidden rows, columns and sheets" lists it, dimmed, and it opens view-only.
+    rc, o = press("Show hidden rows, columns and sheets", role="AXButton", click=True)
+    x["show_hidden_pressed"] = rc == 0
+    time.sleep(1.5)
+    st = axdump("p26-xlsx-show-hidden")
+    x["hidden_listed_when_shown"] = "Hidden notes" in st
     rc, o = press("Hidden notes", contains=True, click=True)
     time.sleep(1.5)
     ht = axdump("p26-xlsx-hidden")
@@ -1705,8 +1712,9 @@ def p26():
     x["hidden_shot"] = shot("p26-xlsx-hidden")
     quit_app()
     ev["xlsx"] = x
-    if not (ok and not x["error"] and x["currency_as_file_holds"] and x["hidden_sheet_listed"]):
-        bad.append(f"Excel (currency shown={x['currency_as_file_holds']}, hidden sheet listed={x['hidden_sheet_listed']})")
+    if not (ok and not x["error"] and x["currency_as_file_holds"] and not x["hidden_sheet_listed"] and x["hidden_listed_when_shown"]):
+        bad.append(f"Excel (currency shown={x['currency_as_file_holds']}, hidden sheet listed by default={x['hidden_sheet_listed']} (should be no), "
+                   f"listed with Show hidden={x['hidden_listed_when_shown']})")
 
     # ── zoom by wheel + Ctrl (real events), and a synthetic trackpad pinch ────────────────────
     reset_state({"theme": "light"})
