@@ -79,6 +79,46 @@ def write(path, files):
             z.writestr(name, text)
 
 
+def xlsx_hidden(path):
+    """B-40 (D-214): three sheets, the middle one hidden. Each sheet's A1 names it."""
+    sheet = lambda name: f"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>
+<row r="1"><c r="A1" t="inlineStr"><is><t>{name}</t></is></c><c r="B1"><v>1</v></c></row>
+</sheetData></worksheet>"""
+    ct = "application/vnd.openxmlformats-officedocument.spreadsheetml"
+    files = {
+        "[Content_Types].xml": f"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+<Default Extension="xml" ContentType="application/xml"/>
+<Override PartName="/xl/workbook.xml" ContentType="{ct}.sheet.main+xml"/>
+<Override PartName="/xl/worksheets/sheet1.xml" ContentType="{ct}.worksheet+xml"/>
+<Override PartName="/xl/worksheets/sheet2.xml" ContentType="{ct}.worksheet+xml"/>
+<Override PartName="/xl/worksheets/sheet3.xml" ContentType="{ct}.worksheet+xml"/>
+</Types>""",
+        "_rels/.rels": """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>""",
+        "xl/workbook.xml": """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<sheets><sheet name="SheetOne" sheetId="1" r:id="rId1"/><sheet name="SheetHidden" sheetId="2" state="hidden" r:id="rId2"/><sheet name="SheetThree" sheetId="3" r:id="rId3"/></sheets>
+</workbook>""",
+        "xl/_rels/workbook.xml.rels": """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>
+<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/>
+</Relationships>""",
+        "xl/worksheets/sheet1.xml": sheet("SheetOne"),
+        "xl/worksheets/sheet2.xml": sheet("SheetHidden"),
+        "xl/worksheets/sheet3.xml": sheet("SheetThree"),
+    }
+    write(path, files)
+
+
 if __name__ == "__main__":
     docx(sys.argv[1])
     xlsx(sys.argv[2])
+    if len(sys.argv) > 3:
+        xlsx_hidden(sys.argv[3])

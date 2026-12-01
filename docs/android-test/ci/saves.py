@@ -423,6 +423,8 @@ if bool(json.load(open(os.path.join(HERE, "run.json"))).get("r18")) if os.path.e
     for fx, nm in (("enc-user.pdf", "sv-locked.pdf"), ("doc-12p.pdf", "sv-tamil.pdf"), ("doc-12p.pdf", "sv-pgno.pdf"), ("doc-12p.pdf", "sv-back.pdf"),
                    ("doc-12p.pdf", "sv-back2.pdf"), ("doc-12p.pdf", "sv-guard.pdf"), ("doc-12p.pdf", "sv-guard2.pdf"), ("doc-12p.pdf", "sv-gone.pdf")):
         ORIG[nm] = push(fx, nm)
+    for fx, nm in (("enc-nochange.pdf", "sv-nochange.pdf"), ("enc-user.pdf", "sv-locked2.pdf"), ("doc-12p.pdf", "sv-hf.pdf")):
+        ORIG[nm] = push(fx, nm)
 time.sleep(3)
 
 
@@ -1702,6 +1704,223 @@ def sv22_moved_or_changed():
 
 
 
+
+# ---------------------------------------------------------------- round 21: patch 36 (Reader main 666d28f)
+R21 = bool(RUNCFG.get("r21", True))     # patch 36 checks: on unless a run turns them off
+NOCHANGE = "sv-nochange.pdf"     # opens without a password; forbids changes and assembling pages; permissions password owner1
+
+
+def visible_lines(pattern):
+    return [l.strip() for l in (cdp.js(BODY) or "").splitlines() if re.search(pattern, l, re.I)][:6]
+
+
+def pw_field():
+    return cdp.js("(() => { " + VIS + " const e = [...document.querySelectorAll('input[type=password]')].find(vis); if (!e) return null; const r = e.getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2, v: e.value.length}; })()")
+
+
+def type_pw(pw):
+    """Type a password key by key on the keyboard, as a person does; record the field's length after each key (B-38)."""
+    f = pw_field()
+    if not f:
+        return None
+    tap_xy(f["x"], f["y"])
+    time.sleep(0.6)
+    lens = []
+    for ch in pw:
+        sh(f"input text {ch}")
+        time.sleep(0.35)
+        g = pw_field()
+        lens.append(g["v"] if g else None)
+    return lens
+
+
+def sv23_b38_mark_password():
+    """B-38: Mark on a file that forbids changes asks for the permissions password; the field keeps what is typed; the right one turns Mark on."""
+    if not pick_open(NOCHANGE)["opened"]:
+        R.check("SV-23 file opened through the picker", False, None)
+        return
+    mode("Mark")
+    time.sleep(2)
+    asked = pw_field()
+    shot("r21-b38-asked")
+    lens = type_pw("owner1") if asked else None
+    shot("r21-b38-typed")
+    R.check("SV-23a B-38 Mark on a file that forbids changes asks for the permissions password, and the field keeps every key typed",
+            bool(asked) and lens == [1, 2, 3, 4, 5, 6], {"asked": bool(asked), "field_length_after_each_key": lens, "lines": visible_lines(r"permission|password")})
+    keyboard_away()
+    hit = tap("Unlock", "Use password", "Continue", "OK", "Turn on Mark", sel=".fcard button, .chvd-card button, [role=dialog] button, .ph-sheet button")
+    time.sleep(2)
+    on = not pw_field() and bool(cdp.js("!!document.querySelector('.mk-layer, .mk-tools, .ph-tools')"))
+    tool("Mark: Text", "Text")
+    shot("r21-b38-mark-on")
+    R.check("SV-23b …the right permissions password turns Mark on", on, {"button": hit, "password_field_still_up": bool(pw_field()), "lines": visible_lines(r"permission|password|Mark")})
+
+
+def sv24_d225_assemble():
+    """D-225 (2): Split of a file whose permissions forbid assembling pages asks for its permissions password first; wrong asks again; right goes on; the new files keep the permissions."""
+    if not pick_open(NOCHANGE)["opened"]:
+        R.check("SV-24 file opened through the picker", False, None)
+        return
+    sh("mkdir -p /sdcard/Download/at-bind")
+    mark_time()
+    act = doc_action("Split pages…", "Split pages")
+    time.sleep(2)
+    tap(f"Use current: {NOCHANGE}", "Use current", sel="main button, .chvd-card button, [role=dialog] button, .ph-sheet button")
+    time.sleep(2)
+    btns = cdp.js("(() => { " + VIS + " return [...document.querySelectorAll('main button, .chvd-card button, [role=dialog] button, .ph-sheet button')].filter(vis).map(b => { const r = b.getBoundingClientRect(); return {t: (b.innerText || '').trim().slice(0, 40), x: r.left + r.width / 2, y: r.top + r.height / 2, disabled: b.disabled}; }).filter(b => b.t); })()") or []
+    go = next((b for b in btns if not b["disabled"] and re.match(r"^(split|save|write)\b", b["t"], re.I)), None)
+    if go:
+        tap_xy(go["x"], go["y"])
+    time.sleep(2.5)
+    first = pw_field()
+    said = visible_lines(r"permissions don't allow|permissions password")
+    picker_first = in_picker()
+    shot("r21-d225-asked")
+    R.check("SV-24a D-225 (2) Split of a file that forbids assembling pages: the permissions password is the first question (before any page-operation question or picker)",
+            bool(first) and not picker_first and not cdp.js("!!document.querySelector('.pageopq')"), {"menu": act, "pressed": go, "password_field": bool(first), "lines": said, "picker_first": picker_first})
+    if not first:
+        if picker_first:
+            sh("input keyevent KEYCODE_BACK")
+        return
+    type_pw("wrong9")
+    keyboard_away()
+    tap("Continue", "Unlock", "OK", "Use password", sel=".fcard button, .chvd-card button, [role=dialog] button, .ph-sheet button, main button")
+    time.sleep(2)
+    again = pw_field()
+    R.check("SV-24b …a wrong permissions password asks again and writes nothing", bool(again) and not new_pdfs() and not in_picker(), {"asked_again": bool(again), "lines": visible_lines(r"password|permission"), "new_files": new_pdfs()})
+    if again:
+        cdp.js("(() => { const e = [...document.querySelectorAll('input[type=password]')][0]; const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(e, ''); e.dispatchEvent(new Event('input', {bubbles: true})); })()")
+        type_pw("owner1")
+        keyboard_away()
+        tap("Continue", "Unlock", "OK", "Use password", sel=".fcard button, .chvd-card button, [role=dialog] button, .ph-sheet button, main button")
+        time.sleep(2)
+        page_op_ask("Split (permissions)")
+        time.sleep(1.5)
+        xml = ui_dump()
+        if "documentsui" in xml:
+            (folder_picker("at-bind", 10) if "USE THIS FOLDER" in xml.upper() else save_picker())
+        time.sleep(6)
+        made = [f for f in sh("find /storage/emulated/0/ -type f -name '*.pdf' -newer /data/local/tmp/at-mark 2>/dev/null").split() if f.strip()]
+        out = None
+        if made:
+            lp = os.path.join(OUT, "sv24-split.pdf")
+            adb("pull", made[0], lp)
+            try:
+                r = PdfReader(lp)
+                perms = None
+                if r.is_encrypted:
+                    r.decrypt("")
+                    perms = int(r.trailer["/Encrypt"]["/P"])
+                out = {"count": len(made), "encrypted": r.is_encrypted, "P": perms,
+                       "assemble_still_forbidden": perms is not None and not (perms & 1024), "changes_still_forbidden": perms is not None and not (perms & 8)}
+            except Exception as e:
+                out = {"error": repr(e)[:150]}
+        shot("r21-d225-done")
+        R.check("SV-24c …the right one goes on, and every new file keeps the same permissions (D-223)",
+                bool(out and out.get("assemble_still_forbidden") and out.get("changes_still_forbidden")), {"out": out, "app_says": says()})
+
+
+def sv25_wt32():
+    """WT-32: a page operation on a file still locked with an open password nobody gave stops at once with the plain sentence."""
+    name = "sv-locked2.pdf"
+    cdp.js("Blazor.navigateTo('/')")
+    time.sleep(1.5)
+    hit = tap("Open a document", sel=".ph-fab") if phone() else tap("Choose a document to open", "Open (Ctrl O)", "Open")
+    time.sleep(2.5)
+    ok, _ = picker_choose(name)
+    card = cdp.wait("!!document.querySelector('.uc-card')", 30)
+    mark_time()
+    act = doc_action("Split pages…", "Split pages")
+    time.sleep(2)
+    tap(f"Use current: {name}", "Use current", sel="main button, .chvd-card button, [role=dialog] button, .ph-sheet button")
+    time.sleep(2)
+    btns = cdp.js("(() => { " + VIS + " return [...document.querySelectorAll('main button, .chvd-card button, [role=dialog] button, .ph-sheet button')].filter(vis).map(b => { const r = b.getBoundingClientRect(); return {t: (b.innerText || '').trim().slice(0, 40), x: r.left + r.width / 2, y: r.top + r.height / 2, disabled: b.disabled}; }).filter(b => b.t); })()") or []
+    go = next((b for b in btns if not b["disabled"] and re.match(r"^(split|save|write)\b", b["t"], re.I)), None)
+    if go:
+        tap_xy(go["x"], go["y"])
+    time.sleep(3)
+    line = visible_lines(r"is locked with a password")
+    q = cdp.js("!!document.querySelector('.pageopq')")
+    pk = in_picker()
+    shot("r21-wt32")
+    if pk:
+        sh("input keyevent KEYCODE_BACK")
+    R.check("SV-25 WT-32 Split of a file still locked with an open password: \"…is locked with a password. Open and unlock it first…\" at once, no page-operation question, no picker, nothing written",
+            "n/a (Split not reachable on a locked tab)" if not act else bool(line and not q and not pk and not new_pdfs()),
+            {"picked": ok, "unlock_card": bool(card), "menu": act, "pressed": go, "line": line, "pageop_question": q, "picker": pk, "new_files": new_pdfs()})
+
+
+def sv26_d225_headers():
+    """D-225 (1): headers and footers held — Protect's stamp card says they come back with the next update; Arrange's Header / Footer greyed and answer a press with the reason."""
+    if not pick_open("sv-hf.pdf")["opened"]:
+        R.check("SV-26 file opened through the picker", False, None)
+        return
+    mode("Protect")
+    time.sleep(1)
+    st = tool("Protect: Stamp", "Stamp", "Watermark", "Stamp & watermark")
+    time.sleep(1.5)
+    back = visible_lines(r"Headers and footers come back")
+    shot("r21-d225-protect")
+    R.check("SV-26a D-225 (1) Protect's stamp card: \"Headers and footers come back with the next update.\" in place of their fields", bool(back), {"tool": st, "lines": back})
+    mode("Arrange")
+    time.sleep(2)
+    cdp.js("Blazor.navigateTo('/bench')") if not cdp.js("location.pathname").startswith("/bench") else None
+    time.sleep(1.5)
+    more = tap("More actions", sel=".desk-more")
+    time.sleep(1.2)
+    hf = cdp.js("(() => { " + VIS + " return [...document.querySelectorAll('button')].filter(vis).filter(b => /^(Header|Footer|Header \\/ footer|Header and footer)/i.test((b.innerText || b.getAttribute('aria-label') || '').trim())).map(b => { const r = b.getBoundingClientRect(); return {t: (b.innerText || b.getAttribute('aria-label')).trim().slice(0, 30), disabled: b.disabled, aria_disabled: b.getAttribute('aria-disabled'), cls: b.className, x: r.left + r.width / 2, y: r.top + r.height / 2, opacity: getComputedStyle(b).opacity}; }); })()") or []
+    reason = None
+    if hf:
+        tap_xy(hf[0]["x"], hf[0]["y"])
+        time.sleep(1.5)
+        reason = visible_lines(r"Headers and footers|come back|next update")
+    shot("r21-d225-arrange")
+    R.check("SV-26b D-225 (1) Arrange's Header / Footer are greyed and a press says why",
+            "n/a (no Header/Footer control found on this shell)" if not hf else bool(reason) and all(h["disabled"] or h["aria_disabled"] == "true" or "dis" in (h["cls"] or "") or float(h["opacity"] or 1) < 0.9 for h in hf),
+            {"desk_more": more, "controls": hf, "reason_on_press": reason})
+    sh("input keyevent KEYCODE_ESCAPE")
+
+
+def sv27_b40_hidden_sheet():
+    """B-40: the sheet pager skips a hidden sheet in the direction it was going; the counter names the sheet in view."""
+    from lib import push_media
+    push("hidden-sheet.xlsx", "sv-hidden.xlsx")
+    if not pick_open("sv-hidden.xlsx")["opened"]:
+        R.check("SV-27 workbook opened through the picker", False, None)
+        return
+    time.sleep(3)
+    def where():
+        return {"counter": cdp.js("(() => { const i = document.querySelector('.tb-pg input, .ph-pager input, input.tb-pg-in'); const t = document.querySelector('.tb-pg, .ph-pager'); return (i ? i.value : '') + ' | ' + (t ? t.innerText.replace(/\\s+/g, ' ').trim() : ''); })()"),
+                "sees": [n for n in ("SheetOne", "SheetHidden", "SheetThree") if n in (cdp.js(BODY) or "") or n in ui_dump()]}
+    w0 = where()
+    nx = tap("Next sheet", sel=".tb-pg-btn, .ph-pager button, button")
+    time.sleep(2)
+    w1 = where()
+    shot("r21-b40-next")
+    pv = tap("Previous sheet", sel=".tb-pg-btn, .ph-pager button, button")
+    time.sleep(2)
+    w2 = where()
+    R.check("SV-27 B-40 Next from SheetOne skips the hidden sheet to SheetThree; Previous comes back to SheetOne; the hidden sheet is never shown",
+            "SheetThree" in w1["sees"] and "SheetHidden" not in w1["sees"] + w2["sees"] and "SheetOne" in w2["sees"],
+            {"start": w0, "after_next": w1, "after_previous": w2, "next": nx, "previous": pv})
+
+
+def sv28_d227_open_session():
+    """D-227: the phone's Arrange has Open session… in its ⋮ sheet."""
+    if not phone():
+        R.check("SV-28 D-227 phone Arrange ⋮ › Open session…", "n/a (tablet: in the Session… menu)", None)
+        return
+    if not cdp.js("location.pathname").startswith("/bench"):
+        mode("Arrange")
+        time.sleep(2)
+    tap("More", "More actions", sel=".ph-ib, .ph-more, [aria-label='More']")
+    time.sleep(1.5)
+    items = cdp.js("[...document.querySelectorAll('.ph-sheet button, .ph-sheet [role=menuitem]')].map(b => (b.innerText || '').trim()).filter(t => t)") or []
+    shot("r21-d227")
+    R.check("SV-28 D-227 phone Arrange ⋮ sheet has Open session…", any(t.startswith("Open session") for t in items), {"items": items[:20]})
+    sh("input keyevent KEYCODE_BACK")
+
+
 def r18_reset():
     """After the round 18 cases: a fresh app, so the regression runs with one tab at a time as in earlier rounds."""
     sh(f"pm clear {PKG}")
@@ -1779,7 +1998,7 @@ if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "run.
     only = only or [x for x in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "run.json"))).get("saves_only", "").split(",") if x]
 if R18:
     # Round 18 (patch 35): the new checks first, so they are covered whatever happens later in the run.
-    CASES = [("SV-17", sv17_d205), ("SV-21", sv21_locked), ("SV-19", sv19_tamil_mark), ("SV-22", sv22_moved_or_changed), ("SV-18", sv18_back_cancel), ("R18-reset", r18_reset)] + CASES + [("SV-20", sv20_desk_numbers), ("SV-20c", lambda: sv20_desk_numbers("Pg ", control=True))]
+    CASES = [("SV-17", sv17_d205), ("SV-21", sv21_locked), ("SV-19", sv19_tamil_mark), ("SV-22", sv22_moved_or_changed), ("SV-18", sv18_back_cancel)] + ([("SV-23", sv23_b38_mark_password), ("SV-24", sv24_d225_assemble), ("SV-25", sv25_wt32), ("SV-26", sv26_d225_headers), ("SV-27", sv27_b40_hidden_sheet), ("SV-28", sv28_d227_open_session)] if R21 else []) + [("R18-reset", r18_reset)] + CASES + [("SV-20", sv20_desk_numbers), ("SV-20c", lambda: sv20_desk_numbers("Pg ", control=True))]
 if only:
     CASES = [c for c in CASES if c[0] in only]
 health("start")
