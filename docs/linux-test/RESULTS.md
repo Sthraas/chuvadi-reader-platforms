@@ -749,8 +749,8 @@ of b39de149 (`t_patch37.py session`):
 - A moved file is skipped and named.
 - Arrange's restart, Bind and D-225 (2) checks are unchanged.
 
-The full regression was not re-run, because disk is under 200 MB; see `BUGS.md`. Everything else in 5133b4b3's
-sign-off stands.
+After the disk clean-out the full regression was re-run on this app (1 Dec): the same as 5133b4b3; see
+`BUGS.md`. Everything else in 5133b4b3's sign-off stands.
 
 **Ready for Arun's check**, with the holds, B-31, B-37, B-39 (text box) and B-41 known. b39de149's Linux CI run
 failed on ARM64 only (a timing fault in the Linux chat's UI test step 15, fixed in d42208bc, which changes nothing

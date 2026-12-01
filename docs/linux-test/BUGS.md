@@ -1572,3 +1572,21 @@ I kept the current build (`/home/claude/lx28` at b39de149, which is the app of d
 `/home/claude/uitest29`), all results (`/home/claude/mk/out`) and the evidence (`/home/claude/evidence`). Free
 space went from about 160 MB to about 4.6 GB. With the room back, the full regression is now running on the
 d42208bc app (outputs `29-*.txt`), so the gap noted for b39de149 above will close.
+
+**Full regression on d42208bc's app (b39de149), 1 Dec 21:20 UTC: same as 5133b4b3.** I ran it in the foreground
+in chunks; a background run was stopped when the sandbox restarted. Outputs are `/home/claude/mk/out/29-*.txt`,
+compared with `28-*`. That covers the session-end checks, patches 29, 32, 33, 35 and 36, the pager, encoding,
+pinch, marks, crop, multi, drag, print, D-205 and B-37, AT-24 `findfoot` (5 of 5) and `t_patch37.py session`.
+The differences are all timings, dictionary order, CUPS job numbers, or one of these three:
+- **`t_final.py` (B-24/B-08b):** the stalling test files in `/tmp/chvd-stall` went with the `/tmp/chvd-*` clean-out.
+  I made them again as named pipes (`mkfifo slow.pdf slow.xlsx slow.docx`), and the result is as before: "Opening…"
+  shows at once, Cancel at about 10 s closes the tab, and the next file opens.
+- **`t_patch32.py arrange`:** the very first Alt F4 with nothing unsaved left the app up again, as on aed5c65e and
+  bda022c, in both runs. Only 5133b4b3's run closed at once. Nothing in patch 37 touches this; it's the known
+  harness item.
+- **`t_patch36.py at33`:** in the first run xdotool typed the Tamil watermark wrongly (வைைவு). It was still refused
+  before any dialog, with nothing written. A re-run typed வரைவு and gave the same result as on 5133b4b3.
+
+I also fixed two slips in my own runner scripts. `run29.sh` had renamed the `t_patch28.py` step to `t_patch29.py`,
+so I re-ran it under its right name: same as 5133b4b3. And `t_patch37.py`'s second start timed out once, then
+passed on a re-run.
