@@ -2003,6 +2003,250 @@ def p29():
             f"column resize {x.get('moved_px')} px and back; pager shows sheet 2"), **ev)
 
 
+# ───────────────────────────── Patch 36 (Reader main 666d28f) ─────────────────────────────
+
+def extra_windows():
+    """How many app windows besides the main one are up (an Open or Save panel is a second window)."""
+    _, w = drive("windows")
+    return max(0, sum(1 for l in w.splitlines() if l.startswith(NAME + "\t")) - 1)
+
+
+def type_keys(text):
+    for ch in text:  # real key codes, one key at a time (as T4.6)
+        drive("key", ch)
+        time.sleep(0.08)
+
+
+def ax_lines(t, pattern, n=6, width=200):
+    return [re.sub(r"\s*@-?\d+,-?\d+ \d+x\d+", "", l.strip())[:width] for l in t.splitlines() if re.search(pattern, l)][:n]
+
+
+def panel_path(path):
+    """Answers an Open panel that is up: ⇧⌘G, the path, Return, Return."""
+    drive("activate", NAME)
+    drive("key", "cmd+shift+g")
+    time.sleep(2.5)
+    rc, o = drive("focusset", NAME, path)
+    if "set: ok" not in o:
+        drive("type", path)
+    time.sleep(1.5)
+    drive("key", "return")
+    time.sleep(2)
+    drive("key", "return")
+    time.sleep(2.5)
+
+
+@case("P36 patch 36: B-38, B-40, D-225 holds, WT-32")
+def p36():
+    ev, bad = {}, []
+    LOCKED_FIRST = "is locked with a password. Open and unlock it first"
+    HF_BACK = "Headers and footers come back with the next update"
+    ASSEMBLE = "don't allow taking its pages into a new file"
+
+    # ── B-38: Mark on a file whose permissions forbid changes; the password field takes typing ──
+    b = {}
+    src = f"{FX}/p36-owner-only.pdf"
+    shutil.copy(f"{FX}/owner-only.pdf", src)
+    reset_state({"theme": "light"})
+    launch(settle=4)
+    ok, _ = open_doc(src, settle=4)
+    b["opened"] = ok
+    press("Mark ", contains=True)
+    time.sleep(2.5)
+    t = axdump("p36-b38-ask")
+    b["asked"] = "permissions don't allow changes" in t or 'desc="Permissions password"' in t
+    b["ask_text"] = ax_lines(t, r"permissions|Permissions password", 4)
+    b["ask_shot"] = shot("p36-b38-ask")
+    b["focused"] = focus_field("Password")
+    type_keys("own1")
+    time.sleep(1.2)
+    t = axdump("p36-b38-typed")
+    vals = [re.search(r'value="([^"]*)"', l) for l in t.splitlines() if "AXSecureTextField" in l]
+    b["field_values"] = [m.group(1) for m in vals if m][:3]
+    b["typed_kept"] = any(len(v) == 4 for v in b["field_values"])
+    b["typed_shot"] = shot("p36-b38-typed")
+    rc, _ = press("Continue", role="AXButton")
+    time.sleep(2.5)
+    t = axdump("p36-b38-after")
+    b["card_gone"] = "permissions don't allow changes" not in t
+    b["mark_on"] = 'AXButton desc="Rectangle"' in t
+    b["errors"] = ax_lines(t, r"isn't this file's|password", 3)
+    b["after_shot"] = shot("p36-b38-after")
+    b["ui_error"] = ui_error()
+    quit_app()
+    ev["B-38"] = b
+    if not (b["asked"] and b["typed_kept"] and b["card_gone"] and b["mark_on"] and not b["ui_error"]):
+        bad.append(f"B-38 (asked={b['asked']}, typed kept={b['typed_kept']} {b['field_values']}, card gone={b['card_gone']}, Mark on={b['mark_on']})")
+
+    # ── B-40: the sheet pager and the number box skip the hidden sheet (formats.xlsx: 2 shown, 3rd hidden) ──
+    x = {}
+    reset_state({"theme": "light"})
+    launch(settle=4)
+    open_doc(f"{FX}/formats.xlsx", settle=5)
+
+    def sheet(tag):
+        t = axdump(tag)
+        m = re.search(r'AXTextField desc="sheet number" value="([^"]*)"', t)
+        return {"number": m.group(1) if m else None, "s1": "Merged title" in t, "s2": "marker-xlsx" in t,
+                "hidden": "marker-hidden" in t, "counter": ax_lines(t, r"[Ss]heet \d+ of|of \d+ sheets?|Second sheet|Charges", 3, 120)}
+
+    x["start"] = sheet("p36-b40-0")
+    press("Next sheet", role="AXButton")
+    time.sleep(2)
+    x["next1"] = sheet("p36-b40-1")
+    press("Next sheet", role="AXButton")
+    time.sleep(2)
+    x["next2"] = sheet("p36-b40-2")
+    x["next2_shot"] = shot("p36-b40-next2")
+    # the number box: a sheet the view can't go to is replaced by the one in view
+    rc, out = find("sheet number", timeout=3)
+    m = re.search(r"@(-?\d+),(-?\d+) (\d+)x(\d+)", out)
+    if m:
+        fx, fy, fw, fh = map(int, m.groups())
+        drive("click", fx + fw // 2, fy + fh // 2)
+        time.sleep(0.4)
+        drive("key", "cmd+a")
+        type_keys("3")
+        drive("key", "return")
+        time.sleep(2)
+    x["typed3"] = sheet("p36-b40-3")
+    x["typed3_shot"] = shot("p36-b40-typed3")
+    x["outline"] = ax_lines(axdump("p36-b40-outline"), r"Hidden notes", 3)
+    quit_app()
+    ev["B-40"] = x
+    pager_ok = x["next1"]["s2"] and not x["next1"]["hidden"] and x["next2"]["s2"] and not x["next2"]["hidden"] and x["next2"]["number"] == "2"
+    box_ok = not x["typed3"]["hidden"] and x["typed3"]["number"] == "2"
+    if not (pager_ok and box_ok):
+        bad.append(f"B-40 (Next×2 stays on sheet 2 without the hidden one={pager_ok}: {x['next2']['number']}, "
+                   f"hidden={x['next2']['hidden']}; box 3 → {x['typed3']['number']}, hidden={x['typed3']['hidden']})")
+
+    # ── D-225 (1): headers and footers held — Arrange's Footer greyed with the reason, Protect's stamp card says so ──
+    h = {}
+    reset_state({"theme": "light"})
+    launch(settle=4)
+    open_doc(f"{FX}/five-pages.pdf", settle=4)
+    press("Arrange ", contains=True)
+    time.sleep(2.5)
+    t = axdump("p36-d225-arrange")
+    h["footer_button"] = ax_lines(t, r'AXButton desc="Footer"', 2)
+    h["footer_greyed"] = any("disabled" in l for l in h["footer_button"])
+    h["watermark_button"] = ax_lines(t, r'AXButton desc="Watermark"', 1)
+    rc, _ = press("Footer", role="AXButton", click=True)
+    time.sleep(1.5)
+    t2 = axdump("p36-d225-footer-press")
+    h["footer_press_reason"] = HF_BACK in t2
+    h["footer_editor_opened"] = 'desc="Set header / footer"' in t2
+    h["footer_press_texts"] = ax_lines(t2, r"Headers and footers|header / footer|Header / footer", 4)
+    h["arrange_shot"] = shot("p36-d225-footer-press")
+    drive("key", "escape")
+    time.sleep(0.8)
+    press("Protect ", contains=True)
+    time.sleep(2.5)
+    press("Stamp", role="AXButton")
+    time.sleep(2)
+    t3 = axdump("p36-d225-stamp")
+    h["stamp_card_says"] = HF_BACK in t3
+    h["stamp_texts"] = ax_lines(t3, r"Headers and footers|Header|Footer", 4)
+    h["stamp_shot"] = shot("p36-d225-stamp")
+    h["ui_error"] = ui_error()
+    quit_app()
+    ev["D-225 (1)"] = h
+    if not (h["footer_greyed"] and h["footer_press_reason"] and not h["footer_editor_opened"] and h["stamp_card_says"]):
+        bad.append(f"D-225 (1) (Footer greyed={h['footer_greyed']}, press gives reason={h['footer_press_reason']}, "
+                   f"editor opened={h['footer_editor_opened']}, stamp card says={h['stamp_card_says']})")
+
+    # ── D-225 (2): Split › Extract range on a file that forbids assembling asks for the permissions password first ──
+    d = {}
+    src = f"{FX}/p36-noassemble.pdf"
+    shutil.copy(f"{FX}/noassemble.pdf", src)
+    reset_state({"theme": "light"})
+    launch(settle=4)
+    ok, _ = open_doc(src, settle=4)
+    d["opened"] = ok
+    run_cmd("Split pages", settle=2.5)
+    press("Use current", contains=True, role="AXButton")
+    time.sleep(2)
+    press("Extract a page range", contains=True, click=True)
+    time.sleep(1)
+
+    def extract(tag):
+        press("Extract range", role="AXButton")
+        time.sleep(2.5)
+        t = axdump(f"p36-d225b-{tag}")
+        return t, {"asked": ASSEMBLE in t, "panel": extra_windows() > 0,
+                   "texts": ax_lines(t, r"permissions|isn't|Permissions password|leave out|won't have", 4), "shot": shot(f"p36-d225b-{tag}")}
+
+    t, d["first"] = extract("ask")
+    if d["first"]["asked"]:
+        focus_field("Password")
+        type_keys("nope")
+        press("Continue", role="AXButton")
+        time.sleep(2.5)
+        t = axdump("p36-d225b-wrong")
+        d["wrong"] = {"asked_again": ASSEMBLE in t, "panel": extra_windows() > 0,
+                      "error": ax_lines(t, r"isn't|wrong|not the", 3), "shot": shot("p36-d225b-wrong")}
+        press("Cancel", role="AXButton", index=-1)
+        time.sleep(2)
+        t = axdump("p36-d225b-cancel")
+        d["cancel"] = {"gone": ASSEMBLE not in t, "panel": extra_windows() > 0}
+        _, d["second"] = extract("ask2")
+        if d["second"]["asked"]:
+            focus_field("Password")
+            type_keys("own1")
+            press("Continue", role="AXButton")
+            time.sleep(3)
+            t = axdump("p36-d225b-right")
+            d["right"] = {"asked_again": ASSEMBLE in t, "panel": extra_windows() > 0,
+                          "next": ax_lines(t, r"leave out|won't have|Which lock|layers", 3), "shot": shot("p36-d225b-right")}
+    for _ in range(3):
+        drive("key", "escape")
+        time.sleep(0.6)
+    d["ui_error"] = ui_error()
+    quit_app()
+    ev["D-225 (2)"] = d
+    w, c, r = d.get("wrong", {}), d.get("cancel", {}), d.get("right", {})
+    if not (d["first"]["asked"] and not d["first"]["panel"] and w.get("asked_again") and not w.get("panel")
+            and c.get("gone") and not c.get("panel") and r and not r.get("asked_again")
+            and (r.get("panel") or r.get("next"))):
+        bad.append(f"D-225 (2) (asked first={d['first']['asked']}, no panel first={not d['first']['panel']}, "
+                   f"wrong asks again={w.get('asked_again')}, Cancel stops={c.get('gone') and not c.get('panel')}, "
+                   f"right goes on={bool(r) and not r.get('asked_again') and bool(r.get('panel') or r.get('next'))})")
+
+    # ── WT-32: Merge with a file still locked by its open password stops at once, before D-198's question ──
+    m = {}
+    reset_state({"theme": "light"})
+    launch(settle=4)
+    run_cmd("Merge files", settle=2.5)
+    for f in ("aes256.pdf", "five-pages.pdf"):
+        press("Add files", role="AXButton")
+        time.sleep(2)
+        m[f"panel_{f}"] = extra_windows() > 0
+        panel_path(f"{FX}/{f}")
+    t = axdump("p36-wt32-list")
+    m["listed"] = ["aes256.pdf" in t, "five-pages.pdf" in t]
+    press("Merge & Save", role="AXButton")
+    time.sleep(3)
+    t = axdump("p36-wt32-merge")
+    m["said"] = LOCKED_FIRST in t
+    m["texts"] = ax_lines(t, r"locked|unlock|leave out|won't have|permissions", 4)
+    m["d198_asked"] = bool(re.search(r"leave out|won't have", t))
+    m["panel"] = extra_windows() > 0
+    m["shot"] = shot("p36-wt32-merge")
+    m["ui_error"] = ui_error()
+    if m["panel"]:
+        drive("key", "escape")
+    quit_app()
+    ev["WT-32"] = m
+    if not (all(m["listed"]) and m["said"] and not m["d198_asked"] and not m["panel"]):
+        bad.append(f"WT-32 (both listed={m['listed']}, said locked first={m['said']}, D-198 asked={m['d198_asked']}, save panel={m['panel']})")
+
+    record("P36 patch 36: B-38, B-40, D-225 holds, WT-32", "fail" if bad else "pass",
+           f"failed: {bad}" if bad else "B-38 field keeps typing, Mark on; B-40 pager and box skip the hidden sheet; "
+           "D-225 (1) Footer greyed with reason, stamp card says; D-225 (2) asks first, wrong asks again, Cancel stops, right goes on; "
+           "WT-32 locked file stops Merge at once", **ev)
+
+
+
 @case("M-14 .NET message in Details")
 def m14():
     src = f"{FX}/noaccess.pdf"
@@ -2111,6 +2355,9 @@ def main():
         return
     if A.suite == "m29":
         m29_probe()
+        return
+    if A.suite == "p36":
+        p36()
         return
     if A.suite == "shared":
         m27()

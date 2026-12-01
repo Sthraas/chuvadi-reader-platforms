@@ -19,7 +19,7 @@ on:
         description: "Optional, test-side only: a patch file inside the app repo to apply before building (e.g. docs/mac/trial-min-macos-14.patch)"
         default: ''
       only:
-        description: "all | windows (Windows startup probe only) | print / pw / shared (those cases only, all runners)"
+        description: "all | windows (Windows startup probe only) | print / pw / shared / p29 / m29 / p36 (those cases only, all runners)"
         default: all
   push:
     branches: [platform/mac-test]
@@ -255,6 +255,7 @@ jobs:
           qpdf --encrypt user1 own1 128 --use-aes=y -- five-pages.pdf aes128.pdf
           qpdf --allow-weak-crypto --encrypt user1 own1 40 -- five-pages.pdf rc4.pdf
           qpdf --encrypt "" own1 256 --modify=none -- five-pages.pdf owner-only.pdf
+          qpdf --encrypt "" own1 256 --assemble=n -- five-pages.pdf noassemble.pdf
           qpdf --encrypt "" own1 256 --print=none -- annotated.pdf noprint.pdf
           qpdf --rotate=+90 annotated.pdf rotated.pdf && cp rotated.pdf rotated-work.pdf
           ls -la
@@ -268,7 +269,7 @@ jobs:
           defaults write org.cups.PrintingPrefs UseLastPrinter -bool false
           lpstat -t || true
       - name: Run T2–T5 (${{ matrix.suite }})
-        run: python3 harness/tests/mac/run_ui.py "$RUNNER_TEMP/macdrive" /tmp/fixtures "$PWD/evidence" --suite ${{ (inputs.only == 'print' || inputs.only == 'pw' || inputs.only == 'shared' || inputs.only == 'mark' || inputs.only == 'p29' || inputs.only == 'm29') && inputs.only || matrix.suite }} --runs "$RUNS"
+        run: python3 harness/tests/mac/run_ui.py "$RUNNER_TEMP/macdrive" /tmp/fixtures "$PWD/evidence" --suite ${{ (inputs.only == 'print' || inputs.only == 'pw' || inputs.only == 'shared' || inputs.only == 'mark' || inputs.only == 'p29' || inputs.only == 'm29' || inputs.only == 'p36') && inputs.only || matrix.suite }} --runs "$RUNS"
         timeout-minutes: 100
       - name: Logs
         if: always()
