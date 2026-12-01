@@ -753,6 +753,16 @@ The sentence it already has for this case ("Chuvadi couldn't read that file: the
 
 Recommendation: (a).
 
+## AT-41 · S2 · Foundation (D-225 (2) order) · **open** (R21, phone and tablet) — Split of a file whose permissions forbid assembling pages shows the page-operation question first, not the permissions password
+**Steps:**
+1. Open `sv-nochange.pdf` through the picker. It opens without a password, but forbids changes and assembling pages. Its permissions password is `owner1`.
+2. Document › Split pages… › Use current › **Split to folder**.
+
+**Actual:** "The new file will not have everything…" with Continue and Cancel. No permissions-password question (screenshot `screenshots/r21/tablet-d225-pageop-first.png`).
+**Expected (patch 36, D-225 (2) and WT-32):** the lock checks come before D-198's question. The permissions password is asked first, and nothing is written without it.
+**Not yet known:** what follows Continue, either the password (only the order is wrong) or pages written without it (the lock bypassed). R21b records it.
+**Mark (B-38) on the same file asks correctly** (PASS, phone and tablet), so the file and its permissions are read right.
+
 ## AT-37 · S3 · owner to find (first seen R19; Foundation code same as R18, so Mobile UI 6e1d634 or the Android host) · **open, confirmed** (R19 1 of 5, R20 3 of 5: pages 3, 3, 3, 4, 7; tablet only; the phone 5 of 5 both rounds) — Tablet: Find's Enter no longer goes back to the only match after scrolling away
 **Steps (tablet):**
 1. Find "zephyrine", which is on page 3 only. Enter jumps to page 3 (correct).
@@ -768,7 +778,7 @@ Recommendation: (a).
 **Why (Android's note):** SaveInPlace flattens the marks into the working copy before the host's write-back refuses, so until the tab is reloaded both show.
 **Fix (Android's suggestion, which I agree with):** run the host's check before anything is written, so a refusal leaves the tab as it was.
 
-## AT-39 · S2 · Foundation (Bind numbering, D-217 refusal missing) · **open** (R20 + R20b, phone and tablet, 2 of 2) — Bind with a Tamil Bates prefix writes the file with no page numbers at all, and says nothing
+## AT-39 · S2 · Foundation (Bind numbering, D-217 refusal missing) · **verified fixed** R21 on patch 36 (phone and tablet): "These letters can't be saved into the file yet: ப க் க ம். … Nothing was saved", nothing written; the "Pg " control still numbers Pg 1, Pg 2. Decision D-223. Close after one more clean round · was **open** (R20 + R20b, phone and tablet, 2 of 2) — Bind with a Tamil Bates prefix writes the file with no page numbers at all, and says nothing
 **Steps:**
 1. Arrange desk › ⋯ › Number pages › **Bates**.
 2. Set Prefix "பக்கம் ". The card's preview reads "Preview: பக்கம் 1".
@@ -795,7 +805,7 @@ Recommendation: (a).
 
 Recommendation: (a).
 
-## AT-36 · S3 · Foundation (shared Ui, tablet Mark) · **open** (R18c and R18d, tablet) — Tablet: Save as while a mark is selected says nothing about where the file went
+## AT-36 · S3 · Foundation (shared Ui, tablet Mark) · **fixed in patch 36 (B-39), verified, closed** R21 (tablet: "Saved → sv-tamil-edited.pdf" and "Saved → sv-locked-edited.pdf … keeps the same permissions" on the Marks card after Save as with a mark selected) · was **open** (R18c and R18d, tablet) — Tablet: Save as while a mark is selected says nothing about where the file went
 **Steps (tablet):** add a text mark, so its Text box card is up. Tap **Save as new PDF** and choose a place in Android's picker.
 **Actual:** the file is written correctly (R18d: `sv-locked-edited.pdf`, locked and with the mark; `sv-tamil-edited (1).pdf` with "café"). But from the moment the picker returns, nothing on screen says it was saved or where. I read the screen every 0.5 s for 6 s: no message, and the Text box card stays up. The "Saved → …" line lives on the Marks card, which the Text box card replaces (screenshot `screenshots/r18/tablet-saveas-with-mark-selected.png`).
 **Phone, same steps:** "Saved → sv-locked-edited.pdf. The copy opens with the same password…" shows on the Marks sheet. So the save is only silent on the tablet with a mark selected, which is the silent save BUG-23/24 is about.
@@ -831,7 +841,7 @@ Recommendation: (c). Saving over someone else's newer file is the one thing this
 **Expected (patch 35, BUG-24):** Foundation's plain sentence, "…isn't where it was opened from… Nothing was saved", with Save as offered.
 **Fix:** the host maps FileNotFoundException (and SecurityException) on write-back to Foundation's sentence instead of passing the exception text through. This is small, and the same place as AT-34.
 
-## AT-33 · S2 · Foundation (save flow) / Android (picker) · **open** (R18b, phone and tablet) — A save refused for Tamil or emoji still leaves a new file behind
+## AT-33 · S2 · Foundation (save flow) / Android (picker) · **fixed in patch 36, verified, closed** R21 (run 46570801141, phone and tablet: the text is checked before the picker; no picker, no file, original untouched) · was **open** (R18b, phone and tablet) — A save refused for Tamil or emoji still leaves a new file behind
 **Steps:**
 1. Add a text mark holding "சுவடி 😀".
 2. Tap **Save as new PDF** and choose a place in Android's picker.

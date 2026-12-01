@@ -281,10 +281,16 @@ def save_as():
     if not hit and phone():
         tap("More", sel=".ph-ib")
         hit = tap("Save as new PDF", "Save as", sel=".ph-sheet *")
-    time.sleep(2)
-    picker = save_picker()
-    # BUG-23/24: what the app says about this save, read every half second for 6 s from the moment the picker returns
+    # What the app says at once (a refusal comes before any picker since patch 36, and a message fades): 3 s, every 0.3 s
     heard = []
+    for _ in range(10):
+        t = cdp.js("[...document.querySelectorAll('.msg .msg-t, .fcard, .ph-sheet, .rpage-toast, [role=alert], [role=status]')].map(e => (e.innerText || '').trim()).filter(t => /saved|couldn|nothing was|can't be saved/i.test(t))") or []
+        for x in t:
+            if x not in heard:
+                heard.append(x[:300])
+        time.sleep(0.3)
+    picker = save_picker(tries=(8 if any(re.search(r"can't be saved|nothing was", h, re.I) for h in heard) else 22))
+    # BUG-23/24: what the app says about this save, read every half second for 6 s from the moment the picker returns
     for _ in range(12):
         t = cdp.js("[...document.querySelectorAll('.msg .msg-t, .fcard, .ph-sheet, .rpage-toast')].map(e => (e.innerText || '').trim()).filter(t => /saved|couldn|nothing was/i.test(t))") or []
         for x in t:
@@ -1478,7 +1484,7 @@ def sv19_tamil_mark():
         card_away()
     before = md5(name)
     s = save_as()
-    body = cdp.js(BODY) or ""
+    body = (cdp.js(BODY) or "") + "\n" + "\n".join(s["app_says"] or [])
     line = next((l.strip() for l in body.splitlines() if NOT_HELD in l), None)
     still = TAMIL in (cdp.js("[...document.querySelectorAll('textarea, .mk-layer')].map(e => e.value || e.textContent).join(' ')") or "")
     shot("r18-tamil-refused")
@@ -1779,8 +1785,42 @@ def sv24_d225_assemble():
     R.check("SV-24a D-225 (2) Split of a file that forbids assembling pages: the permissions password is the first question (before any page-operation question or picker)",
             bool(first) and not picker_first and not cdp.js("!!document.querySelector('.pageopq')"), {"menu": act, "pressed": go, "password_field": bool(first), "lines": said, "picker_first": picker_first})
     if not first:
-        if picker_first:
+        # R21: the page-operation question came first. Go on as a person would and record what follows:
+        # the permissions password then (order wrong, lock kept), or pages written without it (lock bypassed).
+        q = cdp.js("(() => { const c = document.querySelector('.pageopq'); return c ? c.innerText.slice(0, 200) : null; })()")
+        after = None
+        if q:
+            tap("Continue", sel=".pageopq button")
+            time.sleep(2.5)
+            pw_then = pw_field()
+            xml = ui_dump()
+            if not pw_then and "documentsui" in xml:
+                (folder_picker("at-bind", 10) if "USE THIS FOLDER" in xml.upper() else save_picker())
+                time.sleep(6)
+            made = [f for f in sh("find /storage/emulated/0/ -type f -name '*.pdf' -newer /data/local/tmp/at-mark 2>/dev/null").split() if f.strip()]
+            perms = None
+            if made:
+                lp = os.path.join(OUT, "sv24-nopw.pdf")
+                adb("pull", made[0], lp)
+                try:
+                    r = PdfReader(lp)
+                    if r.is_encrypted:
+                        r.decrypt("")
+                        perms = int(r.trailer["/Encrypt"]["/P"])
+                    perms = {"encrypted": r.is_encrypted, "P": perms}
+                except Exception as e:
+                    perms = {"error": repr(e)[:120]}
+            shot("r21-d225-after-continue")
+            after = {"password_asked_after_continue": bool(pw_then), "files_written_without_password": len(made), "first_file": perms, "lines": visible_lines(r"permission|password|locked")}
+            if pw_then:
+                sh("input keyevent KEYCODE_BACK"); time.sleep(1)
+                tap("Cancel", sel=".fcard button, .chvd-card button, [role=dialog] button, .ph-sheet button, main button")
+        R.check("SV-24a2 D-225 (2) …and if not first: the permissions password still comes before anything is written",
+                bool(after and after["password_asked_after_continue"] and not after["files_written_without_password"]), {"pageop_question": q, "after_continue": after})
+        if picker_first or in_picker():
             sh("input keyevent KEYCODE_BACK")
+        cdp.js("Blazor.navigateTo('/')")
+        time.sleep(1.5)
         return
     type_pw("wrong9")
     keyboard_away()

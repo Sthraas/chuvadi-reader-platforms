@@ -348,6 +348,22 @@ stays out); Open with / Share now also take text/plain, text/markdown, text/x-ma
 | Design / touch targets (shell) | 42 of 42 | 30 of 30 |
 | AT-13 | 5 of 5 (3.7–4.0 s) | 5 of 5 (6.2–7.1 s) |
 
+## Round 21 (run 46570801141): Android 72dad2c = patch 36 (platform/foundation-pr36 13c25c3, P-10 and P-11 in Foundation) + Mobile UI 6e1d634 + PhoneCommands resolution, Release, API 36
+| Check | Phone | Tablet |
+|---|---|---|
+| AT-33 (text checked before the picker) | PASS: no picker, no file; the refusal sentence not caught on screen (my read came 30 s later; R21b reads at once) | **PASS**, sentence on the card: closed |
+| AT-36 / B-39 "Saved → …" after Save as with a mark selected | PASS | **PASS**: closed |
+| AT-34 via P-11 in Foundation (replaced, same size, deleted) | n/a | 3 of 3 |
+| B-38 Mark's permissions password (field keeps each key; right one turns Mark on) | PASS | PASS |
+| AT-39 Tamil page-number prefix | **refused with the sentence**, nothing written; control Pg 1/Pg 2 | same |
+| D-225 (2) permissions password before Split | **FAIL**: D-198's question first (AT-41) | same |
+| WT-32, D-225 (1), B-40, D-227 | not reached: my script left AT-41's question up, so the next files couldn't be opened (fixed; R21b) | same |
+| P-10 Back | 4 of 4 | AT-40 (expected, next patch) |
+| Find jump | 5 of 5 | AT-37 (expected, next patch) |
+| Drift / function / design / AT-13 | 8 of 8 / 17 of 20 (mine) / 42 of 42 / PASS | 7 of 8 (AT-37) / 18 of 20 (mine) / 30 of 30 / PASS |
+| Save regression | most cases couldn't open their files after the stuck question (script); R21b repeats | PASS |
+| The app's own crashes | none | none |
+
 ## Round 20b (run 46534741537): app 91784aa, five save cases
 | Case | Phone | Tablet |
 |---|---|---|
