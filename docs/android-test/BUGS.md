@@ -758,7 +758,17 @@ The sentence it already has for this case ("Chuvadi couldn't read that file: the
 
 Recommendation: (a).
 
-## AT-41 · S2 · Foundation (D-225 (2) order) · **unconfirmed** (R21 and R21b, phone and tablet; test confounded, see below) — Split of a file whose permissions forbid assembling pages shows the page-operation question first, not the permissions password
+## AT-42 · S3 · Foundation / Mobile UI (phone shell) · **open** (R21b and R21c, phone, 2 of 2) — Phone: a save refused for Tamil or emoji is silent
+**Steps (phone):**
+1. Add a text mark with "சுவடி 😀".
+2. Tap ⋮ › **Save as new PDF** (button hit, at x 368, y 653).
+
+**Actual:** correctly, no picker and no file. But nothing on screen says why. I read every 0.3 s for 3 s from the tap: no message, no sheet, no card, only the page with the mark (screenshot `screenshots/r21/phone-tamil-refused-silent.png`).
+**Tablet, same steps:** "These letters can't be saved into the file yet: சு வ டி 😀. … Nothing was saved; remove them to save now." on the Marks card.
+**Why (likely):** since patch 36 the refusal comes before the picker and is written to the Marks card's status line. On the phone that card is a sheet that isn't open.
+**Fix:** show the refusal as a message as well (the same place D-232's "Saved → <file>" message will go), so it appears on every shell.
+
+## AT-41 · — · not a bug, **closed** R21c (run 46594191169): on a fresh copy, with the app restarted, Split asks "sv-nochange2.pdf's permissions don't allow taking its pages into a new file. Its permissions password lets you go on; nothing is written without it." first, and a wrong password asks again and writes nothing (phone and tablet). R21/R21b were my test: B-38 had just given the same file its permissions password, which patch 36 keeps with the working copy · was: unconfirmed (R21, R21b) — Split of a file whose permissions forbid assembling pages shows the page-operation question first, not the permissions password
 **Steps:**
 1. Open `sv-nochange.pdf` through the picker. It opens without a password, but forbids changes and assembling pages. Its permissions password is `owner1`.
 2. Document › Split pages… › Use current › **Split to folder**.

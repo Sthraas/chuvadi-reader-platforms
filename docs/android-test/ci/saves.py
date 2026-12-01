@@ -1839,7 +1839,12 @@ def sv24_d225_assemble():
     again = pw_field()
     R.check("SV-24b …a wrong permissions password asks again and writes nothing", bool(again) and not new_pdfs() and not in_picker(), {"asked_again": bool(again), "lines": visible_lines(r"password|permission"), "new_files": new_pdfs()})
     if again:
-        cdp.js("(() => { const e = [...document.querySelectorAll('input[type=password]')][0]; const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(e, ''); e.dispatchEvent(new Event('input', {bubbles: true})); })()")
+        f = pw_field()
+        tap_xy(f["x"], f["y"]); time.sleep(0.5)
+        sh("input keyevent KEYCODE_MOVE_END")
+        for _ in range(12):
+            sh("input keyevent KEYCODE_DEL")
+        cleared = pw_field()
         type_pw("owner1")
         keyboard_away()
         tap("Continue", "Unlock", "OK", "Use password", sel=".fcard button, .chvd-card button, [role=dialog] button, .ph-sheet button, main button")
@@ -1867,11 +1872,24 @@ def sv24_d225_assemble():
                 out = {"error": repr(e)[:150]}
         shot("r21-d225-done")
         R.check("SV-24c …the right one goes on, and every new file keeps the same permissions (D-223)",
-                bool(out and out.get("assemble_still_forbidden") and out.get("changes_still_forbidden")), {"out": out, "app_says": says()})
+                bool(out and out.get("assemble_still_forbidden") and out.get("changes_still_forbidden")), {"out": out, "field_after_clear": cleared, "card_still_up": bool(pw_field()), "app_says": says()})
+        if pw_field():
+            keyboard_away()
+            tap("Cancel", sel=".fcard button, .chvd-card button, [role=dialog] button, .ph-sheet button, main button")
+
+
+def fresh_app():
+    sh(f"am force-stop {PKG}")
+    sh(f"am start -W -n {COMP}")
+    cdp.close()
+    cdp.connect(60)
+    cdp.wait("!!(window.Blazor && Blazor.navigateTo) && document.getElementById('app').children.length > 0", 60)
+    _wv[0] = None
 
 
 def sv25_wt32():
     """WT-32: a page operation on a file still locked with an open password nobody gave stops at once with the plain sentence."""
+    fresh_app()
     name = "sv-locked2.pdf"
     cdp.js("Blazor.navigateTo('/')")
     time.sleep(1.5)
@@ -1906,6 +1924,7 @@ def sv25_wt32():
 
 def sv26_d225_headers():
     """D-225 (1): headers and footers held — Protect's stamp card says they come back with the next update; Arrange's Header / Footer greyed and answer a press with the reason."""
+    fresh_app()
     if not pick_open("sv-hf.pdf")["opened"]:
         R.check("SV-26 file opened through the picker", False, None)
         return
@@ -1937,6 +1956,7 @@ def sv26_d225_headers():
 
 def sv27_b40_hidden_sheet():
     """B-40: the sheet pager skips a hidden sheet in the direction it was going; the counter names the sheet in view."""
+    fresh_app()
     from lib import push_media
     push("hidden-sheet.xlsx", "sv-hidden.xlsx")
     cdp.js("Blazor.navigateTo('/')"); time.sleep(1.5)
@@ -1965,6 +1985,7 @@ def sv27_b40_hidden_sheet():
 
 def sv28_d227_open_session():
     """D-227: the phone's Arrange has Open session… in its ⋮ sheet."""
+    fresh_app()
     if not phone():
         R.check("SV-28 D-227 phone Arrange ⋮ › Open session…", "n/a (tablet: in the Session… menu)", None)
         return

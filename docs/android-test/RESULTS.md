@@ -348,6 +348,16 @@ stays out); Open with / Share now also take text/plain, text/markdown, text/x-ma
 | Design / touch targets (shell) | 42 of 42 | 30 of 30 |
 | AT-13 | 5 of 5 (3.7–4.0 s) | 5 of 5 (6.2–7.1 s) |
 
+## Round 21c (run 46594191169): app 72dad2c, seven save cases
+| Check | Phone | Tablet |
+|---|---|---|
+| B-38 | PASS | PASS |
+| D-225 (2) on a fresh copy: permissions password first; wrong asks again, nothing written | **PASS**: AT-41 closed (my confound) | **PASS** |
+| …right password goes on, copies keep the permissions | not shown: my clearing of the field after the wrong password didn't reach Blazor, and the card stayed (fixed: keys now) | same |
+| AT-33 refusal sentence on screen | **nowhere on screen** (AT-42) | PASS (on the Marks card) |
+| WT-32, D-225 (1) Arrange, B-40, D-227 | not reached: the password card from the line above was still up (each case now starts from a fresh app; R21d) | same |
+| App crashes | none (one uiautomator crash, mine) | none |
+
 ## Round 21b (run 46584885776): app 72dad2c, save suite. Phone 101 pass, tablet 105 pass
 | Check | Phone | Tablet |
 |---|---|---|
