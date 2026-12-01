@@ -754,12 +754,12 @@ sign-off stands.
 
 **Ready for Arun's check**, with the holds, B-31, B-37, B-39 (text box) and B-41 known. b39de149's Linux CI run
 failed on ARM64 only (a timing fault in the Linux chat's UI test step 15, fixed in d42208bc, which changes nothing
-else), so the checklist below still uses 5133b4b3's package until d42208bc's Linux CI run is green. The sign-off
-carries to d42208bc.
+else). The sign-off carries to d42208bc, whose Linux CI run is green on x64 and ARM64, and the checklist below uses
+its package.
 
-## Arun's check — Linux 5133b4b3
+## Arun's check — Linux d42208bc (the app of b39de149, patch 37)
 
-**Get the package.** GitHub → `Sthraas/chuvadi-reader-platforms` → Actions → run **Linux** on `5133b4b3` ([run 46567992386](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/46567992386), green) → Artifacts → **linux-x64** (ARM machine: `linux-arm64`). Unzip it and use **`deb/chuvadi-reader_1.0.0~preview_amd64.deb`** — the self-contained one (38.1 MB, needs no .NET; artifacts kept until 1 Mar 2027). SHA-256 `46f204681a2853e15c07b3293b555e2f741f54e4d7e20950f5b150059ca2e292`. (`deb-framework-dependent/` is the smaller variant that pulls in Microsoft's .NET runtime package.) Or with the CLI: `gh run download 46567992386 -R Sthraas/chuvadi-reader-platforms -n linux-x64`.
+**Get the package.** GitHub → `Sthraas/chuvadi-reader-platforms` → Actions → run **Linux** on `d42208bc` ([run 46594450627](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/46594450627), green) → Artifacts → **linux-x64** (ARM machine: `linux-arm64`). Unzip it and use **`deb/chuvadi-reader_1.0.0~preview_amd64.deb`** — the self-contained one (38.1 MB, needs no .NET; artifacts kept until 1 Mar 2027). SHA-256 `b6197738fbc3ea75853407977d0190d74ee156182baeeafff2d9923bf2068388`. (`deb-framework-dependent/` is the smaller variant that pulls in Microsoft's .NET runtime package.) Or with the CLI: `gh run download 46594450627 -R Sthraas/chuvadi-reader-platforms -n linux-x64`.
 
 **Install** (Ubuntu 24.04 or 26.04, desktop):
 ```
