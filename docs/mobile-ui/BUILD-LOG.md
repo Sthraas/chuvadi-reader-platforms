@@ -884,3 +884,20 @@ Evidence:
 - Touch at the four sizes on fresh hosts (hooks-18 applied): 570 checks pass, 0 fail (phone 141 each, tablet
   144 each, xlhidden 9 each); box audit clean. (A first run was spoiled by tabs my own probing left open on the
   hosts; restarted both and ran again from clean.)
+
+## 1 Dec: Foundation 13c25c3 (patch 36, PR #30) merged (e1e2ee0a)
+- One conflict, `PhoneCommands.cs`, additive: my `ViewOptions` and Web UI's D-227 `ArrangeOpenSession` both kept
+  (constants and the contract list). PhoneShell auto-merged: my rows and Web UI's "Arrange" part side by side,
+  one `StatusSlot`.
+- CI as the workflows run it, on the branch as pushed (no hooks): restore from ci/nuget.config, build Core / Ui /
+  Tests (0 warnings), ChuvadiReader.Tests 491 pass, 10 skipped; TrimProbe linux-x64 with -warnaserror, run clean
+  (57 services, 38 encodings); Hosting 103, WebUi 51, MobileUi 16 pass.
+- **D-227** by finger: "Open session…" in Arrange's ⋮ sheet (44 px, on top; absent outside Arrange; with nothing
+  picked the desks stay); tablet keeps the rail's Session… (menu items 44 px). New `opensession.py`.
+- **D-225 (1)** held headers / footers: Stamp card's note, desk ··· item greyed, 44 px, tap says why. New `heldhf.py`.
+- **D-225 (2)** password before page operations: two of mine fixed — the field was 39 px (44 on touch now), and in
+  phone landscape with the keyboard up it sat under the question's sticky answers; mobile.js now scrolls a
+  focused field in a question card clear of them when the window shrinks (scroll-margin in mobile.css). New
+  `pwask.py` (a fixture made with pikepdf: opens without a password, assembling forbidden, owner password).
+- H-33 + H-34 still outstanding (hooks-18). B-40 answers the hidden-sheet navigation; the counter still counts
+  every sheet (Foundation's choice).

@@ -46,6 +46,7 @@ export function initTouch(dotnetRef) {
     document.addEventListener('touchmove', onTouchMove, { capture: true, passive: true });
     document.addEventListener('touchend', onTouchEnd, { capture: true, passive: true });
     document.addEventListener('touchcancel', onTouchCancel, { capture: true, passive: true });
+    window.addEventListener('resize', keepFieldInView);
     fitTimer = setInterval(markFits, 300);
     markFits();
 }
@@ -63,11 +64,20 @@ export function disposeTouch() {
     document.removeEventListener('touchmove', onTouchMove, true);
     document.removeEventListener('touchend', onTouchEnd, true);
     document.removeEventListener('touchcancel', onTouchCancel, true);
+    window.removeEventListener('resize', keepFieldInView);
     setArrange(false);
     clearInterval(fitTimer); fitTimer = 0;
     cancelPress();
     tap = null; swipe = null;
     clearTimeout(stripTimer);
+}
+
+/** The keyboard opening shrinks the window. A question card's answers stick to its bottom (mobile.css), so the
+ *  browser's own scroll-to-the-field can leave the field under them (D-225's password field, phone landscape):
+ *  scroll it to clear them, by its scroll-margin. */
+function keepFieldInView() {
+    const a = document.activeElement;
+    if (a && a.matches && a.matches('.closeq input, .closeq textarea')) a.scrollIntoView({ block: 'nearest' });
 }
 
 /** TouchSupport tells us when Arrange is showing (long-press drag needs the blocking listener). */

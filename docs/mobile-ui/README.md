@@ -72,6 +72,9 @@ Each prints PASS / FAIL lines and exits 1 on any FAIL. Run at 412×915, 915×412
 | `pageop.py` | the page-operation question from Arrange, Merge, Split | any PDF |
 | `xlresize.py` | Excel resize by finger (hold), scroll and pinch stay theirs | |
 | `xlhidden.py` | D-214: Excel hides hidden rows, columns and sheets by default; the switch by finger (phone ⋮ › View options; tablet rail or View card), on / off; phone route needs H-33 | |
+| `pwask.py` | D-225 (2): a page operation on a file whose permissions forbid assembling asks for the permissions password first — field and answers 44 px, bars set, keyboard up, wrong password, Cancel writes nothing; args `<locked.pdf> <owner password>` | |
+| `heldhf.py` | D-225 (1): headers and footers held — Protect › Stamp's note, the desk ··· item greyed, 44 px, a tap says why; arg `<some.pdf>` | |
+| `opensession.py` | D-227: phone Arrange's ⋮ "Open session…" (44 px, not outside Arrange, Cancel leaves the desks); tablet rail Session… menu | |
 | `cards.py` | Export and Press cards, Merge and Split pages | |
 | `encpicker.py` | "Read this file as" for text, Markdown, HTML | |
 | `encnote.py` | D-205: the encoding on the phone's ⋮ row (value + red note) and the tablet's chip beside the page box; needs H-32 (hooks-17) | |

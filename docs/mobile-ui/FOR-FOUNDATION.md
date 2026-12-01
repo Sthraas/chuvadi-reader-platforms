@@ -1,10 +1,11 @@
-# Mobile app UI → Foundation: hooks and hand-off (updated 30 Nov, patch 35 merged)
+# Mobile app UI → Foundation: hooks and hand-off (updated 1 Dec, patch 36 merged)
 
 **Android's `compose.sh` does not apply these patches** (since 9 Nov). A hook reaches Android builds only when
 Foundation lands it. (Earlier rounds here said otherwise; that was wrong.)
 
 ## Outstanding for Foundation: H-33 and H-34 (`proposal/mobile-ui-hooks-18.patch`)
-Against foundation-pr35 41e5285d (patch 35, PR #29, merged here as 08249d30). On their own:
+Still applies on foundation-pr36 13c25c3 (patch 36, PR #30, merged here as e1e2ee0a); first sent against
+foundation-pr35 41e5285d (patch 35). On their own:
 `proposal/H33-view-only-commands-redraw-the-reader.patch`, `proposal/H34-features-excel-hidden-parts.patch`.
 
 **Landed in patch 35:** H-31 and H-32 (hooks-17), both as sent; moved to `proposal/landed/`. With H-32 in, D-205
@@ -32,7 +33,21 @@ Against foundation-pr35 41e5285d (patch 35, PR #29, merged here as 08249d30). On
 - Numbered 23 so the Bench's 9–22 keep their numbers. **Against:** FEATURES.md has no Word or text entries yet,
   so the new heading starts with Excel alone.
 
-### Found, not mine to change: the sheet counter counts hidden sheets (D-214)
+### Patch 36 (1 Dec): what I saw by finger
+- **D-227 (Web UI's diff, in my PhoneShell and PhoneCommands):** merged with my `ViewOptions` (one conflict, both
+  kept). "Open session…" is a 44 px row in Arrange's ⋮ sheet under an "Arrange" heading, not there outside Arrange;
+  the tablet keeps the rail's Session… (menu items 44 px). It is in my files already, so nothing to move.
+- **D-225 (1):** Protect › Stamp's Header / footer part says it comes back with the next update; the desk ···
+  item is greyed, 44 px, and a finger's tap says why.
+- **D-225 (2):** the password question by finger. Mine, fixed in mobile.css / mobile.js: its field was 39 px tall
+  (44 on touch now), and in phone landscape with the keyboard up (915×212) the field sat under the question's
+  sticky answers (my rule); a field in a question card now scrolls to clear them when the window shrinks.
+
+### Answered by B-40 (patch 36): the sheet counter and hidden sheets (D-214)
+B-40 makes the pager, the number box and a swipe skip hidden sheets. The counter still counts every sheet
+("sheet 1 / 4", "4 sheets" with two tabs shown), which I take as your choice; nothing more from me.
+
+### Earlier finding (30 Nov), for the record: the sheet counter counts hidden sheets (D-214)
 - `XlsxView` reports `_wb.Sheets.Count` to the counter and the status line, and `i + 1` as the position. With
   hidden sheets left out (D-214's default), a workbook showing two tabs says "sheet 1 / 4" (phone app bar,
   desktop status bar) and "4 sheets"; a sheet after a hidden one would show a position one too high. (Not

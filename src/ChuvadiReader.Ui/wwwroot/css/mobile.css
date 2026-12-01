@@ -1050,3 +1050,11 @@ html[data-shell="tablet"] .tb-encchip-short { display: none; }
 @media (max-width: 759px) {
     html[data-shell="tablet"] .tb-encchip { position-anchor: auto; top: calc(env(safe-area-inset-top) + 56px); left: 50%; translate: none; transform: translateX(-50%); }
 }
+
+/* D-225 (2): the permissions-password question's field is 39 px drawn (shell.css); a finger gets 44, as the Find box. */
+html[data-shell="phone"] .pwq .pwq-in,
+html[data-shell="tablet"] .pwq .pwq-in { min-height: 44px; }
+/* …and when the keyboard comes up, the field scrolls to clear the question's sticky answers (mobile.js keepFieldInView):
+   the answers' row is 44 px plus 14 px below it. */
+html[data-shell="phone"] .closeq input, html[data-shell="phone"] .closeq textarea,
+html[data-shell="tablet"] .closeq input, html[data-shell="tablet"] .closeq textarea { scroll-margin-bottom: 66px; scroll-margin-top: 8px; }
