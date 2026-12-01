@@ -34,13 +34,15 @@ public sealed class BenchService
     private bool _restoring;            // true while applying a snapshot, to suppress re-recording
     private readonly ChuvadiReader.Core.Documents.StampService _stamp;
     private readonly IAppPaths? _paths;
+    private readonly ISessionSources _sessionSources;
     private readonly ChuvadiReader.Core.Documents.OutlineService _outline = new();
 
     public const int MaxDesks = 30;
 
-    public BenchService(IPdfReader reader, BenchComposer composer, ChuvadiReader.Core.Documents.ExportService export, IAppPaths? paths = null, SessionService? sessions = null)
+    public BenchService(IPdfReader reader, BenchComposer composer, ChuvadiReader.Core.Documents.ExportService export, IAppPaths? paths = null, SessionService? sessions = null, ISessionSources? sessionSources = null)
     {
         _paths = paths;
+        _sessionSources = sessionSources ?? new OwnSessionSources();
         _sessions = sessions;
         _stamp = new(paths);
         _reader = reader;
@@ -1782,7 +1784,15 @@ public sealed class BenchService
 
     /// <summary>Captures the whole bench — shelf sources and every desk/page/setting — as a
     /// serializable DTO. Sources are recorded by path, not embedded.</summary>
-    public BenchSessionDto ExportSession() => new()
+    /// <remarks>WT-34 / D-230: where the host doesn't trust paths (the portal), no path is written: each source
+    /// gets a key made of its place and file name, the pages point at that key, and a picture page keeps only its
+    /// file name.</remarks>
+    public BenchSessionDto ExportSession()
+    {
+        var trusted = _sessionSources.TrustsPaths;
+        var keys = _sources.ToDictionary(s => s.Path, s => trusted ? s.Path : SessionKey(s.Index, s.FileName), StringComparer.OrdinalIgnoreCase);
+        string KeyOf(string? path) => string.IsNullOrEmpty(path) ? string.Empty : keys.TryGetValue(path, out var k) ? k : (trusted ? path : string.Empty);
+        return new()
     {
         Version = 1,
         Sources = _sources
@@ -1790,7 +1800,7 @@ public sealed class BenchService
             .Select(s => new SessionSourceDto
             {
                 Index = s.Index,
-                Path = s.Path,
+                Path = KeyOf(s.Path),
                 FileName = s.FileName,
                 PageFilter = s.PageFilter?.ToList(),
                 Collapsed = s.Collapsed,
@@ -1811,13 +1821,13 @@ public sealed class BenchService
                 {
                     SourceIndex = p.SourceIndex,
                     OriginalIndex = p.OriginalIndex,
-                    SourcePath = p.SourcePath,
+                    SourcePath = KeyOf(p.SourcePath),
                     SourceName = p.SourceName,
                     Rotation = p.Rotation,
                     IsBlank = p.IsBlank,
                     BackgroundHex = p.BackgroundHex,
                     IsImage = p.IsImage,
-                    ImagePath = p.ImagePath,
+                    ImagePath = trusted || p.ImagePath is null ? p.ImagePath : Path.GetFileName(p.ImagePath),
                     Crop = p.Crop,
                     CropMode = p.CropMode,
                     Margins = p.Margins,
@@ -1825,6 +1835,21 @@ public sealed class BenchService
             })
             .ToList(),
     };
+    }
+
+    private static string SessionKey(int index, string fileName) => $"#{index}/{Path.GetFileName(fileName)}";
+
+    /// <summary>WT-34 / D-230: on a host that doesn't trust paths, the person's own file with this name (newest first),
+    /// or null. The name in the session file is only ever compared, never opened.</summary>
+    private string? PersonsFileNamed(IReadOnlyList<string> files, string? name)
+    {
+        var bare = Path.GetFileName(name ?? string.Empty);
+        if (string.IsNullOrWhiteSpace(bare)) return null;
+        return files.FirstOrDefault(f => string.Equals(Path.GetFileName(f), bare, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>D-230: the line for a source or picture that isn't among the person's files.</summary>
+    public static string UploadAgainText(string fileName) => $"Upload {Path.GetFileName(fileName)} again to bring its pages back.";
 
     /// <summary>Replaces the whole bench with a restored session. Each source is re-opened from its
     /// path; a source whose file is missing is skipped (and its pages with it), and every skip is
@@ -1845,39 +1870,45 @@ public sealed class BenchService
         _selectionAnchor = null;
         _activeDesk = null;
 
-        // Re-open the sources first, by path. Skipped sources are remembered so their pages drop.
+        // Re-open the sources first. Skipped sources are remembered so their pages drop. WT-34 / D-230: where the host
+        // doesn't trust paths, a session file's path is only the key its pages point at; the file opened is the
+        // person's own file with the same name, never a path from the session file.
+        var trusted = _sessionSources.TrustsPaths;
+        var persons = trusted ? [] : _sessionSources.PersonsFiles();
         var byPath = new Dictionary<string, BenchSource>(StringComparer.OrdinalIgnoreCase);
         foreach (var sd in session.Sources.OrderBy(s => s.Index))
         {
-            if (byPath.ContainsKey(sd.Path))
+            var key = sd.Path ?? string.Empty;
+            if (byPath.ContainsKey(key))
             {
                 continue;
             }
 
+            var open = trusted ? sd.Path : PersonsFileNamed(persons, sd.FileName);
             try
             {
-                if (!File.Exists(sd.Path))
+                if (string.IsNullOrEmpty(open) || !File.Exists(open))
                 {
-                    throw new FileNotFoundException(sd.Path);
+                    throw new FileNotFoundException(sd.FileName);
                 }
 
-                var pdfSession = await _reader.OpenAsync(sd.Path, sd.FileName, PdfPasswords.For(sd.Path), ct).ConfigureAwait(false);   // BUG-19
+                var pdfSession = await _reader.OpenAsync(open, Path.GetFileName(sd.FileName), PdfPasswords.For(open), ct).ConfigureAwait(false);   // BUG-19
                 var src = new BenchSource
                 {
                     Index = _sources.Count == 0 ? 0 : _sources.Max(s => s.Index) + 1,
-                    Path = sd.Path,
+                    Path = open,
                     FileName = sd.FileName,
                     Session = pdfSession,
                 };
                 src.PageFilter = sd.PageFilter is { Count: > 0 } ? sd.PageFilter.ToList() : null;
                 src.Collapsed = sd.Collapsed;
                 _sources.Add(src);
-                byPath[sd.Path] = src;
+                byPath[key] = src;
             }
             catch
             {
                 result.SourcesMissing++;
-                result.Warnings.Add($"Source not found — skipped: {sd.FileName}");
+                result.Warnings.Add(trusted ? $"Source not found — skipped: {sd.FileName}" : UploadAgainText(sd.FileName));
             }
         }
         result.SourcesLoaded = _sources.Count;
@@ -1916,10 +1947,14 @@ public sealed class BenchService
                 }
                 else if (pd.IsImage)
                 {
-                    if (string.IsNullOrEmpty(pd.ImagePath) || !File.Exists(pd.ImagePath))
+                    // WT-34: a picture is the person's own file with that name, where paths aren't trusted.
+                    var image = trusted ? pd.ImagePath : PersonsFileNamed(persons, pd.ImagePath);
+                    if (string.IsNullOrEmpty(image) || !File.Exists(image))
                     {
                         result.PagesSkipped++;
-                        result.Warnings.Add($"Image not found — skipped: {Path.GetFileName(pd.ImagePath ?? "(unknown)")}");
+                        result.Warnings.Add(trusted
+                            ? $"Image not found — skipped: {Path.GetFileName(pd.ImagePath ?? "(unknown)")}"
+                            : UploadAgainText(pd.ImagePath ?? "(unknown)"));
                         continue;
                     }
 
@@ -1930,14 +1965,14 @@ public sealed class BenchService
                         SourceIndex = -1,
                         OriginalIndex = -1,
                         IsImage = true,
-                        ImagePath = pd.ImagePath,
+                        ImagePath = image,
                         Rotation = pd.Rotation,
                         Crop = pd.Crop,
                         CropMode = pd.CropMode,
                         Margins = pd.Margins,
                     });
                 }
-                else if (byPath.TryGetValue(pd.SourcePath, out var src))
+                else if (byPath.TryGetValue(pd.SourcePath ?? string.Empty, out var src))
                 {
                     desk.Pages.Add(new BenchPage
                     {
