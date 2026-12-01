@@ -979,3 +979,16 @@ On b08b0e5d (patch 31, signed off by Linux Test). Patch 32 is not merged here ye
   every tool; D-223's lock question and the two-page-numbers question at Bind; hidden Excel parts and the switch;
   links out asking first; tabs held after a crash offered at the next start; messages fading (three at most); the
   narrow-window side bar below 760 px; memory on a long scroll (BUG-20).
+
+### 68. Patch 36 merged (13c25c3, Reader main 666d28f) (1 Dec)
+- **Merge of `platform/foundation-pr36` 13c25c34** (PR 30, merged into Reader main as 666d28f: patch 35 re-test
+  bugs including Linux Test's B-38 (Mark's permissions-password field), B-39, B-40, AT-33, AT-34, D-225, WT-32,
+  AR51, the Web Ui's D-206 and D-227, Android P-11). Clean. Shared `src/ChuvadiReader.{Ui,Core,Platform}` and
+  `tests/ChuvadiReader.Tests` are identical to 13c25c34 and to Reader main 666d28f (read-only fetch).
+- **The one platform interface change:** `IFileWriteBack.CheckSourceAsync` (P-11), with a default that does
+  nothing; it is for hosts whose tab works on a copy (Android). Linux's paths are the real files, so the Linux
+  host adds nothing, as Foundation's note says.
+- Release build `-warnaserror` clean on SDK 10.0.403. Unit tests: Reader 491 passed / 10 skipped, host kit 103,
+  Linux 98, Web Ui 51, Mobile Ui 16. Full UI pass under Xvfb: **129/129**.
+- Not checked by hand beyond the pass, for Linux Test: B-38 (typing into Mark's permissions-password field),
+  B-39, B-40, AT-33, AR51, D-225 (1) and (2), WT-32.
