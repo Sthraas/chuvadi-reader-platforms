@@ -109,6 +109,10 @@ with sync_playwright() as p:
     except Exception as ex:  # noqa: BLE001
         ok, session = False, str(ex)[:80]
     check("Save session… downloads the desks as a session file", ok, "%s, %d bytes" % (dl.value.suggested_filename, os.path.getsize(saved)))
+    # WT-34: the session file names its files, never the server's folders (person key, session id).
+    named = [] if not isinstance(session, dict) else [s.get("Path", "") for s in session.get("Sources", [])] + \
+        [p.get(k) or "" for d in session.get("Desks", []) for p in d.get("Pages", []) for k in ("SourcePath", "ImagePath")]
+    check("... naming its files without the server's folders", ok and named and not any("/" in n or "\\" in n for n in named), named)
     try:
         page.wait_for_url("**/signed-out", timeout=30000)
         check("... and then signs out", True)
@@ -135,11 +139,43 @@ with sync_playwright() as p:
         note = page.locator("text=Session opened").first.inner_text()
         check("the session file opens in Arrange again, through Session… › Open session…, its desks back",
               page.evaluate(DESKS) >= desks and page.locator("text=(blank)").count() >= 1, note)
-        # Known gap (reported 1 Dec, with the coordinator): the uploaded files were deleted at Sign out, so a
-        # page taken from one cannot come back; Arrange says which file it skipped.
-        print("note: " + note)
+        check("... naming the file to upload again, as the uploaded file went at sign out", "sample.pdf" in note, note)
     except Exception as ex:  # noqa: BLE001
         check("the session file opens in Arrange again, through Session… › Open session…", False, str(ex)[:160])
+
+    # D-230: upload that PDF again, open the session again: its pages come back too.
+    try:
+        with page.expect_file_chooser(timeout=15000) as fc:
+            page.click("button.rb[aria-label='Upload file']")
+        fc.value.set_files(pdf)
+        page.wait_for_timeout(1500)
+        page.click("button.rb[aria-label='Session…']")
+        page.wait_for_selector(".bench-sessionpop .pop-item:has-text('Open session')", timeout=10000)
+        with page.expect_file_chooser(timeout=15000) as fc:
+            page.locator(".bench-sessionpop .pop-item:has-text('Open session')").click()
+        fc.value.set_files(saved)
+        page.wait_for_selector("text=1 source(s) restored", timeout=60000)
+        note = page.locator("text=1 source(s) restored").first.inner_text()
+        check("D-230: with the PDF uploaded again, the session opens with its pages", "Skipped" not in note and page.locator(".shelf-srcname").count() >= 1, note)
+    except Exception as ex:  # noqa: BLE001
+        check("D-230: with the PDF uploaded again, the session opens with its pages", False, str(ex)[:100] + " | " + " / ".join(t.strip()[:160] for t in page.locator("text=Session opened").all_inner_texts()) + " | shelf " + str(page.locator(".shelf-srcname").all_inner_texts()))
+
+    # WT-34: a session file is the person's own; a path in it is never opened on the server.
+    crafted = os.path.join(out, "arrange-" + engine + "-crafted.json")
+    json.dump({"Version": 1, "Sources": [{"Index": 0, "Path": "/etc/hostname", "FileName": "hostname"}],
+               "Desks": [{"Name": "Crafted", "Pages": [{"SourceIndex": 0, "SourcePath": "/etc/hostname", "SourceName": "hostname"},
+                                                     {"IsImage": True, "ImagePath": "/etc/passwd"}]}]}, open(crafted, "w", encoding="utf-8"))
+    try:
+        page.click("button.rb[aria-label='Session…']")
+        page.wait_for_selector(".bench-sessionpop .pop-item:has-text('Open session')", timeout=10000)
+        with page.expect_file_chooser(timeout=15000) as fc:
+            page.locator(".bench-sessionpop .pop-item:has-text('Open session')").click()
+        fc.value.set_files(crafted)
+        page.wait_for_selector("text=Session opened with 0 source", timeout=60000)
+        note = page.locator("text=Session opened").first.inner_text()
+        check("WT-34: a session naming server files opens none of them", "Skipped 1 missing source" in note and "Image not found" in note, note)
+    except Exception as ex:  # noqa: BLE001
+        check("WT-34: a session naming server files opens none of them", False, str(ex)[:160])
 
     # --- Discard: signs out, nothing downloaded ---------------------------------------------------------------
     arrange_with_a_new_desk(page)

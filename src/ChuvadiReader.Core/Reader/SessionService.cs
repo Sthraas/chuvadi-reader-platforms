@@ -22,19 +22,81 @@ public sealed class SessionService
 
     private readonly IAppPaths? _paths;
 
+    private readonly ISessionFiles? _files;
+
     /// <param name="paths">Host folders; desk templates live in its app-data folder.</param>
-    public SessionService(IAppPaths? paths = null) => _paths = paths;
+    /// <param name="files">WT-34: how a session file the person keeps names its files, and which file one
+    /// names may open. None (desktop): full paths, as before.</param>
+    public SessionService(IAppPaths? paths = null, ISessionFiles? files = null)
+    {
+        _paths = paths;
+        _files = files;
+    }
 
     // ── session files (user-chosen path) ───────────────────────────────────────
 
-    public async Task SaveSessionAsync(string path, BenchSessionDto session, CancellationToken ct = default)
+    /// <summary>Writes a session file for the person. With <see cref="ISessionFiles"/> its files are named as
+    /// the host says (the portal: names only, never the server's folders); <paramref name="session"/> is changed
+    /// in place, as its save time is.</summary>
+    public Task SaveSessionAsync(string path, BenchSessionDto session, CancellationToken ct = default)
+    {
+        if (_files is { } files)
+        {
+            foreach (var s in session.Sources) s.Path = files.ToFile(s.Path);
+            foreach (var p in session.Desks.SelectMany(d => d.Pages))
+            {
+                if (!string.IsNullOrEmpty(p.SourcePath)) p.SourcePath = files.ToFile(p.SourcePath);
+                if (!string.IsNullOrEmpty(p.ImagePath)) p.ImagePath = files.ToFile(p.ImagePath);
+            }
+        }
+
+        return WriteAsync(path, session, ct);
+    }
+
+    /// <summary>Reads a session file the person picked. With <see cref="ISessionFiles"/> every file it names is
+    /// looked up by the host, and one the host won't open is left empty (Arrange then skips it and says so):
+    /// a session file is the person's, so a path in it is never opened as it stands.</summary>
+    public async Task<BenchSessionDto> LoadSessionAsync(string path, CancellationToken ct = default)
+    {
+        var dto = await ReadAsync(path, ct).ConfigureAwait(false);
+        if (_files is not { } files) return dto;
+
+        dto.Sources ??= new();
+        dto.Desks ??= new();
+        foreach (var d in dto.Desks) d.Pages ??= new();
+
+        var found = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var s in dto.Sources)
+        {
+            var at = files.FromFile(s.Path ?? string.Empty, s.FileName ?? string.Empty) ?? string.Empty;
+            found.TryAdd(s.Path ?? string.Empty, at);
+            s.Path = at;
+        }
+
+        foreach (var p in dto.Desks.SelectMany(d => d.Pages))
+        {
+            if (!string.IsNullOrEmpty(p.SourcePath))
+            {
+                p.SourcePath = found.TryGetValue(p.SourcePath, out var at) ? at : files.FromFile(p.SourcePath, p.SourceName ?? string.Empty) ?? string.Empty;
+            }
+
+            if (!string.IsNullOrEmpty(p.ImagePath))
+            {
+                p.ImagePath = files.FromFile(p.ImagePath, string.Empty);
+            }
+        }
+
+        return dto;
+    }
+
+    private static async Task WriteAsync(string path, BenchSessionDto session, CancellationToken ct)
     {
         session.SavedAtUtc = DateTimeOffset.UtcNow.ToString("o");
         var json = JsonSerializer.Serialize(session, Json);
         await File.WriteAllTextAsync(path, json, ct).ConfigureAwait(false);
     }
 
-    public async Task<BenchSessionDto> LoadSessionAsync(string path, CancellationToken ct = default)
+    private static async Task<BenchSessionDto> ReadAsync(string path, CancellationToken ct)
     {
         var json = await File.ReadAllTextAsync(path, ct).ConfigureAwait(false);
         var dto = JsonSerializer.Deserialize<BenchSessionDto>(json, Json)
@@ -57,7 +119,7 @@ public sealed class SessionService
         if (KeptDesksPath is not { } path) return;
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temp = path + ".writing";
-        await SaveSessionAsync(temp, session, ct).ConfigureAwait(false);   // the one serializer call (trimming)
+        await WriteAsync(temp, session, ct).ConfigureAwait(false);   // the one serializer call (trimming); kept desks stay on this host, so their paths are its own
         File.Move(temp, path, overwrite: true);
     }
 
@@ -67,7 +129,7 @@ public sealed class SessionService
         if (KeptDesksPath is not { } path || !File.Exists(path)) return null;
         try
         {
-            return await LoadSessionAsync(path, ct).ConfigureAwait(false);
+            return await ReadAsync(path, ct).ConfigureAwait(false);   // the host's own file, not one the person picked
         }
         catch (Exception ex) when (ex is IOException or JsonException or InvalidDataException or UnauthorizedAccessException)
         {

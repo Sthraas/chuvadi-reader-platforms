@@ -383,6 +383,7 @@ public static class Program
         s.AddScoped<WebAccount>();
         s.AddScoped<IAccount>(sp => sp.GetRequiredService<WebAccount>());
         s.AddScoped<IAppPaths, SessionAppPaths>();
+        s.AddScoped<ChuvadiReader.Core.Reader.ISessionFiles, PortalSessionFiles>(); // WT-34, D-230: names only out, uploads only in
         s.AddScoped<IAppStorage, SessionAppStorage>();
         s.AddScoped<IFilePicker, WebFilePicker>();
         s.AddScoped<IDroppedFiles, WebDroppedFiles>(); // D-89 A: files dropped on the portal window
