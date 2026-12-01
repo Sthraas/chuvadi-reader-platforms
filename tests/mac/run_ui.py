@@ -2118,11 +2118,20 @@ def p36():
     time.sleep(3)
     n["panel"] = extra_windows() > 0
     if n["panel"]:
+        # the folder through ⇧⌘G, then the name alone (a whole path typed as the name was saved as ":tmp:fixtures:…")
         drive("activate", NAME)
-        drive("key", "cmd+a")
-        rc, o = drive("focusset", NAME, out)
+        drive("key", "cmd+shift+g")
+        time.sleep(2)
+        rc, o = drive("focusset", NAME, os.path.dirname(out))
         if "set: ok" not in o:
-            drive("type", out)
+            drive("type", os.path.dirname(out))
+        time.sleep(1)
+        drive("key", "return")
+        time.sleep(2)
+        drive("key", "cmd+a")
+        rc, o = drive("focusset", NAME, os.path.basename(out))
+        if "set: ok" not in o:
+            drive("type", os.path.basename(out))
         time.sleep(1.2)
         drive("key", "return")
         time.sleep(4)
@@ -2241,7 +2250,7 @@ def p36():
         time.sleep(2.5)
         t = axdump(f"p36-d225b-{tag}")
         return t, {"asked": ASSEMBLE in t, "panel": extra_windows() > 0,
-                   "texts": ax_lines(t, r"permissions|isn't|Permissions password|leave out|won't have", 4), "shot": shot(f"p36-d225b-{tag}")}
+                   "texts": ax_lines(t, r"permissions|isn't|Permissions password|will not have everything", 4), "shot": shot(f"p36-d225b-{tag}")}
 
     t, d["first"] = extract("ask")
     if d["first"]["asked"]:
@@ -2264,7 +2273,7 @@ def p36():
             time.sleep(3)
             t = axdump("p36-d225b-right")
             d["right"] = {"asked_again": ASSEMBLE in t, "panel": extra_windows() > 0,
-                          "next": ax_lines(t, r"leave out|won't have|Which lock|layers", 3), "shot": shot("p36-d225b-right")}
+                          "next": ax_lines(t, r"will not have everything|left out|leave out|Which lock|layers", 3), "shot": shot("p36-d225b-right")}
     for _ in range(3):
         drive("key", "escape")
         time.sleep(0.6)
@@ -2297,8 +2306,8 @@ def p36():
     time.sleep(3)
     t = axdump("p36-wt32-merge")
     m["said"] = LOCKED_FIRST in t
-    m["texts"] = ax_lines(t, r"locked|unlock|leave out|won't have|permissions", 4)
-    m["d198_asked"] = bool(re.search(r"leave out|won't have", t))
+    m["texts"] = ax_lines(t, r"locked|unlock|will not have everything|permissions", 4)
+    m["d198_asked"] = "will not have everything" in t
     m["panel"] = extra_windows() > 0
     m["shot"] = shot("p36-wt32-merge")
     m["ui_error"] = ui_error()
