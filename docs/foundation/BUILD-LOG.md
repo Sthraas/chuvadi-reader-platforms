@@ -804,3 +804,32 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
     - the plain-word reasons.
 - **Proof:** both solutions build with 0 warnings. 693 tests pass, 10 skipped. Trimmed probe 59 of 59 services, the same 17 trim notes.
 - **Windows (behaviour change, on top of section 70's steps):** with c08/c09/c23, the tab now shows the bar instead of "couldn't open". Try again on the same file gives the "each time" text. Opening 3 crash files in a row makes the 4th open wait about 5 s.
+
+### 72. Engine step 1, piece 5: the proofs with the engine on (1 Dec)
+- **Switches for proving (testing tools only, nothing shipped changes):**
+  - the desktop preview reads files in the engine when `CHVD_PREVIEW_ENGINE` names the engine's folder, as the Windows and Linux hosts do;
+  - the startup probe registers the engine host the same way with `CHVD_PROBE_ENGINE`.
+- **Pixels:** the same code with the engine off (before) and on (after), all 27 desktop screens (9 screens at 1x, 1.25x and 1.5x). 26 are identical; Home at 1x differs by 25 px, which is the clock.
+- **Behaviour proofs with the engine on, all pass:**
+  - close-guard: 24 of 24;
+  - Arrange close: 25 of 25;
+  - library holds: 13 of 13;
+  - locked mark (B-38/B-39): 11 of 11;
+  - new-file lock: 22 of 22;
+  - Find on phone and tablet (AT-24): 4 of 4;
+  - AT-37: 6 of 6 rounds land on page 3.
+  - Not run with the engine: Excel and Word (they don't go through the engine until step 2), and D-228 (held for the patch after step 1).
+- **Crashes, against the real engine program (EngineClientTests, 8):**
+  - **stack overflow:** noticed and the open file back in about 1 s;
+  - **endless loop:** ended at its limit, and the next request works;
+  - **memory bomb:** 1.5 GB is refused under the 1 GB cap, and the engine stays;
+  - a file that stops it twice gets the "each time" bar, and the back-off waits.
+- **The engine dies with its app:** ending the preview took its engine with it within 2 s (Linux's parent-death signal). On Windows it's the job object.
+- **Startup (StartupProbe, 8 runs each, alternating):**
+  - the page, its size and the assemblies loaded are the same;
+  - the engine host adds 17 JIT methods;
+  - medians are about 291 ms off and 300 ms on, within run-to-run noise on this shared box, where the ranges overlap (284–305 ms and 293–330 ms);
+  - the engine program itself starts about a second after the reader is made, after the first screen, and no probe run lived long enough to start it.
+  - **For Windows:** the real number is time to first window, with and without `CHVD_NO_ENGINE=1` (section 70, step 4).
+- **Proof:** both solutions build with 0 warnings. 693 tests pass, 10 skipped. Trimmed probe 59 of 59 services, the same 17 trim notes.
+- **Step 1 is complete on Linux, in the bench.** The Windows proof is section 70's five steps plus section 71's bar. **Linux's host** needs the same two lines as Windows: register `ProcessParseEngineHost`, and reference the engine project.
