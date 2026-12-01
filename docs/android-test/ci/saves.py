@@ -1490,8 +1490,14 @@ def sv19_tamil_mark():
     shot("r18-tamil-refused")
     if in_picker():
         sh("input keyevent KEYCODE_BACK")
-    R.check("SV-19a D-210 Tamil and emoji in a mark: the save is refused with a sentence naming them (\"…can't be saved into the file yet: …\")",
-            bool(line and "த" in line or line and "😀" in line), {"typed": v, "line": line, "app_says": says()})
+    in_sheet = None
+    if phone() and not line:
+        tap(sel=".ph-sub, .ph-t") if False else cdp.js("(() => { const e = document.querySelector('.ph-sub, .ph-head .ph-s, .ph-title small'); if (e) e.click(); })()")
+        time.sleep(1.5)
+        in_sheet = next((l.strip() for l in (cdp.js(BODY) or "").splitlines() if NOT_HELD in l), None)
+        shot("r18-tamil-marks-sheet")
+    R.check("SV-19a D-210 Tamil and emoji in a mark: the save is refused with a sentence naming them (\"…can't be saved into the file yet: …\"), on screen when it happens",
+            bool(line and "த" in line or line and "😀" in line), {"typed": v, "line": line, "button": s.get("button"), "picker": s.get("picker"), "app_says": s.get("app_says"), "in_marks_sheet_when_opened": in_sheet})
     left = {f: sh(f"stat -c %s '{f}'").strip() for f in s["files"]}
     R.check("SV-19b …nothing is written (no new file, the picked file unchanged) and the mark stays on screen",
             not s["files"] and md5(name) == before and still, {"new_files": s["files"], "sizes_bytes": left, "picker_opened": s["picker"], "original_unchanged": md5(name) == before, "mark_on_screen": still})
@@ -1763,15 +1769,19 @@ def sv23_b38_mark_password():
 
 
 def sv24_d225_assemble():
-    """D-225 (2): Split of a file whose permissions forbid assembling pages asks for its permissions password first; wrong asks again; right goes on; the new files keep the permissions."""
-    if not pick_open(NOCHANGE)["opened"]:
+    """(Uses sv-nochange2.pdf: R21/R21b used the file B-38 had just unlocked with its permissions password.)
+    D-225 (2): Split of a file whose permissions forbid assembling pages asks for its permissions password first; wrong asks again; right goes on; the new files keep the permissions."""
+    NOCHANGE2 = "sv-nochange2.pdf"
+    push("enc-nochange.pdf", NOCHANGE2)
+    sh(f"am force-stop {PKG}"); sh(f"am start -W -n {COMP}"); cdp.close(); cdp.connect(60); _wv[0] = None   # nothing held from B-38
+    if not pick_open(NOCHANGE2)["opened"]:
         R.check("SV-24 file opened through the picker", False, None)
         return
     sh("mkdir -p /sdcard/Download/at-bind")
     mark_time()
     act = doc_action("Split pages…", "Split pages")
     time.sleep(2)
-    tap(f"Use current: {NOCHANGE}", "Use current", sel="main button, .chvd-card button, [role=dialog] button, .ph-sheet button")
+    tap(f"Use current: {NOCHANGE2}", "Use current", sel="main button, .chvd-card button, [role=dialog] button, .ph-sheet button")
     time.sleep(2)
     btns = cdp.js("(() => { " + VIS + " return [...document.querySelectorAll('main button, .chvd-card button, [role=dialog] button, .ph-sheet button')].filter(vis).map(b => { const r = b.getBoundingClientRect(); return {t: (b.innerText || '').trim().slice(0, 40), x: r.left + r.width / 2, y: r.top + r.height / 2, disabled: b.disabled}; }).filter(b => b.t); })()") or []
     go = next((b for b in btns if not b["disabled"] and re.match(r"^(split|save|write)\b", b["t"], re.I)), None)
@@ -1872,7 +1882,11 @@ def sv25_wt32():
     mark_time()
     act = doc_action("Split pages…", "Split pages")
     time.sleep(2)
-    tap(f"Use current: {name}", "Use current", sel="main button, .chvd-card button, [role=dialog] button, .ph-sheet button")
+    if not tap(f"Use current: {name}", "Use current", sel="main button, .chvd-card button, [role=dialog] button, .ph-sheet button"):
+        tap("Choose file…", "Choose file", sel="main button, .ph-sheet button, button")
+        time.sleep(2.5)
+        picker_choose(name)
+        time.sleep(3)
     time.sleep(2)
     btns = cdp.js("(() => { " + VIS + " return [...document.querySelectorAll('main button, .chvd-card button, [role=dialog] button, .ph-sheet button')].filter(vis).map(b => { const r = b.getBoundingClientRect(); return {t: (b.innerText || '').trim().slice(0, 40), x: r.left + r.width / 2, y: r.top + r.height / 2, disabled: b.disabled}; }).filter(b => b.t); })()") or []
     go = next((b for b in btns if not b["disabled"] and re.match(r"^(split|save|write)\b", b["t"], re.I)), None)
@@ -1925,8 +1939,12 @@ def sv27_b40_hidden_sheet():
     """B-40: the sheet pager skips a hidden sheet in the direction it was going; the counter names the sheet in view."""
     from lib import push_media
     push("hidden-sheet.xlsx", "sv-hidden.xlsx")
-    if not pick_open("sv-hidden.xlsx")["opened"]:
-        R.check("SV-27 workbook opened through the picker", False, None)
+    cdp.js("Blazor.navigateTo('/')"); time.sleep(1.5)
+    tap("Open a document", sel=".ph-fab") if phone() else tap("Choose a document to open", "Open (Ctrl O)", "Open")
+    time.sleep(2.5)
+    picked, _ = picker_choose("sv-hidden.xlsx")
+    if not (picked and cdp.wait("document.querySelectorAll('.xv-cell').length > 0", 40)):
+        R.check("SV-27 workbook opened through the picker", False, {"picked": picked})
         return
     time.sleep(3)
     def where():
@@ -1950,9 +1968,8 @@ def sv28_d227_open_session():
     if not phone():
         R.check("SV-28 D-227 phone Arrange ⋮ › Open session…", "n/a (tablet: in the Session… menu)", None)
         return
-    if not cdp.js("location.pathname").startswith("/bench"):
-        mode("Arrange")
-        time.sleep(2)
+    cdp.js("Blazor.navigateTo('/bench')")
+    time.sleep(2.5)
     tap("More", "More actions", sel=".ph-ib, .ph-more, [aria-label='More']")
     time.sleep(1.5)
     items = cdp.js("[...document.querySelectorAll('.ph-sheet button, .ph-sheet [role=menuitem]')].map(b => (b.innerText || '').trim()).filter(t => t)") or []

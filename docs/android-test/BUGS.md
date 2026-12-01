@@ -758,14 +758,15 @@ The sentence it already has for this case ("Chuvadi couldn't read that file: the
 
 Recommendation: (a).
 
-## AT-41 · S2 · Foundation (D-225 (2) order) · **open** (R21, phone and tablet) — Split of a file whose permissions forbid assembling pages shows the page-operation question first, not the permissions password
+## AT-41 · S2 · Foundation (D-225 (2) order) · **unconfirmed** (R21 and R21b, phone and tablet; test confounded, see below) — Split of a file whose permissions forbid assembling pages shows the page-operation question first, not the permissions password
 **Steps:**
 1. Open `sv-nochange.pdf` through the picker. It opens without a password, but forbids changes and assembling pages. Its permissions password is `owner1`.
 2. Document › Split pages… › Use current › **Split to folder**.
 
 **Actual:** "The new file will not have everything…" with Continue and Cancel. No permissions-password question (screenshot `screenshots/r21/tablet-d225-pageop-first.png`).
 **Expected (patch 36, D-225 (2) and WT-32):** the lock checks come before D-198's question. The permissions password is asked first, and nothing is written without it.
-**Not yet known:** what follows Continue, either the password (only the order is wrong) or pages written without it (the lock bypassed). R21b records it.
+**R21b, after Continue:** no password was asked, and the 12 one-page files were written to `Download/at-bind`. Each keeps the same restrictions (encrypted, /P −1036: no changes, no assembling).
+**But my test may have caused it:** SV-23 (B-38) had just given this same file its permissions password, and patch 36 keeps that password with the file's working copy ("NewFileLock: the permissions password goes with a working copy only when the source's was given"). So R21/R21b don't show whether Split asks on a file nobody has unlocked. **Unconfirmed until R21c**, which uses a fresh copy and a restarted app.
 **Mark (B-38) on the same file asks correctly** (PASS, phone and tablet), so the file and its permissions are read right.
 
 ## AT-37 · S3 · owner to find (first seen R19; Foundation code same as R18, so Mobile UI 6e1d634 or the Android host) · **open, confirmed** (R19 1 of 5, R20 3 of 5: pages 3, 3, 3, 4, 7; tablet only; the phone 5 of 5 both rounds) — Tablet: Find's Enter no longer goes back to the only match after scrolling away

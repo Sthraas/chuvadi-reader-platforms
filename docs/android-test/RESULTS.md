@@ -348,6 +348,20 @@ stays out); Open with / Share now also take text/plain, text/markdown, text/x-ma
 | Design / touch targets (shell) | 42 of 42 | 30 of 30 |
 | AT-13 | 5 of 5 (3.7–4.0 s) | 5 of 5 (6.2–7.1 s) |
 
+## Round 21b (run 46584885776): app 72dad2c, save suite. Phone 101 pass, tablet 105 pass
+| Check | Phone | Tablet |
+|---|---|---|
+| Regression (the cases R21 couldn't open) | PASS | PASS |
+| D-225 (1) Protect's stamp card: "Headers and footers come back with the next update…" | PASS | PASS |
+| D-225 (1) Arrange's Header / footer greyed (aria-disabled, opacity 0.38) and a press says why | greyed; the reason not caught on the phone | **PASS** |
+| D-225 (2) / AT-41 | no password asked, before or after D-198's question; 12 files written with the same restrictions. Confounded: B-38 had just given this file's permissions password. R21c uses a fresh copy | same |
+| WT-32 | not reached: a locked tab isn't offered as "Use current"; R21c goes through Choose file… | same |
+| B-40 hidden sheet | not reached: my opener waited for PDF pages, not cells. The workbook opened, "sheet 1 / 3"; R21c | same |
+| D-227 phone Open session… | not reached: my script was on the workbook's tab, not Arrange (R21c goes to Arrange first) | n/a |
+| AT-33 refusal sentence on screen | no file, no picker; **no sentence seen in the 3 s after Save as** (R21c checks the Marks sheet too) | PASS |
+| P-10 / AT-40 | 4 of 4 | AT-40 (next patch) |
+| App crashes | none | none |
+
 ## Round 21 (run 46570801141): Android 72dad2c = patch 36 (platform/foundation-pr36 13c25c3, P-10 and P-11 in Foundation) + Mobile UI 6e1d634 + PhoneCommands resolution, Release, API 36
 | Check | Phone | Tablet |
 |---|---|---|
