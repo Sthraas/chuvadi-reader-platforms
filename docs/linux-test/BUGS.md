@@ -1564,3 +1564,11 @@ checklist package moves once a Linux CI run on d42208bc is green on both x64 and
 hidden sheets off, the counter counts only the shown sheets ("1 / 2"). It comes in the patch after engine step 1,
 together with the rest of B-39. I'll check both on that build: the counter with the switch off and on, and the
 note after Save as with a text box.
+
+**Disk clean-out (Arun, via the coordinator, 2 Dec 01:15 IST):** I removed my old scratch worktrees (`lx`, `lx2`–`lx14`
+and `lx22`–`lx27`), old UI-test builds (`uitest*`, except `uitest29`), old test profiles (`/tmp/chvd-*`) and old
+package downloads (`/tmp/art*`). Before removing them I checked that none of the worktrees had uncommitted changes.
+I kept the current build (`/home/claude/lx28` at b39de149, which is the app of d42208bc, and
+`/home/claude/uitest29`), all results (`/home/claude/mk/out`) and the evidence (`/home/claude/evidence`). Free
+space went from about 160 MB to about 4.6 GB. With the room back, the full regression is now running on the
+d42208bc app (outputs `29-*.txt`), so the gap noted for b39de149 above will close.
