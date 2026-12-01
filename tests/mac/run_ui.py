@@ -1700,8 +1700,14 @@ def p26():
         time.sleep(0.8)
     # D-214 / B-40 (patch 36): off by default the workbook shows as Excel does, the hidden sheet is not listed;
     # "Show hidden rows, columns and sheets" lists it, dimmed, and it opens view-only.
-    rc, o = press("Show hidden rows, columns and sheets", role="AXButton", click=True)
-    x["show_hidden_pressed"] = rc == 0
+    # the View rail's eye button: its label overflows the 54 px rail, so a click at the frame's centre misses it;
+    # click near its left edge instead
+    rc, o = find("Show hidden rows, columns and sheets", timeout=3)
+    mm = re.search(r"@(-?\d+),(-?\d+) (\d+)x(\d+)", o)
+    if mm:
+        bx, by, bw, bh = map(int, mm.groups())
+        drive("click", bx + 18, by + bh // 2)
+    x["show_hidden_pressed"] = bool(mm)
     time.sleep(1.5)
     st = axdump("p26-xlsx-show-hidden")
     x["hidden_listed_when_shown"] = "Hidden notes" in st
