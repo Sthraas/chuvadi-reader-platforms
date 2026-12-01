@@ -1,0 +1,69 @@
+# Chuvadi Reader for Windows
+
+WPF + BlazorWebView (WebView2), .NET 10. The host is `src/ChuvadiReader.Windows`; the shared app is Core and Ui.
+Our own setup is `src/ChuvadiReader.Setup` (D-222). What was done and when: `BUILD-LOG.md`.
+
+## Build, test, run
+
+From the repo folder (Arun's: `C:\Users\aruns\Documents\ChuvadiReader\chuvadi-reader-platforms`):
+
+```powershell
+New-Item -ItemType Directory -Force .\localpackages | Out-Null
+Copy-Item .\ci\packages\*.nupkg .\localpackages\ -Force
+dotnet build .\ChuvadiReader.slnx -c Release
+dotnet test .\ChuvadiReader.Platforms.slnx -c Release
+dotnet test .\tests\ChuvadiReader.Setup.Tests -c Release
+dotnet run --project .\src\ChuvadiReader.Windows -c Release
+```
+
+Run Chuvadi from a normal (not administrator) window: Windows blocks drag and drop from Explorer into a program
+started as administrator.
+
+## Package (TEST-signed until the OV certificate, Phase 2)
+
+Needs the Windows SDK (SignTool and MakeAppx).
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\windows\build-installers.ps1 -Version 1.0.0
+```
+
+Makes, in `dist\windows` (kept out of git): `Chuvadi-Reader-Setup-1.0.0-x64.exe`, `Chuvadi-Reader-1.0.0-x64.msix`,
+`Chuvadi-Reader-1.0.0-x64.zip`, `SHA256SUMS.txt` and `Chuvadi-TEST-certificate.cer`. Without `-Thumbprint` it makes or
+reuses a TEST certificate in your own certificate store.
+
+## Install and uninstall
+
+- **Setup:** "Just for me" (`%LocalAppData%\Programs\Chuvadi Reader`, no administrator) or "For everyone"
+  (`Program Files`, asks for administrator). Offers Chuvadi in Open with for .pdf .docx .xlsx .txt .md .html .htm,
+  never as the default. If Chuvadi is open it asks you to close it.
+- **Uninstall:** Settings > Apps > Installed apps > Chuvadi Reader. It asks "Also remove my Chuvadi settings"
+  (unticked: kept). The page cache is always cleared. Documents are never touched.
+- **Scripts:** `/quiet`, `/allusers` (administrator), `/noopenwith`; uninstall `/uninstall [/allusers] [/quiet]
+  [/removesettings]`. Setup's log: `%TEMP%\Chuvadi-Setup.log`.
+- **MSIX:** trust the TEST certificate first (administrator: `Import-Certificate -FilePath
+  .\dist\windows\Chuvadi-TEST-certificate.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople`), then open the .msix.
+
+## Checking the installers
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\windows\test-installer.ps1 -Setup .\dist\windows\Chuvadi-Reader-Setup-1.0.0-x64.exe
+```
+
+Installs quietly for you, updates over it, uninstalls the way Settings does and checks every step; it never removes
+your settings on your own PC. Add `-Msix … -Cer …` in an administrator window for the MSIX.
+
+## CI
+
+`.github/workflows/windows.yml` on every push to `platform/windows` (docs-only pushes run nothing): build with zero
+warnings and tests, then installers built and checked on the runner. `release.yml` on a `v*` tag makes a draft
+release (untried until code signing).
+
+## Memory recording (BUG-25)
+
+Start Chuvadi, then in a second PowerShell:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\WindowsProbe\webview2-memory.ps1
+```
+
+Ctrl+C prints the peaks; the CSV beside the script is a reading from your PC and is not committed.

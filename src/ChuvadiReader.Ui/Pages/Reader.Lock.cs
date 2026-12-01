@@ -97,10 +97,10 @@ public partial class Reader
         {
             if (await Task.Run(() => TabSave.NeedsOwnerToChange(tab)))
             {
-                _markup = false;
+                LeaveMark();
                 AskLock(LockNeed.OwnerPassword, SourceLock.OwnerNeededToChange, () =>
                 {
-                    if (!_markup) ToggleMarkup();
+                    if (!_markup) SetLocalMode(DocMode.Mark);
                     return Task.CompletedTask;
                 }, null);
                 return;
@@ -110,18 +110,27 @@ public partial class Reader
         }
         catch (SourceChangedException)
         {
-            _markup = false;
+            LeaveMark();
             ShowToast(ChangedBeforeWork);
         }
         catch (Exception ex)
         {
-            _markup = false;
+            LeaveMark();
             ShowToast(ex.Message);
         }
         finally
         {
             await InvokeAsync(StateHasChanged);
         }
+    }
+
+    /// <summary>B-38: Mark is left through the shell's mode, never by clearing the flag alone. Otherwise the shell
+    /// still says Mark, the next render turns it back on, the check asks again and the password field is emptied
+    /// with every key typed.</summary>
+    private void LeaveMark()
+    {
+        if (_markup) SetLocalMode(DocMode.Read);
+        _markup = false;
     }
 
     /// <summary>A save stopped: make sure the reason is on screen (BUG-23, MK30: a selected mark's card used to hide

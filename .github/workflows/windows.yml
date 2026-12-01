@@ -1,0 +1,71 @@
+name: Windows
+
+# The Windows chat's CI (RULEBOOK 11: CI runs on the platform's own branch). On every push to platform/windows:
+#   build   - the Windows solution with zero warnings, then the shared tests and the setup's tests;
+#   setup   - builds the installers TEST-signed and checks them on the runner (install, update, uninstall, MSIX).
+# Nothing is published from here; release.yml (on a v* tag) makes drafts, and real installers wait for the OV
+# certificate (D-222, Phase 2).
+
+on:
+  push:
+    branches: [platform/windows]
+    paths-ignore: ['docs/**', '**/*.md']   # docs-only pushes run nothing (D-90 a)
+  pull_request:
+    branches: [platform/windows]
+    paths-ignore: ['docs/**', '**/*.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  build:
+    name: build and test
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json   # D-178, D-186: the one SDK every build uses
+      - name: Install the pinned workload set
+        run: dotnet workload update
+      - name: Restore (committed ci/packages feed)
+        run: |
+          dotnet restore ChuvadiReader.slnx --configfile ci/nuget.config
+          dotnet restore ChuvadiReader.Platforms.slnx --configfile ci/nuget.config
+      - name: Build the Windows solution (zero warnings)
+        run: dotnet build ChuvadiReader.slnx -c Release --no-restore -warnaserror
+      - name: Shared tests
+        run: dotnet test ChuvadiReader.Platforms.slnx -c Release --no-restore
+      - name: Setup tests
+        run: dotnet test tests/ChuvadiReader.Setup.Tests/ChuvadiReader.Setup.Tests.csproj -c Release --no-restore
+
+  setup:
+    name: installers (TEST-signed) checked on the runner
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Install the pinned workload set
+        run: dotnet workload update
+      - name: Build installers
+        shell: pwsh
+        run: ./scripts/windows/build-installers.ps1 -Version 1.0.0-ci -NuGetConfig ci/nuget.config
+      - name: Install, update, uninstall and MSIX checks
+        shell: pwsh
+        run: |
+          ./scripts/windows/test-installer.ps1 -Setup dist/windows/Chuvadi-Reader-Setup-1.0.0-ci-x64.exe `
+            -Msix dist/windows/Chuvadi-Reader-1.0.0-ci-x64.msix -Cer dist/windows/Chuvadi-TEST-certificate.cer -ThrowawayMachine

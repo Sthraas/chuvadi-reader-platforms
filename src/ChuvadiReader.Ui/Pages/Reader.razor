@@ -634,7 +634,7 @@
                         }
                         @if (Tab?.StampOpen == true)
                         {
-                            <StampPreview Watermark="Tab!.Watermark" HeaderFooter="Tab!.HeaderFooter"
+                            <StampPreview Watermark="Tab!.Watermark" HeaderFooter="@(LibraryHolds.HeaderFooterHeld ? null : Tab!.HeaderFooter)"
                                           PageNumber="n + 1" TotalPages="doc?.PageCount ?? 1"
                                           FileName="@(Tab?.FileName ?? "document.pdf")" />
                         }
@@ -842,8 +842,12 @@
             }
             else if (_mkStatus is not null)
             {
-                <FloatCard Title="Marks" Meta="@MarkCountLabel" OnClose="() => { _mkStatus = null; _mkSavedPath = null; }">
+                <FloatCard Title="Marks" Meta="@MarkCountLabel" OnClose="() => { _mkStatus = null; _mkNote = null; _mkSavedPath = null; }">
                     <div class="fc-status @(_mkError ? "err" : null)">@_mkStatus</div>
+                    @if (_mkNote is { } mkNote)
+                    {
+                        <div class="fc-savenote">@mkNote</div>
+                    }
                     @if (_mkOfferSaveAs)
                     {
                         <button class="fc-btn" @onclick="SaveMarkup">Save as…</button>
@@ -971,6 +975,13 @@
                             }
 
                             <div class="fc-grp">Header / footer</div>
+                            @if (LibraryHolds.HeaderFooterHeld)
+                            {
+                                @* D-225 (1): held, as D-198 holds redaction. *@
+                                <p class="fc-note">@LibraryHolds.HeaderFooterBack @LibraryHolds.HeaderFooterWhy</p>
+                            }
+                            else
+                            {
                             <label class="fc-toggle">Header <input type="checkbox" @bind="hf.HeaderEnabled" /></label>
                             @if (hf.HeaderEnabled)
                             {
@@ -1002,6 +1013,7 @@
                             {
                                 <div class="fc-row"><span class="fc-lbl">Pages</span><input type="number" min="1" class="fc-num" @bind="hf.FromPage" /> – <input type="number" min="0" class="fc-num" @bind="hf.ToPage" placeholder="end" /></div>
                             }
+                            }
                             <div class="fc-note">Fit: Overlay (Shrink fits await a library fix).</div>
                         </div>
                         <div class="fc-foot">
@@ -1011,6 +1023,10 @@
                         @if (_stampStatus is { } stst)
                         {
                             <div class="fc-status @(_stampError ? "err" : null)">@stst</div>
+                        }
+                        @if (_stampNote is { } stampNote)
+                        {
+                            <div class="fc-savenote">@stampNote</div>
                         }
                     </FloatCard>
                     break;
@@ -2019,7 +2035,7 @@
         _pendingSnap = null;
         _selText = null; _selShape = null; _selImage = null;
         _dragText = null; _dragShape = null; _dragImage = null;
-        _mkStatus = null; _mkSavedPath = null; _mkMode = MkMode.None; _textDraft = null; _shapeDraft = null;
+        _mkStatus = null; _mkNote = null; _mkSavedPath = null; _mkMode = MkMode.None; _textDraft = null; _shapeDraft = null;
         return true;
     }
 
@@ -2062,6 +2078,9 @@
 
     private bool _mkSaving;
     private string? _mkStatus;
+
+    /// <summary>B-39: a line under the save's status that must be read (the copy's new permissions password).</summary>
+    private string? _mkNote;
     private bool _mkError;
     private string? _mkSavedPath;
     private bool _mkTagged;
@@ -2128,16 +2147,17 @@
     // ── Watermark + header/footer (Stamp panel) — config lives on the active tab ──
     private bool _stampSaving;
     private string? _stampStatus;
+    private string? _stampNote;   // B-39
     private bool _stampError;
 
     private bool HasStamp =>
-        Tab is { } t && (!string.IsNullOrWhiteSpace(t.Watermark.Text) || t.HeaderFooter.HasAnyContent);
+        Tab is { } t && (!string.IsNullOrWhiteSpace(t.Watermark.Text) || (t.HeaderFooter.HasAnyContent && !LibraryHolds.HeaderFooterHeld));   // D-225
 
     private void ToggleStamp()
     {
         if (Tab is not { } t) return;
         t.StampOpen = !t.StampOpen;
-        _stampStatus = null;
+        _stampStatus = null; _stampNote = null;
         if (t.StampOpen && _markup) ToggleMarkup(); // don't run markup + stamp at once
     }
 
@@ -2145,6 +2165,15 @@
     {
         var active = Tabs.Active;
         if (active?.Path is null || !HasStamp) return;
+        // AT-33: refused before the picker, so no empty file is left behind (Android makes it on pick).
+        if (ChuvadiReader.Core.Documents.StampService.TextNotHeld(
+                string.IsNullOrWhiteSpace(active.Watermark.Text) ? null : active.Watermark,
+                active.HeaderFooter.HasAnyContent ? active.HeaderFooter : null) is { } why)
+        {
+            _stampStatus = why; _stampNote = null; _stampError = true;
+            return;
+        }
+
         var suggested = System.IO.Path.GetFileNameWithoutExtension(active.Path) + "-stamped.pdf";
         var output = await Picker.PickSavePdfAsync(suggested);
         if (string.IsNullOrWhiteSpace(output)) return;
@@ -2163,7 +2192,7 @@
         var active = Tabs.Active;
         if (active?.Path is null) return;
 
-        _stampSaving = true; _stampStatus = null; _stampError = false;
+        _stampSaving = true; _stampStatus = null; _stampNote = null; _stampError = false;
         StateHasChanged();
         await Task.Yield();
         try
@@ -2173,6 +2202,7 @@
             var into = inPlace || string.Equals(System.IO.Path.GetFullPath(output), System.IO.Path.GetFullPath(active.Path), StringComparison.OrdinalIgnoreCase);
             // D-210: never onto a file that moved or changed since it was opened; D-207: the same lock.
             var (source, saveLock) = await Task.Run(() => TabSave.Prepare(active, intoSource: into));
+            if (into) await WriteBack.CheckSourceOrThrowAsync(active.Path);   // P-11: nothing written if it changed
             var bytes = await Stamp.ApplyAsync(source, saveLock, wm, hf, active.FileName);
 
             if (into)
@@ -2186,7 +2216,7 @@
                 // The stamp is now baked into the file; retire the live preview so it doesn't
                 // double over the reloaded page, and confirm with a toast.
                 active.StampOpen = false;
-                _stampStatus = null;
+                _stampStatus = null; _stampNote = null;
                 await WriteBack.DeliverOrThrowAsync(finalPath);
                 ShowToast($"Saved → {System.IO.Path.GetFileName(finalPath)}");
             }
@@ -2194,7 +2224,12 @@
             {
                 await Task.Run(() => SourceGuard.ReplaceAtomically(output, bytes));
                 await WriteBack.DeliverOrThrowAsync(output);
-                _stampStatus = $"Saved → {System.IO.Path.GetFileName(output)}" + (saveLock.NewOwnerPassword ? ". " + SourceLock.NewOwnerNote : "");
+                _stampStatus = $"Saved → {System.IO.Path.GetFileName(output)}";
+                _stampNote = string.Join(" ", new[]
+                {
+                    saveLock.NewOwnerPassword ? SourceLock.NewOwnerNote : null,
+                    LibraryHolds.HeaderFooterHeld && active.HeaderFooter.HasAnyContent ? LibraryHolds.HeaderFooterLeftOut : null,   // D-225
+                }.Where(x => x is not null)) is { Length: > 0 } stampNote ? stampNote : null;
             }
             _stampError = false;
         }
@@ -2680,6 +2715,7 @@
             // D-210: into the file only while it is still the one opened; D-207: it keeps its lock.
             bool into = target == path;
             var (source, saveLock) = await Task.Run(() => TabSave.Prepare(tab, intoSource: into));
+            if (into) await WriteBack.CheckSourceOrThrowAsync(path);   // P-11: nothing written if it changed
             var bytes = await Task.Run(() => SourceLock.Lock(_outline.Write(SourceLock.Plain(source, saveLock.OpenPassword), tree), saveLock));
             if (into)
             {
@@ -2731,7 +2767,7 @@
     private void ToggleMarkup()
     {
         _markup = !_markup;
-        _mkStatus = null; _mkSavedPath = null;
+        _mkStatus = null; _mkNote = null; _mkSavedPath = null;
         _mkMode = MkMode.None; _textDraft = null; _shapeDraft = null;
         _selText = null; _selShape = null; _selImage = null;
         if (_markup)
@@ -2750,7 +2786,7 @@
     {
         _mkTool = tool;
         _selText = null; _selShape = null; _selImage = null;
-        _mkStatus = null; _mkSavedPath = null;
+        _mkStatus = null; _mkNote = null; _mkSavedPath = null;
     }
 
     private static bool IsShapeTool(string? t) =>
@@ -2835,7 +2871,7 @@
 
         _mkStartX = Clamp01((e.ClientX - _mkRect.L) / _mkRect.W);
         _mkStartY = Clamp01((e.ClientY - _mkRect.T) / _mkRect.H);
-        _mkStatus = null; _mkSavedPath = null;
+        _mkStatus = null; _mkNote = null; _mkSavedPath = null;
 
         if (IsShapeTool(_mkTool))
         {
@@ -3081,7 +3117,7 @@
     private void SelectText(int page, TextBox tb)
     {
         _selText = tb; _selTextPage = page;
-        _mkStatus = null; _mkSavedPath = null;
+        _mkStatus = null; _mkNote = null; _mkSavedPath = null;
     }
 
     private void RemoveSelectedText()
@@ -3093,7 +3129,7 @@
             if (list.Count == 0) _texts.Remove(_selTextPage);
         }
         _selText = null;
-        _mkStatus = null; _mkSavedPath = null;
+        _mkStatus = null; _mkNote = null; _mkSavedPath = null;
     }
 
     private Task StartMove(PointerEventArgs e, int page, TextBox tb) => _mkPress = StartMovePress(e, page, tb);
@@ -3125,7 +3161,7 @@
     {
         _selShape = sb; _selShapePage = page;
         _selText = null; _selImage = null;
-        _mkStatus = null; _mkSavedPath = null;
+        _mkStatus = null; _mkNote = null; _mkSavedPath = null;
     }
 
     private void RemoveSelectedShape()
@@ -3137,7 +3173,7 @@
             if (list.Count == 0) _shapes.Remove(_selShapePage);
         }
         _selShape = null;
-        _mkStatus = null; _mkSavedPath = null;
+        _mkStatus = null; _mkNote = null; _mkSavedPath = null;
     }
 
     private Task StartMoveShape(PointerEventArgs e, int page, ShapeBox sb) => _mkPress = StartMoveShapePress(e, page, sb);
@@ -3305,7 +3341,7 @@
         list.Add(ib);
         _selImage = ib; _selImagePage = page;
         _selText = null; _selShape = null;
-        _mkStatus = null; _mkSavedPath = null;
+        _mkStatus = null; _mkNote = null; _mkSavedPath = null;
     }
 
     // Tablet and phone: a selected mark's card has a close control (there is no Esc key, and on the
@@ -3318,7 +3354,7 @@
     {
         _selImage = ib; _selImagePage = page;
         _selText = null; _selShape = null;
-        _mkStatus = null; _mkSavedPath = null;
+        _mkStatus = null; _mkNote = null; _mkSavedPath = null;
     }
 
     private void RemoveSelectedImage()
@@ -3330,7 +3366,7 @@
             if (list.Count == 0) _images.Remove(_selImagePage);
         }
         _selImage = null;
-        _mkStatus = null; _mkSavedPath = null;
+        _mkStatus = null; _mkNote = null; _mkSavedPath = null;
     }
 
     private void ToggleImageLock(ImageBox ib) => ib.Lock = !ib.Lock;
@@ -3467,7 +3503,7 @@
         _images.Clear();
         _marks.SavedAs = null;
         _selText = null; _selShape = null; _selImage = null;
-        _mkStatus = null; _mkSavedPath = null;
+        _mkStatus = null; _mkNote = null; _mkSavedPath = null;
     }
 
     private Dictionary<int, PageText> BuildTextsDict() =>
@@ -3511,7 +3547,7 @@
         // Overlay-only save.
         if (active?.Path is null || OverlayCount == 0) return;
 
-        _mkSaving = true; _mkStatus = null; _mkSavedPath = null; _mkError = false; _mkOfferSaveAs = false;
+        _mkSaving = true; _mkStatus = null; _mkNote = null; _mkSavedPath = null; _mkError = false; _mkOfferSaveAs = false;
         StateHasChanged();
         await Task.Yield();
         try
@@ -3523,6 +3559,7 @@
 
             // D-210: the file must still be the one the marks were placed on, and (D-207) it keeps its lock.
             var (source, saveLock) = await Task.Run(() => TabSave.Prepare(active, intoSource: true));
+            await WriteBack.CheckSourceOrThrowAsync(src);   // P-11: nothing written, not even the working copy, if it changed
             var bytes = await Redact.FlattenAsync(source, saveLock, new Dictionary<int, PageRedaction>(), _mkColor, texts, imgs, shps);
 
             // Release the open document, swap the file in (through a temporary file beside it), then reopen in place.
@@ -3566,6 +3603,13 @@
         var active = Tabs.Active;
         if (active?.Path is null || OverlayCount == 0) return;
 
+        // AT-33: marks' text the file can't hold is refused before the picker, so no empty file is left behind.
+        if (LibraryHolds.TextNotHeld(string.Concat(BuildTextsDict().Values.SelectMany(p => p.Items).Select(i => i.Text))) is { } why)
+        {
+            ShowMarkSaveError(why, offerSaveAs: false);
+            return;
+        }
+
         var suggested = System.IO.Path.GetFileNameWithoutExtension(active.Path) + "-edited.pdf";
         var output = await Picker.PickSavePdfAsync(suggested);
         if (string.IsNullOrWhiteSpace(output)) return;
@@ -3575,7 +3619,7 @@
             return;
         }
 
-        _mkSaving = true; _mkStatus = null; _mkSavedPath = null; _mkError = false; _mkOfferSaveAs = false;
+        _mkSaving = true; _mkStatus = null; _mkNote = null; _mkSavedPath = null; _mkError = false; _mkOfferSaveAs = false;
         StateHasChanged();
         await Task.Yield();
         try
@@ -3591,8 +3635,11 @@
             await WriteBack.DeliverOrThrowAsync(output);
             _mkSavedPath = output;
             _marks.SavedAs = _marks.Signature(); // these marks are in a file now; closing need not ask until they change
-            _mkStatus = $"Saved → {System.IO.Path.GetFileName(output)}" + (saveLock.NewOwnerPassword ? ". " + SourceLock.NewOwnerNote : "");
+            _mkStatus = $"Saved → {System.IO.Path.GetFileName(output)}";
+            _mkNote = saveLock.NewOwnerPassword ? SourceLock.NewOwnerNote : null;
             _mkError = false;
+            _selText = null; _selShape = null; _selImage = null;   // B-39: a selected mark's card would hide the Marks card
+            _sigOpen = false;
         }
         catch (LockNeedsPasswordException lk)
         {
@@ -3618,7 +3665,7 @@
         await Recents.TouchAsync(new RecentItem(name, _mkSavedPath, format, DateTimeOffset.Now, false));
         await Tabs.OpenAsync(_mkSavedPath, name, format);
         _markup = false;
-        _mkStatus = null; _mkSavedPath = null;
+        _mkStatus = null; _mkNote = null; _mkSavedPath = null;
     }
 
     // ── Flatten to a static PDF (XFA form data / AcroForm fields / markup) ──────
