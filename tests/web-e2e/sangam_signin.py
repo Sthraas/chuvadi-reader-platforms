@@ -14,6 +14,21 @@ from playwright.sync_api import sync_playwright
 from pdfs import large_format_pdf
 
 
+def goto_new_tab(tab, url, **kw):
+    """A tab just opened. Firefox (Playwright) now and then never starts its first navigation: the tab stays on
+    about:blank and sends no request at all, so the portal never sees it (1 Dec: 3 of 9 runs, always a new tab).
+    Only in that case is the navigation asked for once more; a page that was asked for and is slow still fails."""
+    sent = []
+    tab.on("request", lambda r: sent.append(r.url))
+    try:
+        return tab.goto(url, **kw)
+    except Exception:
+        if sent or tab.url != "about:blank":
+            raise
+        print("note: the new tab never started loading " + url + "; asked once more")
+        return tab.goto(url, **kw)
+
+
 def launch(p):
     """--browser chrome (the machine's Chrome, default) | chromium | firefox | webkit (Safari's engine)."""
     name = sys.argv[sys.argv.index("--browser") + 1] if "--browser" in sys.argv else "chrome"
@@ -156,7 +171,7 @@ with sync_playwright() as p:
 
         # A second tab of the same sign-in, to check sign-out ends it too.
         tab2 = ctx.new_page()
-        tab2.goto(portal + "/library")
+        goto_new_tab(tab2, portal + "/library")
         tab2.wait_for_selector("nav.leftbar", timeout=30000)
 
         # The account menu (12b) shows the person; sign out from it: portal -> Sangam end-session -> signed-out page.
@@ -219,7 +234,7 @@ with sync_playwright() as p:
         check("the new sign-in starts with no documents, and the old image stays gone",
               page.evaluate(TABS) == [] and ctx.request.get(redrawn).status == 404, page.evaluate(TABS))
         other = ctx.new_page()
-        other.goto(sangam + "/connect/endsession")
+        goto_new_tab(other, sangam + "/connect/endsession")
         other.wait_for_load_state("networkidle")
         btn = other.query_selector("button[type=submit]")
         if btn:
