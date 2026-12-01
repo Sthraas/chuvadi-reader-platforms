@@ -1111,3 +1111,4 @@ Step 68, result: run 43899989183 (head 60171388; Foundation 4b704c8d3d32c9c21c5c
     AT-23, Home wording).
   - Fix: once the person has answered and the app is to leave, the host raises HomeRequested first, so the app
     always leaves from Home.
+- Run 46712536187 (head 9926049b, API 36): all green. Phone: gestures 11/11, platform 46/46; tablet: gestures 13/13, platform 48/48. D-234 on both, with 5 files open: Reader → Home in one Back; the next Back asks "Keep what you arranged?"; after Discard the app leaves and reopens on Home. API 35 phone and tablet green in 46707932983 (the host change since only touches the path after the question).
