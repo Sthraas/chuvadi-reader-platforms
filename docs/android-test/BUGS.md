@@ -758,7 +758,7 @@ The sentence it already has for this case ("Chuvadi couldn't read that file: the
 
 Recommendation: (a).
 
-## AT-43 · S3 · Foundation (Split's own file choice, WT-32) · **open** (R21e, phone and tablet) — Split › Choose file… with a file locked by an open password: nothing happens and nothing is said
+## AT-43 · S3 · Foundation (Split's own file choice, WT-32) · **open** (R21e and R22, phone and tablet, 2 of 2) — Split › Choose file… with a file locked by an open password: nothing happens and nothing is said
 **Steps:**
 1. Document › Split pages… › **Choose file…**.
 2. In Android's picker, choose `sv-locked2.pdf`, which has an open password nobody has given.
@@ -767,7 +767,7 @@ Recommendation: (a).
 **Expected (patch 36, WT-32):** "sv-locked2.pdf is locked with a password. Open and unlock it first, then try again." at once, with nothing written.
 **Note:** the tab already open for this file (still locked) isn't offered as "Use current", which is right. The silent case is only Split's own file choice.
 
-## AT-42 · S3 · Foundation / Mobile UI (phone shell) · **open** (R21b and R21c, phone, 2 of 2) — Phone: a save refused for Tamil or emoji is silent
+## AT-42 · S3 · Foundation / Mobile UI (phone shell) · **open** (R21b, R21c, R22 on patch 37; phone, 3 of 3) — Phone: a save refused for Tamil or emoji is silent
 **Steps (phone):**
 1. Add a text mark with "சுவடி 😀".
 2. Tap ⋮ › **Save as new PDF** (button hit, at x 368, y 653).
@@ -803,7 +803,7 @@ Recommendation: (a).
 **Why (Android's note):** SaveInPlace flattens the marks into the working copy before the host's write-back refuses, so until the tab is reloaded both show.
 **Fix (Android's suggestion, which I agree with):** run the host's check before anything is written, so a refusal leaves the tab as it was.
 
-## AT-39 · S2 · Foundation (Bind numbering, D-217 refusal missing) · **verified fixed** R21 on patch 36 (phone and tablet): "These letters can't be saved into the file yet: ப க் க ம். … Nothing was saved", nothing written; the "Pg " control still numbers Pg 1, Pg 2. Decision D-223. Close after one more clean round · was **open** (R20 + R20b, phone and tablet, 2 of 2) — Bind with a Tamil Bates prefix writes the file with no page numbers at all, and says nothing
+## AT-39 · S2 · Foundation (Bind numbering, D-217 refusal missing) · **verified, closed** R21 + R22 (patch 36 and patch 37, phone and tablet): "These letters can't be saved into the file yet: ப க் க ம். … Nothing was saved", nothing written; the "Pg " control still numbers Pg 1, Pg 2. Decision D-223. Close after one more clean round · was **open** (R20 + R20b, phone and tablet, 2 of 2) — Bind with a Tamil Bates prefix writes the file with no page numbers at all, and says nothing
 **Steps:**
 1. Arrange desk › ⋯ › Number pages › **Bates**.
 2. Set Prefix "பக்கம் ". The card's preview reads "Preview: பக்கம் 1".

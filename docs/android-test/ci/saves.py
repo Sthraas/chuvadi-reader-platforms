@@ -1837,7 +1837,7 @@ def sv24_d225_assemble():
     if RUNCFG.get("sv24_wrong_first"):
         type_pw("wrong9")
         keyboard_away()
-        tap("Continue", "Unlock", "OK", "Use password", sel=".fcard button, .chvd-card button, [role=dialog] button, .ph-sheet button, main button")
+        tap("Continue", "Unlock", "OK", "Use password", sel=".modal button, .chvd-modal button, .fcard button, .chvd-card button, [role=dialog] button, .ph-sheet button, main button, button")
         time.sleep(2)
     again = pw_field()
     if RUNCFG.get("sv24_wrong_first"):
@@ -1851,7 +1851,7 @@ def sv24_d225_assemble():
         cleared = pw_field()
         type_pw("owner1")
         keyboard_away()
-        cont = tap("Continue", "Unlock", "OK", "Use password", sel=".fcard button, .chvd-card button, [role=dialog] button, .ph-sheet button, main button")
+        cont = tap("Continue", "Unlock", "OK", "Use password", sel=".modal button, .chvd-modal button, .fcard button, .chvd-card button, [role=dialog] button, .ph-sheet button, main button, button")
         time.sleep(2)
         page_op_ask("Split (permissions)")
         time.sleep(1.5)

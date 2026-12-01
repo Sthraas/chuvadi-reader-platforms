@@ -348,10 +348,28 @@ stays out); Open with / Share now also take text/plain, text/markdown, text/x-ma
 | Design / touch targets (shell) | 42 of 42 | 30 of 30 |
 | AT-13 | 5 of 5 (3.7–4.0 s) | 5 of 5 (6.2–7.1 s) |
 
+## Round 22 (run 46611187621): Android a941cff = patch 37 (platform/foundation-pr37 5266b15: WT-34, D-230) + Mobile UI f4f6ad6, no composition workarounds. Full suites
+| Area | Phone | Tablet |
+|---|---|---|
+| Drift | 8 of 8 | 7 of 8 (AT-37, next patch) |
+| Function | 17 of 20 (my print ×2, my at-once rotation) | 18 of 20 (my print ×2) |
+| Design / AT-13 | 42 of 42 / PASS | 30 of 30 / PASS |
+| AT-39 Tamil page-number prefix refused, nothing written; "Pg " control numbers Pg 1, Pg 2 | PASS: **closed** | PASS: **closed** |
+| D-227 Arrange ⋮ › Open session… (patch 37 touched it) | PASS | n/a |
+| B-40, D-225 (1) stamp card and Arrange | PASS | PASS |
+| AT-33, AT-36 / B-39 "Saved → …" | no file written; AT-42 (refusal silent) | PASS |
+| B-38 | not reached (my phone run of SV-19 crashed on a missing element; the next case couldn't open its file) | PASS |
+| D-225 (2) right permissions password goes on | **not shown: my Continue tap found no button** (the card is a modal my selector didn't cover). This also means R21c–e's "a wrong password asks again" was the card simply still there; both are unverified until R22b | same |
+| WT-32 via Split › Choose file… | silent (AT-43) | silent (AT-43) |
+| P-10 / AT-40 | SV-18b: my run opened the wrong file (sv-tamil); unclear | AT-40 (next patch) |
+| AT-34 via P-11 | n/a | PASS |
+| App crashes | none | none |
+
 ## Round 21e (run 46605360980): app 72dad2c, four save cases
 | Check | Phone | Tablet |
 |---|---|---|
-| D-225 (2) permissions password first; wrong asks again, nothing written | PASS | PASS |
+| D-225 (2) permissions password first | PASS | PASS |
+| …wrong asks again, nothing written | unverified: my Continue tap found no button (seen in R22) | same |
 | …the right one goes on | **inconclusive**: after a wrong try, the field cleared (0) and "owner1" typed (6 dots), Continue; the card stayed with no word. Either the right password isn't taken after a wrong one, or my Continue missed (not recorded). R22 types the right one first and records the tap | same |
 | WT-32 via Split › Choose file… | **silent** (AT-43) | **silent** (AT-43) |
 | D-225 (1) Arrange Header / footer greyed, reason on press | **PASS** | PASS |
