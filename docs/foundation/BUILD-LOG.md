@@ -729,3 +729,34 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
   - **AT-37:** not reproduced on Foundation's code in the tablet layout with touch (6 of 6 back on page 3). It first appeared with Mobile UI 6e1d634.
   - **AT-40:** needs a decision on Back, and the Android host's part.
   - **D-226:** raster thumbnails.
+
+### 69. Engine step 1 (D-202, D-219), piece 1: the contract, the wire and the engine program (1 Dec)
+- **Contract (Platform):**
+  - `IParseEngineHost` (`HasEngine`, `StartAsync(EngineStart)`), `EngineStart(HeapLimitBytes, HardLimitBytes, Purpose)` and `IEngineProcess` (Input, Output, Errors, Exited, Kill).
+  - `NoParseEngineHost` is the default (no engine: read in the app, as today), so nothing changes until a host registers its engine.
+- **Wire (Core, `Engine/EngineWire.cs`):** the prototype's framing ([op][length][payload]), with one request and one answer in order.
+  - JSON through generated code, so trimming keeps it.
+  - A drawn page is a JSON head plus its images' bytes.
+  - `PasswordNeededException` (the library's own can't be made outside it) and `EngineStoppedException`.
+- **Engine side (Core, `Engine/EngineServer.cs`):** the app's own `ChuvadiPdfReader` moved as it is, holding documents by id.
+  - It answers Open, Render (the SVG plus the bytes of every page image it points at), Focus, DropCache, Layers and Close.
+  - Failures go back by kind (password with whether one was given, damaged, notfound, io, memory, failed), so the app says them as it does today.
+  - The testing requests (deep recursion, allocation, spin, crash) are honoured only with `CHVD_ENGINE_TESTS=1`.
+- **The engine program (`src/ChuvadiReader.Engine`):** framework-dependent, the same .NET and library files.
+  - **Windows:** `SetErrorMode` and `WerSetFlags`, so there's no fault dialog or error-reporting round.
+  - **Linux:** `PR_SET_PDEATHSIG`, plus a check that the app is still its parent.
+  - Requests are served on a 16 MB thread.
+- **Found and proved, the stack:** `DOTNET_DefaultStackSize` does nothing. The runtime's own name, found in libcoreclr, is `System.Threading.DefaultStackSize` (`DOTNET_Thread_DefaultStackSize`). It is now in the engine's runtimeconfig, so every thread the runtime makes, the thread pool's included (the reader draws on a pool worker), has 16 MB. Recursing 12 MB deep on a pool thread: 8 MB default, "Stack overflow"; with the setting, answered.
+- **Proved, the heap:** with `DOTNET_GCHeapHardLimit` at 1 GB (D-219), a 1.5 GB allocation is refused as "memory", and the engine keeps answering.
+- **Proved, the crash signal:** a real stack overflow ends the engine, and "Stack overflow." is on its stderr at once, the line the crash watch will act on.
+- **Tests:** EngineServerTests (4).
+  - A page drawn in the engine is the same SVG, character for character, as the app's own reader.
+  - Failures come back by kind, and the engine keeps answering.
+  - A locked file asks for its password and says whether one was given.
+  - Testing requests are refused without the switch.
+- **Proof:** both solutions (the engine added to both) build with 0 warnings. 682 tests pass, 10 skipped. Trim probe unchanged.
+- **Next pieces:**
+  - 2: the client (`IPdfReader` over the wire) and the Windows and Linux process hosts with the job object.
+  - 3: time limits, the crash watch, restart and reopen, no loops, back-off.
+  - 4: the bar on the tab.
+  - 5: proofs (every existing proof pixel-identical, crash checks, startup unchanged).
