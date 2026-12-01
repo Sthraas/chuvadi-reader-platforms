@@ -223,6 +223,7 @@
             _shownHidden = ShowHidden;
             if (!SheetShown(_active)) _active = FirstShownSheet();
             Reindex();
+            await ReportSheetsAsync();
             await ApplyFindAsync(jumpToHits: false);
         }
         if (Q(FindQuery) != _query)
@@ -316,9 +317,7 @@
             return;
         }
 
-        await ReportOutlineAsync(_wb.Sheets
-            .Select((sh, i) => new ViewerOutlineEntry(sh.Name, 1, SheetAnchor(i + 1))).ToList());
-        await ReportCounterAsync(1, _wb.Sheets.Count, ViewerCounter.Sheet, force: true);
+        await ReportSheetsAsync();
         await ReportStatusAsync($"{_wb.Sheets.Count} sheet{(_wb.Sheets.Count == 1 ? "" : "s")}");
         if (_query is not null) await ApplyFindAsync(jumpToHits: true);
     }
@@ -593,8 +592,29 @@
     // event and always redrew.
     private async Task SelectFromOutsideAsync(int i)
     {
+        if (_wb is not null && i >= 0 && i < _wb.Sheets.Count && !SheetShown(i))
+        {
+            // B-40 (D-214): the pager, the number box and a swipe skip a hidden sheet in the way they were going;
+            // with no shown sheet that way, the view stays and the number goes back to it.
+            int step = i >= _active ? 1 : -1, j = i;
+            while (j >= 0 && j < _wb.Sheets.Count && !SheetShown(j)) j += step;
+            i = j >= 0 && j < _wb.Sheets.Count ? j : _active;
+            if (i == _active) await ReportCounterAsync(i + 1, _wb.Sheets.Count, ViewerCounter.Sheet, force: true);
+        }
+
         await SelectAsync(i);
         await InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>The outline lists the sheets on show (D-214), and the counter names the one in view: a hidden first
+    /// sheet means the workbook opens on a later one.</summary>
+    private async Task ReportSheetsAsync()
+    {
+        if (_wb is null) return;
+        await ReportOutlineAsync(_wb.Sheets
+            .Select((sh, i) => (sh, i)).Where(x => SheetShown(x.i))
+            .Select(x => new ViewerOutlineEntry(x.sh.Name, 1, SheetAnchor(x.i + 1))).ToList());
+        await ReportCounterAsync(_active + 1, _wb.Sheets.Count, ViewerCounter.Sheet, force: true);
     }
 
     /// <summary>Anchors are "sheet-N" (from the outline) or a sheet name.</summary>
