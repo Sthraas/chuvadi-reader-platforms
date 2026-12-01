@@ -1773,7 +1773,7 @@ def sv24_d225_assemble():
     D-225 (2): Split of a file whose permissions forbid assembling pages asks for its permissions password first; wrong asks again; right goes on; the new files keep the permissions."""
     NOCHANGE2 = "sv-nochange2.pdf"
     push("enc-nochange.pdf", NOCHANGE2)
-    sh(f"am force-stop {PKG}"); sh(f"am start -W -n {COMP}"); cdp.close(); cdp.connect(60); _wv[0] = None   # nothing held from B-38
+    fresh_app()   # nothing held from B-38
     if not pick_open(NOCHANGE2)["opened"]:
         R.check("SV-24 file opened through the picker", False, None)
         return
@@ -1900,11 +1900,15 @@ def sv25_wt32():
     mark_time()
     act = doc_action("Split pages…", "Split pages")
     time.sleep(2)
+    steps = {}
     if not tap(f"Use current: {name}", "Use current", sel="main button, .chvd-card button, [role=dialog] button, .ph-sheet button"):
-        tap("Choose file…", "Choose file", sel="main button, .ph-sheet button, button")
+        steps["choose"] = tap("Choose file…", "Choose file", sel="main button, .ph-sheet button, button")
         time.sleep(2.5)
-        picker_choose(name)
-        time.sleep(3)
+        steps["picker_up"] = in_picker()
+        steps["picked"] = picker_choose(name)[0] if steps["picker_up"] else None
+        time.sleep(4)
+        shot("r21-wt32-after-choose")
+        steps["screen"] = [l for l in (cdp.js(BODY) or "").splitlines() if l.strip()][:14]
     time.sleep(2)
     btns = cdp.js("(() => { " + VIS + " return [...document.querySelectorAll('main button, .chvd-card button, [role=dialog] button, .ph-sheet button')].filter(vis).map(b => { const r = b.getBoundingClientRect(); return {t: (b.innerText || '').trim().slice(0, 40), x: r.left + r.width / 2, y: r.top + r.height / 2, disabled: b.disabled}; }).filter(b => b.t); })()") or []
     go = next((b for b in btns if not b["disabled"] and re.match(r"^(split|save|write)\b", b["t"], re.I)), None)
@@ -1919,7 +1923,7 @@ def sv25_wt32():
         sh("input keyevent KEYCODE_BACK")
     R.check("SV-25 WT-32 Split of a file still locked with an open password: \"…is locked with a password. Open and unlock it first…\" at once, no page-operation question, no picker, nothing written",
             "n/a (Split not reachable on a locked tab)" if not act else bool(line and not q and not pk and not new_pdfs()),
-            {"picked": ok, "unlock_card": bool(card), "menu": act, "pressed": go, "line": line, "pageop_question": q, "picker": pk, "new_files": new_pdfs()})
+            {"picked": ok, "unlock_card": bool(card), "menu": act, "choose_file": steps, "pressed": go, "line": line, "pageop_question": q, "picker": pk, "new_files": new_pdfs()})
 
 
 def sv26_d225_headers():
@@ -1944,6 +1948,9 @@ def sv26_d225_headers():
     hf = cdp.js("(() => { " + VIS + " return [...document.querySelectorAll('button')].filter(vis).filter(b => /^(Header|Footer|Header \\/ footer|Header and footer)/i.test((b.innerText || b.getAttribute('aria-label') || '').trim())).map(b => { const r = b.getBoundingClientRect(); return {t: (b.innerText || b.getAttribute('aria-label')).trim().slice(0, 30), disabled: b.disabled, aria_disabled: b.getAttribute('aria-disabled'), cls: b.className, x: r.left + r.width / 2, y: r.top + r.height / 2, opacity: getComputedStyle(b).opacity}; }); })()") or []
     reason = None
     if hf:
+        cdp.js("(() => { const b = [...document.querySelectorAll('button')].find(b => /^Header/i.test((b.innerText || '').trim())); if (b) b.scrollIntoView({block: 'center'}); })()")
+        time.sleep(0.8)
+        hf = cdp.js("(() => { const b = [...document.querySelectorAll('button')].find(b => /^Header/i.test((b.innerText || '').trim())); if (!b) return []; const r = b.getBoundingClientRect(); return [{t: b.innerText.trim().slice(0, 30), disabled: b.disabled, aria_disabled: b.getAttribute('aria-disabled'), cls: b.className, x: r.left + r.width / 2, y: r.top + r.height / 2, opacity: getComputedStyle(b).opacity}]; })()") or hf
         tap_xy(hf[0]["x"], hf[0]["y"])
         time.sleep(1.5)
         reason = visible_lines(r"Headers and footers|come back|next update")
@@ -1968,18 +1975,20 @@ def sv27_b40_hidden_sheet():
         return
     time.sleep(3)
     def where():
-        return {"counter": cdp.js("(() => { const i = document.querySelector('.tb-pg input, .ph-pager input, input.tb-pg-in'); const t = document.querySelector('.tb-pg, .ph-pager'); return (i ? i.value : '') + ' | ' + (t ? t.innerText.replace(/\\s+/g, ' ').trim() : ''); })()"),
+        return {"a1": cdp.js("(() => { const c = [...document.querySelectorAll('.xv-cell')].find(e => /^Sheet/.test(e.textContent.trim())); return c ? c.textContent.trim() : null; })()"),
+                "tabs": cdp.js("[...document.querySelectorAll('.xv-tab, .xv-tabs button, .sheet-tab')].map(e => e.textContent.trim())"),
+                "counter": cdp.js("(() => { const i = document.querySelector('.tb-pg input, .ph-pager input, input.tb-pg-in'); const t = document.querySelector('.tb-pg, .ph-pager'); return (i ? i.value : '') + ' | ' + (t ? t.innerText.replace(/\\s+/g, ' ').trim() : ''); })()"),
                 "sees": [n for n in ("SheetOne", "SheetHidden", "SheetThree") if n in (cdp.js(BODY) or "") or n in ui_dump()]}
     w0 = where()
-    nx = tap("Next sheet", sel=".tb-pg-btn, .ph-pager button, button")
+    nx = tap("Next sheet", sel=".tb-pg-btn, .ph-pager button, button") or tap("SheetThree", sel=".xv-tab, .xv-tabs button, button")
     time.sleep(2)
     w1 = where()
     shot("r21-b40-next")
-    pv = tap("Previous sheet", sel=".tb-pg-btn, .ph-pager button, button")
+    pv = tap("Previous sheet", sel=".tb-pg-btn, .ph-pager button, button") or tap("SheetOne", sel=".xv-tab, .xv-tabs button, button")
     time.sleep(2)
     w2 = where()
     R.check("SV-27 B-40 Next from SheetOne skips the hidden sheet to SheetThree; Previous comes back to SheetOne; the hidden sheet is never shown",
-            "SheetThree" in w1["sees"] and "SheetHidden" not in w1["sees"] + w2["sees"] and "SheetOne" in w2["sees"],
+            w0["a1"] == "SheetOne" and w1["a1"] == "SheetThree" and w2["a1"] == "SheetOne" and "SheetHidden" not in (w1["sees"] + w2["sees"]),
             {"start": w0, "after_next": w1, "after_previous": w2, "next": nx, "previous": pv})
 
 

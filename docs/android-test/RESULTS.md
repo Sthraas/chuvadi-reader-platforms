@@ -348,6 +348,17 @@ stays out); Open with / Share now also take text/plain, text/markdown, text/x-ma
 | Design / touch targets (shell) | 42 of 42 | 30 of 30 |
 | AT-13 | 5 of 5 (3.7–4.0 s) | 5 of 5 (6.2–7.1 s) |
 
+## Round 21d (run 46599950808): app 72dad2c, five save cases from a fresh app
+| Check | Phone | Tablet |
+|---|---|---|
+| D-227 Arrange ⋮ › Open session… | **PASS** | n/a (Session… menu) |
+| B-40 hidden sheet | not shown (my phone pager lookup) | **PASS** by screenshot: Next lands on SheetThree, counter "3 sheet / 3", tabs SheetOne and SheetThree only (my automatic check was too loose; now reads cell A1) |
+| D-225 (1) Protect stamp card | PASS | PASS |
+| D-225 (1) Arrange Header / footer greyed, reason on press | greyed (aria-disabled, opacity 0.38); my press landed under the bottom bar (now scrolled into view) | **PASS** |
+| D-225 (2) right password goes on | not reached: my restart didn't wait for the app (fixed) | same |
+| WT-32 | not shown: after Choose file… the Split page was empty, cause not recorded (each step now recorded) | same |
+| App crashes | none | none |
+
 ## Round 21c (run 46594191169): app 72dad2c, seven save cases
 | Check | Phone | Tablet |
 |---|---|---|
