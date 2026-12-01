@@ -1728,7 +1728,7 @@ public sealed class BenchService
         {
             return _stamp.ApplyHeaderFooter(bytes, hf, pageIdx, filePath, DateTimeOffset.Now);
         }
-        catch
+        catch (Exception ex) when (ex is not ChuvadiReader.Core.Documents.TextNotHeldException)   // AT-39: a refusal is said, never swallowed
         {
             return bytes; // never let a footer failure block the bind
         }
@@ -1772,7 +1772,7 @@ public sealed class BenchService
         {
             return _stamp.ApplyNumbering(bytes, num, composed.Count);
         }
-        catch
+        catch (Exception ex) when (ex is not ChuvadiReader.Core.Documents.TextNotHeldException)   // AT-39: a refusal is said, never swallowed
         {
             return bytes; // numbering must never block the bind
         }

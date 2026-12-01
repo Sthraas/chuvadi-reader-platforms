@@ -712,3 +712,20 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
 - **Proof:** both solutions build with 0 warnings. 667 tests pass, 10 skipped. Trimmed probe: 58 of 58 services (one more seam), the same 17 trim notes.
 - **For Web (needed before the portal is fixed):** register `ISessionSources` with `TrustsPaths => false` and `PersonsFiles()` listing the person's own upload folder for this session, newest first. Nothing changes on desktop or Android.
 - **Engine step 1 moves:** it was due 2 Dec. Patch 37 came first at Arun's word, so step 1 is now due 4 Dec. Its Windows host part will be pushed as soon as it is built, for the Windows chat and Arun to prove.
+
+### 68. Ready for the patch after engine step 1: AT-39 and D-228 (1 Dec; not in patch 37)
+- **AT-39 (S2, Android Test round 20): Bind with a Tamil Bates prefix wrote the file with no page numbers and said nothing.**
+  - **Cause:** Arrange's numbering (and its footer) wrapped the writer in `catch { return bytes; }`, so the D-210 refusal was swallowed.
+  - **Fix:** the refusal is now a `TextNotHeldException` (still an InvalidOperationException), and those catches let it through. Bind says the sentence and writes nothing.
+  - **Also:** the AT-33 check before the picker already catches it on desktop; this covers every Bind path.
+  - **Test:** NumbersNotHeldTests.
+- **D-228 (platform/windows b6fab2a):** the visible signature box, taken as the Windows chat wrote it (Core `SignatureBox`, the signing service, the Reader's card and box), held behind `LibraryHolds.VisibleSignatureHeld` (true).
+  - **Added here:** the box's text goes through the D-210 check, so a signer name or reason the standard fonts can't hold is refused, not garbled. A reason that isn't shown in the box isn't drawn, so it isn't refused.
+  - **Tests:** SignatureBoxTests (10, one new).
+  - **Proof:** signature-box-place.js on the Linux preview with `CHVD_SIGBOX=1` and a made-up certificate signs the copy with the box on page 2's "Signed:" line, with no page errors.
+- **Proof on this tree:** 677 tests pass, 10 skipped, 0 warnings.
+- **Browser proofs, all passing:** library-holds 14, close-guard 24, Arrange close 25, locked-mark 12, new-file-lock 23, close-guard-work 7.
+- **Still to do for that patch:**
+  - **AT-37:** not reproduced on Foundation's code in the tablet layout with touch (6 of 6 back on page 3). It first appeared with Mobile UI 6e1d634.
+  - **AT-40:** needs a decision on Back, and the Android host's part.
+  - **D-226:** raster thumbnails.

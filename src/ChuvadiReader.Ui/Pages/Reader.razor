@@ -571,6 +571,30 @@
                                 }
                             </div>
                         }
+                        @if (_card == "cert" && CertBoxShown && n == _certBoxPage)
+                        {
+                            @* D-228: the visible signature box, placed before signing: drag to move, drag the corner to resize. *@
+                            <div class="mk-layer sb-layer @(_certDrag is not null ? "dragging" : null)" data-page="@n"
+                                 @onpointermove="CertBoxMove" @onpointerup="CertBoxUp" @onpointercancel="CertBoxUp">
+                                <div class="sb-box @(_certCovers.Count > 0 ? "covers" : null) @(CertPictureData is not null ? "pic" : null)"
+                                     style="left:@Pct(_certBox.X);top:@Pct(_certBox.Y);width:@Pct(_certBox.W);height:@Pct(_certBox.H)"
+                                     title="The signature's box: drag to move it"
+                                     @onpointerdown="e => CertBoxDown(e, false)" @onpointerdown:preventDefault="true">
+                                    @if (CertPictureData is { } pic)
+                                    {
+                                        <img class="sb-pic" src="@pic" alt="" draggable="false" />
+                                    }
+                                    <div class="sb-text">
+                                        @foreach (var line in CertBoxPreviewText().Split('\n'))
+                                        {
+                                            <div>@line</div>
+                                        }
+                                    </div>
+                                    <span class="sb-resize" title="Resize"
+                                          @onpointerdown:stopPropagation="true" @onpointerdown:preventDefault="true" @onpointerdown="e => CertBoxDown(e, true)"></span>
+                                </div>
+                            </div>
+                        }
                         @if (_measureOn && !_markup)
                         {
                             <div class="mk-layer drawmode ms-layer" data-page="@n" @onpointerdown="e => MsDown(e, n)">
@@ -873,7 +897,42 @@
                         {
                             <div class="fc-note">@_certSummary</div>
                         }
-                        <p class="fc-note">An invisible digital signature is added; the signed copy is checked before it is saved. It is listed under Signatures, not drawn on the page.</p>
+                        @if (CertBoxOffered)
+                        {
+                            <div class="fc-grp">On the page</div>
+                            @if (_certBoxOn)
+                            {
+                                <p class="fc-note">A box on page @(_certBoxPage + 1) shows who signed and when. Drag it to move it; drag its corner to resize.</p>
+                                <label class="fc-toggle">Add the reason line <input type="checkbox" @bind="_certShowReason" disabled="@string.IsNullOrWhiteSpace(_certReason)" /></label>
+                                <label class="fc-toggle">Add the place line <input type="checkbox" @bind="_certShowPlace" disabled="@string.IsNullOrWhiteSpace(_certLocation)" /></label>
+                                <div class="fc-row">
+                                    @if (_certPictureName is null)
+                                    {
+                                        <button class="fc-btn fc-grow" @onclick="PickCertPicture"><Icon Name="file-image" Size="13" /> Add a signature picture…</button>
+                                    }
+                                    else
+                                    {
+                                        <span class="fc-grow fc-meta" title="Used for this signature only; Chuvadi doesn't keep it">@_certPictureName</span>
+                                        <button class="fc-btn" @onclick="RemoveCertPicture">Remove</button>
+                                    }
+                                </div>
+                                @if (_certCovers.Count > 0)
+                                {
+                                    <p class="fc-note sb-warn">This box covers the box of @string.Join(" and ", _certCovers). Move it so both can be read. You can still sign.</p>
+                                }
+                                <button class="fc-link" @onclick="() => SetCertBox(false)">Don't show a box on the page</button>
+                            }
+                            else
+                            {
+                                <p class="fc-note">No box on the page: the signature is invisible and listed under Signatures.</p>
+                                <button class="fc-link" @onclick="() => SetCertBox(true)">Show a box on the page</button>
+                            }
+                            <p class="fc-note">The signed copy is checked before it is saved. A picture is used for this signature only; Chuvadi doesn't keep it.</p>
+                        }
+                        else
+                        {
+                            <p class="fc-note">An invisible digital signature is added; the signed copy is checked before it is saved. It is listed under Signatures, not drawn on the page.</p>
+                        }
                         <div class="fc-foot">
                             <button class="fc-btn primary fc-grow" disabled="@(_certPath is null || _certBusy)" @onclick="SignWithCertificate">@(_certBusy ? "Signing…" : "Save signed copy")</button>
                         </div>
