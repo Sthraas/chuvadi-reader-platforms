@@ -1723,6 +1723,20 @@ def p26():
     time.sleep(3)
     st = axdump("p26-xlsx-show-hidden")
     x["hidden_listed_when_shown"] = "Hidden notes" in st
+    x["after_first_click_frame"] = (re.search(r'desc="Show hidden rows, columns and sheets" @(-?\d+),(-?\d+) (\d+)x(\d+)', st) or [None])[0]
+    if not x["hidden_listed_when_shown"]:
+        # 15-Intel: the first click only opened the rail (as a tap does on a touch screen); a second click on the
+        # opened item acts. Recorded, so the first-click behaviour can be reported on its own.
+        x["first_click_only_opened_rail"] = True
+        x["first_click_shot"] = shot("p26-xlsx-first-click")
+        m2 = re.search(r'desc="Show hidden rows, columns and sheets" @(-?\d+),(-?\d+) (\d+)x(\d+)', st)
+        if m2:
+            bx, by, bw, bh = map(int, m2.groups())
+            x["second_click"] = [bx + 18, by + bh // 2]
+            drive("click", bx + 18, by + bh // 2)
+            time.sleep(3)
+            st = axdump("p26-xlsx-show-hidden-2")
+            x["hidden_listed_when_shown"] = "Hidden notes" in st
     rc, o = press("Hidden notes", contains=True, click=True)
     time.sleep(1.5)
     ht = axdump("p26-xlsx-hidden")
