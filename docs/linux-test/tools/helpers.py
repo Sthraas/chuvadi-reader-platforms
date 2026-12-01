@@ -1,6 +1,6 @@
 import glob
 import os, sys, time, json, subprocess
-sys.path.insert(0, "/home/claude/lx/tools/linux")
+sys.path.insert(0, os.environ.get("LX", "/home/claude/lx/tools/linux"))
 from uitest_lib import App
 results=[]
 OUT=os.environ.get("LT_OUT","/home/claude/evidence/lt/x"); CUPS_OUT="/root/PDF"
