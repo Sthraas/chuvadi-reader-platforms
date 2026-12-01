@@ -46,6 +46,9 @@ services.AddChuvadiReader(AppStateLifetime.Process);
 services.AddSingleton<IPlatformInfo>(new FixedPlatformInfo(PlatformKind.Windows, InputKinds.Mouse | InputKinds.Keyboard,
     new ShellChrome(WindowButtons.Right, false, false, true, 0), FixedPlatformInfo.DesktopCapabilities, new CtrlKeyLabels()));
 services.AddSingleton<IClipboard, NullClipboard>();
+// Engine step 1, piece 5: CHVD_PROBE_ENGINE=<engine folder> registers the engine host as the Windows app does.
+if (Environment.GetEnvironmentVariable("CHVD_PROBE_ENGINE") is { Length: > 0 } engineFolder)
+    services.AddSingleton<IParseEngineHost>(new ChuvadiReader.Hosting.Engine.ProcessParseEngineHost(engineFolder));
 #endif
 services.AddSingleton<IFilePicker, NullPicker>();
 services.AddSingleton<IImageClipboard, NullImageClipboard>();

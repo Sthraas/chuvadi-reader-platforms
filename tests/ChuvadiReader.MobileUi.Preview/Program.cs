@@ -21,6 +21,10 @@ var builder = WebApplication.CreateBuilder(args);
 // session's components the moment its browser closes instead of keeping them registered for minutes.
 builder.Services.AddRazorComponents().AddInteractiveServerComponents(o => o.DisconnectedCircuitRetentionPeriod = TimeSpan.Zero);
 builder.Services.AddChuvadiReader(AppStateLifetime.Process);
+// Engine step 1, piece 5: CHVD_PREVIEW_ENGINE=<folder of ChuvadiReader.Engine> reads files in the engine, as the
+// Windows and Linux hosts do, so every proof can be run with the engine on and compared with it off.
+if (Environment.GetEnvironmentVariable("CHVD_PREVIEW_ENGINE") is { Length: > 0 } engineFolder)
+    builder.Services.AddSingleton<ChuvadiReader.Platform.IParseEngineHost>(new ChuvadiReader.Hosting.Engine.ProcessParseEngineHost(engineFolder));
 builder.Services.AddSingleton<IAppStorage, MemoryStorage>();
 builder.Services.AddSingleton<IFilePicker, FixturePicker>();
 builder.Services.AddSingleton<IImageClipboard, NoClipboard>();
