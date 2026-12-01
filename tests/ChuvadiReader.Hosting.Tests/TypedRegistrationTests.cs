@@ -66,6 +66,7 @@ public sealed class TypedRegistrationTests
         "IFileManager = NoFileManager",
         "IPathLabels = PlainPathLabels", // P-08 (D-146), the first default added after this test
         "IPageImageOwner = LocalPageImageOwner", // D-158
+        "ISessionSources = OwnSessionSources", // WT-34
         "PageImages = PageImages",               // D-158: one per process
     ];
 
