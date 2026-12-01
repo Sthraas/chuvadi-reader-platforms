@@ -691,3 +691,24 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
 - **Windows and Linux behaviour changes:** B-38, B-39, B-40, AT-33, AR51, D-225 (1) and (2), and WT-32 as above.
 - **Android:** P-10, P-11, AT-33 and D-227 change behaviour.
 - **Portal:** D-206 changes behaviour.
+
+### 67. Patch 37: WT-34 (High, security) and D-230: a session file never opens a path on the portal (1 Dec)
+- **Base:** Reader main 666d28f (patch 36 merged). Kept small on purpose, as Arun asked, so it can be opened and merged on its own.
+- **WT-34 (Web Test 03a11c5).** On the portal, Arrange's Open session… reopened every PDF and picture its uploaded session file named by path. That included another person's upload and any PDF on the server, and Bind then gave a copy. "Source not found" against "restored" also told anyone whether a path existed.
+- **The change (Platform contract, a new seam):**
+  - **`ISessionSources`:** `TrustsPaths` and `PersonsFiles()`. The host kit registers `OwnSessionSources` (paths trusted), so Windows, macOS, Linux and Android are unchanged: their session files name the person's own files on their own device.
+  - **Web registers its own:** `TrustsPaths = false`, and `PersonsFiles()` returns the person's uploads in this session, newest first.
+- **Where paths aren't trusted (`BenchService`):**
+  - **Opening:** a session file's path is only a key its pages point at, and is never opened. Each PDF is matched by its file name (the name only, compared case-insensitively) to the person's own files; each picture page the same way. The newest of that name wins.
+  - **What isn't there:** it is skipped with "Upload X again to bring its pages back." (D-230). The answer is the same whether or not some server path exists.
+  - **The session file written** (Save session…, and D-206's download at Sign out) carries no paths: each source is keyed "#index/name", the pages point at that key, and a picture keeps only its file name.
+- **Tests:** SessionSourcesTests (6):
+  - another person's upload named by path is never opened;
+  - a server PDF isn't opened, and the answer is the same whether it exists or not;
+  - the person's own upload of the same name brings the pages back;
+  - pictures are matched the same way;
+  - the downloaded file holds no server path and opens again;
+  - on the person's own device, paths are trusted as before.
+- **Proof:** both solutions build with 0 warnings. 667 tests pass, 10 skipped. Trimmed probe: 58 of 58 services (one more seam), the same 17 trim notes.
+- **For Web (needed before the portal is fixed):** register `ISessionSources` with `TrustsPaths => false` and `PersonsFiles()` listing the person's own upload folder for this session, newest first. Nothing changes on desktop or Android.
+- **Engine step 1 moves:** it was due 2 Dec. Patch 37 came first at Arun's word, so step 1 is now due 4 Dec. Its Windows host part will be pushed as soon as it is built, for the Windows chat and Arun to prove.
