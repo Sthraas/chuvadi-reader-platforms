@@ -30,9 +30,9 @@ on:
         default: ""
 
 env:
-  # platform/foundation-pr35 41e5285: patch 35 (PR #29, with D-223), the same code as Reader main 4ffd755.
-  FOUNDATION_REF: 41e5285d1412cf39074b27343b80b93de687ffc2
-  # platform/mobile-ui: 6e1d634 (patch 35 merged; D-214 View options on the phone; 649 tests).
+  # platform/foundation-pr36 13c25c3: patch 36 (PR #30), the same code as Reader main 666d28f; carries P-10 and P-11.
+  FOUNDATION_REF: 13c25c34a3277bcdd2f758719af9b9b3051ff9e1
+  # platform/mobile-ui: 6e1d634 (patch 35 merged, not yet patch 36: one additive conflict, see the compose step).
   MOBILEUI_REF: 6e1d63497f2729b43aa394bbe057472048658090
   DOTNET_NOLOGO: '1'
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
@@ -74,6 +74,10 @@ jobs:
           fetch-depth: 0
 
       - name: Compose Foundation + Mobile UI (merged) + Android proposals + Android host
+        # Until Mobile UI merges patch 36: PhoneCommands.cs gains a command id on each side (D-227 ArrangeOpenSession, D-214
+        # ViewOptions); the recorded resolution keeps both (BUILD-LOG step 78).
+        env:
+          MOBILEUI_RESOLVED: src/ChuvadiReader.Ui/Components/Platform/Phone/PhoneCommands.cs=docs/android/integration/resolutions/PhoneCommands.patch36+mobileui-6e1d634.cs
         run: bash platforms/docs/android/integration/compose.sh reader ${{ env.MOBILEUI_REF }} platforms
 
       - uses: actions/setup-dotnet@v4

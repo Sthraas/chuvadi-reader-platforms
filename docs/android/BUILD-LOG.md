@@ -1059,3 +1059,21 @@ Step 68, result: run 43899989183 (head 60171388; Foundation 4b704c8d3d32c9c21c5c
   - **Tablet API 36:** gestures 13/13, then the platform checks hung after p12a until the 45-minute limit. That was my new working-copy check: the device's shell expanded `$(find …)` outside run-as, found nothing, and `md5sum` with no file waited on input for good.
   - **Fixed:** the check finds the file, then hashes it, in two plain commands. The `adb()` helper now never reads input and gives up after 180 s, so a stuck command fails its check instead of the job.
 - Run 46507076492 (head fbac7762, API 36): all green. Phone: gestures 11/11, platform 46/46; tablet: gestures 13/13, platform 48/48 (AT-34 control, AT-34, **P-11: the working copy is unchanged after the refused save**, AT-35). API 35 phone and tablet green in 46497846383 on the same app code.
+
+## Step 78 — patch 36 (Reader main 666d28f, PR #30), with P-10 and P-11 in Foundation — coordinator, 1 Dec 08:25 IST
+- **Foundation:** platform/foundation-pr36 **13c25c3**, the same code as Reader main 666d28f.
+  - It carries **P-10** (Back on a question is Cancel) and **P-11** (`IFileWriteBack.CheckSourceAsync`, called by the
+    three saves into the opened file, and its 5 tests). Both patches moved to `docs/android/proposal/applied/`; nothing
+    is pending.
+  - The Android host's `AndroidFileWriteBack.CheckSourceAsync` now implements the interface member.
+  - Patch 36 doesn't touch Foundation's copy of the Android host; global.json is still 10.0.403.
+- **Mobile UI 6e1d634** hasn't merged patch 36. One conflict, in `src/ChuvadiReader.Ui/Components/Platform/Phone/PhoneCommands.cs`,
+  and it's purely additive:
+  - patch 36 adds `ArrangeOpenSession` (D-227, "Open session…" in Arrange);
+  - Mobile UI adds `ViewOptions` (D-214);
+  - each appends its id to the same `AllIds` line.
+- **Recorded resolution:** keep both (`docs/android/integration/resolutions/PhoneCommands.patch36+mobileui-6e1d634.cs`,
+  used through compose.sh's new `MOBILEUI_RESOLVED` for that one file; any other conflict still stops the build). In
+  the composition only, nothing pushed to Foundation or Mobile UI. It goes when Mobile UI merges patch 36.
+- **Sandbox:** Debug and Release 0 warnings; manifest check 20/20; Core 491 (+10 skipped), Hosting 103, MobileUi 16
+  (the command-id contract test included), WebUi 51.

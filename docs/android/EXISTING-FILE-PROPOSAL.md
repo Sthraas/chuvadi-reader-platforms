@@ -194,8 +194,8 @@ markup; it catches all five old lines and none of the new ones. Not an API chang
 **Verified (sandbox):** on 07ed3ca + Mobile UI a1dfb40 + this patch: Platforms solution `-warnaserror` 0 warnings;
 Hosting 92, MobileUi 16, WebUi 41 pass; Android Debug 0 warnings.
 
-## P-10 Back while a question is on screen is Cancel (D-205) — **decided by Arun (D-205); pending, for Foundation**
-Patch: [`proposal/P-10-back-cancels-question.patch`](proposal/P-10-back-cancels-question.patch). **Rewritten 30 Nov on
+## P-10 Back while a question is on screen is Cancel (D-205) — **taken by Foundation in patch 36 (PR #30, Reader main 666d28f)**
+Patch: [`proposal/P-10-back-cancels-question.patch`](proposal/applied/P-10-back-cancels-question.patch). **Rewritten 30 Nov on
 Reader main 4ffd755 (patch 35)**, where the patch-34 version no longer applied. Patch 35's new choice question (D-223,
 "which lock") is cancelled by Back too, as Escape does. One file, `src/ChuvadiReader.Ui/Layout/MainLayout.razor`, +28 −0.
 
@@ -225,8 +225,8 @@ D-190 path already stays in the app when `ConfirmCloseAsync` returns false.
 - On device: `platform_checks.py` 7e, "Back on the close question is Cancel" and "…the next Back asks again"
   (see the build log for the run).
 
-## P-11 A save into the opened file asks the host first, so a refused save writes nothing (AT-34) — **asked for by the coordinator (1 Dec); pending, for Foundation**
-Patch: [`proposal/P-11-check-source-before-writing.patch`](proposal/P-11-check-source-before-writing.patch). Written
+## P-11 A save into the opened file asks the host first, so a refused save writes nothing (AT-34) — **taken by Foundation in patch 36 (PR #30, Reader main 666d28f)**
+Patch: [`proposal/P-11-check-source-before-writing.patch`](proposal/applied/P-11-check-source-before-writing.patch). Written
 against platform/foundation-pr36 **63472eb** (patch 36, which carries P-10). It also applies to 41e5285 (patch 35)
 with P-10. 4 files, +102 −0.
 

@@ -33,6 +33,16 @@ else
                 echo "Conflict in $f: Mobile UI's side taken (MOBILEUI_THEIRS)"
             fi
         done
+        # MOBILEUI_RESOLVED (space-separated "path=file" pairs, file relative to this repo): a conflict whose resolution
+        # is recorded in full (both sides kept), listed in docs/android/BUILD-LOG.md and told to the coordinator.
+        left="$("${G[@]}" diff --name-only --diff-filter=U)"
+        for pair in ${MOBILEUI_RESOLVED:-}; do
+            f="${pair%%=*}"; r="${pair#*=}"
+            if grep -qxF "$f" <<<"$left"; then
+                cp "$ANDROID/$r" "$READER/$f" && "${G[@]}" add -- "$f"
+                echo "Conflict in $f: recorded resolution $r"
+            fi
+        done
         left="$("${G[@]}" diff --name-only --diff-filter=U)"
         if [ -n "$left" ]; then
             echo "platform/mobile-ui does not merge cleanly into Foundation"; echo "$left"; exit 1
