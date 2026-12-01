@@ -1094,3 +1094,4 @@ Step 68, result: run 43899989183 (head 60171388; Foundation 4b704c8d3d32c9c21c5c
   both command ids, as the resolution did.
 - **Sandbox:** Debug and Release 0 warnings; manifest check 20/20; Core 497 (+10 skipped), Hosting 103, MobileUi 16,
   WebUi 51.
+- Run 46587986171 (head 1c0961d4): all four green. Phone API 36: gestures 11/11, platform 46/46; tablet API 36: gestures 13/13, platform 48/48; API 35 phone and tablet: WebView gate.
