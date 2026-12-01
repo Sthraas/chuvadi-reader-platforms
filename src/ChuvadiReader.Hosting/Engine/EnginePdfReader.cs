@@ -71,6 +71,7 @@ public sealed class EngineSession : IPdfSession
     private int _focus;
     private int _generation;
     private bool _closed;
+    private EngineStoppedException? _stoppedHere;
 
     internal EngineSession(EngineConnection engine, OpenRequest request, PageImages images, string owner)
     {
@@ -92,7 +93,7 @@ public sealed class EngineSession : IPdfSession
 
     internal async Task OpenAsync(CancellationToken ct)
     {
-        var reply = EngineWire.Read<OpenReply>(await _engine.SendAsync(EngineWire.Open, Json(_request), EngineLimits.Open, _request.FileName, ct).ConfigureAwait(false));
+        var reply = EngineWire.Read<OpenReply>(await SendAsync(EngineWire.Open, Json(_request), EngineLimits.Open, ct).ConfigureAwait(false));
         _id = reply.Id;
         _openedOn = _engine.Generation;
         Document = new PdfDocumentVm
@@ -106,7 +107,7 @@ public sealed class EngineSession : IPdfSession
         // After a restart: the layers the person changed, back as they were.
         foreach (var (layer, visible) in _layerChanges.ToList())
         {
-            var r = EngineWire.Read<LayersReply>(await _engine.SendAsync(EngineWire.Layers, Json(new LayerRequest(_id, layer, visible, false)), EngineLimits.Small, _request.FileName, ct).ConfigureAwait(false));
+            var r = EngineWire.Read<LayersReply>(await SendAsync(EngineWire.Layers, Json(new LayerRequest(_id, layer, visible, false)), EngineLimits.Small, ct).ConfigureAwait(false));
             Layers = ToInfo(r.Layers);
         }
     }
@@ -114,7 +115,24 @@ public sealed class EngineSession : IPdfSession
     private async Task EnsureOpenAsync(CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_closed, this);
+
+        // No loops (D-202): the file that stopped the engine isn't opened again by itself; its tab's Try again makes
+        // a new session. Every other file opens again quietly on the new engine.
+        if (_stoppedHere is not null) throw _stoppedHere;
         if (_openedOn != _engine.Generation || !_engine.IsRunning) await OpenAsync(ct).ConfigureAwait(false);
+    }
+
+    private async Task<byte[]> SendAsync(byte op, byte[] payload, TimeSpan limit, CancellationToken ct)
+    {
+        try
+        {
+            return await _engine.SendAsync(op, payload, limit, _request.FileName, ct, _request.Path).ConfigureAwait(false);
+        }
+        catch (EngineStoppedException ex) when (ex.Reason != "memory")
+        {
+            _stoppedHere = ex;   // this file did it
+            throw;
+        }
     }
 
     public bool TryGetRenderedSvg(int pageNumber, out string svg)
@@ -134,7 +152,7 @@ public sealed class EngineSession : IPdfSession
         if (_pages.TryGetValue(pageNumber, out var cached)) return cached.Svg;
         var generation = _generation;
         await EnsureOpenAsync(cancellationToken).ConfigureAwait(false);
-        var payload = await _engine.SendAsync(EngineWire.Render, Json(new PageRequest(_id, pageNumber)), EngineLimits.Render, _request.FileName, cancellationToken).ConfigureAwait(false);
+        var payload = await SendAsync(EngineWire.Render, Json(new PageRequest(_id, pageNumber)), EngineLimits.Render, cancellationToken).ConfigureAwait(false);
         var (head, images) = EngineWire.UnpackPage(payload);
 
         // The page's images go into the app's own store, under this tab's owner, and the page points at them there:
@@ -208,7 +226,7 @@ public sealed class EngineSession : IPdfSession
     {
         try
         {
-            var r = EngineWire.Read<LayersReply>(_engine.SendAsync(EngineWire.Layers, Json(request), EngineLimits.Small, _request.FileName).GetAwaiter().GetResult());
+            var r = EngineWire.Read<LayersReply>(SendAsync(EngineWire.Layers, Json(request), EngineLimits.Small, CancellationToken.None).GetAwaiter().GetResult());
             Layers = ToInfo(r.Layers);
         }
         catch (EngineStoppedException)

@@ -16,6 +16,9 @@ public sealed class EngineConnection : IDisposable
     private readonly IParseEngineHost _host;
     private readonly EngineStart _limits;
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly Dictionary<string, int> _stopsByFile = new(OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
+    private readonly Queue<DateTime> _deaths = new();
+    private int _restStage;
     private IEngineProcess? _process;
     private TaskCompletionSource<string>? _dying;
     private int _generation;
@@ -50,7 +53,13 @@ public sealed class EngineConnection : IDisposable
 
     /// <summary>Sends one request and returns the answer's payload.</summary>
     /// <exception cref="EngineStoppedException">The engine stopped while it was running: too long, too much memory, or a crash.</exception>
-    public async Task<byte[]> SendAsync(byte op, byte[] payload, TimeSpan limit, string? fileName, CancellationToken ct = default)
+    /// <param name="op">The request (<see cref="EngineWire"/>).</param>
+    /// <param name="payload">Its body.</param>
+    /// <param name="limit">How long it may take before the engine is ended ("it took too long").</param>
+    /// <param name="fileName">The file's name, for the bar.</param>
+    /// <param name="ct">Stops waiting for a turn; a request already sent is answered and its answer dropped.</param>
+    /// <param name="path">The file the request reads, so a file that stops the engine is known (no loops).</param>
+    public async Task<byte[]> SendAsync(byte op, byte[] payload, TimeSpan limit, string? fileName, CancellationToken ct = default, string? path = null)
     {
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -77,7 +86,14 @@ public sealed class EngineConnection : IDisposable
                 : "time";
             Stops++;
             EndProcess();
-            throw new EngineStoppedException(reason, fileName);
+            lock (_deaths) _deaths.Enqueue(DateTime.UtcNow);
+            var times = 1;
+            if (path is not null)
+            {
+                lock (_stopsByFile) _stopsByFile[path] = times = _stopsByFile.GetValueOrDefault(path) + 1;
+            }
+
+            throw new EngineStoppedException(reason, fileName, times);
         }
         finally
         {
@@ -96,10 +112,50 @@ public sealed class EngineConnection : IDisposable
         });
     }
 
+    /// <summary>How many times <paramref name="path"/> has stopped the engine in this run.</summary>
+    public int StopsOf(string path)
+    {
+        lock (_stopsByFile) return _stopsByFile.GetValueOrDefault(path);
+    }
+
+    /// <summary>D-202 section 6: after 3 engine deaths in a minute, the next start waits 5 s, then 20 s, then 60 s, so
+    /// a hostile file can't keep a processor busy restarting. Zero when there's no wait.</summary>
+    public TimeSpan RestBeforeStart()
+    {
+        lock (_deaths)
+        {
+            var now = DateTime.UtcNow;
+            while (_deaths.Count > 0 && now - _deaths.Peek() > TimeSpan.FromMinutes(1)) _deaths.Dequeue();
+            if (_deaths.Count < 3)
+            {
+                _restStage = 0;
+                return TimeSpan.Zero;
+            }
+
+            return _restStage switch { 0 => TimeSpan.FromSeconds(5), 1 => TimeSpan.FromSeconds(20), _ => TimeSpan.FromSeconds(60) };
+        }
+    }
+
+    /// <summary>When the engine is resting before its next start (the tabs waiting can say so); null when not.</summary>
+    public DateTime? RestingUntil { get; private set; }
+
+    /// <summary>For tests: how long the rests are.</summary>
+    public double RestScale { get; set; } = 1;
+
     private async Task<IEngineProcess> EnsureStartedAsync(CancellationToken ct)
     {
         if (_process is { Exited.IsCompleted: false } running) return running;
         EndProcess();
+        var rest = RestBeforeStart();
+        if (rest > TimeSpan.Zero)
+        {
+            rest *= RestScale;
+            RestingUntil = DateTime.UtcNow + rest;
+            try { await Task.Delay(rest, ct).ConfigureAwait(false); }
+            finally { RestingUntil = null; }
+            lock (_deaths) _restStage++;
+        }
+
         var process = await _host.StartAsync(_limits, ct).ConfigureAwait(false);
         var dying = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = Task.Run(() => WatchErrors(process, dying));

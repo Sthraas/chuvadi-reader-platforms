@@ -146,6 +146,47 @@ public class EngineClientTests
         Assert.Equal(generation, engine.Generation);   // the same engine answered: refused, not ended
     }
 
+    [Fact]
+    public async Task A_file_that_stops_the_engine_twice_says_it_does_so_each_time()
+    {
+        using var reader = new EnginePdfReader(Host(tests: true), new PageImages(), new Owner());
+        var engine = reader.Engine!;
+        engine.RestScale = 0;   // no waiting in this test
+        const string bad = "/files/bad.pdf";
+        var first = await Assert.ThrowsAsync<EngineStoppedException>(() =>
+            engine.SendAsync(EngineWire.TestCrash, Json(new TestRequest(0)), TimeSpan.FromSeconds(30), "bad.pdf", default, bad));
+        Assert.False(EngineStop.From(first).EachTime);
+        Assert.Equal(EngineStop.Title, EngineStop.From(first).Text);
+        Assert.Equal("The reader stopped while reading it.", EngineStop.From(first).Detail);
+
+        var second = await Assert.ThrowsAsync<EngineStoppedException>(() =>
+            engine.SendAsync(EngineWire.TestCrash, Json(new TestRequest(0)), TimeSpan.FromSeconds(30), "bad.pdf", default, bad));
+        Assert.Equal(2, second.Times);
+        Assert.Equal(EngineStop.EachTimeText, EngineStop.From(second).Text);
+        Assert.Equal(2, engine.StopsOf(bad));
+        Assert.Equal(0, engine.StopsOf("/files/other.pdf"));
+    }
+
+    [Fact]
+    public async Task After_three_deaths_in_a_minute_the_next_start_waits()
+    {
+        using var reader = new EnginePdfReader(Host(tests: true), new PageImages(), new Owner());
+        var engine = reader.Engine!;
+        engine.RestScale = 0.1;   // 5 s becomes 0.5 s here
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.Equal(TimeSpan.Zero, engine.RestBeforeStart());
+            await Assert.ThrowsAsync<EngineStoppedException>(() =>
+                engine.SendAsync(EngineWire.TestCrash, Json(new TestRequest(0)), TimeSpan.FromSeconds(30), "x.pdf"));
+        }
+
+        Assert.Equal(TimeSpan.FromSeconds(5), engine.RestBeforeStart());
+        var clock = Stopwatch.StartNew();
+        await engine.SendAsync(EngineWire.Ping, [], TimeSpan.FromSeconds(30), null);
+        Assert.True(clock.Elapsed >= TimeSpan.FromMilliseconds(450), $"started after {clock.Elapsed.TotalMilliseconds:0} ms");
+        Assert.Equal(TimeSpan.FromSeconds(20), engine.RestBeforeStart());   // the next wait is longer
+    }
+
     private static byte[] Json<T>(T value) =>
         System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(value, typeof(T), EngineJson.Default);
 }
