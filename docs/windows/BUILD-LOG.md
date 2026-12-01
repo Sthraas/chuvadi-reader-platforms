@@ -81,4 +81,8 @@ git add src/ChuvadiReader.Ui/Pages/Bench.razor.css
   runner, MSIX included, with "remove my settings" too (a throwaway machine).
 - Checked here before handing over (Linux, Windows targeting): zero warnings; 500 + 16 + 51 + 103 shared tests and
   10 setup tests pass (10 skips, all library items).
-- The CI result on GitHub and Arun's run are recorded below when they are in.
+- On Arun's PC: build succeeded; shared tests 680, 0 failed (670 passed, 10 skipped: D-225 header and footer hold
+  and the known library items); setup tests 10 of 10. Pushed as platform/windows **7979e35**.
+- **First Windows CI run, 46568352803: success.** `build and test` 2 m 55 s (zero warnings, shared and setup tests);
+  `installers (TEST-signed) checked on the runner` 3 m 34 s (built, then install, update, uninstall with and without
+  "remove my settings", and the MSIX installed and removed). Ready for the Windows Test chat to re-test on patch 36.
