@@ -9,6 +9,11 @@ run [42518447149](https://github.com/Sthraas/chuvadi-reader-platforms/actions/ru
 
 ---
 
+## Decisions recorded (D-232, 1 Dec 2026)
+- **Share:** one file at a time in Phase 1. Multi-file Share is not a bug. My checks share one file per case.
+- **"Saved → <file>" after every save:** yes. Foundation adds it to the shared Ui in the patch after engine step 1. I'll check it as a message on both devices then (AT-36 is already closed by B-39 on the card).
+- **AT-14 (C):** deferred to the Android engine step, which rebuilds how files open. It doesn't block the Phase 1 sign-off. I keep recording the times every round (AT-13 cold open: phone 3.7–4.3 s, tablet 6.8–7.5 s).
+
 ## AT-03 · S1 · Foundation (+ Android CI) · **verified** (Foundation f88f9ef + Mobile UI d34d542 + Android d134c74, run 42739175820: as-built Release 0 crashes in 3 launches on phone API 35, phone API 36, tablet API 36) — The Release app crashes at every launch (trimmed constructor)
 **Steps:** install the Release `.apk` from the build above (the same build as the Play `.aab`) on any emulator; tap the icon,
 or Open with a PDF.
