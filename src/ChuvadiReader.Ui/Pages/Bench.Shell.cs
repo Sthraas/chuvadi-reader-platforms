@@ -122,6 +122,12 @@ public partial class Bench
         yield return new("a.blank", "Add a blank page", "Arrange", "page-add", null, T(AddBlankToFocused), FocusDeskId is null ? "No desk yet" : null);
         yield return new("a.shelf", _shelfHidden ? "Show the shelf" : "Hide the shelf", "Arrange", "shelf", null, T(() => _shelfHidden = !_shelfHidden));
         yield return new("a.session", "Save or open a bench session", "Arrange", "save", null, T(ToggleSessionMenu));
+        if (ChuvadiReader.Platform.ShellLayouts.Shell(Platform) == ChuvadiReader.Platform.ShellLayout.Phone)
+        {
+            // D-227: the phone has no rail for the Session… menu, so its ⋮ opens a saved session directly
+            // (the phone's Sign out card can save one, D-206). Desktop and tablet keep the rail's menu only.
+            yield return new("a.opensession", "Open session…", "Arrange", "folder", null, OpenSession, _busy ? "Arrange is busy" : null, "bench session load");
+        }
         yield return new("a.reset", "Reset bench", "Arrange", "close", null, T(ConfirmReset));
         yield return new("a.extract", "Move selected pages to a new desk", "Arrange", "page-extract", null, T(ExtractSelected), BenchSvc.SelectedCount == 0 ? "Select pages first" : null);
         yield return new("a.compare", "Compare the two selected pages", "Arrange", "compare", null, OpenCompare, BenchSvc.SelectedCount == 2 ? null : "Select exactly two pages");

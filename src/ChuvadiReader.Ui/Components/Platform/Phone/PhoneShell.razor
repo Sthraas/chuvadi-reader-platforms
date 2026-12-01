@@ -149,6 +149,14 @@
                     </button>
                 }
             }
+            @if (PhoneCommands.Find(Shell.Commands, new[] { PhoneCommands.ArrangeOpenSession }) is { } openSession)
+            {
+                @* D-227: Arrange's sessions on the phone (the rail's Session… menu is not shown there). *@
+                <span class="ph-sheet-h">Arrange</span>
+                <button class="ph-row" disabled="@(!openSession.IsEnabled)" title="@(openSession.DisabledReason ?? openSession.Label)" @onclick="() => Then(openSession.Run)">
+                    <Icon Name="@openSession.Icon" Size="18" /><span class="ph-row-l">@openSession.Label</span>
+                </button>
+            }
             @MenuFooter?.Invoke(EventCallback.Factory.Create(this, Close))
         </PhoneSheet>
     }

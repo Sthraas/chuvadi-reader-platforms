@@ -48,6 +48,15 @@ public interface IFileWriteBack
 
     /// <summary>Commits one file, or every file inside a folder path returned by a folder picker.</summary>
     Task<WriteBackResult> CommitAsync(string localPath, CancellationToken ct = default);
+
+    /// <summary>
+    /// P-11: before a save writes into the file the person opened (<paramref name="localPath"/> is the path the tab
+    /// works on), the host checks that the file behind it is still the one that was opened. On Android the tab works on
+    /// a copy, so Core's SourceGuard can't see the person's document (AT-34). Throws Core's <c>SourceChangedException</c>
+    /// with SourceGuard's sentence when it was replaced, moved or deleted, so nothing at all is written: not the person's
+    /// file, and not the working copy either. Hosts whose paths are the real file have nothing to add.
+    /// </summary>
+    Task CheckSourceAsync(string localPath, CancellationToken ct = default) => Task.CompletedTask;
 }
 
 /// <summary>Host default for desktop: paths are real files.</summary>

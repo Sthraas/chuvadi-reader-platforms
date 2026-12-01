@@ -69,12 +69,15 @@ public static class PhoneCommands
     /// files, so the ⋮ sheet offers this row in the View row's place.</summary>
     public const string ViewOptions = "v.view";
 
+    /// <summary>D-227: "Open session…" in the ⋮ sheet while Arrange is open (registered on the phone only).</summary>
+    public const string ArrangeOpenSession = "a.opensession";
+
     /// <summary>Every id the phone chrome uses (for the contract test).</summary>
     public static IEnumerable<string> AllIds =>
         Mark.SelectMany(i => i.CommandIds)
             .Concat(Protect.SelectMany(i => i.CommandIds))
             .Concat(View.SelectMany(r => r.CommandIds))
-            .Append(MarkPrimary).Append(ArrangePrimary).Append(ProtectPrimary).Append(ArrangeBind).Append(ViewOptions)
+            .Append(MarkPrimary).Append(ArrangePrimary).Append(ProtectPrimary).Append(ArrangeBind).Append(ViewOptions).Append(ArrangeOpenSession)
             .Distinct();
 
     /// <summary>First registered command among <paramref name="ids"/>, or null.</summary>

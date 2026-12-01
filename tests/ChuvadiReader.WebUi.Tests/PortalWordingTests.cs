@@ -36,6 +36,24 @@ public class PortalWordingTests
     public void The_portal_says_upload() =>
         Assert.Equal("Upload a file", PlatformText.FetchOrUpload(new Platform(PlatformKind.Web), "Fetch a file", "Upload a file"));
 
+    [Theory]
+    [InlineData(PlatformKind.Windows)]
+    [InlineData(PlatformKind.MacOS)]
+    [InlineData(PlatformKind.Linux)]
+    [InlineData(PlatformKind.Android)]
+    public void Arrange_keeps_its_desks_off_the_portal(PlatformKind kind) =>   // D-203 stays as built
+        Assert.False(PlatformText.ArrangeEndsWithSession(new Platform(kind)));
+
+    [Fact]
+    public void On_the_portal_the_Arrange_question_offers_a_download_and_never_promises_a_keep()   // D-206
+    {
+        Assert.True(PlatformText.ArrangeEndsWithSession(new Platform(PlatformKind.Web)));
+        Assert.Equal("1 desk in Arrange has changed. Your desks go when you sign out. Save session… downloads them as a file you can open in Arrange again. Discard clears them.",
+            PlatformText.ArrangeAtSignOut(1));
+        Assert.StartsWith("2 desks in Arrange have changed. ", PlatformText.ArrangeAtSignOut(2));
+        Assert.DoesNotContain("next time", PlatformText.ArrangeAtSignOut(2));
+    }
+
     [Fact]
     public void Home_on_the_portal_speaks_of_this_session_only()
     {

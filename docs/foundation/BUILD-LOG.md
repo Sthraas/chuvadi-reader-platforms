@@ -649,3 +649,45 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
 - **Found on the way, for the library:**
   1. `HeaderFooter.Apply` drops a page's own fonts when its resources hold the font list by reference (`/Font 1 0 R`). The page then shows only the band, and its text is gone. This is on main as well, in the Reader's header/footer (when no watermark runs first) and in Arrange's desk footer. The test fixtures doc-4p and doc-12p are laid out this way.
   2. A lock with printing off but the high-quality print bit on (/P bit 3 clear, bit 12 set) reads back as "everything allowed", so writing it again would allow printing. A lock made the usual way (both bits clear) reads correctly.
+
+### 66. Patch 36: the patch 35 re-test bugs, D-225, WT-32, Web UI's diffs (D-206, AR51, D-227), Android's P-10 and P-11 (1 Dec)
+- **Base:** Reader main 4ffd755 (patch 35 merged with the D-223 top-up). The work branch matched it file for file, so there was nothing to bring in.
+- **B-38 (S2, Linux Test). Mark's permissions-password field couldn't be typed into.**
+  - **Cause:** when Mark on a file that forbids changes stopped to ask, it cleared the page's own Mark flag but left the shell's mode at Mark. The next render brought Mark back, the check asked again, and the field was emptied with every key.
+  - **Fix:** Mark is now left through the shell's mode (`LeaveMark`). The right password turns Mark on the same way.
+- **B-39 (S3). Save as's note about the new permissions password wasn't seen.** The Marks card that carries a save's result was hidden behind a selected mark's card, and the note was tacked onto the 11 px status line. Now a save clears the selection (as a refused save already did, MK30), and the note has its own line in body type, in the Marks card and in the stamp card.
+- **B-40 (S3). The Excel sheet pager walked into a hidden sheet (D-214).**
+  - **Fix:** the title bar's ‹ ›, the number box, a swipe and the outline skip hidden sheets in the direction they were going. With no shown sheet that way, the view stays where it is.
+  - **Also fixed:** the outline lists only the shown sheets, and the counter names the sheet in view when the first sheet is hidden.
+  - **The number box:** it is bound both ways, so a number the view can't go to (a hidden sheet, a page past the end, a word) is replaced by the one in view, on every viewer.
+- **AT-33 (S2, Android Test). A save refused for Tamil or emoji left a new file behind.** Android's save picker makes the file as soon as a name is picked, and the refusal came after. Now the text is checked before any picker opens (`StampService.TextNotHeld`, the same checks the writers make): Mark's Save as, the stamp's Save as, and every Arrange save that stamps (Bind, Bind all, Combine, Lift, Open in Reader, N-up and booklet, Export to PDF). The refusal shows where the save's result would.
+- **Web UI, platform/web-ui 0365031:**
+  - D-206: on the portal, Arrange's question at Sign out offers Save session… as a download, because the desks go with the session. Desktop and Android keep D-203.
+  - AR51: Arrange's Session… menu sat under its own click-catcher (`.pop.bench-sessionpop { z-index: 81; }`). The Windows chat found the same line.
+  - PortalWordingTests (+5).
+- **Android P-10 (D-205), rewritten on patch 35:** Back while a question is on screen is Cancel, as Escape is. That covers the close question, the page-operation question and D-223's choice question. It is consumed even while a save runs.
+- **D-225 (1): headers and footers are held, as D-198 holds redaction.**
+  - **Why:** chuvadi-pdf 3.32.0's `HeaderFooter.Apply` drops a page's own fonts when the page keeps its font list by reference (`/Font 1 0 R`), so the page's text disappears.
+  - **What changes:** `LibraryHolds.HeaderFooterHeld`. Nothing writes a header or footer. Protect's stamp card shows "Headers and footers come back with the next update" in place of its fields. Arrange's Header / footer buttons are greyed and still answer a press with the reason (D-187), and the preview draws none.
+  - **Already set:** a header or footer set on a desk or tab is kept there, left out of what is saved, and said ("The header and footer were left out…"). AR18's question isn't asked while held. Watermarks and page numbers work as before.
+  - **Tests:** four header/footer tests skip with the reason and come back with the library fix. HeaderFooterHeldTests proves the hold: the page's text and the numbers are written, and no footer.
+- **D-225 (2): page operations on a file whose permissions forbid assembling pages ask for its permissions password first (as Mark does, D-207).** This covers merge, split and extract, and Arrange.
+  - **The ask:** a password card is the first question; a wrong password asks again, and Cancel stops.
+  - **Core enforces it too:** `NewFileLock.For` throws `AssembleNeedsOwnerException` and writes nothing. Flatten doesn't assemble pages and doesn't ask.
+  - **The new file:** it keeps the same permissions (D-223).
+- **WT-32: the lock checks come before D-198's question.** A file still locked with an open password nobody gave stops the operation at once, with "…is locked with a password. Open and unlock it first, then try again."
+- **D-227 (Web UI 2e84c27):** the phone's Arrange gets Open session… in its ⋮ sheet.
+- **Android P-11 (platform/android 812d645), AT-34: a refused save writes nothing, not even the working copy.**
+  - **Why:** on Android the tab works on a copy, so SourceGuard can't see the person's document. The three saves into the opened file used to replace the working copy before the host refused.
+  - **Fix:** `IFileWriteBack.CheckSourceAsync` has a do-nothing default, so desktop, Mac and Web are unchanged. `CheckSourceOrThrowAsync` is called right after `TabSave.Prepare(…, intoSource: true)` and before anything is written: Save with marks, the stamp into the file, and Save bookmarks into the file. These are the only saves that write over the opened file.
+  - **Tests:** WriteBackCheckTests (5).
+- **Fixed on the way:** B-39's note had first reused the existing `.fc-note` class and would have restyled the 9 notes that use it. It has its own class now (`.fc-savenote`), and `.fc-note` is as it was.
+- **Tests:** Patch36FixesTests (AT-33), HeaderFooterHeldTests, and NewFileLockTests (+4 for D-225 (2) and WT-32). Browser proofs: `locked-mark.js` (new, B-38 and B-39), with qpdf making a file that forbids changes and one that allows them; `excel-grid.js` with three B-40 checks; `new-file-lock.js` now shows the hold and D-225 (2).
+- **Proof:**
+  - Both solutions build with 0 warnings. 661 tests pass, 10 skipped.
+  - Trimmed probe: 57 of 57 services, the same 17 trim notes.
+  - Browser proofs: locked-mark 12, excel-grid 23, new-file-lock 24, close-guard 24, close-guard-work 7 plus 1 skipped, library-holds 14, Arrange close 25, find-short-screen 4. All pass.
+  - Desktop screens against main: Arrange differs only by the greyed Footer button (intended), Home by its clock, and Library by a 14 px flicker seen before. The rest are identical.
+- **Windows and Linux behaviour changes:** B-38, B-39, B-40, AT-33, AR51, D-225 (1) and (2), and WT-32 as above.
+- **Android:** P-10, P-11, AT-33 and D-227 change behaviour.
+- **Portal:** D-206 changes behaviour.

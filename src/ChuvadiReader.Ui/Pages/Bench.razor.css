@@ -15,6 +15,7 @@
 .bench-col { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; position: relative; }
 .bench-shelf.hidden { display: none; }
 .bench-sessionpop { top: 190px; right: 12px; }
+.pop.bench-sessionpop { z-index: 81; }   /* above its own .pop-scrim (z 80), as the shell's .pop is; Arrange's .pop is 40 */
 /* the rename field stays editable/selectable */
 .desk-name {
     user-select: text;
@@ -1145,3 +1146,7 @@
 }
 .desk-menu-note { font-size: 11px; color: var(--chvd-ink-soft); padding: 4px 8px; font-style: italic; }
 .desk-menu-tpl { font-size: 12px; }
+
+/* D-225 (1): a held control looks off but still answers a press with the reason (D-187); the chip of a setting left out. */
+.bt.held, .desk-menu button.held { opacity: 0.38; cursor: default; }
+.desk-wm.held { opacity: 0.45; text-decoration: line-through; }
