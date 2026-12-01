@@ -652,5 +652,8 @@ Arun asked that all chats use Opus 5.5: the coordinator switched all twelve chat
 ## D-232 — Android Test's three questions
 1 Dec 2026, 11:18 IST. Arun took the coordinator's leans. (1) Share takes one file at a time in Phase 1; multi-file Share comes later. (2) Every save shows a short "Saved → <file>" message, so it's always clear where the file went. This is shared Ui (Foundation), in the patch after engine step 1. (3) AT-14 (C), where the first page waits for the Ready signal (0.5 s on the phone, 1.8 s on the tablet), is deferred to the Android engine step, which rebuilds how files open on Android. Fixing it now would be redone.
 
+## D-233 — Patch 37 merged (WT-34 + D-230)
+1 Dec 2026, 11:24 IST. Arun merged PR #31 (patch 37) into arunshivab/chuvadi-reader main at e2c5f7d (head 5266b15). All five checks passed on the first run. On the portal, a session file never opens a path: sources and pictures match the person's own files in this session by name, and the downloaded session file carries no server paths. Desktop and Android are unchanged. Build chats take it; Web Test re-tests WT-34 and WT-30 so the portal can win back its sign-off. Foundation goes on to engine step 1 (due 4 Dec).
+
 ## Blocker for Arun
 - GitHub Actions on Sthraas stopped ~20:10 UTC 6 Nov: "recent account payments have failed or your spending limit needs to be increased". Options: pay/raise limit, make the working repo public (free minutes), or move. **Update 04:46 IST:** Arun made it public; coordinator asked him to revert to private (library DLLs in ci/packages) and cut minutes (D-90).
