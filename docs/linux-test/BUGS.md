@@ -1551,3 +1551,11 @@ incremental and about 30 MB. Then I checked what the patch touches. Outputs are 
   the Linux chat's UI pass is 129/129. I'll do a full run when disk allows.
 
 No new bugs. Open: B-31 (library), B-37 (Linux), B-39 (text box), B-41.
+
+## Linux Test — 1 Dec, `platform/linux` d42208bc (the test harness only)
+
+d42208bc changes only `tools/linux/uitest.py` and the build log. Nothing under `src/`, `tests/` or packaging
+changed, so the app is the same as b39de149 and the sign-off carries. The commit fixes the Linux chat's own UI test
+step 15, which waited a fixed 0.5 s for the Document menu. On b39de149's CI the ARM64 job failed at 128/129 because
+the menu wasn't open yet on the slower runner; x64 passed. That's a timing fault in the harness, not the app. The
+checklist package moves once a Linux CI run on d42208bc is green on both x64 and ARM64.
