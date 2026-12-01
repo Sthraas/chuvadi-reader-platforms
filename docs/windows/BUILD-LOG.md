@@ -86,3 +86,17 @@ git add src/ChuvadiReader.Ui/Pages/Bench.razor.css
 - **First Windows CI run, 46568352803: success.** `build and test` 2 m 55 s (zero warnings, shared and setup tests);
   `installers (TEST-signed) checked on the runner` 3 m 34 s (built, then install, update, uninstall with and without
   "remove my settings", and the MSIX installed and removed). Ready for the Windows Test chat to re-test on patch 36.
+
+## 1 Dec — patch 37 taken (Reader main e2c5f7d = platforms platform/foundation-pr37 5266b15)
+
+```powershell
+git fetch origin
+git merge origin/platform/foundation-pr37 -m "Take patch 37 (Reader main e2c5f7d): WT-34 and D-230"
+```
+
+- WT-34 and D-230 (on the portal a session file never opens a path; desktop and Android unchanged). A clean merge,
+  6 files, none in the Windows host.
+- On Arun's PC: build succeeded; shared tests 686, 0 failed (676 passed, 10 skipped: the D-225 header and footer
+  hold and the known library items); setup tests 10 of 10. Pushed as platform/windows **74a419b**.
+- **Windows CI run 46707120897: success.** `build and test` 3 m 33 s; `installers (TEST-signed) checked on the
+  runner` 3 m 47 s. Ready for the Windows Test chat to re-test on patch 37.
