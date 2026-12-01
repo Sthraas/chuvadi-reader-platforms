@@ -149,6 +149,11 @@ find_open = cdp.js(FINDBAR)
 sh("input keyevent KEYCODE_BACK")
 time.sleep(1.5)
 after = {"path": cdp.js("location.pathname"), "find_still_open": cdp.js(FINDBAR)}
+if after["find_still_open"] and (after["path"] or "").startswith("/reader"):
+    # the first Back only put the keyboard away (phone): the second is the one that counts
+    sh("input keyevent KEYCODE_BACK")
+    time.sleep(1.5)
+    after = {"path": cdp.js("location.pathname"), "find_still_open": cdp.js(FINDBAR), "second_back": True}
 R.check("DR-8 (AT-44) Back with the Find bar open closes Find and keeps the document", bool(find_open) and (after["path"] or "").startswith("/reader") and not after["find_still_open"],
         {"find_open_before": find_open, "after_back": after})
 if not (after["path"] or "").startswith("/reader"):

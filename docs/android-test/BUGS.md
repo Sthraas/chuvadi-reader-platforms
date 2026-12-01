@@ -28,7 +28,7 @@ run [42518447149](https://github.com/Sthraas/chuvadi-reader-platforms/actions/ru
 ## Decisions recorded (D-234, 1 Dec 2026, platforms main 210f602)
 - **AT-40:** option (a). Back in the Reader goes to Home; Back on Home leaves, asking first if anything is unsaved. Comes in the patch after engine step 1.
   - Re-test then, phone and tablet: 12 files open, an unsaved mark. Expect Reader → Home on the first Back, the question on the second, and Cancel keeps the app (P-10). Also with nothing unsaved: the second Back leaves with no question.
-- **B-41:** with hidden sheets off, the Excel sheet counter counts only the shown sheets. Same patch.
+- **B-41:** (confirmed again R23/R23b on phone and tablet: "3 / 3" on SheetThree) with hidden sheets off, the Excel sheet counter counts only the shown sheets. Same patch.
   - I already see it on patch 37: on `sv-hidden.xlsx` (3 sheets, 1 hidden) the counter read "sheet 3 / 3" on SheetThree (R22, RESULTS.md). Expected "2 / 2".
   - New automatic check SV-27b from round 23: SheetOne 1 / 2, Next → SheetThree 2 / 2, Previous → 1 / 2. It will fail until the patch lands; that is expected, not a new bug.
 
@@ -776,6 +776,20 @@ The sentence it already has for this case ("Chuvadi couldn't read that file: the
 
 Recommendation: (a).
 
+## AT-44 · S3 · Android host / Foundation (D-234 Back) · **open** (R23 + R23b, tablet, 2 of 2; phone not measured yet) — Tablet: Back with the Find bar open leaves the document for Home instead of closing Find
+**Steps:** open `drift-doc.pdf`, open Find, type "zephyrine", Enter (Find shows 1/1). Press Android Back.
+**Seen:** the app goes to Home; the document's Find bar is never closed first. Screenshots: `screenshots/r23/tablet-find-open-before-back.png` (before), `screenshots/r23/tablet-home-after-back-with-find.png` (after, from R23).
+**Expected:** Android's usual rule is that Back first closes whatever is open on top (a search bar, a sheet, a card), and only then moves between screens. D-234 says what Back does from the Reader; it doesn't say Find is skipped.
+**Phone:** the first Back put the keyboard away and Find stayed open; I'll record the second Back from round 24.
+**Fix options:**
+- (a) Back closes the Find bar (and other open bars or cards) first; the next Back goes Home.
+  - Pro: Android's usual pattern; nothing is lost by one press.
+  - Con: one more press to leave when Find is open.
+- (b) Keep it: Back always goes Home from the Reader.
+  - Pro: no change; simplest rule.
+  - Con: people who press Back to close a search lose their place on screen in one press.
+Recommendation: (a). It needs the Ui's BackRequested to close Find, so it's Foundation's (with P-12).
+
 ## AT-43 · S3 · Foundation (Split's own file choice, WT-32) · **open** (R21e and R22, phone and tablet, 2 of 2) — Split › Choose file… with a file locked by an open password: nothing happens and nothing is said
 **Steps:**
 1. Document › Split pages… › **Choose file…**.
@@ -833,7 +847,7 @@ Recommendation: (a).
 **Control (R20b, SV-20c), same desk and steps with the prefix "Pg ":** the bound file reads "Pg 1" and "Pg 2" on both devices. So numbering works, and only the Tamil prefix is dropped, with no word to the person. The refusal D-217 / D-223 (2) promise for page numbers doesn't happen on Bind.
 **Fix:** Foundation runs the held-text check on the numbering prefix, at Apply (best, the card can say it there) or at Bind, and refuses with the D-210 sentence instead of binding without numbers.
 
-## AT-40 · S3 · Foundation/Android (Back) · **open, fix decided** (D-234: option (a), in the patch after engine step 1; R20, tablet, 1 round) — Tablet: with many files open, Back walks the whole Home ↔ Reader history and never reaches "leave"
+## AT-40 · S3 · Foundation/Android (Back) · **fixed by Android 3a1843f (D-234 (a), P-12), verified** R23 + R23b on phone and tablet: with 12 files open and an unsaved mark, Back 1 → Home, Back 2 → the close question, Back on it = Cancel, next Back asks again. Close after one more clean round (P-12 still to reach Foundation) · was **open** (R20, tablet, 1 round) — Tablet: with many files open, Back walks the whole Home ↔ Reader history and never reaches "leave"
 **Seen:** 12 files open, an unsaved mark on `sv-back.pdf`. Fourteen presses of Back went Home, Reader, Home, Reader… (with one `/split` from an earlier page) and the app never asked to leave (`each_back` in SV-18a; screenshot `screenshots/r20/tablet-back-14-presses.png`).
 **In 18d:** with fewer files open, the third Back asked, as P-10 says.
 **The phone in R20:** P-10 passed.

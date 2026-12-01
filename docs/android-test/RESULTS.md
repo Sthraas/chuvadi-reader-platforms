@@ -348,6 +348,31 @@ stays out); Open with / Share now also take text/plain, text/markdown, text/x-ma
 | Design / touch targets (shell) | 42 of 42 | 30 of 30 |
 | AT-13 | 5 of 5 (3.7–4.0 s) | 5 of 5 (6.2–7.1 s) |
 
+## Round 23 (run 46719555781) and 23b (run 46734088592): Android 3a1843f = D-234 Back (P-12 + host), Foundation 5266b15 + Mobile UI f4f6ad6 as in patch 37. Full suites; 23b re-ran saves and drift with my script fixes
+| Area | Phone | Tablet |
+|---|---|---|
+| Build + audit | PASS | PASS |
+| **AT-40 / D-234 Back** (12 files open, unsaved mark) | **PASS**: Back 1 → Home, Back 2 → "Save the marks on sv-back.pdf?", Back on it = Cancel (tab and mark kept), next Back asks again | **PASS**, same trail |
+| P-10 Back on the page-operation question | PASS | PASS |
+| **B-41** sheet counter with a hidden sheet (SV-27b) | still counts it: "sheet 1 / 3", "sheet 3 / 3" (R23); my 23b selector missed the phone pager, fixed | still counts it: "1 / 3" → "3 / 3" → "1 / 3" (23b; screenshot `screenshots/r23/tablet-b41-sheet-3-of-3.png`). Expected: fix in the patch after engine step 1 |
+| B-40 hidden sheet skipped both ways | PASS | PASS |
+| **New AT-44**: Back with the Find bar open (DR-8) | first Back only put the keyboard away; second Back not measured yet (script now does it) | **goes Home**, Find not closed first (23b; in R23 it sent my rotation check to Home) |
+| AT-42 refused Tamil save says nothing | **still open** (R23 + 23b) | n/a (the tablet says it) |
+| AT-43 Split › Choose file… locked file | **still open** | **still open** |
+| AT-37 Find Enter back to the only match | 5 of 5 | **still open**: pages 3, 3, 4, 5, 8 (R23); 3, 4, 4, 4, 6 (23b) |
+| D-225 (1) and (2), B-38, D-227 | PASS | PASS |
+| Drift (rest) | 8 of 8 | DR-5 PASS in 23b once my check went back to the document |
+| Function | 20 of 23: F-11a/b print and F-14b (my known gaps) | 21 of 23: F-11a/b print (my gap) |
+| Design | 42 of 42 | 30 of 30 |
+| AT-13 cold open, heavy image page | 5.9–6.2 s, 5 of 5 | 5.7–6.7 s, 5 of 5 |
+| Crashes / ANR (R-10) | 0 | 0 |
+
+My script faults found and fixed in this round:
+- DR-5: my drift check pressed Back to put the keyboard away; with D-234 that now (rightly) leaves the document, so the rotation check measured Home. It now records Back as its own check (DR-8) and returns to the document.
+- SV-19 (phone): my "open the Marks sheet" tap hit the tab line and switched to `r18-notes.txt`, which then broke SV-18 and SV-23 on the phone in R23. Removed; 23b clean.
+- SV-27b: the counter selector missed both pagers in turn; it now finds either.
+- D-198 "Bind (Tamil numbers)": the question can't come when the Tamil prefix is refused first (D-223), and the "Pg " control's desk was already asked about. No longer counted.
+
 ## Round 22b (run 46624019347): app a941cff (patch 37), SV-23 and SV-24, Continue now tapped in the modal
 | Check | Phone | Tablet |
 |---|---|---|

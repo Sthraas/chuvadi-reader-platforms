@@ -1977,7 +1977,7 @@ def sv27_b40_hidden_sheet():
     def where():
         return {"a1": cdp.js("(() => { const c = [...document.querySelectorAll('.xv-cell')].find(e => /^Sheet/.test(e.textContent.trim())); return c ? c.textContent.trim() : null; })()"),
                 "tabs": cdp.js("[...document.querySelectorAll('.xv-tab, .xv-tabs button, .sheet-tab')].map(e => e.textContent.trim())"),
-                "counter": cdp.js("(() => { const b = document.querySelector('[aria-label=\\'Next sheet\\'], [title=\\'Next sheet\\']'); let t = b && b.parentElement; while (t && !t.querySelector('input') && t.parentElement) t = t.parentElement; const i = t && t.querySelector('input'); return (i ? i.value : '') + ' | ' + (t ? t.innerText.replace(/\\s+/g, ' ').trim() : ''); })()"),
+                "counter": cdp.js("(() => { const b = document.querySelector('[aria-label=\\'Next sheet\\'], [title=\\'Next sheet\\']'); let t = b && b.parentElement; while (t && !t.querySelector('input') && t.parentElement) t = t.parentElement; const i = t && t.querySelector('input'); if (!t) { t = document.querySelector('.tb-pg, .ph-pager'); } return (i ? i.value : '') + ' | ' + (t ? t.innerText.replace(/\\s+/g, ' ').trim() : ''); })()"),
                 "sees": [n for n in ("SheetOne", "SheetHidden", "SheetThree") if n in (cdp.js(BODY) or "") or n in ui_dump()]}
     w0 = where()
     nx = tap("Next sheet", sel=".tb-pg-btn, .ph-pager button, button") or tap("SheetThree", sel=".xv-tab, .xv-tabs button, button")
