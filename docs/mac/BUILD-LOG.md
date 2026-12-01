@@ -760,3 +760,8 @@ zip handed out.
 - **M-29:** patch 35 carries Foundation's option 1 (1b56950: on a host with no touch screen the column drag follows
   either pointer of Catalyst's mouse-and-"touch" pair). The smoke has no column-drag check; Mac Test re-tests. D-213
   (Arun): the `UIApplicationSupportsIndirectInputEvents` Info.plist trial only if this fails.
+
+### 2026-12-01 — patch 36
+Rebased onto `platform/foundation-pr36` 13c25c3 — the same source tree as Reader main 666d28f (PR #30; `git diff` of
+src, tests and global.json is empty). No Mac code needed changing. Run 46564736355 (code 9b64a48), as pushed, built on
+`xcode-27`: **0 failed on macos-26, macos-15, macos-15-intel and xcode-27**; Mac 23 passed on all four; zip handed out.
