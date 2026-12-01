@@ -104,6 +104,7 @@ public static class ChuvadiReaderServices
         Seam<IFileManager, NoFileManager>(services, life);
         Seam<IPathLabels, PlainPathLabels>(services, life);
         Seam<IPageImageOwner, LocalPageImageOwner>(services, life);
+        Seam<ISessionSources, OwnSessionSources>(services, life);   // WT-34: the portal registers its own
 
         // D-158: one page-image store per process, whatever the lifetime of the rest (the portal's endpoint reads it).
         Shared<PageImages>(services);
