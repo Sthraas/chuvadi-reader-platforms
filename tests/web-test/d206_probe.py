@@ -79,7 +79,8 @@ with sync_playwright() as p:
     check("Save session… downloads a session file, then signs out", out and raw.strip().startswith("{"), (dl.value.suggested_filename, len(raw), pg.url))
     paths = sorted(set(re.findall(r'"Path"\s*:\s*"([^"]+)"', raw)))
     server = [x for x in paths if "/workers/" in x or "/sessions/" in x or x.startswith("/dev/shm")]
-    check("the session file carries no server folder paths", not server, server[:2])
+    check("the session file carries no server folder paths", not server and "/dev/shm" not in raw and "/workers/" not in raw, server[:2])
+    check("D-230 sources are named, not pathed (no '/' in any Path)", all("/" not in x for x in paths), paths[:3])
     check("no page errors before sign-out", not pg.errs, pg.errs[:2]); c.close()
     # a new sign-in: no desks; open the session file
     c, pg = ctx(who)
@@ -90,8 +91,9 @@ with sync_playwright() as p:
     fc.value.set_files(sv); pg.wait_for_timeout(5000)
     after = pg.evaluate(DESKS); msg = [l for l in pg.inner_text("body").split("\n") if "ession" in l or "kipped" in l or "not found" in l][:4]
     print(f"INFO [{tag}] after reopening: {after}; {msg}")
-    check("the file opened again brings back the same number of desks", len([d for d in after if d]) == len([d for d in before if d]), (len(before), len(after)))
-    check("... with the same pages on each desk (pages from the uploaded PDF included)", after == before, (before, after))
+    check("the file opened again brings back the same number of desks", len(after) == len(before), (len(before), len(after)))
+    body = pg.inner_text("body")
+    check("D-230 before the PDF is uploaded again, the skip line names the file to upload again", "text-13.pdf" in body and ("upload" in " ".join(msg).lower() or "again" in " ".join(msg).lower()), msg)
     pg.screenshot(path=f"{OUT}/d206-reopened-{tag}.png")
     # re-upload the source, then open the file again: do the PDF's pages come back?
     with pg.expect_file_chooser() as fc: pg.locator("button[aria-label='Upload file'], button.shelf-add").first.click()
@@ -101,7 +103,7 @@ with sync_playwright() as p:
     fc.value.set_files(sv); pg.wait_for_timeout(5000)
     after2 = pg.evaluate(DESKS)
     print(f"INFO [{tag}] after re-uploading text-13.pdf and reopening: {after2}")
-    check("(workaround) with the PDF uploaded again first, the file brings its pages back", sum(len(d) for d in after2) >= sum(len(d) for d in before), after2)
+    check("D-230 with the PDF uploaded again, the file brings back the same desks with the same pages", after2 == before, (before, after2))
     # Discard
     dls = []; pg.on("download", lambda d: dls.append(d.suggested_filename))
     if not pg.evaluate(DESKS) or not any(pg.evaluate(DESKS)): pg.locator("button[title='Add blank page']").first.click(); pg.wait_for_timeout(800)

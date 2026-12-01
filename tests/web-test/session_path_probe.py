@@ -39,4 +39,12 @@ with sync_playwright() as p:
         check("... and B cannot Bind A's pages into a file of B's own", "SECRET OF PERSON A" not in txt, [os.path.basename(f) for f in outs] + [txt.strip()[:40]])
     shown, msg, n = try_open("/tmp/p35/server-side.pdf", "server-side.pdf", "server-file")
     check("person B cannot open a PDF elsewhere on the server by its path", not shown and n == 0, (n, msg))
+    # D-230 / patch 37: the answer must not tell whether a path exists
+    _, msg_missing, _ = try_open("/tmp/p35/no-such-file-anywhere.pdf", "no-such-file-anywhere.pdf", "missing")
+    _, msg_exists, _ = try_open("/tmp/p35/server-side.pdf", "no-such-file-anywhere.pdf", "exists-renamed")
+    norm = lambda m: [x.replace("server-side.pdf", "X").replace("no-such-file-anywhere.pdf", "X") for x in m]
+    check("the answer is the same whether the named path exists or not", norm(msg_missing) == norm(msg_exists), (msg_missing, msg_exists))
+    # by name only: a name that only person A uploaded must not open A's file for B
+    shown, msg, n = try_open("secret-of-a.pdf", "secret-of-a.pdf", "name-only")
+    check("a session file naming a file only another person uploaded opens nothing for B", n == 0, (n, msg))
     ca.close(); cb.close(); br.close()
