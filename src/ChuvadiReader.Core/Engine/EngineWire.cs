@@ -149,10 +149,35 @@ public sealed class PasswordNeededException(bool supplied) : InvalidOperationExc
 }
 
 /// <summary>The engine stopped while it was reading this file: a crash, too much memory, or too long.</summary>
-public sealed class EngineStoppedException(string reason, string? fileName) : Exception(reason)
+public sealed class EngineStoppedException(string reason, string? fileName, int times = 1) : Exception(EngineStop.Why(reason))
 {
     /// <summary>"time", "memory" or "stopped".</summary>
     public string Reason { get; } = reason;
 
     public string? FileName { get; } = fileName;
+
+    /// <summary>How many times in this run this file has stopped the reader (2 or more: no loops).</summary>
+    public int Times { get; } = times;
+}
+
+/// <summary>D-202: what a tab's bar says when its file stopped the reader (section 6 of the design).</summary>
+public sealed record EngineStop(string Reason, bool EachTime)
+{
+    public static EngineStop From(EngineStoppedException ex) => new(ex.Reason, ex.Times >= 2);
+
+    public const string Title = "This file stopped Chuvadi's reader. Your marks and changes are kept.";
+
+    public const string EachTimeText = "This file stops the reader each time. It may be damaged or made to attack the reader.";
+
+    /// <summary>The reason in plain words.</summary>
+    public static string Why(string reason) => reason switch
+    {
+        "time" => "It took too long.",
+        "memory" => "It needed too much memory.",
+        _ => "The reader stopped while reading it.",
+    };
+
+    public string Text => EachTime ? EachTimeText : Title;
+
+    public string Detail => Why(Reason);
 }

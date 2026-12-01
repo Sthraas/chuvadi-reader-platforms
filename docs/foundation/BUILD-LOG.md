@@ -797,3 +797,27 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
   - 3: TabsService and the other open paths accept the engine's exceptions; no loops (a file that stops the engine twice isn't reopened); back-off after 3 deaths in a minute.
   - 4: the bar on the tab.
   - 5: the full proofs.
+
+### 71. Engine step 1, pieces 3 and 4: no loops, back-off, and the bar on the tab (1 Dec)
+- **No loops.** A session whose own file stopped the engine (time or a crash) never opens that file again by itself. Other open files still come back on the next engine as before. A memory refusal isn't a stop: that engine stays, and the tab shows the usual error.
+- **Back-off.** After 3 engine deaths within a minute, the next start waits 5 s, then 20 s, then 60 s. It resets after a quiet minute. The app stays usable while it waits.
+- **Counting by file.** The connection counts stops per file path. A second stop on the same file says so in the bar.
+- **TabsService:**
+  - the engine's `PasswordNeededException` goes to the password card, the same as the library's (wrong password text included);
+  - `EngineStoppedException` sets the tab's `EngineStopped`, not the "couldn't open" error;
+  - a stopped tab isn't opened again by switching to it. **Try again** (`TryAgainAfterStopAsync`) is the only way.
+- **The bar (Reader.razor):**
+  - **Stopped while opening:** the tab shows "This file stopped Chuvadi's reader. Your marks and changes are kept." and the reason: "It took too long.", "It needed too much memory." or "The reader stopped while reading it.". The buttons are **Try again** and **Close the file**.
+  - **Stopped while drawing a page:** the same words as a banner above the pages; the pages already drawn stay.
+  - **Second time:** "This file stops the reader each time. It may be damaged or made to attack the reader."
+- **Left for later (noted, not in step 1):** a "the reader is resting" note during the back-off wait, and section 6's "save its marks into a new file" offer.
+- **Tests:**
+  - EngineClientTests: 2 new (8 in all), against the real engine:
+    - a file that stops it twice is counted per path and gets the "each time" text;
+    - after 3 deaths, the next start waits (scaled down in the test), and the wait after it is longer.
+  - EngineStoppedTabTests (3):
+    - a stop gives the bar, not the error; switching doesn't reopen; Try again does;
+    - the engine's password question is the password card;
+    - the plain-word reasons.
+- **Proof:** both solutions build with 0 warnings. 693 tests pass, 10 skipped. Trimmed probe 59 of 59 services, the same 17 trim notes.
+- **Windows (behaviour change, on top of section 70's steps):** with c08/c09/c23, the tab now shows the bar instead of "couldn't open". Try again on the same file gives the "each time" text. Opening 3 crash files in a row makes the 4th open wait about 5 s.
