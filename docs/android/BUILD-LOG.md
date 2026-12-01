@@ -1105,3 +1105,9 @@ Step 68, result: run 43899989183 (head 60171388; Foundation 4b704c8d3d32c9c21c5c
 - **Device check 7** rewritten for D-234: with the files the checks have opened, Back goes Home in one press, then
   leaves from Home (Arrange asked first), in no more than 3 presses. Relaunch comes back on Home.
 - **Sandbox:** Debug 0 warnings; Core 497 (+10), Hosting 103, MobileUi 16, WebUi 51.
+- Run 46707932983 (head 82d208a1): API 35 green. API 36 phone 40/46, tablet 46/48.
+  - Cause: after Discard on the Arrange question, the app left from Arrange (`/bench`), where the Ui had gone to show
+    the question, so it reopened there. On the phone the later checks then started on Arrange (AT-07, AT-08, AT-11,
+    AT-23, Home wording).
+  - Fix: once the person has answered and the app is to leave, the host raises HomeRequested first, so the app
+    always leaves from Home.

@@ -191,7 +191,13 @@ public sealed class MainActivity : MauiAppCompatActivity
 
             if (go)
             {
-                activity.RunOnUiThread(Leave);
+                // The Ui may have moved to show the question (Arrange, for desks not saved): the app leaves from Home,
+                // so opening it again comes back on Home, where Back was pressed (D-234).
+                activity.RunOnUiThread(() =>
+                {
+                    Service<AndroidLifecycle>()?.RaiseHomeRequested();
+                    Leave();
+                });
             }
         }
     }
