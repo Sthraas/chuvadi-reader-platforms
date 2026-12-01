@@ -11,6 +11,19 @@ Runs (one each, read before the next — no retries):
 | 3 | 42494662734 | ⌘O found not to open a panel → the Open button; app stdout per launch; diagnostic exception build |
 | 4 | 42517758923 | panel path set through Accessibility (typing into the Go-to field was lossy) → documents open; timing sets skipped |
 
+## D-234 trial (1 Dec) — `UIApplicationSupportsIndirectInputEvents`, runner-only, diagnostic; nothing adopted
+
+On app ref 7a08a105 (same app as a8dcea36) with `tests/mac/patches/m30-indirect-input-trial.patch` (f8a2689d): shared **46706210359**,
+m29 ×3 **46706297311**. Details: `evidence/M-30-indirect-input-trial.md`.
+
+- **M-30: the key fixes the click on 15-Intel.** One click on the View rail's eye button switches "Show hidden" on (the hidden sheet
+  is listed and opens). The mouse move still doesn't hover the rail there, so the labels only slide out on the click.
+- **M-29: no change.** The column drag on 15-Intel still arrives as a `mouse` pointerdown plus a `touch` pointerdown at the same spot,
+  with every move on the touch pointer; it resizes only because of patch 35's fix. m29 ×3: 45 of 45 drags resized on all three.
+- **One new miss with the key, 15-Intel:** P29's "Close inactive tabs" found the Tab actions menu not open. Cause unknown (one run).
+- **macOS 26 and 15:** shared suite all pass with the key.
+- **WT-34, D-230:** no Mac runs needed (D-234: desktop trusts its own paths and is unchanged).
+
 ## platform/mac a8dcea36 (1 Dec, patch 37 = Reader main e2c5f7d, on top of patch 36) — NOT signed off: M-30 (15-Intel)
 
 Built on `xcode-27`, minimum macOS 14; the Mac chat's own run 46586936437 on a8dcea36 is green. 7a08a105 after it adds only the
