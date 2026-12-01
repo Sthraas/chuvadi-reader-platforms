@@ -348,6 +348,16 @@ stays out); Open with / Share now also take text/plain, text/markdown, text/x-ma
 | Design / touch targets (shell) | 42 of 42 | 30 of 30 |
 | AT-13 | 5 of 5 (3.7–4.0 s) | 5 of 5 (6.2–7.1 s) |
 
+## Round 21e (run 46605360980): app 72dad2c, four save cases
+| Check | Phone | Tablet |
+|---|---|---|
+| D-225 (2) permissions password first; wrong asks again, nothing written | PASS | PASS |
+| …the right one goes on | **inconclusive**: after a wrong try, the field cleared (0) and "owner1" typed (6 dots), Continue; the card stayed with no word. Either the right password isn't taken after a wrong one, or my Continue missed (not recorded). R22 types the right one first and records the tap | same |
+| WT-32 via Split › Choose file… | **silent** (AT-43) | **silent** (AT-43) |
+| D-225 (1) Arrange Header / footer greyed, reason on press | **PASS** | PASS |
+| B-40 hidden sheet: A1 SheetOne → Next → SheetThree → Previous → SheetOne; tabs SheetOne, SheetThree | **PASS** ("sheet 3 / 3") | **PASS** |
+| App crashes | none | none |
+
 ## Round 21d (run 46599950808): app 72dad2c, five save cases from a fresh app
 | Check | Phone | Tablet |
 |---|---|---|

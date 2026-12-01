@@ -758,6 +758,15 @@ The sentence it already has for this case ("Chuvadi couldn't read that file: the
 
 Recommendation: (a).
 
+## AT-43 · S3 · Foundation (Split's own file choice, WT-32) · **open** (R21e, phone and tablet) — Split › Choose file… with a file locked by an open password: nothing happens and nothing is said
+**Steps:**
+1. Document › Split pages… › **Choose file…**.
+2. In Android's picker, choose `sv-locked2.pdf`, which has an open password nobody has given.
+
+**Actual:** back on the Split page it still says "Choose a PDF to split." No file is taken, and there is no message, no password question and no WT-32 sentence (screen read 4 s after the picker closed; screenshot `screenshots/r21/tablet-wt32-silent.png`). The phone does the same.
+**Expected (patch 36, WT-32):** "sv-locked2.pdf is locked with a password. Open and unlock it first, then try again." at once, with nothing written.
+**Note:** the tab already open for this file (still locked) isn't offered as "Use current", which is right. The silent case is only Split's own file choice.
+
 ## AT-42 · S3 · Foundation / Mobile UI (phone shell) · **open** (R21b and R21c, phone, 2 of 2) — Phone: a save refused for Tamil or emoji is silent
 **Steps (phone):**
 1. Add a text mark with "சுவடி 😀".

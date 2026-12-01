@@ -1832,12 +1832,16 @@ def sv24_d225_assemble():
         cdp.js("Blazor.navigateTo('/')")
         time.sleep(1.5)
         return
-    type_pw("wrong9")
-    keyboard_away()
-    tap("Continue", "Unlock", "OK", "Use password", sel=".fcard button, .chvd-card button, [role=dialog] button, .ph-sheet button, main button")
-    time.sleep(2)
+    # R21c–e showed b (wrong asks again) on both devices; since R22 the right password goes first, so c is not
+    # muddied by a field the app may still hold from a wrong try.
+    if RUNCFG.get("sv24_wrong_first"):
+        type_pw("wrong9")
+        keyboard_away()
+        tap("Continue", "Unlock", "OK", "Use password", sel=".fcard button, .chvd-card button, [role=dialog] button, .ph-sheet button, main button")
+        time.sleep(2)
     again = pw_field()
-    R.check("SV-24b …a wrong permissions password asks again and writes nothing", bool(again) and not new_pdfs() and not in_picker(), {"asked_again": bool(again), "lines": visible_lines(r"password|permission"), "new_files": new_pdfs()})
+    if RUNCFG.get("sv24_wrong_first"):
+      R.check("SV-24b …a wrong permissions password asks again and writes nothing", bool(again) and not new_pdfs() and not in_picker(), {"asked_again": bool(again), "lines": visible_lines(r"password|permission"), "new_files": new_pdfs()})
     if again:
         f = pw_field()
         tap_xy(f["x"], f["y"]); time.sleep(0.5)
@@ -1847,7 +1851,7 @@ def sv24_d225_assemble():
         cleared = pw_field()
         type_pw("owner1")
         keyboard_away()
-        tap("Continue", "Unlock", "OK", "Use password", sel=".fcard button, .chvd-card button, [role=dialog] button, .ph-sheet button, main button")
+        cont = tap("Continue", "Unlock", "OK", "Use password", sel=".fcard button, .chvd-card button, [role=dialog] button, .ph-sheet button, main button")
         time.sleep(2)
         page_op_ask("Split (permissions)")
         time.sleep(1.5)
@@ -1872,7 +1876,7 @@ def sv24_d225_assemble():
                 out = {"error": repr(e)[:150]}
         shot("r21-d225-done")
         R.check("SV-24c …the right one goes on, and every new file keeps the same permissions (D-223)",
-                bool(out and out.get("assemble_still_forbidden") and out.get("changes_still_forbidden")), {"out": out, "field_after_clear": cleared, "card_still_up": bool(pw_field()), "app_says": says()})
+                bool(out and out.get("assemble_still_forbidden") and out.get("changes_still_forbidden")), {"out": out, "continue": cont, "field_after_clear": cleared, "card_still_up": bool(pw_field()), "app_says": says()})
         if pw_field():
             keyboard_away()
             tap("Cancel", sel=".fcard button, .chvd-card button, [role=dialog] button, .ph-sheet button, main button")
