@@ -45,7 +45,7 @@ Measured (Chromium / Firefox / WebKit × portal desktop, tablet, phone and Windo
 
 **For Mobile UI:** `tools/mobile-ui/encnote.py` (on `platform/mobile-ui`) names the ⋮ row "Text encoding…" and will need the new name.
 
-## Applied on `platform/web-ui` (coordinator 1 Dec), not yet in the Foundation — D-227: the phone's Arrange gets "Open session…"
+## Applied by the Foundation (patch 36, Reader main 666d28f, as sent; checked 1 Dec) — D-227: the phone's Arrange gets "Open session…"
 **`proposal/web-ui-phone-arrange-open-session.patch`**, against Reader main 4ffd755 (on top of the D-206 card and the Session… menu fix; it touches different files). Three files, 18 lines:
 - **`Ui/Pages/Bench.Shell.cs`:** a new command `a.opensession` "Open session…" that runs Arrange's own `OpenSession`. It's registered **only when the layout is the phone** (`ShellLayouts.Shell(Platform) == ShellLayout.Phone`) and greyed while Arrange is busy.
 - **`Ui/Components/Platform/Phone/PhoneCommands.cs`:** `ArrangeOpenSession`, added to `AllIds`, so the phone contract test checks it is registered.
@@ -60,7 +60,7 @@ Measured (Chromium / Firefox / WebKit, my preview):
 
 **For Mobile UI:** Android's phone layout gets the same row from the shared Ui. Please check it on a device (the session file picker is the host's).
 
-## Applied on `platform/web-ui` for WT-30's re-test, not yet in the Foundation — Arrange's Session… menu could not be clicked (found 30 Nov)
+## Applied by the Foundation (patch 36, Reader main 666d28f, as sent; checked 1 Dec) — Arrange's Session… menu could not be clicked (found 30 Nov)
 **`proposal/web-ui-arrange-session-menu-above-scrim.patch`**, against Reader main 4ffd755 / `platform/foundation` de1322f. One line in `Ui/Pages/Bench.razor.css`: `.pop.bench-sessionpop { z-index: 81; }`.
 
 Why: Arrange's Session… menu (Save session… / Open session…) is drawn at z-index 40, from Arrange's own `.pop` rule. The click-catcher behind it (`.pop-scrim`, shell.css) is at 80. So a click on either item lands on the catcher and only closes the menu. This has been so since the v3 revamp (d8f32d9), on every platform with a rail.
@@ -71,7 +71,7 @@ Measured: before, the topmost element at "Open session…" is `.pop-scrim`; afte
 
 **Observation for the coordinator (no diff):** the phone has no way to open a session in Arrange. There's no rail, and the ⋮ sheet has no session entry. So on the phone, Save session… at Sign out downloads a file that only the tablet or desktop layout can open again. Web Test should re-test the round trip at desktop or tablet width.
 
-## Applied on `platform/web-ui` for Web to take (coordinator 30 Nov), not yet in the Foundation — D-206: on the portal the Arrange question at Sign out offers a download (written 24 Nov)
+## Applied by the Foundation (patch 36, Reader main 666d28f, as sent; checked 1 Dec) — D-206: on the portal the Arrange question at Sign out offers a download (written 24 Nov)
 **30 Nov, on patch 35 (Reader main 4ffd755):** the coordinator asked for the card on this branch so Web Test can re-test WT-30. It is committed here as written: the diff below applies to patch 35 unchanged (offsets only).
 Re-checked: Chromium / Firefox / WebKit × four profiles, results as on 24 Nov. The round trip works on portal desktop and tablet: Save session… at Sign out, a new start with nothing kept, then Arrange › Session… › Open session… brings the desk back ("Session opened — 1 source(s) restored", 13 pages); screenshot `screenshots/chromium-arrange-session-reopened-desktop.png`. Tests: 449→489 + 16 + 46 + 103 = 654 pass on patch 35 with it.
 The Foundation should still take the diff, so the shared Ui on every branch has it.

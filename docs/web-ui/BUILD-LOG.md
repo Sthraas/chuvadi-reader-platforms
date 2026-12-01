@@ -615,3 +615,14 @@ Branches checked: `platform/foundation-pr` 5e63202, `platform/foundation` e2fb8c
 - **Proof:** `d227.py` (in `/home/claude/wk`), three browsers. The phone round trip works. Tablet, desktop and Windows are unchanged.
 - **Tests:** 654 pass.
 - **For the Foundation, three diffs on this branch:** the D-206 card, the Session… menu z-index fix (the same fix as the Windows chat's AR51), and this one.
+
+## 2026-12-01 — session 35 (coordinator 08:25: patch 36 merged at Reader main 666d28f; take it, run CI, push the build log)
+- **Branches:** `platform/foundation-pr36` 13c25c3, `platform/foundation-pr` 5e63202, `platform/foundation` 5c4e7bd, `main` 735dd65, `platform/web` 1e25475, `platform/web-test` 9341037, `platform/mobile-ui` 6e1d634, Reader main 666d28f (fetched read-only).
+- **Merge:** `platform/foundation` 5c4e7bd has exactly Reader main 666d28f's code, the same as `platform/foundation-pr36` 13c25c3, so I merged it. It was clean. The shared code (`src`, `tests`, `ci`, `global.json`, `tools/PixelProof`) is **byte-identical to 666d28f**.
+- **My three diffs are in patch 36 as sent:** the D-206 Sign out card, the Session… menu z-index fix, and D-227's "Open session…" on the phone. This branch's `src` no longer differs from the Foundation's.
+- **Build and tests:** `-warnaserror` 0 warnings. Tests 491 + 16 + 51 + 103 = **661 pass**, 0 fail, 10 skipped (the Foundation's; 4 more skipped tests came with patch 36).
+- **Smoke check on patch 36** (`d227.py`, Chromium / Firefox / WebKit):
+  - On the phone, Save session… at Sign out works, and ⋮ › Open session… (44 px) brings the desk back.
+  - There's no Arrange row outside Arrange.
+  - Tablet, desktop and Windows are as before: Ctrl K lists the same two session entries, and the Session… menu is on the side bar.
+- **For Web Test:** re-test WT-30 on this head.
