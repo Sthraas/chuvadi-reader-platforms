@@ -1046,3 +1046,18 @@ single-instance timing test in the host kit failed; 8 of 8 on its own, and the n
 
 Also: older proposals in `docs/linux` now say at the top whether they were taken or superseded;
 `OPTIONS-FOR-COORDINATOR.md` has a dated status table and a new item, E-1 (a hard memory cap for the engine on Linux).
+
+### 71. Patch 38: the full pass on the pushed build; B-43 fixed in the Linux host (3 Dec)
+**Full UI pass on `61d2a524`'s build (engine on, the thread fix in): 125/129.** 36a as expected (§70). 41 and 39 (its
+usual knock-on) failed once and pass 3 of 3 alone. **36b is new with the engine:** closing a drawing mid-render makes
+the next file wait 9.7 s / 0.3 s / 9.2 s (3.3 s in the pass); without the engine 0.3 s. The engine takes one request
+at a time and can't stop a render once sent. To Foundation with options (lean: a cancel on the wire), in
+`FINDINGS-PATCH38-FOR-FOUNDATION.md`, with a Windows CI race in their crash test and B-43's Windows side.
+
+**B-43 (Linux Test, S2): a link that escaped a viewer opened without asking.** The host handed every outside
+navigation straight to `xdg-open`. Now `EscapedLinkGuard` asks the viewers' own question ("Open … in your browser?",
+Open), on the Ui's dispatcher, and drops links not allowed out. `LinuxExternalLinks` (its own file now) counts an open
+only when `xdg-open` exits 0 or is still running after 10 s, so a failing opener shows "Couldn't open …". Tests:
+`LinkOutTests` (asks first, opens only on Open; a failed open says so; file and javascript links dropped; the opener's
+exit code decides). Linux 105/105; short UI smoke 5/5. The Markdown view's root (the handler missing on the first
+file) is shared Ui, Foundation's.

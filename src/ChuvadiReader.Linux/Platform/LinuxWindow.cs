@@ -50,33 +50,6 @@ public sealed class LinuxUiScale : IUiScale
     }
 }
 
-/// <summary>Opens http, https and mailto links with the desktop's default handler (xdg-open,
-/// part of every Ubuntu desktop).</summary>
-public sealed class LinuxExternalLinks : IExternalLinks
-{
-    public bool IsAvailable => true;
-
-    public Task<bool> OpenAsync(string url)
-    {
-        if (!IExternalLinks.IsAllowed(url))
-        {
-            return Task.FromResult(false);
-        }
-
-        try
-        {
-            var psi = new ProcessStartInfo("xdg-open") { UseShellExecute = false };
-            psi.ArgumentList.Add(url);
-            using var p = Process.Start(psi);
-            return Task.FromResult(p is not null);
-        }
-        catch
-        {
-            return Task.FromResult(false);
-        }
-    }
-}
-
 /// <summary>Puts a PNG on the system clipboard (GdkClipboard; the desktop converts as needed).</summary>
 public sealed class LinuxImageClipboard : IImageClipboard
 {

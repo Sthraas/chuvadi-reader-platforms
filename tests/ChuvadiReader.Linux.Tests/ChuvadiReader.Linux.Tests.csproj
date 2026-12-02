@@ -27,6 +27,8 @@
     <Compile Include="..\..\src\ChuvadiReader.Linux\Platform\WindowCloseGuard.cs" Link="WindowCloseGuard.cs" />
     <Compile Include="..\..\src\ChuvadiReader.Linux\Platform\SessionEndGuard.cs" Link="SessionEndGuard.cs" />
     <Compile Include="..\..\src\ChuvadiReader.Linux\Platform\LinuxParseEngineHost.cs" Link="LinuxParseEngineHost.cs" />
+    <Compile Include="..\..\src\ChuvadiReader.Linux\Platform\EscapedLinkGuard.cs" Link="EscapedLinkGuard.cs" />
+    <Compile Include="..\..\src\ChuvadiReader.Linux\Platform\LinuxExternalLinks.cs" Link="LinuxExternalLinks.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\src\ChuvadiReader.Linux\wwwroot\index.html" Link="index.html" CopyToOutputDirectory="PreserveNewest" />

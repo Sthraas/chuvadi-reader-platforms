@@ -116,7 +116,7 @@ public static class Program
             };
             GtkHost.Attach(manager);
             var incoming = services.GetRequiredService<IncomingFiles>();
-            WireWindow(services, incoming, instance);
+            WireWindow(services, incoming, instance, manager);
 
             // D-190: closing the window with unsaved marks asks first (Save / Save as / Discard / Cancel).
             var unsaved = services.GetRequiredService<IUnsavedWork>();
@@ -234,10 +234,16 @@ public static class Program
     };
 
     // Same list as the Open dialog (Core: DocumentFormatExtensions.OpenableExtensions), as on Windows.
-    private static void WireWindow(IServiceProvider services, IncomingFiles incoming, DesktopSingleInstance instance)
+    private static void WireWindow(IServiceProvider services, IncomingFiles incoming, DesktopSingleInstance instance, LinuxWebViewManager manager)
     {
+        // A link that left the page as a navigation (a viewer's handler missed it) asks first, as a viewer's link
+        // does (B-43, BUG-01).
         var links = services.GetRequiredService<IExternalLinks>();
-        GtkHost.ExternalLinkRequested += url => _ = links.OpenAsync(url);
+        var shell = services.GetRequiredService<ShellService>();
+        var escaped = new EscapedLinkGuard(IExternalLinks.IsAllowed,
+            (text, isError, label, action) => _ = manager.Dispatcher.InvokeAsync(() => shell.Notify(text, isError, label, action)),
+            links.OpenAsync);
+        GtkHost.ExternalLinkRequested += escaped.OnLinkRequested;
 
         // Files dropped on the window (B-06): the kit's router — all onto the shelf when the Bench is open,
         // else each in its own tab, in order.
