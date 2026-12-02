@@ -250,7 +250,10 @@ elif PART == "scroll":
             samples.append((y, rss(app), rss(engine_pid(a) or e)))
         P("RSS MB (app, engine) every ~10 steps:", [(s[1], s[2]) for s in samples[::10]])
         P("max app", max(s[1] or 0 for s in samples), "max engine", max(s[2] or 0 for s in samples), "| end app", samples[-1][1], "engine", samples[-1][2])
-        P("img in DOM at the end:", a.js("return document.querySelectorAll('.rdesk img').length"), "| svg:", a.js("return document.querySelectorAll('.rdesk svg').length"))
+        kept = lambda: a.js("return document.querySelectorAll('.rdesk .rpage').length - document.querySelectorAll('.rdesk .rpage .rpage-load').length")
+        P("drawn pages kept at the end (BUG-20 says 24):", kept(), "| stand-ins:", a.js("return document.querySelectorAll('.rdesk .rpage .rpage-load').length"))
+        a.js("document.querySelector('.rdesk').scrollTo(0,0); return 1"); time.sleep(4)
+        P("back at the top: drawn pages kept", kept(), "| app RSS", rss(app), "| engine RSS", rss(engine_pid(a) or e))
     finally: fin(a)
 else:
     P("unknown part", PART)

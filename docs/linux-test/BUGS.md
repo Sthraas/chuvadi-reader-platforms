@@ -1648,3 +1648,36 @@ file. I'll check that on Linux's patch 38 build.
 | C. Library fix: bound the depth in `SignatureReader` and remove the growth with depth | Fixes it for every caller | Waits for a library release |
 
 I'd take B now, with C asked of the library chat, and A when step 2 moves the other reads.
+
+## B-43 — The first Markdown file after start opens web links without asking (S2, shared Ui + Linux host)
+
+**Steps:**
+1. Start the app.
+2. As the first viewer file, open a Markdown file with a web link (`[the test page](https://example.org/…)`).
+3. Click the link.
+
+**Seen (d42208bc app, `tools/t_linkorder.py`, twice):**
+- The link goes straight to `xdg-open https://example.org/chvd-link-test`, with no question (I used a fake `xdg-open`
+  that only records what it's given).
+- In the same run, a Word file's link asks "Open example.org/… in your browser?" with Open, and nothing opens until
+  Open is pressed.
+- So does the same Markdown file opened again after the Word file.
+- If Word is opened first, Markdown asks too.
+- The HTML viewer's link (in its frame) neither asked nor opened.
+
+**Why:** the Markdown view's click handler (viewers.js `attach`, which sends web links to `OnExternalLink`, the
+question) isn't on the first Markdown view after start. A test click shows `defaultPrevented` false. Calling `attach`
+by hand on `.mdv-scroll` makes the same click ask. Without the handler, the link becomes a WebKit navigation. The Linux
+host turns every user-made outside navigation into `ExternalLinkRequested`, and `Program.cs` (line 236) hands it
+straight to `xdg-open`, with no question. So the host's own safety net opens the link instead of asking.
+
+**Also seen:** the question fades after 15.0 s (UI31, right). With a failing `xdg-open` (exit 1), pressing Open shows
+nothing: `LinuxExternalLinks.OpenAsync` counts a started process as success, so "Couldn't open …" never shows.
+
+| Option | For | Against |
+|---|---|---|
+| A. Linux host: send `ExternalLinkRequested` to the same question as the viewers (`ShellService.Notify("Open … in your browser?", "Open")`) instead of opening it | One line in `Program.cs`. Every link that escapes any viewer asks, so BUG-01 holds whatever the viewer does | Doesn't fix the Markdown view's own outline and § counter, which use the same `attach` |
+| B. Fix the Markdown view so `attach` always runs once its scroll box exists, and again if the first call found nothing | Fixes the root, and the counter with it | Shared Ui; other viewers could still miss it some other way |
+| C. Both, and wait for `xdg-open`'s exit code before calling the open a success | Defence in depth; an honest message when the desktop can't open it | Two small changes |
+
+I'd take C. A is the safety net on Linux, and should be on every host that has such a fallback.
