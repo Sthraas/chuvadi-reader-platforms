@@ -9,7 +9,7 @@
 #   xlhidden.py <url> <width> <height>   → PASS/FAIL per check, exit 1 on any FAIL
 # Uses tests/ChuvadiReader.Tests/Fixtures/Office/layout.xlsx (row 5 and column C hidden; sheet "Secret" hidden, "Deep"
 # very hidden), copied to a temp folder first; its tab is closed again at the end.
-# The phone route needs H-33 (proposal/mobile-ui-hooks-18.patch) until Foundation lands it: without it the View card
+# The phone route needs H-35 (proposal/mobile-ui-hooks-19.patch) until Foundation lands it: without it the View card
 # only appears at the Reader's next redraw.
 import asyncio, os, shutil, sys, tempfile, urllib.parse, urllib.request
 from playwright.async_api import async_playwright

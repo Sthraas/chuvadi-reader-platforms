@@ -924,3 +924,16 @@ Evidence:
 - Patch 39 tried ahead in a separate worktree (not pushed): merges cleanly. Its M-30 changes my tablet rail rules
   (`.srail.open` beside `:hover`); H-33 no longer applies there (RD39 made v.find async), so a version for after
   patch 39 is ready in `proposal/after-pr39/`.
+
+## 3 Dec, overnight: AT-42 found and fixed (H-35, replaces H-33); AT-37 not reproduced
+- **AT-42** reproduced in the phone preview: a text mark "சுவடி 😀", the floating Save as new PDF → nothing on
+  screen for 3 s. `SaveMarkup` refuses before the picker and puts the reason on the Marks card, but the command
+  runs from my PhoneShell, outside the Reader, and nothing redraws the Reader. **H-35** (Reader.Shell.cs): every
+  command the Reader hands the shell redraws the Reader after it runs. Replaces H-33 (same cause, three commands;
+  and patch 39's RD39 breaks H-33's first line, while H-35 applies on pr39 too). hooks-19 = H-35 + H-34.
+- New check `tools/mobile-ui/markrefuse.py` (4 per size): the refusal on the Marks card within 2 s, on top, the
+  mark kept, ✕ closes. Passes at the four sizes with H-35; the phone fails without it.
+- **AT-37** tried in the tablet preview with a file whose word is on page 3 only: 4 of 4 rounds at 800×1280 and
+  1280×800 bring the match back on screen after swipes. Not reproduced; no Find-related change in my touch files
+  between R18 (135eb21) and R19 (6e1d634).
+- Full touch suite with hooks-19, fresh hosts: 19 scripts at the four sizes, 652 checks pass, 0 fail.

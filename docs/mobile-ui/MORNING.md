@@ -27,3 +27,15 @@ the top bar. You haven't said yes or no to this.
 
 ## Done overnight (details in BUILD-LOG.md)
 - Patch 38 (main 6ca4c94 = platform/foundation-pr38 e5aa4cd) merged and pushed (4a3bb13e); CI green.
+- **AT-42** (phone: a save refused for Tamil or emoji was silent) — found the cause and the fix: the phone's
+  floating Save as new PDF runs the Reader's command from outside the Reader, and nothing redraws the Reader, so
+  the refusal written to the Marks card never shows (D-232's "Saved → …" on the phone too). The fix is in
+  Foundation's file: **H-35**, every Reader command redraws the Reader after it runs (one place, 9 lines). It
+  replaces H-33 (same cause, three commands only). Checked by finger at the four sizes; new check
+  `tools/mobile-ui/markrefuse.py`. With Foundation now (hooks-19 = H-35 + H-34).
+- **AT-37** (tablet: Find's Enter didn't go back to the only match after scrolling away) — not reproduced in the
+  preview at 800×1280 or 1280×800 (4 of 4 rounds each, with a file whose word is on page 3 only). Nothing in my
+  touch files changed Find between R18 (135eb21) and R19 (6e1d634): TouchSupport gained a comment, PhoneShell /
+  PhoneCommands are phone-only. My guess, not checked: on the real tablet the page is still moving from the
+  swipe (a fling) when Enter is pressed, and the fling wins over Find's jump. Worth one more round on Android with
+  a pause before Enter, to tell.

@@ -1,30 +1,36 @@
-# Mobile app UI → Foundation: hooks and hand-off (updated 1 Dec, patch 36 merged)
+# Mobile app UI → Foundation: hooks and hand-off (updated 3 Dec, patch 38 merged)
 
 **Android's `compose.sh` does not apply these patches** (since 9 Nov). A hook reaches Android builds only when
 Foundation lands it. (Earlier rounds here said otherwise; that was wrong.)
 
-## Outstanding for Foundation: H-33 and H-34 (`proposal/mobile-ui-hooks-18.patch`)
-Still applies on foundation-pr36 13c25c3 (patch 36, PR #30, merged here as e1e2ee0a); first sent against
-foundation-pr35 41e5285d (patch 35). On their own:
-`proposal/H33-view-only-commands-redraw-the-reader.patch`, `proposal/H34-features-excel-hidden-parts.patch`.
+## Outstanding for Foundation: H-35 and H-34 (`proposal/mobile-ui-hooks-19.patch`)
+Against foundation-pr38 e5aa4cd (patch 38); H-35 also applies on foundation-pr39 c3c707c (tried, 3 Dec). On their
+own: `proposal/H35-reader-commands-redraw-the-reader.patch`, `proposal/H34-features-excel-hidden-parts.patch`.
+**H-35 replaces H-33** (withdrawn; H33 file kept for the record): it fixes the same thing for every command, not
+three, and it doesn't clash with patch 39's RD39, which made `v.find` async and so broke H-33's first line.
 
-**Landed in patch 35:** H-31 and H-32 (hooks-17), both as sent; moved to `proposal/landed/`. With H-32 in, D-205
-(the encoding on the phone's ⋮ row and the tablet's chip) reaches Android builds. At the merge, Foundation's bare
-`StatusSlot` parameter on PhoneShell and TouchSupport was folded into mine (one declaration each, same name).
-
-### H-33: the view-only commands redraw the Reader (D-214 on the phone)
-(`Ui/Pages/Reader.Shell.cs`, 3 lines changed)
-- D-214's switch "Show hidden rows, columns and sheets" is in the View card (and on the unfolded View rail). The
-  phone has no rails, and none of its View sheet's commands exist for a view-only file, so the ⋮ sheet had no way
-  to it. My fix (PhoneShell, PhoneCommands): a "View options" row in ⋮ that runs `v.view`, for view-only files.
-- But `v.view` only sets `_card`; nothing redraws the Reader when the command is run from outside it (the ⋮
-  sheet, a native menu bar, a palette). The card appeared at the Reader's next redraw — on the phone, not at all
-  until something else changed. `v.find` and `v.outline` have the same gap.
-- The change: each of the three calls `StateHasChanged()` after its action, as `OpenEncodingCard` already does.
-- **For:** three one-word additions; the rail buttons behave the same (they redraw anyway). **Against:** none I
-  can see; a redraw the Reader would have done a moment later anyway.
-- Checked by finger with it applied (`tools/mobile-ui/xlhidden.py`): ⋮ › View options opens the View card at
-  412×915 and 915×412; the switch is a 44 px row, on top; hidden parts show greyed, and go again.
+### H-35: every Reader command redraws the Reader (AT-42; D-214 on the phone; replaces H-33)
+(`Ui/Pages/Reader.Shell.cs`, +9 / −2)
+- Reader's commands run from outside the Reader too: the phone's ⋮ sheet and floating button, a shortcut through
+  the shell (Ctrl S…), a native menu bar. There nothing redraws the Reader, so what the command changed waits for
+  the next redraw. Seen:
+  - **AT-42** (Android test, open, phone 3 of 3): a mark with Tamil or emoji, then the phone's floating **Save as new
+    PDF** — `SaveMarkup` refuses before the picker and `ShowMarkSaveError` puts the reason on the Marks card, but
+    the card never shows. Reproduced in the phone preview: nothing on screen for 3 s. D-232's "Saved → …" on the
+    phone goes the same way.
+  - D-214 on the phone: ⋮ › View options set `_card` but no card came (H-33's case); `v.find`, `v.outline` too.
+- The change: where the Reader hands its lists to the shell, each command is wrapped so it redraws after it runs:
+  `Shell.SetDocumentMenu(DocumentMenuItems(tab).Select(Redrawing)…)`, `Shell.RegisterCommands(this,
+  ReaderCommands(tab).Select(Redrawing)…)`, with `Redrawing(c) => c with { Run = async () => { await c.Run();
+  await InvokeAsync(StateHasChanged); } }`.
+- **For:** one place; every command, now and later; nothing to remember per command; the `T(...)` helper's
+  StateHasChanged becomes harmless (a second redraw in the same turn is cheap). **Against:** a command run from
+  the Reader's own buttons isn't affected (they don't go through the list), so no double work there; a command
+  that navigates away (Close, Home) redraws a Reader that is going — `InvokeAsync(StateHasChanged)` on a disposed
+  component is a no-op in Blazor, and the four touch sizes ran clean with it.
+- Checked with it applied: `tools/mobile-ui/markrefuse.py` (new, AT-42) at the four sizes — the refusal shows
+  within 2 s, on top, the mark kept; without H-35 the phone fails. `xlhidden.py` (the D-214 route) 9 / 9 at both
+  phone sizes.
 
 ### H-34: the feature list gets D-214 (`docs/FEATURES.md`, coordinator's ask of 30 Nov)
 - A new "The viewers" heading after the Bench, with feature 23: Excel shows every row of its sheets, as Excel
