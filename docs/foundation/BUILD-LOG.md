@@ -1173,3 +1173,15 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
   Two engines run at once while signing.
 - **Proof:** both solutions build with 0 warnings; 759 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes.
 - **Next in step 3:** Stamp (its source is the tab's bytes in memory, so the job takes bytes in as well as out).
+
+### 89. Engine step 3, piece 5: Stamp in a job's engine; a job's request carries bytes (D-202 A2) (3 Dec)
+- **A tab's Stamp (watermark, and header and footer when the library's hold lifts, D-225) is laid in a short-lived engine of its own:**
+  - its source is the tab's bytes in memory, read through its lock (D-207). They go with the request, and the stamped bytes come back locked the same way;
+  - nothing is written to disk on the way, as in the app.
+- **A job's request now carries bytes as its reply does:** `[head length][the request as JSON][the bytes]`.
+  - The engine accepts a `RunJob` frame up to the largest array .NET allows, and every other frame still at 256 MB at most.
+  - `IJobEngine.RunJob` takes the bytes (Core and Hosting both changed; no other host implements it).
+- **The app's culture goes with a stamp**, so a header's date reads as it does in the app.
+- **Tests: EngineJobTests +1 (16):** a locked tab's watermark laid in the engine gives the same text as the app's, and the result opens only with the tab's password. (The footer waits for the library in both.)
+- **Proofs with the engine on:** new-file lock, library holds, close-guard Arrange, Arrange comes back and locked mark: 71 checks, 0 failures.
+- **Proof:** both solutions build with 0 warnings; 760 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes.

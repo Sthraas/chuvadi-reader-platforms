@@ -17,11 +17,11 @@ public sealed class EngineJobRunner(IParseEngineHost host) : IJobEngine
     /// <summary>How many jobs ran in an engine of their own, refused ones included (the proofs read it).</summary>
     public int Jobs { get; private set; }
 
-    public byte[]? RunJob(JobRequest request, string? fileName, CancellationToken cancellationToken)
+    public byte[]? RunJob(JobRequest request, ReadOnlyMemory<byte> data, string? fileName, CancellationToken cancellationToken)
     {
         if (!host.HasEngine) return null;
         using var engine = new EngineConnection(host, EngineLimits.Desktop with { Purpose = "tool" });   // the platform contract's name for a writing job's engine
-        var payload = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(request, JobJson.Default.JobRequest);
+        var payload = EngineJobs.Pack(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(request, JobJson.Default.JobRequest), data.Span);
         Jobs++;   // refused or failed jobs ran there too
         return engine.SendAsync(EngineWire.RunJob, payload, JobLimit, fileName, cancellationToken).GetAwaiter().GetResult();
     }

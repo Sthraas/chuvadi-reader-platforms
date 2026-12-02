@@ -107,6 +107,10 @@ public sealed record PatternWire(string Pattern, int Options, long TimeoutTicks,
 public sealed record RedactArgs(string Source, string Output, Dictionary<int, List<NormBox>> Boxes, List<PatternWire> Patterns, bool GlyphOnly,
     string Overlay, double Padding);
 
+/// <summary>Stamp (step 3, piece 5): the tab's source comes as the request's bytes, read through its lock. A header's
+/// date is written in the app's culture.</summary>
+public sealed record StampArgs(LockWire Lock, DeskWatermark? Watermark, DeskHeaderFooter? HeaderFooter, string FilePath, string Culture);
+
 public sealed record ImposeArgs(string Input, string Output, int Rows, int Cols, double SheetW, double SheetH, double Gutter, double Margin, bool Booklet, string Folder);
 
 public sealed record NoAnswer(bool Done = true);
@@ -123,6 +127,7 @@ public sealed record NoAnswer(bool Done = true);
 [JsonSerializable(typeof(CountAnswer))]
 [JsonSerializable(typeof(ComposeArgs))]
 [JsonSerializable(typeof(ImposeArgs))]
+[JsonSerializable(typeof(StampArgs))]
 [JsonSerializable(typeof(ProtectArgs))]
 [JsonSerializable(typeof(UnprotectArgs))]
 [JsonSerializable(typeof(ExportArgs))]
@@ -135,8 +140,9 @@ public sealed partial class JobJson : JsonSerializerContext;
 /// means there is no engine here and the caller runs the job itself.</summary>
 public interface IJobEngine
 {
-    /// <summary>The job's reply as JSON (<see cref="JobReply"/>), or null when there is no engine.</summary>
-    byte[]? RunJob(JobRequest request, string? fileName, CancellationToken cancellationToken);
+    /// <summary>The job's reply (<see cref="EngineJobs.Pack"/>ed: the <see cref="JobReply"/> and the job's bytes), or null
+    /// when there is no engine. <paramref name="data"/> goes with the request (a file held in memory).</summary>
+    byte[]? RunJob(JobRequest request, ReadOnlyMemory<byte> data, string? fileName, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -148,7 +154,7 @@ public static class EngineJobs
 {
     public const string Press = "press", Flatten = "flatten", Merge = "merge", Extract = "extract", Split = "split",
         Compose = "compose", MergeFiles = "merge-files", Impose = "impose",
-        Protect = "protect", Unprotect = "unprotect", Export = "export", Sign = "sign", Redact = "redact";
+        Protect = "protect", Unprotect = "unprotect", Export = "export", Sign = "sign", Redact = "redact", Stamp = "stamp";
 
     /// <summary>App side: runs job <paramref name="name"/> in its own engine; null when there is none (the caller then
     /// runs it itself).</summary>
@@ -159,26 +165,44 @@ public static class EngineJobs
         return AskWithData(jobs, name, args, argsType, resultType, fileName, ct) is { } answer ? answer.Result : null;
     }
 
+    /// <summary>[4 bytes head length][the head as JSON][the bytes]: how a job's request and its reply carry a file.</summary>
+    public static byte[] Pack(ReadOnlySpan<byte> json, ReadOnlySpan<byte> data)
+    {
+        var packed = new byte[4 + json.Length + data.Length];
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(packed, json.Length);
+        json.CopyTo(packed.AsSpan(4));
+        data.CopyTo(packed.AsSpan(4 + json.Length));
+        return packed;
+    }
+
+    private static (ReadOnlyMemory<byte> Json, ReadOnlyMemory<byte> Data) Unpack(byte[] packed, string what)
+    {
+        if (packed.Length < 4) throw new InvalidDataException($"The job's {what} is empty.");
+        var head = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(packed);
+        if (head < 0 || head > packed.Length - 4) throw new InvalidDataException($"The job's {what} is damaged.");
+        return (packed.AsMemory(4, head), packed.AsMemory(4 + head));
+    }
+
     /// <summary>As <see cref="Ask"/>, with the bytes the job sent after its answer (a composed file, say).</summary>
     public static (TResult Result, byte[] Data)? AskWithData<TArgs, TResult>(IJobEngine? jobs, string name, TArgs args, JsonTypeInfo<TArgs> argsType,
-        JsonTypeInfo<TResult> resultType, string? fileName, CancellationToken ct = default)
+        JsonTypeInfo<TResult> resultType, string? fileName, CancellationToken ct = default, ReadOnlyMemory<byte> data = default)
         where TResult : class
     {
         if (jobs is null) return null;
-        var answer = jobs.RunJob(new JobRequest(name, JsonSerializer.Serialize(args, argsType), JobState.Capture()), fileName, ct);
+        var answer = jobs.RunJob(new JobRequest(name, JsonSerializer.Serialize(args, argsType), JobState.Capture()), data, fileName, ct);
         if (answer is null) return null;
-        if (answer.Length < 4) throw new InvalidDataException("The job's engine sent an empty answer.");
-        var head = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(answer);
-        if (head < 0 || head > answer.Length - 4) throw new InvalidDataException("The job's engine sent a damaged answer.");
-        var reply = JsonSerializer.Deserialize(answer.AsSpan(4, head), JobJson.Default.JobReply) ?? throw new InvalidDataException("The job's engine sent an empty answer.");
+        var (json, bytes) = Unpack(answer, "answer");
+        var reply = JsonSerializer.Deserialize(json.Span, JobJson.Default.JobReply) ?? throw new InvalidDataException("The job's engine sent an empty answer.");
         reply.State.Apply();
         var result = JsonSerializer.Deserialize(reply.Result, resultType) ?? throw new InvalidDataException("The job's engine sent an empty result.");
-        return (result, answer.AsSpan(4 + head).ToArray());
+        return (result, bytes.ToArray());
     }
 
     /// <summary>Engine side: takes the app's state, runs the job, and answers with its result and the state after it.</summary>
-    internal static byte[] Run(JobRequest r)
+    internal static byte[] Run(byte[] packed)
     {
+        var (json, input) = Unpack(packed, "request");
+        var r = JsonSerializer.Deserialize(json.Span, JobJson.Default.JobRequest) ?? throw new InvalidDataException("The job's request is empty.");
         r.State.Apply();
         byte[] data = [];
         string result = r.Name switch
@@ -191,6 +215,7 @@ public static class EngineJobs
             Export => RunExport(JsonSerializer.Deserialize(r.Args, JobJson.Default.ExportArgs)!),
             Sign => RunSign(JsonSerializer.Deserialize(r.Args, JobJson.Default.SignArgs)!),
             Redact => RunRedact(JsonSerializer.Deserialize(r.Args, JobJson.Default.RedactArgs)!),
+            Stamp => RunStamp(JsonSerializer.Deserialize(r.Args, JobJson.Default.StampArgs)!, input.ToArray(), out data),
             Press => RunPress(JsonSerializer.Deserialize(r.Args, JobJson.Default.PressArgs)!),
             Flatten => RunFlatten(JsonSerializer.Deserialize(r.Args, JobJson.Default.FlattenArgs)!),
             Merge => RunMerge(JsonSerializer.Deserialize(r.Args, JobJson.Default.MergeArgs)!),
@@ -198,13 +223,16 @@ public static class EngineJobs
             Split => RunSplit(JsonSerializer.Deserialize(r.Args, JobJson.Default.SplitArgs)!),
             _ => throw new InvalidOperationException("The engine has no job called " + r.Name + "."),
         };
-        // [4 bytes head length][the reply as JSON][the job's bytes], as a drawn page is sent
-        var json = JsonSerializer.SerializeToUtf8Bytes(new JobReply(result, JobState.Capture()), JobJson.Default.JobReply);
-        var packed = new byte[4 + json.Length + data.Length];
-        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(packed, json.Length);
-        json.CopyTo(packed, 4);
-        data.CopyTo(packed, 4 + json.Length);
-        return packed;
+        return Pack(JsonSerializer.SerializeToUtf8Bytes(new JobReply(result, JobState.Capture()), JobJson.Default.JobReply), data);
+    }
+
+    private static string RunStamp(StampArgs a, byte[] source, out byte[] data)
+    {
+        var culture = System.Globalization.CultureInfo.GetCultureInfo(a.Culture);
+        System.Globalization.CultureInfo.CurrentCulture = culture;
+        System.Globalization.CultureInfo.DefaultThreadCurrentCulture = culture;   // the stamp runs on the pool
+        data = new StampService().ApplyAsync(source, a.Lock.ToLock(), a.Watermark, a.HeaderFooter, a.FilePath).GetAwaiter().GetResult();
+        return Done;
     }
 
     private static string Done => JsonSerializer.Serialize(new NoAnswer(), JobJson.Default.NoAnswer);

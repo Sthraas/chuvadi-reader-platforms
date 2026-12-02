@@ -314,4 +314,33 @@ public class EngineJobTests : IDisposable
         var y = await Fails(() => new CertificateSignService(jobs).SignWithPfxAsync(Rich, Temp(), pfx, "wrong", options));
         Assert.Equal(x.Message, y.Message);
     }
+
+    [Fact]
+    public async Task Stamp_in_its_own_engine_lays_the_apps_own_watermark_through_the_lock()
+    {
+        var src = Locked("open-me", PdfPermissions.All);
+        PdfPasswords.Remember(src, "open-me");
+        var source = File.ReadAllBytes(src);
+        var saveLock = SourceLock.Plan(source, "open-me", null, intoSource: false);
+        var wm = new DeskWatermark { Text = "DRAFT", Opacity = 0.3 };
+        var hf = new DeskHeaderFooter { FooterEnabled = true, FooterCenter = "Ward 4", FooterRight = "{page}" };
+        var jobs = new EngineJobRunner(Host());
+        var a = await new StampService().ApplyAsync(source, saveLock, wm, hf, "letter.pdf");
+        var b = await new StampService(null, jobs).ApplyAsync(source, saveLock, wm, hf, "letter.pdf");
+        Assert.Equal(1, jobs.Jobs);
+        foreach (var bytes in new[] { a, b })
+        {
+            Assert.ThrowsAny<Exception>(() => { using var d = PdfDocument.Open(new MemoryStream(bytes)); _ = d.Pages[0]; });
+        }
+
+        string Text(byte[] bytes)
+        {
+            using var d = PdfDocument.Open(new MemoryStream(bytes), "open-me");
+            var x = new Chuvadi.Pdf.Text.TextExtractor(d.Objects, Chuvadi.Pdf.Text.ExtractionStrategy.Layout);
+            return string.Join("|", Enumerable.Range(0, d.PageCount).Select(i => x.ExtractText(d.Pages[i])));
+        }
+
+        Assert.Equal(Text(a), Text(b));
+        Assert.Contains("DRAFT", Text(b));   // the footer waits for the library (D-225), in both
+    }
 }
