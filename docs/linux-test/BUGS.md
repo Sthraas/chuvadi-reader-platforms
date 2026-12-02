@@ -1590,3 +1590,61 @@ The differences are all timings, dictionary order, CUPS job numbers, or one of t
 I also fixed two slips in my own runner scripts. `run29.sh` had renamed the `t_patch28.py` step to `t_patch29.py`,
 so I re-ran it under its right name: same as 5133b4b3. And `t_patch37.py`'s second start timed out once, then
 passed on a re-run.
+
+## Linux Test — 3 Dec, overnight: getting ready for patch 38 (engine step 1) on the d42208bc app
+
+Patch 38 is merged into Reader main at 6ca4c94 (D-238). `platform/linux` is still at d42208bc, so there's no Linux
+engine build yet. While I wait for it, I've prepared the crash checks and run them on the current build first, so the
+engine run has a "before" to compare with.
+
+- **Crash files.** Foundation's c08/c09/c23 aren't on this machine. Instead, `tools/mkcrash.py` makes synthetic files:
+  nested arrays, nested dictionaries, a 20,000-long Form chain, a Form that draws itself, a page-tree loop, a
+  60000×60000 image, a deflate bomb to 1.2 GB, and trees 100,000–150,000 deep for outlines, the page tree, a stitching
+  function and form fields. It also makes a plain file.
+- **Crash, time-out and other-tab checks.** `tools/t_patch38.py` makes the engine stop on purpose, so no hostile file
+  is needed:
+  - SIGKILL while a file opens or a page draws: the bar or the banner, Try again, and the "each time" text;
+  - SIGSTOP for the 30 s limit;
+  - three deaths in a minute for the back-off;
+  - killing the app, to check its engine goes too;
+  - RSS sampled on a long scroll, for the caps and BUG-20.
+- **The library (Pdf 3.32.0), opened and drawn in a test program as the app's reader does.** It contains every
+  synthetic file: depth limits, loop checks, and "Page tree depth exceeds maximum (1024)". The exception is the
+  deflate bomb, which fails with OutOfMemory at about 2.6 GB.
+- **In the app today:**
+  - The bomb takes the app to 4.85 GB RSS. The tab then says "Some pages of this file couldn't be read. Try recovery",
+    and the app stays up.
+  - One file kills the app: **B-42** below.
+
+## B-42 — A PDF with a deep form-field tree takes the app to 4–5 GB and can crash it, outside the engine (S2, shared Core)
+
+**Steps:** open `k11-field-deep.pdf`, made by `tools/mkcrash.py`: one page, with an AcroForm field tree 100,000
+levels deep (each field's /Kids holds the next) and a text widget at the bottom. Nothing else is needed: the app
+checks signatures by itself when the tab becomes active.
+
+**Seen (d42208bc app):**
+- **Alone, three runs:** within 15 s the app reached 4.3 GB and died of SIGSEGV (exit -11, nothing on stderr). The
+  other two runs reached 4.9 GB and stayed up.
+- **In a row after other files:** the app died once at 2.6 GB.
+- **What does it:** `SignatureReader.Read`, called through `SignatureCheckService.Check` from
+  `Reader.Shell.CheckSignaturesAsync`. The open and the drawing are fine: 120 MB in the test program. The signature
+  check alone, under a 3 GB heap cap, uses:
+
+| Field-tree depth | File size | Signature check |
+|---|---|---|
+| 2,000 | 0.2 MB | 56 ms, 61 MB |
+| 10,000 | 0.9 MB | 0.7 s, 610 MB |
+| 25,000 | 2.3 MB | OutOfMemory at 3.1 GB, 3.2 s |
+| 100,000 | 9.3 MB | OutOfMemory at 3.1 GB, 4.1 s |
+
+**Why it matters for patch 38:** step 1 moves the reader's open and drawing into the engine, but this check opens the
+file again in the app's own process (`PdfDocument.Open` in `SignatureCheckService`). So the engine won't contain this
+file. I'll check that on Linux's patch 38 build.
+
+| Option | For | Against |
+|---|---|---|
+| A. Run the signature check in the engine (a new request) | A blow-up ends the engine, not the app; fits D-202 | More work; belongs with step 2 |
+| B. Guard in the app now: run the check only if a bounded walk (depth ≤ 1,024, fields ≤ 100,000) finds a /Sig field or /SigFlags | Cheap, closes this file today | Other library faults in the check stay in-process |
+| C. Library fix: bound the depth in `SignatureReader` and remove the growth with depth | Fixes it for every caller | Waits for a library release |
+
+I'd take B now, with C asked of the library chat, and A when step 2 moves the other reads.

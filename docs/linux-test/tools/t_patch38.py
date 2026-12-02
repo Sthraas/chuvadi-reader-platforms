@@ -1,0 +1,256 @@
+# Patch 38 on Linux (engine step 1, D-202/D-219): files are read in a separate engine process.
+# The crash is made by signalling the engine process (ChuvadiReader.Engine, the app's child), so no hostile file is
+# needed; the synthetic files from mkcrash.py are opened too.
+#   engine    the engine starts after the first screen, is the app's child, carries the 1 GB heap cap; with
+#             CHVD_NO_ENGINE=1 there is no engine and pages still draw
+#   crash     tab A (plain) and tab B (big.pdf); the engine is killed while B opens -> B gets the bar (Try again,
+#             Close the file); A keeps working; switching to B does not reopen it; Try again opens it
+#   again     the same file stops the engine twice -> the "each time" text
+#   draw      the engine is killed while a page of an open file is being drawn -> the banner above the pages; the
+#             pages already drawn stay; Try again draws again
+#   hang      the engine is frozen (SIGSTOP) during an open -> after the 30 s limit, "It took too long."
+#   mem       the deflate bomb (k7) under the 1 GB heap cap: memory refusal, the engine stays, the app stays
+#   backoff   three engine deaths inside a minute -> the fourth start waits about 5 s; the app stays usable
+#   parent    the app is killed -> the engine is gone within 2 s
+#   synth     every mkcrash.py file opens or is refused, the app and the other tab stay up
+#   scroll    big.pdf scrolled through: app and engine RSS sampled (BUG-20, the caps)
+# Usage: t_patch38.py <fixture dir: big.pdf, plain.pdf> <crash dir: mkcrash.py output> <part>
+import helpers as h, json, signal, shutil
+from lt_base import *
+FX, CR, PART = sys.argv[1], sys.argv[2], sys.argv[3]
+def P(*x): print(*x, flush=True)
+def mk(run, env=None):
+    a = App(APP, EV + f"/patch38-{PART}-{run}", display=":83", env=env); h.bind(a); a.start_display(); return a
+
+def children(pid):
+    out = []
+    for d in os.listdir("/proc"):
+        if not d.isdigit(): continue
+        try:
+            st = open(f"/proc/{d}/stat").read()
+            ppid = int(st.rsplit(")", 1)[1].split()[1])
+            comm = st[st.index("(") + 1:st.rindex(")")]
+            if ppid == pid: out.append((int(d), comm))
+        except Exception: pass
+    return out
+def engine_pid(a):
+    for p, c in children(a.proc.pid):
+        try: cmd = open(f"/proc/{p}/cmdline").read()
+        except Exception: continue
+        if "ChuvadiReader.Engine" in cmd or c.startswith("ChuvadiReader.E"): return p
+    return None
+def wait_engine(a, t=15, other_than=None):
+    end = time.time() + t
+    while time.time() < end:
+        p = engine_pid(a)
+        if p and p != other_than: return p
+        time.sleep(0.1)
+    return None
+def rss(pid):
+    try:
+        for l in open(f"/proc/{pid}/status"):
+            if l.startswith("VmRSS:"): return int(l.split()[1]) // 1024
+    except Exception: return None
+def envof(pid, key):
+    try:
+        for kv in open(f"/proc/{pid}/environ", "rb").read().split(b"\0"):
+            if kv.startswith(key.encode() + b"="): return kv.decode().split("=", 1)[1]
+    except Exception as ex: return f"? {ex}"
+def sig(pid, s):
+    try: os.kill(pid, s); return True
+    except Exception as ex: P("  signal failed:", ex); return False
+def stopped(a): return a.js("return [...document.querySelectorAll('.rstopped')].map(e=>e.innerText.replace(/\\s+/g,' ').trim())")
+def active(a): return a.js("var t=document.querySelector('.rtab.active .rtab-name'); return t ? t.textContent.trim() : null")
+def pages_drawn(a): return a.js("return document.querySelectorAll('.rdesk .rpage svg, .rdesk .rpage img, .rdesk .rpage canvas').length")
+def err_ui(a): return a.js("return [...document.querySelectorAll('.rempty, .rerr, .rrecover-banner')].map(e=>e.innerText.replace(/\\s+/g,' ').trim()).filter(t=>t).slice(0,3)")
+def send_open(a, path): a.send("open " + path, timeout=15)
+def open_tab(a, path, t=30):
+    n = os.path.basename(path); send_open(a, path)
+    a.wait(lambda: active(a) == n, t, n)
+    a.wait(lambda: pages_drawn(a) > 0, t, "pages"); time.sleep(1)
+def switch(a, name):
+    r = a.js(f"var t=[...document.querySelectorAll('.rtab')].find(t=>t.innerText.includes({json.dumps(name)})); if(!t) return null; var q=t.getBoundingClientRect(); return [q.left+q.width/2, q.top+q.height/2]")
+    if r: a.xdo("mousemove", str(int(r[0])), str(int(r[1]))); time.sleep(0.15); a.xdo("click", "1"); time.sleep(1.2)
+    return r is not None
+def click_text(a, sel, text):
+    r = a.js(f"var b=[...document.querySelectorAll({json.dumps(sel)})].find(b=>b.textContent.trim()==={json.dumps(text)}); if(!b) return null; var q=b.getBoundingClientRect(); return [q.left+q.width/2, q.top+q.height/2]")
+    P(f"  click '{text}':", "found" if r else "NOT FOUND")
+    if r: a.xdo("mousemove", str(int(r[0])), str(int(r[1]))); time.sleep(0.15); a.xdo("click", "1")
+    return r is not None
+def wait_for(pred, t, step=0.1):
+    t0 = time.time()
+    while time.time() - t0 < t:
+        v = pred()
+        if v: return time.time() - t0, v
+        time.sleep(step)
+    return None, None
+def scroll_desk(a, dy):
+    a.js(f"var d=document.querySelector('.rdesk'); d.scrollBy(0,{dy}); return 1")
+def fin(a):
+    try: P("LOG: 'Chuvadi error' lines:", h.errors_in_log())
+    except Exception as ex: P("LOG: not read:", ex)
+    P("app alive at end:", a.alive()); a.stop()
+
+PLAIN, BIG = os.path.join(FX, "plain.pdf"), os.path.join(FX, "big.pdf")
+WORK = "/home/claude/mk/p38w"; os.makedirs(WORK, exist_ok=True)
+def copy(src, name):
+    p = os.path.join(WORK, name); shutil.copyfile(src, p); return p
+
+if PART == "engine":
+    a = mk(1)
+    try:
+        t0 = time.time(); a.launch(); app = a.proc.pid
+        dt, e = wait_for(lambda: engine_pid(a), 20)
+        P(f"engine started {dt and round(dt,1)} s after launch: pid {e}; children of the app: {children(app)}")
+        if e:
+            P("  cmdline:", open(f"/proc/{e}/cmdline").read().replace("\0", " ")[:200])
+            P("  DOTNET_GCHeapHardLimit:", envof(e, "DOTNET_GCHeapHardLimit"), "| rss MB:", rss(e))
+            rc = json.load(open(os.path.join(os.path.dirname(open(f'/proc/{e}/cmdline').read().split(chr(0))[0]), "ChuvadiReader.Engine.runtimeconfig.json"))) if os.path.exists(os.path.join(APP, "ChuvadiReader.Engine.runtimeconfig.json")) else None
+            P("  runtimeconfig configProperties:", rc and rc.get("runtimeOptions", {}).get("configProperties"))
+        open_tab(a, copy(PLAIN, "e-plain.pdf")); P("  plain opened, pages drawn:", pages_drawn(a), "| engine rss MB:", rss(e) if e else None, "| app rss MB:", rss(app))
+    finally: fin(a)
+    a = mk(2, env={"CHVD_NO_ENGINE": "1"})
+    try:
+        a.launch(); time.sleep(4)
+        P("CHVD_NO_ENGINE=1: engine pid:", engine_pid(a), "| children:", children(a.proc.pid))
+        open_tab(a, copy(PLAIN, "e-plain2.pdf")); P("  pages drawn in the app:", pages_drawn(a))
+    finally: fin(a)
+
+elif PART in ("crash", "again"):
+    a = mk(1)
+    try:
+        a.launch(); e = wait_engine(a, 20); P("engine pid:", e)
+        A = copy(PLAIN, "c-a.pdf"); B = copy(BIG, "c-b.pdf")
+        open_tab(a, A); P("tab A open, pages:", pages_drawn(a))
+        rounds = 2 if PART == "again" else 1
+        for rnd in range(1, rounds + 1):
+            e = wait_engine(a, 30); P(f"ROUND {rnd}: engine pid {e}; SIGSTOP, then open B, then SIGKILL")
+            sig(e, signal.SIGSTOP); time.sleep(0.3)
+            if rnd == 1: send_open(a, B)
+            else: click_text(a, ".rstopped button", "Try again")
+            time.sleep(1.5); sig(e, signal.SIGKILL); t0 = time.time()
+            dt, bar = wait_for(lambda: stopped(a), 15)
+            P(f"  bar after {dt and round(dt,2)} s:", bar, "| active tab:", active(a))
+            P("  buttons:", a.js("return [...document.querySelectorAll('.rstopped button')].map(b=>b.textContent.trim())"))
+            a.shot(f"bar-round{rnd}")
+        P("app alive:", a.alive())
+        if switch(a, "c-a.pdf"):
+            P("switched to A: active", active(a), "| pages:", pages_drawn(a), "| bar on A:", stopped(a))
+            scroll_desk(a, 400); time.sleep(0.5); P("  A scrolls; pages:", pages_drawn(a))
+        e2 = wait_engine(a, 30); P("engine now:", e2)
+        switch(a, "c-b.pdf"); time.sleep(2)
+        P("back to B (no reopen expected): bar:", stopped(a), "| pages:", pages_drawn(a))
+        if PART == "crash":
+            click_text(a, ".rstopped button", "Try again")
+            dt, ok = wait_for(lambda: pages_drawn(a) > 0 and not stopped(a), 30)
+            P(f"Try again -> pages after {dt and round(dt,1)} s: {pages_drawn(a)} | bar: {stopped(a)}")
+            a.shot("try-again")
+            send_open(a, copy(PLAIN, "c-c.pdf")); time.sleep(3); P("a third file opens afterwards:", active(a), pages_drawn(a))
+    finally: fin(a)
+
+elif PART == "draw":
+    a = mk(1)
+    try:
+        a.launch(); wait_engine(a, 20)
+        B = copy(BIG, "d-b.pdf"); open_tab(a, B); time.sleep(2)
+        before = pages_drawn(a); P("B open, pages drawn:", before, "| page count:", a.js("return document.querySelectorAll('.rdesk .rpage').length"))
+        e = engine_pid(a); sig(e, signal.SIGSTOP); P("engine", e, "frozen; scrolling far")
+        scroll_desk(a, 30000); time.sleep(1.5); sig(e, signal.SIGKILL)
+        dt, bar = wait_for(lambda: stopped(a), 15)
+        P(f"banner after {dt and round(dt,2)} s:", bar, "| pages still drawn:", pages_drawn(a))
+        a.shot("draw-banner")
+        click_text(a, ".rstopped button", "Try again")
+        dt, _ = wait_for(lambda: not stopped(a), 30); time.sleep(3)
+        P(f"Try again: bar gone after {dt and round(dt,1)} s; pages drawn: {pages_drawn(a)}")
+    finally: fin(a)
+
+elif PART == "hang":
+    a = mk(1)
+    try:
+        a.launch(); e = wait_engine(a, 20)
+        A = copy(PLAIN, "h-a.pdf"); open_tab(a, A)
+        e = engine_pid(a); sig(e, signal.SIGSTOP); P("engine", e, "frozen; opening B"); t0 = time.time()
+        send_open(a, copy(BIG, "h-b.pdf"))
+        dt, bar = wait_for(lambda: stopped(a), 60, 0.5)
+        P(f"bar after {dt and round(dt,1)} s (limit 30 s):", bar)
+        P("frozen engine still there:", os.path.exists(f"/proc/{e}"), "| app alive:", a.alive())
+        switch(a, "h-a.pdf"); P("A still works: pages", pages_drawn(a))
+    finally: fin(a)
+
+elif PART == "mem":
+    a = mk(1)
+    try:
+        a.launch(); e = wait_engine(a, 20)
+        open_tab(a, copy(PLAIN, "m-a.pdf")); e = engine_pid(a); app = a.proc.pid
+        peak = {"e": 0, "a": 0}; import threading; run = [True]
+        def mon():
+            while run[0]:
+                ep = engine_pid(a) or e
+                peak["e"] = max(peak["e"], rss(ep) or 0); peak["a"] = max(peak["a"], rss(app) or 0); time.sleep(0.1)
+        th = threading.Thread(target=mon, daemon=True); th.start()
+        send_open(a, os.path.join(CR, "k7-flate-bomb.pdf"))
+        dt, ui = wait_for(lambda: stopped(a) or (err_ui(a) if active(a) == "k7-flate-bomb.pdf" else None), 90, 0.5)
+        time.sleep(2); run[0] = False
+        P(f"after {dt and round(dt,1)} s: bar {stopped(a)} | error UI {err_ui(a)} | pages {pages_drawn(a)}")
+        P(f"peak RSS MB: engine {peak['e']}, app {peak['a']} | engine same pid: {engine_pid(a) == e} ({e} -> {engine_pid(a)})")
+        switch(a, "m-a.pdf"); P("other tab works: pages", pages_drawn(a))
+    finally: fin(a)
+
+elif PART == "backoff":
+    a = mk(1)
+    try:
+        a.launch(); wait_engine(a, 20); open_tab(a, copy(PLAIN, "b-a.pdf"))
+        starts = []
+        for i in range(1, 5):
+            e = wait_engine(a, 90); t_seen = time.time()
+            starts.append(t_seen); P(f"death {i}: engine {e} (seen {round(t_seen - starts[0], 1)} s)")
+            if i == 4: break
+            sig(e, signal.SIGSTOP); send_open(a, copy(BIG, f"b-{i}.pdf")); time.sleep(1); sig(e, signal.SIGKILL)
+            wait_for(lambda: stopped(a), 15)
+            switch(a, "b-a.pdf")  # the next request starts the next engine
+            a.js("var d=document.querySelector('.rdesk'); d && d.scrollBy(0,50); return 1")
+            t_dead = time.time(); dt, ne = wait_for(lambda: (p := engine_pid(a)) and p != e and p, 90)
+            P(f"  next engine after {dt and round(dt,1)} s")
+            P("  app usable while waiting: active", active(a), "pages", pages_drawn(a))
+    finally: fin(a)
+
+elif PART == "parent":
+    a = mk(1)
+    try:
+        a.launch(); e = wait_engine(a, 20); open_tab(a, copy(PLAIN, "p-a.pdf"))
+        P("app", a.proc.pid, "engine", e, "; SIGKILL the app")
+        a.proc.kill(); dt, gone = wait_for(lambda: not os.path.exists(f"/proc/{e}") or open(f"/proc/{e}/stat").read().split(")")[1].split()[0] == "Z", 10)
+        P(f"engine gone after {dt and round(dt,2)} s (bound 2 s)")
+    finally:
+        try: a.stop()
+        except Exception: pass
+
+elif PART == "synth":
+    a = mk(1)
+    try:
+        a.launch(); wait_engine(a, 20); open_tab(a, copy(PLAIN, "s-a.pdf"))
+        for f in sorted(os.listdir(CR)):
+            if not f.endswith(".pdf") or f.startswith("ok-") or f.startswith("k7"): continue
+            e0 = engine_pid(a); send_open(a, os.path.join(CR, f))
+            dt, _ = wait_for(lambda: active(a) == f and (pages_drawn(a) > 0 or stopped(a) or err_ui(a)), 45, 0.3)
+            time.sleep(1)
+            P(f"{f}: {dt and round(dt,1)} s | pages {pages_drawn(a)} | bar {stopped(a)} | error {err_ui(a)} | engine {e0}->{engine_pid(a)} | app alive {a.alive()}")
+        switch(a, "s-a.pdf"); P("first tab still works: pages", pages_drawn(a))
+    finally: fin(a)
+
+elif PART == "scroll":
+    a = mk(1)
+    try:
+        a.launch(); wait_engine(a, 20); app = a.proc.pid
+        B = copy(BIG, "r-b.pdf"); open_tab(a, B); e = engine_pid(a)
+        n = a.js("return document.querySelectorAll('.rdesk .rpage').length"); P("pages in file:", n)
+        H = a.js("return document.querySelector('.rdesk').scrollHeight"); samples = []
+        for y in range(0, H + 2000, 700):
+            a.js(f"document.querySelector('.rdesk').scrollTo(0,{y}); return 1"); time.sleep(0.6)
+            samples.append((y, rss(app), rss(engine_pid(a) or e)))
+        P("RSS MB (app, engine) every ~10 steps:", [(s[1], s[2]) for s in samples[::10]])
+        P("max app", max(s[1] or 0 for s in samples), "max engine", max(s[2] or 0 for s in samples), "| end app", samples[-1][1], "engine", samples[-1][2])
+        P("img in DOM at the end:", a.js("return document.querySelectorAll('.rdesk img').length"), "| svg:", a.js("return document.querySelectorAll('.rdesk svg').length"))
+    finally: fin(a)
+else:
+    P("unknown part", PART)
