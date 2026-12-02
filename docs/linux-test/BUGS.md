@@ -1681,3 +1681,50 @@ nothing: `LinuxExternalLinks.OpenAsync` counts a started process as success, so 
 | C. Both, and wait for `xdg-open`'s exit code before calling the open a success | Defence in depth; an honest message when the desktop can't open it | Two small changes |
 
 I'd take C. A is the safety net on Linux, and should be on every host that has such a fallback.
+
+## Linux Test — 3 Dec, overnight: build log 67's unchecked items, on the d42208bc app
+
+New `tools/t_bl67.py` (msgs, narrow, links, press, held), with `t_linkorder.py`, `t_linkfade.py` and the scroll part
+of `t_patch38.py`. Outputs are `/home/claude/mk/out/29-bl67-*.txt` and `29-p38pre-*.txt`.
+
+- **Memory on a long scroll (BUG-20): passes.**
+  - big.pdf (400 pages) scrolled end to end: 24 drawn pages are kept, the other 376 are stand-ins, and it's still
+    24 back at the top.
+  - App RSS goes 294 MB → about 500 MB by the middle, then flat (460–525 MB) to the end.
+- **Messages (UI30/UI31): passes.**
+  - Copy file path five times: three show at once.
+  - The successes are all gone 7.1 s after the first (6 s after the last).
+  - A question with an action ("Open … in your browser?") is still there at 9 s and goes at 15.0 s.
+- **Links out ask first (BUG-01): passes for Word and for Markdown opened later, fails for the first Markdown after
+  start (B-43).** The HTML viewer's frame link did nothing on click (no question, nothing opened).
+- **Narrow window (D-214): passes.**
+  - At 1172 px the open side bar docks (the page starts at 208 px).
+  - At 672 px it starts closed. Opened, it floats over the page with a shadow, and the page stays at 48 px. Picking
+    Library closes it.
+  - Small thing: widened again, the bar stays closed until it's opened, although the saved choice is "open". It
+    comes back open at the next start. I'm noting this, not filing it.
+- **Tabs held after a crash (HO33): passes for viewer tabs, misses PDF tabs.**
+  - A Word file still opening (the stalling pipe `slow.docx`) when the app was killed comes back at the next start as
+    a tab that says "Chuvadi closed while opening this file last time, so it isn't opened again by itself", with
+    Open it anyway and Close this tab. It isn't opened by itself.
+  - A PDF still opening isn't offered. Its tab is simply gone at the next start. `TabsService.OpenAsync` adds the
+    tab and marks it as opening (`tabs-opening`), but saves the tab list only after the open finishes. So the held
+    mark finds no tab, and `tabs-opening` is then cleared. The saved settings show `tabs-opening` = the PDF and
+    `tabs` without it.
+  - It matters less once patch 38 reads PDFs in the engine, since a PDF stop then gives the bar. But a PDF can still
+    take the app down outside the engine (B-42).
+  - **Options:** (A) save the tab list before the open starts: one line, and the held offer then works for PDFs too;
+    (B) leave it, since PDF stops will be the engine's job. I'd take A. **Severity S4.**
+- **Locked files in Press: passes.**
+
+  | Source | Opens without a password | Permissions | Old permissions password (o-35) |
+  |---|---|---|---|
+  | userpw-aes128 (open password u-35), pressed | No, still u-35 | Same | Refused, so the copy has a new one |
+  | restricted-aes256 (no printing or changes), pressed | Yes | No printing, no changes, as before | Refused, so the copy has a new one |
+
+  - Both copies keep their encryption level (R4 and R6). The card says just that: "The copy opens with the same
+    password and keeps the same permissions; its permissions password is new, and no one holds it." Read back with
+    qpdf.
+- **Stamp (header and footer) and Bind's two-page-numbers question: not reachable on this build.** D-225 holds
+  header and footer (greyed in the Reader and on Arrange's desks, `t_patch36.py d225a`), so no desk can get a footer
+  slot showing `{page}`. I'll check both when the hold lifts.
