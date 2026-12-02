@@ -2537,7 +2537,11 @@ def rails():
     items = []
     # pass a: the pointer moves onto the icon and clicks after 0.5 s; pass b: it rests 1.5 s first (as P26 does,
     # which is where M-30 showed on 15-Intel). Each pass starts every scene afresh, so the states match.
-    for pas, rest in (("a", 0.5), ("b", 1.5)):
+    # c and d look for what P26 does that the rails case did not (P26 shows M-30 on 15-Intel 3 of 3, a and b 0 of 100):
+    # c presses a key (Escape) just before the pointer moves in, as P26 comes after typing in Find;
+    # d reads the AX tree (finds the item) between the move and the click, as P26 does.
+    for pas, rest, key_first, ax_between in (("a", 0.5, False, False), ("b", 1.5, False, False),
+                                            ("c", 1.5, True, False), ("d", 1.5, False, True)):
       done = set()
       for si0, scene in enumerate(scenes):
         si = f"{pas}{si0}"
@@ -2593,8 +2597,14 @@ def rails():
             r["was_on"] = on
             px, py = bx + 18, by + bh // 2     # the icon, which stays in the rail whether it is open or not
             r["at"] = [px, py]
+            if key_first:
+                drive("key", "escape")
+                time.sleep(0.3)
+                _, before, pb, ew = rail_state(f"rails-{si}-afterkey")   # what Escape itself changed is not the click's
             drive("move", px, py)
             time.sleep(rest)
+            if ax_between:
+                find(label, timeout=3)
             drive("click", px, py)
             time.sleep(1.5)
             if extra_windows():
@@ -2655,8 +2665,8 @@ def main():
         return
     if A.suite == "rails":
         rails()
+        p29()   # before P26: P26 leaves the pointer resting on the View rail, which then covers the Mark rail
         p26()
-        p29()
         return
     if A.suite == "shared":
         m27()
