@@ -135,6 +135,12 @@ if args[2] == "right-click-page" {
         walk(root, 0, false)
     }
     print("context-menu items=\(items.count): \(items.joined(separator: " | "))")
+    // What is on screen now, menu or not (Accessibility may not see a menu the app is still tracking).
+    let shot = Process()
+    shot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+    shot.arguments = ["-x", FileManager.default.currentDirectoryPath + "/right-click.png"]
+    try? shot.run(); shot.waitUntilExit()
+    print("screenshot right-click.png status=\(shot.terminationStatus)")
     let esc = CGEvent(keyboardEventSource: src, virtualKey: 53, keyDown: true)!
     esc.post(tap: .cghidEventTap)
     usleep(60_000)
