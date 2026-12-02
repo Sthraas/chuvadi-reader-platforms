@@ -59,6 +59,15 @@ if [ "${RELEASE_ONLY:-0}" = 1 ]; then
   fi
 fi
 adb logcat -c   # suites judge crashes from here on (the as-built AT-03 crashes are recorded above)
+# R-08 upgrade install: the previous build (run.json prev_run, downloaded to prev/) first, then this one over it.
+if [[ $SUITES == *,upgrade,* ]]; then
+  timeout 1200 python3 "$HERE/upgrade.py" "$OUT/upgrade" "$OUT/fixtures" "prev/chuvadi-reader-release.apk" "$PKGS/chuvadi-reader-release.apk" || rc=1
+  adb logcat -c
+fi
+if [[ $SUITES == *,window,* ]]; then
+  timeout 1200 python3 "$HERE/window.py" "$OUT/window" "$OUT/fixtures" || rc=1
+  adb shell wm size reset
+fi
 if [[ $SUITES == *,design,* ]]; then
   timeout 2700 python3 "$HERE/design.py" "$OUT/design" "$OUT/fixtures/doc-12p.pdf" || rc=1
 fi

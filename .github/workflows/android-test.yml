@@ -208,6 +208,12 @@ jobs:
         if: matrix.api == 35
         continue-on-error: true
         with: { name: webview-donor, path: donor }
+      - name: Previous build for the upgrade check (R-08), if run.json names one
+        continue-on-error: true
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          PREV="$(python3 -c "import json; print(json.load(open('docs/android-test/ci/run.json')).get('prev_run', ''))")"
+          if [ -n "$PREV" ]; then gh run download "$PREV" -R "$GITHUB_REPOSITORY" -n android-packages -D prev && ls -la prev | head; fi
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

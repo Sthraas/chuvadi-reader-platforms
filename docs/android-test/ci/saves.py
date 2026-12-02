@@ -2017,6 +2017,93 @@ def sv28_d227_open_session():
     sh("input keyevent KEYCODE_BACK")
 
 
+COVER = bool(RUNCFG.get("cover"))     # overnight coverage round: Merge, desk tools first look
+
+
+def sv29_merge():
+    """F-08 merge: two open documents plus one added through the picker, Merge & Save through the system picker;
+    the new file has every page in order and the sources are untouched."""
+    fresh_app()
+    md = {nm: push(fx, nm) for fx, nm in (("doc-12p.pdf", "sv-merge-a.pdf"), ("mixed-landscape.pdf", "sv-merge-b.pdf"), ("rotated.pdf", "sv-merge-c.pdf"))}
+    o1, o2 = pick_open("sv-merge-a.pdf"), pick_open("sv-merge-b.pdf")
+    if not (o1["opened"] and o2["opened"]):
+        R.check("SV-29 Merge: two files opened through the picker", False, {"a": o1, "b": o2})
+        return
+    cdp.js("Blazor.navigateTo('/reader')")
+    time.sleep(1.5)
+    act = doc_action("Merge files…", "Merge files")
+    time.sleep(2.5)
+    where = cdp.js("location.pathname")
+    add_open = tap("Add open documents")
+    time.sleep(2)
+    LIST = "(() => { " + VIS + " const m = document.querySelector('main') || document.body; return (m.innerText || '').split('\\n').map(t => t.trim()).filter(t => /sv-merge|pages?\\b/i.test(t)).slice(0, 12); })()"
+    after_open = cdp.js(LIST)
+    add_files = tap("Add files")
+    time.sleep(2.5)
+    picked, seen = picker_choose("sv-merge-c.pdf")
+    if not picked and in_picker():
+        sh("input keyevent KEYCODE_BACK")
+    time.sleep(2.5)
+    listed = cdp.js(LIST)
+    BTN = "(() => { " + VIS + " return [...document.querySelectorAll('main button')].filter(vis).map(b => [(b.innerText || b.getAttribute('aria-label') || b.title || '').trim().slice(0, 30), b.disabled]); })()"
+    buttons = cdp.js(BTN)
+    shot("sv29-merge-list")
+    mark_time()
+    go = tap("Merge & Save", "Merge and save", "Merge")
+    time.sleep(2)
+    saved = save_picker("sv-merged.pdf") if go else False
+    time.sleep(6)
+    files = new_pdfs()
+    shot("sv29-merge-after")
+    msg = says()
+    got = None
+    if files:
+        r, texts = read(files[-1], "sv29-merged.pdf")
+        if r:
+            heads = [t.strip().splitlines()[0][:40] if t.strip() else "" for t in texts]
+            got = {"pages": len(r.pages), "first": heads[:1], "p13": heads[12:13], "p17": heads[16:17], "heads": heads[:20]}
+    src = [_ for _ in md if md[_] != globals()["md5"](_)]
+    R.check("SV-29a Merge page: Add open documents lists both open files, Add files adds a third through the picker",
+            bool(listed) and sum("sv-merge" in l for l in listed) >= 3,
+            {"menu": act, "page": where, "add_open": bool(add_open), "after_add_open": after_open, "add_files": bool(add_files), "picked": picked, "listed": listed, "buttons": buttons})
+    R.check("SV-29b Merge & Save writes one file through the system picker: 12 + 4 + rotated pages, in the listed order",
+            bool(got and got["pages"] >= 17 and "Discharge summary - page 1" in (got["first"] or [""])[0] and "Wide report - page 1" in (got["p13"] or [""])[0]),
+            {"save_picker": saved, "files": files, "pdf": got, "app_says": msg})
+    R.check("SV-29c the source files are untouched", not src, {"changed": src})
+
+
+def sv30_desk_first_look():
+    """Desk tools first look (recorded): Snapshot from a page, then the desk and what its tools offer."""
+    fresh_app()
+    if not pick_open("sv-more.pdf")["opened"]:
+        R.check("SV-30 file opened through the picker", False, None)
+        return
+    cdp.js("Blazor.navigateTo('/reader')")
+    time.sleep(1.5)
+    snap = tap("Snapshot")
+    time.sleep(2.5)
+    after_snap = {"page": cdp.js("location.pathname"), "says": says()}
+    shot("sv30-snapshot")
+    if in_picker():
+        sh("input keyevent KEYCODE_BACK")
+    todesk = tap("To desk")
+    time.sleep(2.5)
+    cdp.js("Blazor.navigateTo('/bench')")
+    time.sleep(2.5)
+    desk = cdp.js("(() => { " + VIS + " const b = [...document.querySelectorAll('button, [role=menuitem]')].filter(vis).map(e => [(e.innerText || e.getAttribute('aria-label') || e.title || '').trim().slice(0, 30), Math.round(e.getBoundingClientRect().height), e.disabled]).filter(x => x[0]);"
+                  " return {cards: document.querySelectorAll('.bench-card, .desk-card, [data-card]').length, buttons: b.slice(0, 40), text: (document.querySelector('main') || document.body).innerText.slice(0, 600)}; })()")
+    shot("sv30-desk")
+    more = tap("More", "More actions", sel=".desk-more, .ph-ib, [aria-label='More']")
+    time.sleep(1.5)
+    menu = cdp.js("[...document.querySelectorAll('[role=menu] *, .ph-sheet button, .menu button, [role=menuitem]')].map(b => (b.innerText || '').trim()).filter(t => t && t.length < 40)") or []
+    shot("sv30-desk-menu")
+    sh("input keyevent KEYCODE_BACK") if phone() else cdp.js("document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))")
+    small = [b for b in (desk or {}).get("buttons", []) if b[1] and b[1] < 44]
+    R.check("SV-30 desk first look (recorded): Snapshot, To desk, the desk's tools; targets at least 44 dp",
+            "n/a (recorded)" if not small else False,
+            {"snapshot": bool(snap), "after_snapshot": after_snap, "to_desk": bool(todesk), "desk": desk, "more": bool(more), "menu": menu[:30], "small_targets": small})
+
+
 def r18_reset():
     """After the round 18 cases: a fresh app, so the regression runs with one tab at a time as in earlier rounds."""
     sh(f"pm clear {PKG}")
@@ -2095,6 +2182,8 @@ if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "run.
 if R18:
     # Round 18 (patch 35): the new checks first, so they are covered whatever happens later in the run.
     CASES = [("SV-17", sv17_d205), ("SV-21", sv21_locked), ("SV-19", sv19_tamil_mark), ("SV-22", sv22_moved_or_changed), ("SV-18", sv18_back_cancel)] + ([("SV-23", sv23_b38_mark_password), ("SV-24", sv24_d225_assemble), ("SV-25", sv25_wt32), ("SV-26", sv26_d225_headers), ("SV-27", sv27_b40_hidden_sheet), ("SV-28", sv28_d227_open_session)] if R21 else []) + [("R18-reset", r18_reset)] + CASES + [("SV-20", sv20_desk_numbers), ("SV-20c", lambda: sv20_desk_numbers("Pg ", control=True))]
+if COVER:
+    CASES = [("SV-29", sv29_merge), ("SV-30", sv30_desk_first_look)] + CASES
 if only:
     CASES = [c for c in CASES if c[0] in only]
 health("start")
