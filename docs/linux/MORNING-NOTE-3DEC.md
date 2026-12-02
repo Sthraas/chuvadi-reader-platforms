@@ -22,11 +22,14 @@ Good morning, Arun! Here's the night on Linux, with the decisions that wait for 
 - **A second engine finding, sent to Foundation:** after closing a heavy drawing mid-render, the next file can wait
   9–10 s behind the abandoned drawing (UI step 36b), because the engine does one request at a time and can't stop a
   render once sent. Options are in `docs/linux/FINDINGS-PATCH38-FOR-FOUNDATION.md`; I lean to a cancel on the wire.
+- **And a third:** with the engine, the app keeps about 100 MB after closing a heavy drawing, because its memory
+  relief no longer runs. The engine itself gives its memory back well (508 MB → 60 MB). UI step 36c sits on its line
+  (failed on CI, passes here); finding 5 for Foundation.
 - Full UI pass on the pushed build: 125/129 (36a and 36b from the engine; 41 and 39 were a one-off and pass 3 of 3).
 - Tidy-up: old proposals in `docs/linux` now say whether they were taken; the options file has a dated status table.
 
 ## Waiting on others
-- Foundation: the engine keep-near diff (36a); the 36b wait (a design choice for step 1); a race in their Windows
+- Foundation: the engine keep-near diff (36a); the 36b wait (a design choice for step 1); memory relief on closing an engine session (36c); a race in their Windows
   crash test (failed once on CI); B-42 (deep form-field tree, signature check in the app); B-43's root
   in the Markdown view and the Windows host's escape route.
 - Linux Test: real-laptop checks (sign-out with unsaved work, pinch on Wayland, start-up mark, a real print server).

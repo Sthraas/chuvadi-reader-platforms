@@ -1021,7 +1021,32 @@ def memory_mb():
             return int(next(l for l in open(f"/proc/{pid}/status") if l.startswith("VmRSS")).split()[1]) // 1024
         except (OSError, StopIteration):
             return 0
-    return rss(app.proc.pid), sum(rss(p) for p in tree if p != app.proc.pid)
+    engines = engine_pids()
+    return rss(app.proc.pid), sum(rss(p) for p in tree if p != app.proc.pid and p not in engines)
+
+
+def engine_pids():
+    """The app's reading engine(s) (D-202), children of the app; counted apart from WebKit."""
+    out = set()
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            if os.path.basename(os.readlink(f"/proc/{pid}/exe")) == "ChuvadiReader.Engine" and \
+                    int(open(f"/proc/{pid}/stat").read().rsplit(")", 1)[1].split()[1]) == app.proc.pid:
+                out.add(int(pid))
+        except OSError:
+            pass
+    return out
+
+
+def engine_mb():
+    """Resident memory of the app's engine in MB (0 when it reads in the app)."""
+    total = 0
+    for pid in engine_pids():
+        try:
+            total += int(next(l for l in open(f"/proc/{pid}/status") if l.startswith("VmRSS")).split()[1]) // 1024
+        except (OSError, StopIteration):
+            pass
+    return total
 
 
 def open_tab(path):
@@ -1111,6 +1136,7 @@ def cad_drawing():
     drawn, closing it gives the memory back: within 100 MB of before it opened, within 90 s."""
     sheet_limit = 30  # measured on 2 vCPU, no GPU: 5.5-7 s a sheet (B-27, a library item); about four times that
     baseline = memory_mb()
+    eng_before = engine_mb()
     t0 = time.time()
     open_tab(os.path.join(HEAVY, "cad.pdf"))
     worst = max(ping() for _ in range(3))
@@ -1137,6 +1163,7 @@ def cad_drawing():
         times.append(time.time() - t1)
     app.shot("36c-cad-drawing")
     mem = memory_mb()  # every sheet drawn: nothing still drawing
+    eng_with = engine_mb()
     close_active_tab()
     if worst > 1.0:
         raise AssertionError(f"the page took {worst:.2f} s to answer while a sheet was drawing")
@@ -1153,14 +1180,17 @@ def cad_drawing():
     # Twentieth and twenty-first patches: each relief pass waits for the finalizer thread, and drawn sheets are
     # served by address instead of as ~77 MB strings; the Linux host trims glibc after each pass.
     relief = (app.send("gc-count") or {}).get("reliefPasses", "?")
+    time.sleep(max(0.0, 30 - (time.time() - t_close)))   # D-202: recorded, not yet a threshold (Foundation's call)
+    eng = (f"; the engine (D-202): {eng_before} MB before, {eng_with} MB with 5 sheets, {engine_mb()} MB "
+           f"{time.time() - t_close:.0f} s after closing") if eng_with else ""
     if after[0] > baseline[0] + 100:
         raise AssertionError(f"the app kept its memory after closing the drawing: {baseline[0]} MB before opening, "
                              f"{mem[0]} MB with 5 sheets drawn, {after[0]} MB {time.time() - t_close:.0f} s after closing "
-                             f"({' '.join(trail)}; relief passes: {relief})")
+                             f"({' '.join(trail)}; relief passes: {relief}){eng}")
     kept = f"; relief passes: {relief}"
     return (f"sheet 1 drawn in {first:.1f} s; sheets 2-5 in {', '.join(f'{t:.1f}' for t in times)} s; page answered in "
             f"≤ {worst:.2f} s throughout; memory app/web: {baseline[0]}/{baseline[1]} MB before, {mem[0]}/{mem[1]} MB with "
-            f"5 sheets drawn, {after[0]}/{after[1]} MB {time.time() - t_close:.0f} s after closing ({' '.join(trail)}){kept}")
+            f"5 sheets drawn, {after[0]}/{after[1]} MB {time.time() - t_close:.0f} s after closing ({' '.join(trail)}){kept}{eng}")
 
 
 step("36c-cad-drawing", cad_drawing)

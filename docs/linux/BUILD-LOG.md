@@ -1061,3 +1061,12 @@ only when `xdg-open` exits 0 or is still running after 10 s, so a failing opener
 `LinkOutTests` (asks first, opens only on Open; a failed open says so; file and javascript links dropped; the opener's
 exit code decides). Linux 105/105; short UI smoke 5/5. The Markdown view's root (the handler missing on the first
 file) is shared Ui, Foundation's.
+
+### 72. Patch 38: CI, and memory after closing a drawing with the engine (3 Dec)
+CI on `61d2a524`: the installed-engine step passes on x64; the full UI pass is 126/129 there (36a and 36b as known,
+and 36c). The UI tests now count the engine apart from WebKit (it was added to "web"), and 36c records the engine's
+own memory. With the engine the engine gives its memory back (27 → 508 → 60 MB), but the app keeps ~100 MB after the
+close (263 → 359 → 359 MB, no relief pass; without the engine 260 → 1,353 → 275 MB, one pass): 36c sits on its 100 MB
+line (106 MB on CI, 96 MB here). Closing an engine session doesn't ask for the memory relief. To Foundation as
+finding 5 in `FINDINGS-PATCH38-FOR-FOUNDATION.md`. The Windows `shared` job failed once on Foundation's engine crash
+test (finding 3), not on Linux code.

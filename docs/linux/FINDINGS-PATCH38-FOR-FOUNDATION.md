@@ -38,3 +38,19 @@ The Linux host now asks first (`EscapedLinkGuard`, same question as `ViewerBase.
 leaves such a navigation to BlazorWebView's default (`UrlLoadingStrategy.OpenExternally`), which opens the browser at
 once: the same escape, not yet seen there. Suggest the same question on Windows (handle `UrlLoading`, set
 `OpenInWebView`/cancel, and ask), and the Markdown view's root fix (option B in Linux Test's B-43).
+
+## 5. The app keeps ~100 MB after closing a drawing: its memory relief no longer runs (UI step 36c)
+Step 36c opens a 5-sheet CAD drawing, draws every sheet, closes it, and wants the app back within 100 MB of before.
+The UI tests now count the engine apart from WebKit (it is a child of the app and was being added to "web").
+Alone, on this machine:
+
+| | App before | With 5 sheets | After closing | Relief passes | Engine before / with / after |
+|---|---|---|---|---|---|
+| Engine on | 263 MB | 359 MB | 359 MB (30 s) · 378 MB (90 s, another run) | 0 | 27 / 508 / 60 MB |
+| `CHVD_NO_ENGINE=1` | 260 MB | 1,353 MB | 275 MB | 1 | — |
+
+The engine gives its memory back well. The app keeps what the engine session left behind (the drawn pages' text and
+images that came back over the wire), because closing an `EngineSession` never asks for the memory relief that a
+heavy close in the app's own reader asks for. The step sits on its line: 106 MB kept on CI x64 (failed), 96 MB here
+(passed). Suggest `EngineSession.Dispose` request the same relief when its pages were heavy (as the app's reader
+decides today), so the app's managed heap is collected and the Linux host's glibc trim runs after it.
