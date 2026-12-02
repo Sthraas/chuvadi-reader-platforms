@@ -398,6 +398,20 @@ stall_probe() {   # $1 label, $2 extra env (or empty)
 stall_probe "without the pinch recognizer" "CHUVADI_SMOKE_NOPINCH=1" nopinch
 stall_probe "with the pinch recognizer" "" pinch
 
+# --- A real right-click on a PDF page: which menu macOS shows, and the app answers again after Esc closes it -----
+rm -f "$LOG"
+open -n --env CHUVADI_SMOKE=1 --env "CHUVADI_SMOKE_STEPS=wait;native:right-click-page;wait;wait" --stdout "$LOG" --stderr "$LOG" -a "$APP" "$DOCS/k1.pdf"
+native_watch 90 > "$PWD/right-click.txt" &
+NW=$!
+wait_for 'CHUVADI steps done' 90 && pass "after a real right-click on a PDF page and Esc the app still answers" \
+  || fail "the app stopped answering after a real right-click on a PDF page and Esc"
+wait $NW 2>/dev/null || true
+echo "--- right-click on a PDF page:"; cat "$PWD/right-click.txt"
+grep -E "CHUVADI step [0-9]+ wait: route" "$LOG" | tail -1 | sed -E 's/^.*CHUVADI //; s/(tabs=[^ ]*).*/\1/' | cut -c1-160
+cp "$LOG" "$PWD/smoke-right-click.log"
+quit_app || fail "the app would not quit after the right-click"
+sleep 2
+
 # --- M-08/M-23 after a real click on a PDF page, then M-27 (a mark lands under the pointer) ---------------------
 # A real mouse click on the page → real ⌃Tab, ⌃⇧Tab, ⌘2, ⌘1; then Mark: Rectangle on the first tab (a PDF, zoomed to
 # fit) and a 120×80 drag — the shape must be where the pointer was.

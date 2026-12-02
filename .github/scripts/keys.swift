@@ -91,6 +91,58 @@ if args[2] == "click-page" {
     exit(0)
 }
 
+// right-click-page: a real secondary click on the page (same point as click-page), then the context menu macOS shows
+// is read through Accessibility and listed, and Esc closes it.
+if args[2] == "right-click-page" {
+    var point = CGPoint(x: 700, y: 450)
+    let pid = NSRunningApplication.runningApplications(withBundleIdentifier: args[1]).first?.processIdentifier
+    if let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]],
+       let win = list.first(where: { ($0[kCGWindowOwnerPID as String] as? Int32) == pid && ($0[kCGWindowLayer as String] as? Int) == 0 }),
+       let b = win[kCGWindowBounds as String] as? [String: CGFloat] {
+        point = CGPoint(x: (b["X"] ?? 0) + (b["Width"] ?? 0) / 2 + 200, y: (b["Y"] ?? 0) + (b["Height"] ?? 0) / 2 + 60)
+    }
+    let src = CGEventSource(stateID: .hidSystemState)
+    for type in [CGEventType.mouseMoved, .rightMouseDown, .rightMouseUp] {
+        let e = CGEvent(mouseEventSource: src, mouseType: type, mouseCursorPosition: point, mouseButton: .right)
+        e?.flags = []
+        if type != .mouseMoved { e?.setIntegerValueField(.mouseEventClickState, value: 1) }
+        e?.post(tap: .cghidEventTap)
+        usleep(120_000)
+    }
+    print("right-clicked page at \(Int(point.x)),\(Int(point.y))")
+    usleep(1_500_000)
+    var items: [String] = []
+    if let pid = pid {
+        let root = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(root, 3)
+        func str(_ e: AXUIElement, _ a: String) -> String? {
+            var v: CFTypeRef?
+            return AXUIElementCopyAttributeValue(e, a as CFString, &v) == .success ? v as? String : nil
+        }
+        func walk(_ e: AXUIElement, _ depth: Int, _ inMenu: Bool) {
+            if depth > 8 { return }
+            let role = str(e, kAXRoleAttribute) ?? ""
+            if role == "AXMenuBar" { return }
+            if inMenu && role == "AXMenuItem" {
+                let t = str(e, kAXTitleAttribute) ?? ""
+                items.append(t.isEmpty ? "—" : t)
+            }
+            var kids: CFTypeRef?
+            if AXUIElementCopyAttributeValue(e, kAXChildrenAttribute as CFString, &kids) == .success, let list = kids as? [AXUIElement] {
+                for k in list { walk(k, depth + 1, inMenu || role == "AXMenu") }
+            }
+        }
+        walk(root, 0, false)
+    }
+    print("context-menu items=\(items.count): \(items.joined(separator: " | "))")
+    let esc = CGEvent(keyboardEventSource: src, virtualKey: 53, keyDown: true)!
+    esc.post(tap: .cghidEventTap)
+    usleep(60_000)
+    CGEvent(keyboardEventSource: src, virtualKey: 53, keyDown: false)!.post(tap: .cghidEventTap)
+    print("closed it with Esc")
+    exit(0)
+}
+
 let keys: [String: (CGKeyCode, CGEventFlags)] = [
     "escape": (53, []),
     "return": (36, []),
