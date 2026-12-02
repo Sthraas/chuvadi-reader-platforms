@@ -86,6 +86,9 @@ public partial class App : Application
 
             // Windows implementations of the platform seams.
             services.AddSingleton<IAppStorage>(storage);
+            // D-202, engine step 1: files are read in the engine (ChuvadiReader.Engine.exe beside the app), in a job
+            // object with D-219's limits. CHVD_NO_ENGINE=1 reads in the app as before (for comparison).
+            services.AddSingleton<IParseEngineHost>(new ChuvadiReader.Hosting.Engine.ProcessParseEngineHost());
             services.AddSingleton<ChuvadiReader.Core.Window.IUiScale, ChuvadiReader.Windows.Platform.WpfUiScale>();
             services.AddSingleton<ChuvadiReader.Core.Window.IExternalLinks, ChuvadiReader.Windows.Platform.WpfExternalLinks>();
             services.AddSingleton<IPrintService, ChuvadiReader.Windows.Platform.WpfPrintService>();
