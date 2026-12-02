@@ -36,6 +36,14 @@ public static class GatewayRelay
             return;
         }
 
+        // W-2: the person's last worker was lost. Their next page (whoever opens it: the person, or Blazor reloading
+        // the page after its circuit was turned away) says what happened, instead of a quiet, empty Home.
+        if (IsPageVisit(http) && http.User.FindFirst("sub")?.Value is { } who && pool.TakeLost(UserKey.FromSub(who)) is { } lost)
+        {
+            await LostPageAsync(http, lost).ConfigureAwait(false);
+            return;
+        }
+
         WorkerProcess worker;
         try
         {
@@ -52,6 +60,14 @@ public static class GatewayRelay
             logs.CreateLogger("ChuvadiReader.Web.Gateway").LogError(ex, "Couldn't start a worker");
             await Page(http, StatusCodes.Status503ServiceUnavailable, "The portal couldn't start your session",
                 "Please try again in a moment.").ConfigureAwait(false);
+            return;
+        }
+
+        // W-2: the worker may have died while this request was on its way (noted by the exit handler, or by
+        // GetAsync finding it dead): the page still says what happened, and the fresh worker is ready for Start again.
+        if (IsPageVisit(http) && pool.TakeLost(worker.Key) is { } justLost)
+        {
+            await LostPageAsync(http, justLost).ConfigureAwait(false);
             return;
         }
 
@@ -103,6 +119,16 @@ public static class GatewayRelay
         catch (HttpRequestException ex)
         {
             logs.CreateLogger("ChuvadiReader.Web.Gateway").LogWarning("Worker {Key} didn't answer: {Message}", worker.Key[..8], ex.Message);
+
+            // WT-28: a page asked for in the moment between the worker's death and the system reporting it reached
+            // the dead worker. Wait for the report, then say what happened (W-2) rather than "reload".
+            if (await pool.NoticeEndAsync(worker, LostWait).ConfigureAwait(false) && IsPageVisit(http)
+                && pool.TakeLost(worker.Key) is { } gone)
+            {
+                await LostPageAsync(http, gone).ConfigureAwait(false);
+                return;
+            }
+
             await Page(http, StatusCodes.Status502BadGateway, "Your session stopped", "Please reload the page to start again.").ConfigureAwait(false);
             return;
         }
@@ -246,6 +272,59 @@ public static class GatewayRelay
         => string.Join("; ", http.Request.Cookies
             .Where(c => !c.Key.StartsWith("__Host-chvd", StringComparison.Ordinal) && !c.Key.StartsWith("chvd.", StringComparison.Ordinal))
             .Select(c => c.Key + "=" + c.Value));
+
+    /// <summary>WT-28: how long a worker that didn't answer is given to be reported ended.</summary>
+    internal static readonly TimeSpan LostWait = TimeSpan.FromSeconds(2);
+
+    /// <summary>The browser loading a page for the person to see (not the circuit, a file, a script or a fetch).
+    /// Sec-Fetch-Mode where the browser sends it; otherwise a GET that asks for HTML.</summary>
+    internal static bool IsPageVisit(HttpContext http)
+    {
+        var request = http.Request;
+        if (!HttpMethods.IsGet(request.Method) || http.WebSockets.IsWebSocketRequest)
+        {
+            return false;
+        }
+
+        var mode = request.Headers["Sec-Fetch-Mode"].ToString();
+        if (mode.Length > 0)
+        {
+            return string.Equals(mode, "navigate", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(request.Headers["Sec-Fetch-Dest"].ToString(), "iframe", StringComparison.OrdinalIgnoreCase);
+        }
+
+        return request.Headers.Accept.ToString().Contains("text/html", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// W-2 (D-202, section 6: "the gateway's page names what happened in plain words and offers Start again").
+    /// The worker's folder, with the person's uploaded files, went with it, so the documents must be uploaded again.
+    /// The dead worker's antiforgery cookie is expired here: the next worker has its own keys and could not read it
+    /// (WT-28's "The antiforgery token could not be decrypted").
+    /// </summary>
+    internal static Task LostPageAsync(HttpContext http, WorkerPool.LostWorker lost)
+    {
+        foreach (var name in http.Request.Cookies.Keys.Where(n => n.StartsWith(".AspNetCore.Antiforgery.", StringComparison.Ordinal)))
+        {
+            http.Response.Cookies.Delete(name, new CookieOptions { Path = "/" });
+        }
+
+        var why = lost.StoppedAnswering
+            ? "The portal's reader for you stopped answering, so the portal ended it."
+            : "The portal's reader for you stopped.";
+        var back = (http.Request.PathBase + http.Request.Path + http.Request.QueryString).ToString();
+        if (!back.StartsWith('/') || back.StartsWith("//", StringComparison.Ordinal) || back.StartsWith("/\\", StringComparison.Ordinal))
+        {
+            back = "/";   // only ever back onto the portal
+        }
+
+        http.Response.StatusCode = StatusCodes.Status200OK;
+        http.Response.ContentType = "text/html; charset=utf-8";
+        http.Response.Headers.CacheControl = "no-store";
+        return http.Response.WriteAsync(Auth.SangamSignIn.Page("Your documents were closed",
+            System.Net.WebUtility.HtmlEncode(why + " Your open documents were closed, and changes you hadn't saved or downloaded are lost. You are still signed in; upload your files again to go on."),
+            System.Net.WebUtility.HtmlEncode(back), "Start again"));
+    }
 
     private static Task Page(HttpContext http, int status, string title, string message)
     {

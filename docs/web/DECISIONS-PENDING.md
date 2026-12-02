@@ -59,5 +59,30 @@ With no server storage, each visit starts with default settings (theme, interfac
 
 Recommendation: (b) for appearance settings only, if the coordinator agrees.
 
+**3 Dec:** Web Test's WT-36 ("Changes save automatically", but settings end at sign-out) is this decision; it leans (b) too, in `docs/web-test/DECISIONS-FOR-ARUN.md` item 2 on `platform/web-test`. Whichever Arun picks, the Settings footer's "Changes save automatically" must change on the portal ("Saved in this browser" for (b), "Settings last until you sign out" for (a)), which is Web UI's text. Building (b): the Foundation's settings store needs a host seam, and Web stores the settings through a small browser-storage bridge.
+
+### W-14 Desktop-only settings on the portal (WT-35, 3 Dec; options and Web Test's lean in `docs/web-test/DECISIONS-FOR-ARUN.md` item 1)
+Kiosk, Account & roles, autosave and crash recovery, recent files and folder wording show on the portal and can't work there. Web agrees with Web Test's lean, **(a) hide them on the portal**: the shared Settings asks the host which pages and switches it supports (the Foundation), and the portal answers (Web, a few lines). Greyed "On the desktop app" (b) would fill a page with switches that do nothing.
+
 ### W-11 Session expiry
 Proposed: 30 minutes idle, 8 hours absolute, then the session's files are deleted and sign-in is required again. Values needed from Arun/coordinator.
+
+### W-12 The words on W-2's page (opened 3 Dec, overnight; for the coordinator, Web UI if it wants)
+W-2 is built (BUILD-LOG step 53). The design (section 6) asks that the gateway's page "names what happened in plain words and offers Start again" but gives no words, so Web wrote them: **"Your documents were closed"** / "The portal's reader for you stopped. Your open documents were closed, and changes you hadn't saved or downloaded are lost. You are still signed in; upload your files again to go on." / **Start again**. (Ended for not answering: "…stopped answering, so the portal ended it.") Same plain page as the gateway's other messages.
+
+| Option | Pros | Cons |
+|---|---|---|
+| (a) Keep these words | Plain and true; tested in three engines | Web UI hasn't seen them |
+| (b) Web UI rewrites the words or the look | One voice across the portal | A round trip; it is gateway-served HTML, so Web UI sends text and Web places it |
+
+Recommendation: (a) now; Web UI free to send other words (a one-line change and a test update).
+
+### W-13 When the portal's engine starts, and its limits (opened 3 Dec, overnight; for the Foundation, Arun only if a ruling is wanted)
+Patch 38's `EnginePdfReader` always starts its engine about a second after the first screen (E1), with the desktop limits (1 GB heap, 1.5 GB hard cap). The portal needs 768 MB heap under a 1 GB cgroup cap (W-1) and, Web recommends, start on the first document (E2): 40 signed-in people who opened nothing would otherwise hold about 27 MB each.
+
+| Option | Pros | Cons |
+|---|---|---|
+| (a) A per-host setting in the kit: limits and start time come with the host's registration | No portal-only code in Core; Android needs the same (D-221) | A Foundation change first |
+| (b) The portal's engine host overrides the limits it is handed | No wait | The portal quietly differs from what `EnginePdfReader` asked for; E2 still needs the kit |
+
+Recommendation: (a). Also asked of the Foundation in `PARSE-PROCESS-NOTES-FOR-FOUNDATION.md` section 4 (items 7 and 8, 3 Dec).

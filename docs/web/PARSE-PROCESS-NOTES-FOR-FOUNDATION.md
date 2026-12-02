@@ -1,6 +1,6 @@
 # The portal under the parse-process design (D-202): what Web builds, and what it needs from the kit
 
-**For:** the Foundation and the coordinator. **From:** Web. **Updated 18 Nov 2026** to follow `PARSE-PROCESS-DESIGN.md` as Arun approved it (D-202). The portal is step 5 of the design's build order. **Nothing here is built yet**, apart from Single mode being refused in production (BUILD-LOG step 43). The first version of these notes (17–18 Nov, before D-202) proposed a gateway watchdog and a gateway-only fix; this replaces it.
+**For:** the Foundation and the coordinator. **From:** Web. **Updated 18 Nov 2026** to follow `PARSE-PROCESS-DESIGN.md` as Arun approved it (D-202). The portal is step 5 of the design's build order. **Built so far:** Single mode refused in production (BUILD-LOG step 43) and W-2 with WT-28 (step 53, 3 Dec). **3 Dec, after patch 38:** the contract is in (`IParseEngineHost`, `IEngineProcess`, `EngineStart`); section 4's items 1 to 3 are still open, and they decide W-1's registration, W-3 and W-4. The first version of these notes (17–18 Nov, before D-202) proposed a gateway watchdog and a gateway-only fix; this replaces it.
 
 ## 1. The portal under D-202, in one paragraph
 
@@ -30,12 +30,12 @@ Each signed-in person keeps their own worker process; nothing changes for the ga
 - **Placing processes:** the gateway places each worker, and the worker places its engine. Both are the same user under delegation. The process is moved in right after it starts, before it reads anything.
 - **Fallback:** without delegation (for example a non-systemd host in development), log once and run with heap caps only.
 
-**W-2. When a worker itself dies: say so, and "Start again"**
+**W-2. When a worker itself dies: say so, and "Start again"** (built 3 Dec, BUILD-LOG step 53)
 
-- The gateway knows the exit code and whether it ended the worker itself.
-- The next page that person reaches shows, in plain words: "Your documents had to be reopened: the portal's reader for you stopped." Then a **Start again** button, instead of today's "Your session stopped. Please reload the page to start again."
-- **WT-28 is fixed in the same piece:** a reload within about a second of a worker's death lands on that message and needs a second reload. The gateway logs an antiforgery key the new worker doesn't have: each worker has its own data-protection keys, so a page from the dead worker can't post to its replacement.
-- A worker death should now be rare; what remains are worker bugs and the worker's own memory cap.
+- The gateway notes a person's worker as lost when it ends while still their current worker (nobody ended it on purpose), or when the gateway ends it for not answering. Idle stops, sign-out and shutdown are never noted, and signing out drops a note.
+- The person's next page visit (only a page: not the circuit, scripts or fetches) is the gateway's page: **"Your documents were closed"**, "The portal's reader for you stopped" (or "stopped answering, so the portal ended it"), "Your open documents were closed, and changes you hadn't saved or downloaded are lost. You are still signed in; upload your files again to go on." Then **Start again**, back to the same address on the portal. The first draft here said the documents "had to be reopened"; they can't be, because the worker's folder (the uploads) goes with it, so the words say what really happens.
+- Measured before building: after a worker death, Blazor's own reconnect reaches a fresh worker, is turned away and reloads the page, so without W-2 the person landed on an empty Home with no word of why. That reload now shows the page by itself.
+- **WT-28 fixed with it:** a reload in the moment before the gateway hears of the death reached the dead worker and got "Your session stopped. Please reload". The gateway now waits up to 2 s for the death to be reported and shows the same page. The new worker's "antiforgery token could not be decrypted" errors went too: that page expires the dead worker's antiforgery cookie.
 
 **W-3. A per-person crash ledger in the gateway**
 
@@ -70,6 +70,9 @@ Measure the worker's memory with the engine in place (10 people, the usual files
 4. **Tool engines (option A2) on the portal:** one at a time per person. A second writing job waits for the first, so one person can't hold several 1 GB engines. If the kit queues jobs per app instance, that is already so; please say.
 5. **Session end:** the kit ends the engines when the worker's last session ends, and their memory goes with them, so WT-21 (page images held until the worker stops) disappears for engine-held data. Please confirm that the page images stay in the worker, or move to the engine.
 6. **The fingerprint:** if the kit wants to keep "stopped twice" itself, use SHA-256 of the whole file, so the worker and gateway can share the same value.
+
+7. **(3 Dec, after patch 38) The engine's process id, or a moment to place it.** `IEngineProcess` gives streams, `Exited` and `Kill`, but not the process. The portal must move each engine into its own cgroup right after it starts and before it reads anything (W-1). Either `int ProcessId` on `IEngineProcess`, or `ProcessParseEngineHost` taking an "after start" callback with the process, so the portal doesn't copy the kit's start code. Web leans to the callback: the start stays in one place.
+8. **(3 Dec) Limits and start time from the host (decision W-13):** `EnginePdfReader` uses `EngineLimits.Desktop` and always warms up. Recommended: they come with the host's registration, so the portal can ask for 768 MB heap and a start on the first document. Web ships the engine program beside the portal itself (a project reference, as Windows does) when it registers its host.
 
 ## 5. Measured on this machine (still valid; the method under W-1 is the same)
 

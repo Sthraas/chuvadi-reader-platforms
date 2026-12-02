@@ -142,7 +142,11 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
     private readonly ILogger<WorkerPool> _log;
     private readonly ILoggerFactory _logs;
     private readonly string _socketFolder;
+    private readonly ConcurrentDictionary<string, LostWorker> _lost = new(StringComparer.Ordinal);
     private bool _disposed;
+
+    /// <summary>W-2: how long a lost worker is still told about on the person's next page.</summary>
+    internal static readonly TimeSpan LostNoteKept = TimeSpan.FromMinutes(15);
 
     public WorkerPool(IOptions<PortalOptions> portal, IHostEnvironment env, ILoggerFactory logs)
     {
@@ -165,6 +169,46 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
     /// <summary>The running workers (for supervision and tests).</summary>
     public IReadOnlyList<WorkerProcess> Running
         => _workers.Values.Where(l => l.IsValueCreated && l.Value.IsCompletedSuccessfully).Select(l => l.Value.Result).ToList();
+
+    /// <summary>
+    /// W-2 (D-202): a person's worker that ended without the gateway ending it on purpose (it crashed, or the system
+    /// ended it), or that the gateway ended because it stopped answering. The person's next page says so, once.
+    /// Deliberate stops (idle, sign-out, shutdown) are never noted, and signing out drops the note.
+    /// </summary>
+    public sealed record LostWorker(DateTimeOffset At, int? ExitCode, bool StoppedAnswering);
+
+    /// <summary>W-2: the note for this person's lost worker, if there is a recent one; taking it clears it.</summary>
+    public LostWorker? TakeLost(string key)
+        => _lost.TryRemove(key, out var lost) && DateTimeOffset.UtcNow - lost.At < LostNoteKept ? lost : null;
+
+    /// <summary>W-2 and WT-28: a worker didn't answer a request. If it has ended (waiting up to <paramref name="wait"/>
+    /// for the system to report it), it leaves the pool at once and is noted as lost, so the person's next page says
+    /// what happened instead of "Your session stopped"; true when it has ended.</summary>
+    public async Task<bool> NoticeEndAsync(WorkerProcess worker, TimeSpan wait)
+    {
+        if (!worker.HasExited)
+        {
+            using var limit = new CancellationTokenSource(wait);
+            try
+            {
+                await worker.Process.WaitForExitAsync(limit.Token).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or InvalidOperationException)
+            {
+            }
+        }
+
+        if (!worker.HasExited)
+        {
+            return false;
+        }
+
+        await OnExitedAsync(worker).ConfigureAwait(false);
+        return true;
+    }
+
+    private void NoteLost(WorkerProcess worker, int? code, bool stoppedAnswering)
+        => _lost[worker.Key] = new LostWorker(DateTimeOffset.UtcNow, code, stoppedAnswering);
 
     /// <summary>The signed-in person's worker, started if needed.</summary>
     public async Task<WorkerProcess> GetAsync(ClaimsPrincipal user, CancellationToken ct)
@@ -197,7 +241,9 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
                 return worker;
             }
 
-            // It died between requests; its exit handler cleans up. Start a fresh one.
+            // It died between requests, and this request heard of it before its exit handler ran: handle the exit
+            // here (it leaves the pool, is cleaned up, and is noted as lost for W-2), then start a fresh one.
+            await OnExitedAsync(worker).ConfigureAwait(false);
             _workers.TryRemove(new KeyValuePair<string, Lazy<Task<WorkerProcess>>>(key, lazy));
         }
     }
@@ -410,6 +456,7 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
             }
 
             _log.Log(code == 0 ? LogLevel.Information : LogLevel.Warning, "Worker {Key} (pid {Pid}) ended with code {Code}", worker.Key[..8], worker.Id, code);
+            NoteLost(worker, code, stoppedAnswering: false);   // still the person's own: nobody ended it on purpose
         }
 
         CleanAfter(worker);
@@ -463,8 +510,11 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
     }
 
     /// <summary>Stops a person's worker (sign-in ended, idle) and deletes its folder.</summary>
-    public async Task StopAsync(string key)
+    public Task StopAsync(string key) => StopAsync(key, stoppedAnswering: false);
+
+    private async Task StopAsync(string key, bool stoppedAnswering)
     {
+        _lost.TryRemove(key, out _);
         if (!_workers.TryRemove(key, out var lazy) || !lazy.IsValueCreated)
         {
             return;
@@ -482,6 +532,11 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
 
         await worker.DisposeAsync().ConfigureAwait(false);
         CleanAfter(worker);
+        if (stoppedAnswering)
+        {
+            NoteLost(worker, null, stoppedAnswering: true);
+        }
+
         _log.LogInformation("Worker {Key} stopped", key[..8]);
     }
 
@@ -503,7 +558,7 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
             if (++worker.FailedChecks >= 3)
             {
                 _log.LogWarning("Worker {Key} stopped answering; ending it", worker.Key[..8]);
-                await StopAsync(worker.Key).ConfigureAwait(false);
+                await StopAsync(worker.Key, stoppedAnswering: true).ConfigureAwait(false);
             }
 
             return;
@@ -540,6 +595,7 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
             return counts.Sum();
         }
 
+        _lost.TryRemove(UserKey.FromSub(sub), out _);   // signed out: nothing to tell at the next sign-in
         return Find(sub) is { } worker ? await EndInAsync(worker, sub, sid).ConfigureAwait(false) : 0;
     }
 

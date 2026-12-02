@@ -9,7 +9,7 @@ at once, with no chance to clean up, and a non-zero exit code (137 here; 134 for
 its own use and the worker carries on, which this script reports if asked to try them.)
 Checks: the gateway is alive and answers; the second person's worker is the same process and their next
 pages draw; the dead worker's folder (the first person's files) is removed; no memory dump is left;
-the first person's page says so and, after a reload, they are still signed in with a fresh worker and no
+the first person's page says what happened and offers Start again (W-2), and after it they are still signed in with a fresh worker and no
 open documents; and they can open a file again. Development sign-in.
 
 Usage: python3 worker_crash.py <portal base> <some.pdf> <data root> <gateway log> [--browser …] [--signal KILL|ABRT|SEGV]
@@ -151,22 +151,30 @@ with sync_playwright() as p:
     check("the gateway logs that the worker ended, with its exit code", bool(line), "code " + (line[-1] if line else "?"))
 
     # --- what the person sees, and that they can go on -------------------------------------------------------
-    page.wait_for_timeout(4000)
-    seen = " | ".join(t.strip() for t in page.locator("body").inner_text().split("\n") if t.strip())[-260:]
-    print("the person's page, 5 s after: " + seen)
+    # W-2: the page reconnects, is turned away by the new worker and reloads; the gateway then says what happened.
     try:
-        page.reload()
+        page.wait_for_selector("text=Your documents were closed", timeout=20000)
+        seen = " | ".join(t.strip() for t in page.locator("body").inner_text().split("\n") if t.strip())
+        check("W-2: the person's page says what happened, without them doing anything", "reader for you stopped" in seen and "Start again" in seen, seen[:200])
+    except Exception as ex:  # noqa: BLE001
+        seen = " | ".join(t.strip() for t in page.locator("body").inner_text().split("\n") if t.strip())[-200:]
+        check("W-2: the person's page says what happened, without them doing anything", False, str(ex)[:60] + " | " + seen)
+    try:
+        if page.locator("a:has-text('Start again')").count():
+            page.click("a:has-text('Start again')")
+        else:
+            page.reload()
         page.wait_for_selector("nav.leftbar >> text=Upload", timeout=45000)
         again = (workers() - before - {mine}) or ({mine} & workers())
         new_pid = pid_of(mine)
         tabs = page.locator(".rtab").count()
-        check("after a reload the person is still signed in, on a fresh worker, with no open documents",
+        check("after Start again the person is still signed in, on a fresh worker, with no open documents",
               new_pid is not None and new_pid != pid and alive(new_pid) and tabs == 0, "new pid %s, tabs %d" % (new_pid, tabs))
         choose(page, pdf)
         page.wait_for_function(DRAWN, arg=0, timeout=60000)
         check("... and can open a file again", True)
     except Exception as ex:  # noqa: BLE001
-        check("after a reload the person can go on", False, str(ex)[:160])
+        check("after Start again the person can go on", False, str(ex)[:160])
     check("the gateway is still healthy at the end", healthy())
     sign_out(one, base)
     sign_out(other, base)
