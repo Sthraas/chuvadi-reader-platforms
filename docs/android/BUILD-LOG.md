@@ -1123,3 +1123,4 @@ Step 68, result: run 43899989183 (head 60171388; Foundation 4b704c8d3d32c9c21c5c
 - **Mobile UI fc468cd** (patch 37 merged) merges cleanly with patch 38.
 - **P-12** (Back goes Home, D-234) is still pending and still applies; AT-40 and AT-44 come in patch 39.
 - **Sandbox:** Debug and Release 0 warnings; manifest 20/20; Core 504 (+10 skipped), Hosting 111, MobileUi 16, WebUi 51.
+- Run 46976739325 (head 407c0ffe): all four green. Phone API 36: gestures 11/11, platform 46/46; tablet API 36: gestures 13/13, platform 48/48; API 35 phone and tablet: WebView gate. Nothing changed on Android with engine step 1, as expected.
