@@ -926,6 +926,7 @@
         Shell.PageOperationAskHandler = AskAboutPageOpAsync;
         Shell.ChoiceAskHandler = AskChoiceAsync;
         Shell.PasswordAskHandler = AskPasswordAsync;
+        Bench.OpenPasswordAsk = AskPasswordAsync;   // D-207: the shelf asks with the same card
         Life.BackRequested += OnBackOnQuestion;   // subscribed before the shells', so a question is answered first
         Theme.Changed += OnThemeChanged;
         Win.StateChanged += OnWinChanged;
@@ -1062,9 +1063,17 @@
             .ToList();
         foreach (var t in ordered)
         {
+            // BUG-19 (D-207): the password given in the tab goes with it, even if no tool noted it yet.
+            if (!string.IsNullOrEmpty(t.Password) || !string.IsNullOrEmpty(t.OwnerPassword))
+                ChuvadiReader.Core.Documents.PdfPasswords.Remember(t.Path, t.Password, t.OwnerPassword);
+            if (_shelfDeclined.Contains(t.Path)) continue;   // asked once and cancelled: not asked again each time
             try
             {
                 await Bench.AddSourceAsync(t.Path, t.FileName);
+            }
+            catch (BenchService.NeedsPasswordException)
+            {
+                _shelfDeclined.Add(t.Path);   // the person cancelled; Add file brings it, asking again
             }
             catch (Exception ex)
             {
@@ -1072,6 +1081,8 @@
             }
         }
     }
+
+    private readonly HashSet<string> _shelfDeclined = new(StringComparer.Ordinal);
 
     private async Task FindNow()
     {
@@ -1495,6 +1506,7 @@
         if (Shell.PageOperationAskHandler == AskAboutPageOpAsync) Shell.PageOperationAskHandler = null;
         if (Shell.ChoiceAskHandler == AskChoiceAsync) Shell.ChoiceAskHandler = null;
         if (Shell.PasswordAskHandler == AskPasswordAsync) Shell.PasswordAskHandler = null;
+        if (Bench.OpenPasswordAsk == AskPasswordAsync) Bench.OpenPasswordAsk = null;
         _pwAnswer?.TrySetResult(null);
         Life.BackRequested -= OnBackOnQuestion;
         _choiceAnswer?.TrySetResult(null);
