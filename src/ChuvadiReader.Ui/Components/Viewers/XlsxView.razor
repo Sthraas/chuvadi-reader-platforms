@@ -922,11 +922,11 @@
 
         string address = ColLetter(c) + r.ToString(System.Globalization.CultureInfo.InvariantCulture);
         string? title = cell.StyleOnly && cell.Note is null && cell.Link is null ? null
-            : cell.Value + (cell.Link is null ? null : "\n\nLink: " + cell.Link) + (cell.Note is null ? null : "\n\n" + cell.Note);
+            : (cell.BarText ?? cell.Value) + (cell.Link is null ? null : "\n\nLink: " + cell.Link) + (cell.Note is null ? null : "\n\n" + cell.Note);
         // The box sits on the gridlines around the cell (one pixel up and to the start), where Excel draws borders.
         return @<div class="xv-cell @(merged ? "merged" : null) @(sheet.IsHiddenCell(r, c) ? "hidden-part" : null) @(cell.StyleOnly ? "empty" : null) @(r <= g.FrozenRows ? "frozen-row" : null) @(!cell.StyleOnly && _hits.Contains((r, c)) ? "hit" : null) @(cell.Link is null ? null : "link")"
                     style="inset-inline-start:@Px(x - ox - 1);top:@Px(y - oy - 1);width:@Px(w + 1);height:@Px(h + 1);@BoxStyle(cell)"
-                    title="@title" data-a="@(cell.StyleOnly ? null : address)" data-v="@(cell.StyleOnly ? null : cell.Value)" data-n="@cell.Note" data-l="@cell.Link">
+                    title="@title" data-a="@(cell.StyleOnly ? null : address)" data-v="@(cell.StyleOnly ? null : cell.BarText ?? cell.Value)" data-n="@cell.Note" data-l="@cell.Link">
             @if (cell.Bar is { } bar)
             {
                 <div class="xv-databar @(bar.FromRight ? "end" : null)" style="width:calc(@Css(bar.Percent)% - 4px);@BarStyle(bar)"></div>

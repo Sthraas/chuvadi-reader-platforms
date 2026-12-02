@@ -935,3 +935,16 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
   - trimmed probe 59 of 59, the same 17 trim notes;
   - against the build before this piece: 25 of 27 desktop screens identical. Home at 1x is the clock; Library at 1x is a one-pixel column of edge smoothing on the Search button (identical at 1.25x and 1.5x, and the page isn't touched).
   - new-file lock 22 of 22, Arrange close 25 of 25, library holds 13 of 13.
+
+### 77. Next patch, piece 5: NEW-4 keys in a text box; VW19 dates in the value bar (3 Dec)
+- **NEW-4: Ctrl+Shift+S was swallowed while a text box had focus, and Escape didn't let go of it.**
+  - **Cause:** the shell's key handler stepped aside for anything typed in a field (except Ctrl K).
+  - **Now:** Save, Save as, Open and Print (Ctrl S, Ctrl Shift S, Ctrl O, Ctrl P) reach the app from a text box too. The field's value is handed over first, so a field bound on "change" doesn't keep what was typed.
+  - **Escape** in a Mark text box lets go of it: the box and its text stay, and the page's keys work again.
+  - **Proof** `textbox-keys.js`: the build before this piece fails 2 of 5 (Escape keeps the box; Ctrl+Shift+S does nothing). After, 5 of 5, and the save says "Saved → saved-discharge-summary-edited.pdf".
+- **VW19: a date cell showed 46034 in the value bar.**
+  - **What it was:** the grid already showed dates by their format (8 date formats checked). The value bar showed the stored value (D-161), and for a date that is Excel's serial number.
+  - **Now:** a date or time cell's bar, and its hover tip, show the date as its own number format writes it, e.g. "12/01/2026" for dd/mm/yyyy and "Monday, January 12, 2026" for dddd, mmmm d, yyyy. The library says which cells are dates (`FormattedValue.IsDateTime`).
+  - **Unchanged:** every other cell shows its stored value as before. The stored value itself is untouched, so Find and copy still have the number (D-161's corpus test is unchanged).
+  - **Proof** `date-value-bar.js`: before, A3 and A8 show 46034; after, both show the date, and a text cell shows as stored. Excel grid proof 23 of 23.
+- **Tests:** OfficeViewTests +2 (every corpus date has the date in its bar and keeps its stored number; nothing else gets bar text). Both solutions 0 warnings; 710 tests pass, 10 skipped.
