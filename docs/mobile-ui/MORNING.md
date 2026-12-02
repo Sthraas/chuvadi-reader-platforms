@@ -47,3 +47,8 @@ the top bar. You haven't said yes or no to this.
 - **AT-44 on patch 39, tried ahead** (phone): Back closes PDF Find, the ⋮ sheet and the View card first, then goes
   Home — but Find in an Excel / Word / text file was skipped (Back went Home). One small fix for Foundation, **H-36**,
   sent before patch 39 lands; with it all pass. New check `tools/mobile-ui/backorder.py`.
+- **D-226 (Arrange thumbnails as small pictures, in patch 39)**: covered by the trial's full suite — turned pages
+  (turned.py 13 / 13), long-press drag and pinch (checks.py, gestures.py, pinchmarks.py), page operations and
+  Arrange questions all pass at the four sizes. Memory before/after stays with the Windows chat's script.
+
+Still mine, not urgent: `closework.py` leaves an empty extra desk behind on the host (a test tidy-up only).
