@@ -150,4 +150,62 @@ public class EngineJobTests : IDisposable
         Assert.Equal((l.Encryption!.Algorithm, l.Encryption.UserPassword, l.Encryption.OwnerPassword, l.Encryption.Permissions, l.Encryption.EncryptMetadata),
                      (back.Encryption!.Algorithm, back.Encryption.UserPassword, back.Encryption.OwnerPassword, back.Encryption.Permissions, back.Encryption.EncryptMetadata));
     }
+
+    private static List<BenchPage> DeskPages(string src) =>
+    [
+        new() { SourcePath = src, SourceName = "rich.pdf", SourceIndex = 0, OriginalIndex = 1, Rotation = 90 },
+        new() { SourcePath = string.Empty, SourceName = string.Empty, SourceIndex = -1, OriginalIndex = -1, IsBlank = true, BackgroundHex = "#FFEEDD" },
+        new() { SourcePath = src, SourceName = "rich.pdf", SourceIndex = 0, OriginalIndex = 0, Crop = new CropRect(0.1, 0.1, 0.6, 0.5), CropMode = CropFit.FitPage },
+        new() { SourcePath = src, SourceName = "rich.pdf", SourceIndex = 0, OriginalIndex = 1, Margins = new MarginSet(10, 20, 30, 40) },
+    ];
+
+    [Fact]
+    public async Task Arrange_composes_in_its_own_engine_the_apps_own_bytes()
+    {
+        var jobs = new EngineJobRunner(Host());
+        var a = await new BenchComposer().ComposeAsync(DeskPages(Rich), normalizeSize: "A4");
+        var b = await new BenchComposer(null, jobs).ComposeAsync(DeskPages(Rich), normalizeSize: "A4");
+        Assert.Equal(1, jobs.Jobs);
+        Assert.True(a.Length > 1000);
+        Assert.Equal(a, b);
+    }
+
+    [Fact]
+    public async Task Arrange_writes_a_locked_sources_pages_locked_in_its_own_engine()
+    {
+        var src = Locked("open-me", PdfPermissions.All);
+        PdfPasswords.Remember(src, "open-me");
+        var jobs = new EngineJobRunner(Host());
+        string a = Temp(), b = Temp();
+        await new BenchComposer().ComposeToFileAsync(DeskPages(src), a);
+        await new BenchComposer(null, jobs).ComposeToFileAsync(DeskPages(src), b);
+        Assert.Equal(1, jobs.Jobs);
+        foreach (var f in new[] { a, b })
+        {
+            Assert.ThrowsAny<Exception>(() => { using var d = PdfDocument.Open(f); _ = d.Pages[0]; });
+            using var open = PdfDocument.Open(f, "open-me");
+            Assert.Equal(4, open.PageCount);
+        }
+    }
+
+    [Fact]
+    public async Task Combine_N_up_and_booklet_in_their_own_engine_write_the_apps_own_files()
+    {
+        var jobs = new EngineJobRunner(Host());
+        var inApp = new BenchComposer();
+        var inJob = new BenchComposer(null, jobs);
+        string a = Temp(), b = Temp();
+        await inApp.MergeFilesAsync([Rich, Rich], a);
+        await inJob.MergeFilesAsync([Rich, Rich], b);
+        Assert.Equal(File.ReadAllBytes(a), File.ReadAllBytes(b));
+        string c = Temp(), d = Temp();
+        await inApp.ImposeNupAsync(Rich, c, 2, 2, 595, 842, 6, 18);
+        await inJob.ImposeNupAsync(Rich, d, 2, 2, 595, 842, 6, 18);
+        Assert.Equal(File.ReadAllBytes(c), File.ReadAllBytes(d));
+        string e = Temp(), f = Temp();
+        await inApp.ImposeBookletAsync(Rich, e, 842, 595, 6, 18);
+        await inJob.ImposeBookletAsync(Rich, f, 842, 595, 6, 18);
+        Assert.Equal(File.ReadAllBytes(e), File.ReadAllBytes(f));
+        Assert.Equal(3, jobs.Jobs);
+    }
 }

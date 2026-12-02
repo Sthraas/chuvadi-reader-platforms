@@ -1123,3 +1123,23 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
 - **Proofs with the engine on:** new-file lock 22 of 22; desktop 27 of 27 identical with the engine off and on.
 - **Proof:** both solutions build with 0 warnings; 751 tests pass, 10 skipped; trimmed probe 61 of 61 (the job engine added), the same 17 trim notes.
 - **Next in step 3:** Arrange's Bind, Combine, Lift and Scatter; Stamp; Password; Sign; Redact; Export, each as a job the same way.
+
+### 87. Engine step 3, piece 3: Arrange's Bind, Lift, Combine, N-up and Booklet in a job's engine (D-202 A2) (3 Dec)
+- **Arrange's composer runs each composition in a short-lived engine of its own:**
+  - composing a desk's pages (Bind, Lift, Bind all, and each desk of Combine);
+  - writing pages straight to a file (one page out, the working copy);
+  - merging the bound desks into one file (Combine);
+  - N-up and Booklet.
+  The watermark, header and footer, numbering and bookmarks are then laid on the composed bytes in the app, as before. They work on the app's own composed file; a source's bookmarks are already read in the engine (section 85).
+- **The composed bytes come back over the wire, not through a file:**
+  - Compose in the app never writes a locked source's pages to disk (only blanks and pictures go to scratch), and the job keeps it so.
+  - A job's reply is now `[head length][the reply as JSON][the job's bytes]`, as a drawn page is sent.
+  - The viewing engine's frames stay at 256 MB at most. A job's engine may send up to the largest array .NET allows, so any desk the app could bind in memory itself binds in a job too.
+- **Platform contract kept:** a job's engine now starts with Purpose `"tool"`, the contract's name for it (it said `"job"`).
+- **Tests: EngineJobTests +3 (10), against the real engine:**
+  - a desk with a turned page, a coloured blank, a cropped page and margins, made A4, composes to bytes identical to the app's own;
+  - a locked source's pages are written locked, opening only with its password, in the app and in the job;
+  - Combine, N-up and Booklet write files byte for byte the app's own.
+- **Proofs with the engine on:** new-file lock 22 of 22, library holds, close-guard Arrange and Arrange comes back: 60 checks, 0 failures. Two engines run at once during a Bind: the viewing engine and the job's.
+- **Proof:** both solutions build with 0 warnings; 754 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes.
+- **Next in step 3:** Stamp, Password, Sign, Redact and Export as jobs.

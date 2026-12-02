@@ -91,7 +91,7 @@ public sealed class EngineConnection : IDisposable
             var exchange = Task.Run(() =>
             {
                 EngineWire.Write(process.Input, op, payload);
-                return EngineWire.Read(process.Output);
+                return EngineWire.Read(process.Output, _limits.Purpose == "view" ? EngineWire.MaxFrame : EngineWire.MaxJobFrame);
             }, CancellationToken.None);
 
             var first = await Task.WhenAny(exchange, dying, Task.Delay(limit, CancellationToken.None)).ConfigureAwait(false);
