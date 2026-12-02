@@ -1103,3 +1103,23 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
 - **Next in step 3:** the writing jobs (Arrange's Bind, Combine, Lift and Scatter, Merge, Split, Stamp, Flatten, Press, Password, Sign, Redact, Export) in a short-lived engine per job (D-202 A2).
   - **Design point:** a job needs the app's in-memory state: the passwords given, the lock chosen for a set of files (D-223) and the files made here. A job also adds to it.
   - **Plan:** each job carries a snapshot in and brings back what it added. The library's `EncryptionOptions` inside a lock is sent as its parts (passwords, permissions, algorithm) and rebuilt.
+
+### 86. Engine step 3, piece 2: Press, Flatten, Merge, Extract and Split in a short-lived engine per job (D-202 A2) (3 Dec)
+- **Each writing job gets an engine of its own:**
+  - `EngineJobRunner` starts it with the viewing engine's limits and ends it when the job is done, so a hostile file stops only its job's engine, and viewing never waits behind a job.
+  - One request, `RunJob`, names the job and carries its arguments as JSON. The engine runs the same Core code. With no engine (other hosts, or `CHVD_NO_ENGINE=1`) the job runs in the app, as before.
+- **So far:** Press (Make smaller), Flatten, and Merge, Extract and Split (Tools).
+- **The app's state goes with the job and comes back (`JobState`):**
+  - the passwords given (BUG-19), the lock chosen for a set of files and the files made here (D-223);
+  - what the job adds (a working copy's passwords, say) is merged back.
+  - A lock crosses as its parts (`LockWire`): the passwords, the algorithm, metadata, and the permissions as the actions they grant. They are read back from the /P mask with the library's own `PermissionMask`, so the engine's `WithPermissions` writes the same mask.
+- **Refusals cross as themselves:** a job the file's permissions forbid is the same exception, with the same message, as in the app.
+- **Tests: EngineJobTests (7), against the real engine:**
+  - Press and Flatten write a file byte for byte the app's own;
+  - Merge with a locked file keeps the lock as in the app;
+  - Split and Extract write the same pages;
+  - a refused Extract is the same exception;
+  - a lock and the app's state cross and come back the same.
+- **Proofs with the engine on:** new-file lock 22 of 22; desktop 27 of 27 identical with the engine off and on.
+- **Proof:** both solutions build with 0 warnings; 751 tests pass, 10 skipped; trimmed probe 61 of 61 (the job engine added), the same 17 trim notes.
+- **Next in step 3:** Arrange's Bind, Combine, Lift and Scatter; Stamp; Password; Sign; Redact; Export, each as a job the same way.

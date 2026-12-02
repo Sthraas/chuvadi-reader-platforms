@@ -224,6 +224,13 @@ public sealed class EngineConnection : IDisposable
         "notfound" => new FileNotFoundException(e.Message, fileName),
         "io" => new IOException(e.Message),
         "memory" => new EngineStoppedException("memory", fileName),
+        "lock" => new ChuvadiReader.Core.Documents.LockNeedsPasswordException(
+            Enum.TryParse<ChuvadiReader.Core.Documents.LockNeed>(e.Reason, out var need) ? need : ChuvadiReader.Core.Documents.LockNeed.OwnerPassword, e.Message),
+        "assemble" => new ChuvadiReader.Core.Documents.AssembleNeedsOwnerException(e.Reason ?? fileName ?? string.Empty),
+        "textnotheld" => new ChuvadiReader.Core.Documents.TextNotHeldException(e.Message),
+        "passwordremoval" => new ChuvadiReader.Core.Documents.PasswordRemovalRefusedException(e.Message),
+        "lockchoice" => new InvalidOperationException(e.Message),
+        "sourcechanged" => new ChuvadiReader.Core.Reader.SourceChangedException(e.Reason == "missing", e.Message),
         "view" => new ChuvadiReader.Core.Documents.DocumentViewException(
             Enum.TryParse<ChuvadiReader.Core.Documents.ViewErrorReason>(e.Reason, out var why) ? why : ChuvadiReader.Core.Documents.ViewErrorReason.Other, e.Message),
         _ => new InvalidOperationException(e.Message),

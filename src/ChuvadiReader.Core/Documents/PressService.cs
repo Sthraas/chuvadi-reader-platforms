@@ -67,8 +67,12 @@ public sealed class PressService
 
     private readonly ChuvadiReader.Core.Storage.PreferencesService? _prefs;   // PS13: "Name new files"
 
-    public PressService(SaveFolderService saveFolders, IAppPaths? paths = null, ChuvadiReader.Core.Storage.PreferencesService? prefs = null)
+    private readonly ChuvadiReader.Core.Engine.IJobEngine? _jobs;
+
+    public PressService(SaveFolderService saveFolders, IAppPaths? paths = null, ChuvadiReader.Core.Storage.PreferencesService? prefs = null,
+        ChuvadiReader.Core.Engine.IJobEngine? jobs = null)
     {
+        _jobs = jobs;
         _saveFolders = saveFolders;
         _paths = paths;
         _prefs = prefs;
@@ -79,6 +83,7 @@ public sealed class PressService
     public Task<PressResult> PressAsync(string pdfPath, string? outputFolder, PressOptions options, CancellationToken ct = default)
         => Task.Run(() =>
         {
+            if (InJob(pdfPath, outputFolder, options, 0, ct) is { } done) return done;   // step 3: in a job's engine
             var folder = string.IsNullOrEmpty(outputFolder) ? DefaultFolder : outputFolder;
             Directory.CreateDirectory(folder);
             var (source, plain, saveLock) = ReadThroughLock(pdfPath);
@@ -108,6 +113,7 @@ public sealed class PressService
     public Task<PressResult> PressToTargetAsync(string pdfPath, string? outputFolder, long targetBytes, CancellationToken ct = default)
         => Task.Run(() =>
         {
+            if (InJob(pdfPath, outputFolder, null, targetBytes, ct) is { } done) return done;   // step 3: in a job's engine
             var folder = string.IsNullOrEmpty(outputFolder) ? DefaultFolder : outputFolder;
             Directory.CreateDirectory(folder);
             var (source, plain, saveLock) = ReadThroughLock(pdfPath);
@@ -123,6 +129,13 @@ public sealed class PressService
                 NewOwnerPassword = saveLock.NewOwnerPassword,
             };
         }, ct);
+
+    /// <summary>Step 3 (D-202 A2): the press in a job's engine, with the folder and naming resolved here; null when
+    /// there is no engine.</summary>
+    private PressResult? InJob(string pdfPath, string? outputFolder, PressOptions? options, long targetBytes, CancellationToken ct) =>
+        ChuvadiReader.Core.Engine.EngineJobs.Ask(_jobs, ChuvadiReader.Core.Engine.EngineJobs.Press,
+            new ChuvadiReader.Core.Engine.PressArgs(pdfPath, string.IsNullOrEmpty(outputFolder) ? DefaultFolder : outputFolder, options, targetBytes, _prefs?.Naming ?? NewFileNaming.ToolWord),
+            ChuvadiReader.Core.Engine.JobJson.Default.PressArgs, ChuvadiReader.Core.Engine.JobJson.Default.PressResult, Path.GetFileName(pdfPath), ct);
 
     /// <summary>The source, its pages with no lock (memory only), and the lock the pressed copy gets (D-207).</summary>
     private static (byte[] Source, byte[] Plain, SaveLock Lock) ReadThroughLock(string pdfPath)
