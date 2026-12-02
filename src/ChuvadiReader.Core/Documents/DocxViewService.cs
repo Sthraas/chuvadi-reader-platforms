@@ -22,7 +22,11 @@ public sealed record WordView(
     public IReadOnlyList<string> LeftOut { get; init; } = [];
 }
 
-public abstract record WordBlock;
+[System.Text.Json.Serialization.JsonPolymorphic(TypeDiscriminatorPropertyName = "$k")]
+[System.Text.Json.Serialization.JsonDerivedType(typeof(WordHeading), "h")]
+[System.Text.Json.Serialization.JsonDerivedType(typeof(WordPara), "p")]
+[System.Text.Json.Serialization.JsonDerivedType(typeof(WordTableBlock), "t")]
+public abstract record WordBlock;   // engine step 2: crosses from the engine as JSON, each block with its kind
 
 /// <summary>Level 0 = document Title; 1–3 = Heading1–3.</summary>
 public sealed record WordHeading(int Level, IReadOnlyList<WordRun> Runs, string Align) : WordBlock;
@@ -46,8 +50,24 @@ public sealed record WordRun(
     double ImageWidthPt = 0, double ImageHeightPt = 0);
 
 /// <summary>Loads a .docx into a <see cref="WordView"/> via <c>Chuvadi.Docs</c>.</summary>
-public sealed class DocxViewService(IPlatformInfo? platform = null)
+public sealed class DocxViewService
 {
+    private readonly ChuvadiReader.Core.Engine.IViewEngine? _engine;
+
+    /// <param name="engine">Engine step 2 (D-202): where a host has the engine, the document is read there; null
+    /// (or an engine that isn't running here) reads it in the app, as before.</param>
+    public DocxViewService(IPlatformInfo? platform = null, ChuvadiReader.Core.Engine.IViewEngine? engine = null)
+    {
+        _serverSide = platform?.Capabilities.ServerSide ?? false;
+        _engine = engine;
+    }
+
+    /// <summary>The engine's own reader: the same limits, read here.</summary>
+    internal static WordView ReadHere(string path, string? password, bool serverSide, CancellationToken cancellationToken) =>
+        new DocxViewService(serverSide).Load(path, password, cancellationToken);
+
+    private DocxViewService(bool serverSide) => _serverSide = serverSide;
+
     /// <summary>On a shared server (the Web portal): at most 20 MB per part, 64 MB in total (D-136).</summary>
     public const long ServerPartBytes = 20L * 1024 * 1024, ServerTotalBytes = 64L * 1024 * 1024;
 
@@ -74,7 +94,7 @@ public sealed class DocxViewService(IPlatformInfo? platform = null)
         return o;
     }
 
-    private readonly bool _serverSide = platform?.Capabilities.ServerSide ?? false;
+    private readonly bool _serverSide;
 
     /// <param name="cancellationToken">Stops the read (B-08b): "Stop opening", a closed tab, or the viewer's
     /// time limit. The library checks it on every XML node, so it takes effect within a moment.</param>
@@ -83,7 +103,8 @@ public sealed class DocxViewService(IPlatformInfo? platform = null)
         long before = GC.GetAllocatedBytesForCurrentThread();
         try
         {
-            return LoadCore(path, password, cancellationToken) with { LoadedBytes = GC.GetAllocatedBytesForCurrentThread() - before };
+            var view = _engine?.LoadWord(path, password, _serverSide, cancellationToken) ?? LoadCore(path, password, cancellationToken);
+            return view with { LoadedBytes = GC.GetAllocatedBytesForCurrentThread() - before };
         }
         catch
         {

@@ -75,6 +75,14 @@ public sealed partial class EngineServer
                     LayersOf(session), session.CanToggleLayers, session.RenderGeneration));
             }
 
+            case EngineWire.LoadWord:
+            {
+                // Engine step 2: read here with the app's own reader and limits; the model goes back as JSON.
+                var r = EngineWire.Read<WordRequest>(payload);
+                var view = Documents.DocxViewService.ReadHere(r.Path, r.Password, r.ServerSide, CancellationToken.None);
+                return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(view, EngineJson.Default.WordView);
+            }
+
             case EngineWire.Render:
             case EngineWire.Thumbnail:
             {
@@ -156,6 +164,7 @@ public sealed partial class EngineServer
     public static ErrorReply Describe(Exception ex) => ex switch
     {
         Chuvadi.Pdf.Primitives.PdfPasswordRequiredException p => new("password", ex.Message, p.PasswordSupplied),
+        Documents.DocumentViewException v => new("view", ex.Message, Reason: v.Reason.ToString()),   // step 2: as the viewer knows it
         Chuvadi.Pdf.Primitives.PdfParseException or Chuvadi.Pdf.Primitives.PdfCorruptionException => new("damaged", ex.Message),
         FileNotFoundException or DirectoryNotFoundException => new("notfound", ex.Message),
         IOException or UnauthorizedAccessException => new("io", ex.Message),

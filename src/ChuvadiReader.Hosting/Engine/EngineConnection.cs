@@ -224,6 +224,8 @@ public sealed class EngineConnection : IDisposable
         "notfound" => new FileNotFoundException(e.Message, fileName),
         "io" => new IOException(e.Message),
         "memory" => new EngineStoppedException("memory", fileName),
+        "view" => new ChuvadiReader.Core.Documents.DocumentViewException(
+            Enum.TryParse<ChuvadiReader.Core.Documents.ViewErrorReason>(e.Reason, out var why) ? why : ChuvadiReader.Core.Documents.ViewErrorReason.Other, e.Message),
         _ => new InvalidOperationException(e.Message),
     };
 
