@@ -54,3 +54,11 @@ images that came back over the wire), because closing an `EngineSession` never a
 heavy close in the app's own reader asks for. The step sits on its line: 106 MB kept on CI x64 (failed), 96 MB here
 (passed). Suggest `EngineSession.Dispose` request the same relief when its pages were heavy (as the app's reader
 decides today), so the app's managed heap is collected and the Linux host's glibc trim runs after it.
+
+### 3, again (push `a8fb5037`): another Windows engine test, timing
+`shared (windows-latest)` failed a different test this time:
+`EngineClientTests.A_request_past_its_time_ends_the_engine_and_the_next_one_works`, "7250 ms" against its 4 s
+limit. The stopwatch starts before the engine does, so it also counts the engine's cold start, which is slow on the
+Windows runner. Suggest starting the clock after a Ping (engine already up), or allowing for the start. The other
+runners (Linux x64 and ARM64, macOS) passed both tests. Linux CI on the same push: 127/129 on both architectures,
+only 36a and 36b; 36c passed, the engine 554 MB → 70 MB after closing the drawing.

@@ -1070,3 +1070,6 @@ close (263 → 359 → 359 MB, no relief pass; without the engine 260 → 1,353 
 line (106 MB on CI, 96 MB here). Closing an engine session doesn't ask for the memory relief. To Foundation as
 finding 5 in `FINDINGS-PATCH38-FOR-FOUNDATION.md`. The Windows `shared` job failed once on Foundation's engine crash
 test (finding 3), not on Linux code.
+- **CI on `a8fb5037`:** x64 and ARM64 127/129, only 36a and 36b (Foundation, findings 1 and 2); 36c passed on both,
+  the engine 522–554 MB with 5 sheets → 70 MB after closing; installed-engine step passes. Windows `shared` job: a
+  second Foundation engine test failed on timing (finding 3).
