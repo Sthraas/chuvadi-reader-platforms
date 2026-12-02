@@ -250,3 +250,27 @@ public sealed class PreviewWindowControls : ChuvadiReader.Core.Window.IWindowCon
 
     public void BeginDrag() => Interlocked.Increment(ref Drags);
 }
+
+/// <summary>D-234 / AT-44 proof: Back as the Android host raises it — the Ui's Back handlers first (a question, the
+/// Find bar, a sheet, a card), then Home, then "leave". POST /__preview/back says which took it.</summary>
+public sealed class PreviewLifecycle : ChuvadiReader.Platform.IAppLifecycle
+{
+    public event Func<Task>? Suspending { add { } remove { } }
+
+    public event Action? Resumed { add { } remove { } }
+
+    public event Func<bool>? BackRequested;
+
+    public event Func<bool>? HomeRequested;
+
+    public int BackCount => BackRequested?.GetInvocationList().Length ?? 0;
+
+    public int HomeCount => HomeRequested?.GetInvocationList().Length ?? 0;
+
+    public string Back()
+    {
+        if (BackRequested?.GetInvocationList().Cast<Func<bool>>().Any(h => h()) == true) return "back";
+        if (HomeRequested?.GetInvocationList().Cast<Func<bool>>().Any(h => h()) == true) return "home";
+        return "leave";
+    }
+}
