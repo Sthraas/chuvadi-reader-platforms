@@ -32,6 +32,32 @@ run [42518447149](https://github.com/Sthraas/chuvadi-reader-platforms/actions/ru
   - I already see it on patch 37: on `sv-hidden.xlsx` (3 sheets, 1 hidden) the counter read "sheet 3 / 3" on SheetThree (R22, RESULTS.md). Expected "2 / 2".
   - New automatic check SV-27b from round 23: SheetOne 1 / 2, Next → SheetThree 2 / 2, Previous → 1 / 2. It will fail until the patch lands; that is expected, not a new bug.
 
+## For Arun's decision (logged overnight 3 Dec, Android Test)
+### AT-45 · S4 · Foundation (D-198 question) · **open, needs a decision** (23c + 23d, phone and tablet, 4 of 4) — Merge asks "The new file will not have everything" even when every file says "none of what is left out"
+**Steps:** Arrange › Merge files…, three plain PDFs (no forms, links, outline, layers), Merge & Save.
+**Seen:** the question comes up and lists each file as "none of what is left out" (`screenshots/r23c/tablet-merge-question-nothing-left-out.png`). Continue then works and the merged file is right.
+**Why it matters:** a warning that says nothing will be lost teaches people to tap Continue without reading, which is exactly what D-198 is there to prevent.
+- (a) Ask only when at least one file would lose something; otherwise go straight to the save picker.
+  - Pro: the question means something every time it appears.
+  - Con: page operations behave in two ways (sometimes ask, sometimes not), which needs a line in the help.
+- (b) Keep asking every time, but say it plainly when nothing is lost ("Nothing is left out of these files.") with Continue first.
+  - Pro: one predictable flow; still honest.
+  - Con: an extra tap on every merge, split and bind until engine step 2.
+- (c) Leave it.
+  - Pro: no work.
+  - Con: a self-contradicting message.
+
+**My lean: (a).** It's shared Ui (Foundation), and D-198 ends when the engine keeps everything, so it is small and temporary either way.
+
+### Release note: versionCode stays 1 (not a bug today; flagged for the store build)
+Both builds I installed for R-08 (a941cff and 3a1843f) say `versionCode=1`, `versionName=1.0.0` (`src/ChuvadiReader.Android/ChuvadiReader.Android.csproj`: `ApplicationVersion` 1). Play refuses an update whose versionCode isn't higher than the one installed, so the first update after release would be refused.
+- (a) Android sets `ApplicationVersion` from the release pipeline (for example the CI run number) for store builds.
+  - Pro: never forgotten. Con: numbers jump.
+- (b) Bump it by hand in the release checklist.
+  - Pro: tidy numbers. Con: easy to miss.
+
+**My lean: (a).** It's Android's (host project). Not a Phase 1 blocker, but it has to be in place before the second store release.
+
 ## AT-03 · S1 · Foundation (+ Android CI) · **verified** (Foundation f88f9ef + Mobile UI d34d542 + Android d134c74, run 42739175820: as-built Release 0 crashes in 3 launches on phone API 35, phone API 36, tablet API 36) — The Release app crashes at every launch (trimmed constructor)
 **Steps:** install the Release `.apk` from the build above (the same build as the Play `.aab`) on any emulator; tap the icon,
 or Open with a PDF.

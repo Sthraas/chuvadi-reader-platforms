@@ -348,6 +348,23 @@ stays out); Open with / Share now also take text/plain, text/markdown, text/x-ma
 | Design / touch targets (shell) | 42 of 42 | 30 of 30 |
 | AT-13 | 5 of 5 (3.7–4.0 s) | 5 of 5 (6.2–7.1 s) |
 
+## Coverage rounds 23c (run 46976215336) and 23d (run 46981578878), overnight 2–3 Dec: same app as round 23 (Android 3a1843f)
+New suites: `ci/upgrade.py` (R-08), `ci/window.py` (D-07); new save cases SV-29 (Merge) and SV-30 (desk, first look). 23d re-ran upgrade, window and SV-29 after my script fixes.
+| Check | Phone 36 | Tablet 36 | Tablet 35 |
+|---|---|---|---|
+| **R-08** update over the previous build (a941cff → 3a1843f, `adb install -r`): installs, theme, recent files, open tabs, no crash | **PASS** 5 of 5 (23d) | **PASS** 5 of 5 (23d) | — |
+| **D-07** window narrower / wider (half, third, full on the tablet; wide on the phone): layout switches phone ↔ tablet at 600 dp, same page ±1, no sideways overflow | **PASS** | **PASS** | — |
+| D-07d real freeform window resized live (small, large) | **PASS** (23d), phone shell at 248 dp, alive, document kept | **PASS** (23d), phone shell when small, tablet when large | — |
+| **F-08 Merge** (SV-29): Add open documents lists both, Add files adds a third through the picker, Move up/down and Remove per row (first Up and last Down greyed), the D-198 question, Merge & Save through the system picker, 12 + 4 + rotated pages in order, sources untouched | **PASS** (23d) | **PASS** (23d) | — |
+| Desk first look (SV-30): Snapshot, To desk, the desk and its tools | recorded | recorded: Shelf, Fetch file, Add desk, Blank page, Undo/Redo, Session…, Reset bench, Desks per row, Combine into one, Bind all; every target ≥ 44 dp (`screenshots/r23c/tablet-desk.png`) | — |
+| R-01…R-07, R-10 robustness on this build | **PASS** 16 of 16 | **PASS** 16 of 16 | — |
+| B-10 Licences | **PASS** 3 of 3 | **PASS** 3 of 3 | — |
+| F-13 WebView gate | PASS (no update screen on WebView 133) | PASS | PASS (WebView updated from the donor first, so this is F-13b; F-13 itself is R4's stock-image check) |
+
+How R-08 was done: every CI build signs with its own throwaway key, and Android refuses an update signed by another key. The test re-signs both copies with one test key (apksigner, test tooling only; the app's code is untouched), then installs the old one, sets Night paper, opens two files, force-stops it, and installs the new one over it with `adb install -r`. Both builds say versionCode 1 (see BUGS.md, "Release note: versionCode").
+
+My script faults this round, fixed in 23d: SV-29 didn't answer the D-198 question before the picker; the upgrade's second install failed silently on the key mismatch (now reported); the freeform start opened Home, so D-07d had no document.
+
 ## Round 23 (run 46719555781) and 23b (run 46734088592): Android 3a1843f = D-234 Back (P-12 + host), Foundation 5266b15 + Mobile UI f4f6ad6 as in patch 37. Full suites; 23b re-ran saves and drift with my script fixes
 | Area | Phone | Tablet |
 |---|---|---|
