@@ -319,6 +319,7 @@ jobs:
             smoke-viewer-keys.log
             smoke-engine.log
             smoke-right-click.log
+            smoke-m25.log
             right-click.txt
             right-click.png
             *.ips
