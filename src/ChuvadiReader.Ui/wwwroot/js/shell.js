@@ -124,6 +124,7 @@ export function init(dotnetRef) {
     document.addEventListener('keydown', handler, true);
     if (!wheel) { wheel = tabWheel; document.addEventListener('wheel', wheel, { passive: false }); }
     watchTabs();
+    watchRails();
     // ST15 (D-214): below 760 px the opened side bar floats over the page; the layout hears when the window is
     // that narrow, so a pick can close it. Nothing is sent while the window is wider.
     if (!narrow && window.matchMedia) {
@@ -176,4 +177,22 @@ export function dispose() {
     document.removeEventListener('focusin', typeAheadFocus, true);
     typeAhead = null;
     handler = null; ref = null; wheel = null; tabWatch = null; lastActive = null; narrow = null; narrowChange = null;
+}
+
+// M-30 (D-236, option 2): a side rail opens when the pointer comes onto it (mouse, pen or touch), not only on :hover,
+// which some Macs (the macOS 15 Intel VM) didn't report until a first click; so a click or tap on an item acts at once.
+// The rail closes when the pointer leaves it. One listener for every rail on every page.
+let railsOn = false;
+function watchRails() {
+    if (railsOn) return;
+    railsOn = true;
+    const railOf = n => (n && n.closest ? n.closest('.srail') : null);
+    document.addEventListener('pointerover', e => {
+        const r = railOf(e.target);
+        if (r && !r.classList.contains('open')) r.classList.add('open');
+    }, true);
+    document.addEventListener('pointerout', e => {
+        const r = railOf(e.target);
+        if (r && !r.contains(e.relatedTarget)) r.classList.remove('open');
+    }, true);
 }
