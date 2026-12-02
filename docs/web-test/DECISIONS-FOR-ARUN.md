@@ -1,0 +1,27 @@
+# Decisions for Arun — from the Web Test chat
+
+Each entry: what I found, the options with pros and cons, and my lean. Nothing here blocks anything until Arun decides; I keep testing meanwhile.
+
+## 1. WT-35 — desktop-only settings on the portal (3 Dec 2026)
+The portal's Settings show Kiosk, Account & roles (Hospital ID / PIN / smart-card sign-in, roles, audit trail), autosave and crash recovery, the recent-files list, and folder wording. None of them works on the portal.
+
+| Option | Pros | Cons |
+|---|---|---|
+| **(a) Hide them on the portal** (Web tells the shared Settings which pages and switches the host supports) | Honest; nothing to misread; small change (a capability flag per host) | One more host capability for the Foundation to carry |
+| (b) Show them greyed, "On the desktop app" | People see what the desktop offers (a nudge to download) | Clutter; a page of switches that do nothing |
+| (c) Leave as is | No work | People believe a kiosk, role or audit setting took effect |
+
+**My lean: (a)** — the same shape as the D-225 holds, but hidden rather than greyed, because these are not "coming back"; they belong to the desktop.
+
+**Does it hold the sign-off?** My lean is no: there is no data or security risk. But it is the same kind of untrue promise as WT-30, which did hold it; Arun's call.
+
+## 2. WT-36 — settings end with the session (3 Dec 2026)
+"Changes save automatically", yet a person's theme and reading settings are gone after sign-out.
+
+| Option | Pros | Cons |
+|---|---|---|
+| (a) Keep them session-only and say so ("Settings last until you sign out") | Honest; no new storage; matches "nothing stays" | People set their theme every visit |
+| **(b) Keep them in the browser** (local storage, per browser) | Settings follow the person on that browser; the server stays stateless; no new store | Not shared across browsers or devices; private windows forget |
+| (c) Keep them on the server per Sangam account | Follows the person everywhere | A new per-person store on the server, against "nothing stays" |
+
+**My lean: (b)**: appearance and reading settings aren't documents, and keeping them in the browser leaves the server holding nothing. The page then says "Saved in this browser".

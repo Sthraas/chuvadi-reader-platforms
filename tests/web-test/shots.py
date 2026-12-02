@@ -58,7 +58,7 @@ with sync_playwright() as p:
             pg.evaluate("window.chuvadiTheme.set('light')")
             # account menu
             try:
-                pg.locator("button:has-text('Developer'), .acct-btn, [aria-label*='ccount' i]").first.click(timeout=5000)
+                (pg.locator("button.acct-chip:visible").first if pg.locator("button.acct-chip:visible").count() else pg.locator("button[aria-label='More']").first).click(timeout=5000)
                 shot(pg, f"{eng}-{size}-account-light")
                 pg.keyboard.press("Escape")
             except Exception as e: notes.append((eng, size, "account", str(e).splitlines()[0]))
