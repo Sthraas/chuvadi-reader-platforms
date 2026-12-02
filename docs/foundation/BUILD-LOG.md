@@ -1212,3 +1212,23 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
   - the Redact page's text search and "is this file tagged" check;
   - Arrange's search in a source;
   - a tab's save reading its source's lock (`TabSave`: which password, may it change).
+
+### 92. Engine step 3, piece 8: Redact's search, the tagged check and Arrange's search in a job's engine (D-202 A2) (3 Dec)
+- **These readers run in a job's engine, not the viewing engine:**
+  - the Redact page's text search;
+  - its "is this file tagged" check;
+  - Arrange's search in a source.
+  A search can take a while on a long file. The viewing engine answers one request at a time, so a search there would hold up the pages being drawn; in a job's own engine it doesn't. A file that can't be read is still "not tagged", as in the app.
+- `BenchService` takes the job engine (an optional last constructor argument; the kit's registration fills it).
+- **Tests: EngineJobTests +2 (21):**
+  - Redact's search for three queries (plain, case and whole word, nothing found) gives the app's own matches, boxes and snippets;
+  - the tagged check agrees;
+  - Arrange's source search gives the app's pages.
+- **Proofs with the engine on:** library holds, close-guard Arrange and Arrange comes back: 38 checks, 0 failures.
+- **Proof:** both solutions build with 0 warnings; 765 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes.
+  - `SingleInstanceTests.Second_launch_hands_its_files_to_the_running_copy` failed once under the full suite's load ("Standalone" where "HandedOver" was expected). It passed 17 of 17 three times on its own right after. Noted as a timing flake to watch; this piece doesn't touch it.
+- **One thing still read in the app, for Arun's decision:** before a tab's save, `TabSave` opens the tab's source bytes to read its lock (which password opened it, whether it may change, the lock to keep). That parses the file's trailer and encryption dictionary, not its pages. Options:
+  - **(a) Leave it in the app.** Small, and it reads only the lock. But a hostile cross-reference table is still parsed in the app.
+  - **(b) Ask the viewing engine, which already has the tab's file open**, for its lock. No bytes cross, and nothing is parsed twice. Needs one new viewing request and a change to how the save plans its lock.
+  - **(c) Plan the lock inside each save job** (the bytes already go there). The Ui keeps calling as now, and the lock questions come back as the same exceptions. But the password checks ("is this the owner password") still need (a) or (b).
+  - **Lean: (b).** It removes the last parse of a tab's file in the app with the least moved, and the questions stay where they are.

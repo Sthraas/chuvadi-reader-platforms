@@ -428,4 +428,33 @@ public class EngineJobTests : IDisposable
         var e2 = await Fails(() => new RedactService(jobs).FlattenToFileAsync(Rich, Temp(), new Dictionary<int, PageRedaction>(), "#000000", new Dictionary<int, PageText>()));
         Assert.Equal((e1.GetType(), e1.Message), (e2.GetType(), e2.Message));   // "Nothing to save", said in the app before any job
     }
+
+    [Fact]
+    public async Task Redacts_search_and_tagged_check_in_their_own_engine_are_the_apps()
+    {
+        var jobs = new EngineJobRunner(Host());
+        var inApp = new RedactService();
+        var inJob = new RedactService(jobs);
+        foreach (var (q, cs, ww) in new[] { ("page", false, false), ("Rich", true, true), ("zzz-none", false, false) })
+        {
+            var a = await inApp.SearchAsync(Rich, q, cs, ww);
+            var b = await inJob.SearchAsync(Rich, q, cs, ww);
+            Assert.Equal(System.Text.Json.JsonSerializer.Serialize(a), System.Text.Json.JsonSerializer.Serialize(b));
+        }
+
+        Assert.Equal(inApp.IsTagged(Rich), inJob.IsTagged(Rich));
+        Assert.False(inJob.IsTagged(Temp()));   // a missing file is "not tagged", as in the app
+        Assert.Equal(5, jobs.Jobs);
+    }
+
+    [Fact]
+    public async Task Arranges_search_in_a_source_in_its_own_engine_is_the_apps()
+    {
+        var a = await BenchService.SearchPages(Rich, "page", 1, CancellationToken.None);
+        var jobs = new EngineJobRunner(Host());
+        var answer = EngineJobs.Ask(jobs, EngineJobs.SourceSearch, new TextSearchArgs(Rich, "page", false, false, null, null, 1),
+            JobJson.Default.TextSearchArgs, JobJson.Default.ListInt32, "rich.pdf");
+        Assert.Equal(a, answer!.ToArray());
+        Assert.NotEmpty(a);
+    }
 }

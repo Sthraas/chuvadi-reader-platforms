@@ -113,6 +113,13 @@ public sealed record StampArgs(LockWire Lock, DeskWatermark? Watermark, DeskHead
 
 public sealed record RecoverArgs(string Source, string Folder);
 
+/// <summary>Step 3, piece 8: searches that can take a while run in a job's engine, so viewing never waits behind them.</summary>
+public sealed record TextSearchArgs(string Path, string Query, bool CaseSensitive, bool WholeWord, int? PageStart, int? PageEnd, int PageCount);
+
+public sealed record PathJobArgs(string Path);
+
+public sealed record YesNo(bool Yes);
+
 /// <summary>Mark's and Protect's save: what is drawn on each page, flattened into the source. With
 /// <paramref name="Lock"/> the source is the request's bytes (a tab's, through its lock) and the result comes back;
 /// otherwise <paramref name="Source"/> is read and <paramref name="Output"/> written.</summary>
@@ -129,6 +136,11 @@ public sealed record NoAnswer(bool Done = true);
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, IncludeFields = true)]   // a freehand shape's points are tuples
 [JsonSerializable(typeof(JobRequest))]
 [JsonSerializable(typeof(MarkArgs))]
+[JsonSerializable(typeof(TextSearchArgs))]
+[JsonSerializable(typeof(PathJobArgs))]
+[JsonSerializable(typeof(YesNo))]
+[JsonSerializable(typeof(List<RedactService.RedactSearchMatch>))]
+[JsonSerializable(typeof(List<int>))]
 [JsonSerializable(typeof(JobReply))]
 [JsonSerializable(typeof(PressArgs))]
 [JsonSerializable(typeof(PressResult))]
@@ -170,7 +182,8 @@ public static class EngineJobs
     public const string Press = "press", Flatten = "flatten", Merge = "merge", Extract = "extract", Split = "split",
         Compose = "compose", MergeFiles = "merge-files", Impose = "impose",
         Protect = "protect", Unprotect = "unprotect", Export = "export", Sign = "sign", Redact = "redact", Stamp = "stamp",
-        Recover = "recover", Outline = "outline", Mark = "mark";
+        Recover = "recover", Outline = "outline", Mark = "mark",
+        RedactSearch = "redact-search", Tagged = "tagged", SourceSearch = "source-search";
 
     /// <summary>App side: runs job <paramref name="name"/> in its own engine; null when there is none (the caller then
     /// runs it itself).</summary>
@@ -231,6 +244,9 @@ public static class EngineJobs
             Export => RunExport(JsonSerializer.Deserialize(r.Args, JobJson.Default.ExportArgs)!),
             Sign => RunSign(JsonSerializer.Deserialize(r.Args, JobJson.Default.SignArgs)!),
             Redact => RunRedact(JsonSerializer.Deserialize(r.Args, JobJson.Default.RedactArgs)!),
+            RedactSearch => RunRedactSearch(JsonSerializer.Deserialize(r.Args, JobJson.Default.TextSearchArgs)!),
+            Tagged => JsonSerializer.Serialize(new YesNo(new RedactService().IsTagged(JsonSerializer.Deserialize(r.Args, JobJson.Default.PathJobArgs)!.Path)), JobJson.Default.YesNo),
+            SourceSearch => RunSourceSearch(JsonSerializer.Deserialize(r.Args, JobJson.Default.TextSearchArgs)!),
             Mark => RunMark(JsonSerializer.Deserialize(r.Args, JobJson.Default.MarkArgs)!, input.ToArray(), out data),
             Recover => RunRecover(JsonSerializer.Deserialize(r.Args, JobJson.Default.RecoverArgs)!),
             Outline => RunOutline(JsonSerializer.Deserialize(r.Args, JobJson.Default.OutlineArgs)!, input.ToArray(), out data),
@@ -244,6 +260,13 @@ public static class EngineJobs
         };
         return Pack(JsonSerializer.SerializeToUtf8Bytes(new JobReply(result, JobState.Capture()), JobJson.Default.JobReply), data);
     }
+
+    private static string RunRedactSearch(TextSearchArgs a) =>
+        JsonSerializer.Serialize(new RedactService().SearchAsync(a.Path, a.Query, a.CaseSensitive, a.WholeWord, a.PageStart, a.PageEnd).GetAwaiter().GetResult().ToList(),
+            JobJson.Default.ListRedactSearchMatch);
+
+    private static string RunSourceSearch(TextSearchArgs a) =>
+        JsonSerializer.Serialize(BenchService.SearchPages(a.Path, a.Query, a.PageCount, CancellationToken.None).GetAwaiter().GetResult().ToList(), JobJson.Default.ListInt32);
 
     private static string RunMark(MarkArgs a, byte[] source, out byte[] data)
     {

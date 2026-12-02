@@ -509,6 +509,12 @@ public sealed class RedactService
     {
         try
         {
+            if (ChuvadiReader.Core.Engine.EngineJobs.Ask(_jobs, ChuvadiReader.Core.Engine.EngineJobs.Tagged, new ChuvadiReader.Core.Engine.PathJobArgs(sourcePath),
+                    ChuvadiReader.Core.Engine.JobJson.Default.PathJobArgs, ChuvadiReader.Core.Engine.JobJson.Default.YesNo, System.IO.Path.GetFileName(sourcePath)) is { } asked)
+            {
+                return asked.Yes;   // read in a job's engine
+            }
+
             using var doc = PdfFiles.Open(sourcePath);
             var catalog = doc.Catalog;
             return catalog is not null
@@ -554,6 +560,13 @@ public sealed class RedactService
     {
         var results = new List<RedactSearchMatch>();
         if (string.IsNullOrEmpty(query)) return results;
+        if (_jobs is not null && await Task.Run(() => ChuvadiReader.Core.Engine.EngineJobs.Ask(_jobs, ChuvadiReader.Core.Engine.EngineJobs.RedactSearch,
+                new ChuvadiReader.Core.Engine.TextSearchArgs(sourcePath, query, caseSensitive, wholeWord, pageStart, pageEnd, 0),
+                ChuvadiReader.Core.Engine.JobJson.Default.TextSearchArgs, ChuvadiReader.Core.Engine.JobJson.Default.ListRedactSearchMatch, System.IO.Path.GetFileName(sourcePath), ct), ct).ConfigureAwait(false) is { } found)
+        {
+            return found;   // searched in a job's engine, so viewing never waits behind it
+        }
+
 
         using var doc = PdfFiles.Open(sourcePath);
         var opts = new SearchOptions
