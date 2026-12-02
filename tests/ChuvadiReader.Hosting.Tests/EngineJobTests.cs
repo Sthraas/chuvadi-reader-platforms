@@ -389,4 +389,43 @@ public class EngineJobTests : IDisposable
         Assert.Contains("Added in the engine@0", Titles(b));
         Assert.ThrowsAny<Exception>(() => { using var d = PdfDocument.Open(new MemoryStream(b)); _ = d.Pages[0]; });
     }
+
+    private static readonly byte[] Dot = Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==");
+
+    private static (Dictionary<int, PageRedaction>, Dictionary<int, PageText>, Dictionary<int, PageImage>, Dictionary<int, PageShape>) Drawn() =>
+    (
+        new() { [0] = new PageRedaction(0, [new NormBox(0.05, 0.05, 0.2, 0.04)]) },
+        new() { [0] = new PageText(0, [new TextAnno(0.3, 0.4, 0.4, 0.05, "Seen by Dr B", "Helvetica", true, false, 12, "#AA0000", "left", 0, 1.2)]) },
+        new() { [0] = new PageImage(0, [new ImageAnno(0.6, 0.6, 0.1, 0.1, Dot, 0, 1)]) },
+        new() { [0] = new PageShape(0, [
+            new ShapeAnno(0.1, 0.7, 0.3, 0.1, ShapeKind.Rectangle, null, "#0000FF", 1.5, 0),
+            new ShapeAnno(0.1, 0.8, 0.3, 0.1, ShapeKind.Freehand, null, "#00AA00", 2, 0, Points: [(0.1, 0.8), (0.2, 0.85), (0.4, 0.9)]),
+        ]) }
+    );
+
+    [Fact]
+    public async Task Marks_save_in_its_own_engine_through_the_tabs_lock_is_the_apps()
+    {
+        var src = Locked("open-me", PdfPermissions.All);
+        var source = File.ReadAllBytes(src);
+        var saveLock = SourceLock.Plan(source, "open-me", null, intoSource: false);
+        var (r, t, im, sh) = Drawn();
+        var jobs = new EngineJobRunner(Host());
+        var a = await new RedactService().FlattenAsync(source, saveLock, r, "#000000", t, im, sh);
+        var b = await new RedactService(jobs).FlattenAsync(source, saveLock, r, "#000000", t, im, sh);
+        Assert.Equal(1, jobs.Jobs);
+        Assert.Equal(SourceLock.Plain(a, "open-me"), SourceLock.Plain(b, "open-me"));
+        Assert.ThrowsAny<Exception>(() => { using var d = PdfDocument.Open(new MemoryStream(b)); _ = d.Pages[0]; });
+
+        string x = Temp(), y = Temp();
+        await new RedactService().FlattenToFileAsync(Rich, x, r, "#000000", t, im, sh);
+        await new RedactService(jobs).FlattenToFileAsync(Rich, y, r, "#000000", t, im, sh);
+        Assert.Equal(File.ReadAllBytes(x), File.ReadAllBytes(y));
+        Assert.Equal(2, jobs.Jobs);
+
+        var e1 = await Fails(() => new RedactService().FlattenToFileAsync(Rich, Temp(), new Dictionary<int, PageRedaction>(), "#000000", new Dictionary<int, PageText>()));
+        var e2 = await Fails(() => new RedactService(jobs).FlattenToFileAsync(Rich, Temp(), new Dictionary<int, PageRedaction>(), "#000000", new Dictionary<int, PageText>()));
+        Assert.Equal((e1.GetType(), e1.Message), (e2.GetType(), e2.Message));   // "Nothing to save", said in the app before any job
+    }
 }

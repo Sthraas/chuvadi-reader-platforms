@@ -113,6 +113,12 @@ public sealed record StampArgs(LockWire Lock, DeskWatermark? Watermark, DeskHead
 
 public sealed record RecoverArgs(string Source, string Folder);
 
+/// <summary>Mark's and Protect's save: what is drawn on each page, flattened into the source. With
+/// <paramref name="Lock"/> the source is the request's bytes (a tab's, through its lock) and the result comes back;
+/// otherwise <paramref name="Source"/> is read and <paramref name="Output"/> written.</summary>
+public sealed record MarkArgs(LockWire? Lock, string? Source, string? Output, Dictionary<int, PageRedaction> Redactions, string Overlay,
+    Dictionary<int, PageText> Texts, Dictionary<int, PageImage> Images, Dictionary<int, PageShape> Shapes);
+
 /// <summary>Bookmarks written into a tab's source (its bytes go with the request), through its lock.</summary>
 public sealed record OutlineArgs(LockWire Lock, List<BookmarkNode> Nodes);
 
@@ -120,8 +126,9 @@ public sealed record ImposeArgs(string Input, string Output, int Rows, int Cols,
 
 public sealed record NoAnswer(bool Done = true);
 
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, IncludeFields = true)]   // a freehand shape's points are tuples
 [JsonSerializable(typeof(JobRequest))]
+[JsonSerializable(typeof(MarkArgs))]
 [JsonSerializable(typeof(JobReply))]
 [JsonSerializable(typeof(PressArgs))]
 [JsonSerializable(typeof(PressResult))]
@@ -163,7 +170,7 @@ public static class EngineJobs
     public const string Press = "press", Flatten = "flatten", Merge = "merge", Extract = "extract", Split = "split",
         Compose = "compose", MergeFiles = "merge-files", Impose = "impose",
         Protect = "protect", Unprotect = "unprotect", Export = "export", Sign = "sign", Redact = "redact", Stamp = "stamp",
-        Recover = "recover", Outline = "outline";
+        Recover = "recover", Outline = "outline", Mark = "mark";
 
     /// <summary>App side: runs job <paramref name="name"/> in its own engine; null when there is none (the caller then
     /// runs it itself).</summary>
@@ -224,6 +231,7 @@ public static class EngineJobs
             Export => RunExport(JsonSerializer.Deserialize(r.Args, JobJson.Default.ExportArgs)!),
             Sign => RunSign(JsonSerializer.Deserialize(r.Args, JobJson.Default.SignArgs)!),
             Redact => RunRedact(JsonSerializer.Deserialize(r.Args, JobJson.Default.RedactArgs)!),
+            Mark => RunMark(JsonSerializer.Deserialize(r.Args, JobJson.Default.MarkArgs)!, input.ToArray(), out data),
             Recover => RunRecover(JsonSerializer.Deserialize(r.Args, JobJson.Default.RecoverArgs)!),
             Outline => RunOutline(JsonSerializer.Deserialize(r.Args, JobJson.Default.OutlineArgs)!, input.ToArray(), out data),
             Stamp => RunStamp(JsonSerializer.Deserialize(r.Args, JobJson.Default.StampArgs)!, input.ToArray(), out data),
@@ -235,6 +243,25 @@ public static class EngineJobs
             _ => throw new InvalidOperationException("The engine has no job called " + r.Name + "."),
         };
         return Pack(JsonSerializer.SerializeToUtf8Bytes(new JobReply(result, JobState.Capture()), JobJson.Default.JobReply), data);
+    }
+
+    private static string RunMark(MarkArgs a, byte[] source, out byte[] data)
+    {
+        var redactions = a.Redactions.ToDictionary(kv => kv.Key, kv => kv.Value);
+        var texts = a.Texts.ToDictionary(kv => kv.Key, kv => kv.Value);
+        var images = a.Images.ToDictionary(kv => kv.Key, kv => kv.Value);
+        var shapes = a.Shapes.ToDictionary(kv => kv.Key, kv => kv.Value);
+        if (a.Lock is { } held)
+        {
+            data = new RedactService().FlattenAsync(source, held.ToLock(), redactions, a.Overlay, texts, images, shapes).GetAwaiter().GetResult();
+        }
+        else
+        {
+            new RedactService().FlattenToFileAsync(a.Source!, a.Output!, redactions, a.Overlay, texts, images, shapes).GetAwaiter().GetResult();
+            data = [];
+        }
+
+        return Done;
     }
 
     private static string RunRecover(RecoverArgs a) =>

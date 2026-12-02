@@ -133,6 +133,13 @@ public sealed class RedactService
             throw new InvalidOperationException("Nothing to save — no redactions, shapes, images or text.");
         }
 
+        if (_jobs is not null && await Task.Run(() => ChuvadiReader.Core.Engine.EngineJobs.Ask(_jobs, ChuvadiReader.Core.Engine.EngineJobs.Mark,
+                MarkJob(null, sourcePath, outputPath, redactions, overlayHex, texts, images, shapes),
+                ChuvadiReader.Core.Engine.JobJson.Default.MarkArgs, ChuvadiReader.Core.Engine.JobJson.Default.NoAnswer, System.IO.Path.GetFileName(sourcePath), ct), ct).ConfigureAwait(false) is not null)
+        {
+            return;   // flattened in a job's engine
+        }
+
         await Task.Run(() =>
         {
             var current = Flatten(File.ReadAllBytes(sourcePath), redactions, overlayHex, texts, images, shapes);
@@ -161,12 +168,25 @@ public sealed class RedactService
 
         return Task.Run(() =>
         {
+            if (ChuvadiReader.Core.Engine.EngineJobs.AskWithData(_jobs, ChuvadiReader.Core.Engine.EngineJobs.Mark,
+                    MarkJob(ChuvadiReader.Core.Engine.LockWire.From(saveLock), null, null, redactions, overlayHex, texts, images, shapes),
+                    ChuvadiReader.Core.Engine.JobJson.Default.MarkArgs, ChuvadiReader.Core.Engine.JobJson.Default.NoAnswer, null, ct, source) is { } flattened)
+            {
+                return flattened.Data;   // Mark's save, in a job's engine, with the same lock
+            }
+
             var plain = SourceLock.Plain(source, saveLock.OpenPassword);
             ct.ThrowIfCancellationRequested();
             var done = SourceLock.KeepInfo(plain, Flatten(plain, redactions, overlayHex, texts, images, shapes));   // BUG-03
             return SourceLock.Lock(done, saveLock);
         }, ct);
     }
+
+    private static ChuvadiReader.Core.Engine.MarkArgs MarkJob(ChuvadiReader.Core.Engine.LockWire? held, string? source, string? output,
+        IReadOnlyDictionary<int, PageRedaction> redactions, string overlayHex, IReadOnlyDictionary<int, PageText> texts,
+        IReadOnlyDictionary<int, PageImage> images, IReadOnlyDictionary<int, PageShape> shapes) =>
+        new(held, source, output, redactions.ToDictionary(kv => kv.Key, kv => kv.Value), overlayHex, texts.ToDictionary(kv => kv.Key, kv => kv.Value),
+            images.ToDictionary(kv => kv.Key, kv => kv.Value), shapes.ToDictionary(kv => kv.Key, kv => kv.Value));
 
     private byte[] Flatten(
         byte[] current,
