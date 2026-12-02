@@ -103,6 +103,10 @@ public sealed class ReaderTab
     /// plain message; <see cref="ErrorDetail"/> the library's own text, for "Details".</summary>
     public bool IsDamaged { get; set; }
 
+    /// <summary>D-202, engine step 1: this file stopped Chuvadi's reader (the engine) while it was being read. The bar
+    /// over the page says why and offers Try again and Close the file. Null when it hasn't.</summary>
+    public ChuvadiReader.Core.Engine.EngineStop? EngineStopped { get; set; }
+
     public string? ErrorDetail { get; set; }
 
     // Per-tab view-state, persisted so switching (and restarting) lands where you left off.
@@ -769,6 +773,11 @@ public sealed class TabsService : IDisposable
             return;
         }
 
+        if (tab.EngineStopped is not null)
+        {
+            return;   // D-202 no loops: only the person's Try again opens it again
+        }
+
         tab.IsLoading = true;
         tab.Error = null;
         tab.ErrorDetail = null;
@@ -846,6 +855,19 @@ public sealed class TabsService : IDisposable
             tab.Password = null;
             tab.NeedsPassword = true;
         }
+        catch (ChuvadiReader.Core.Engine.PasswordNeededException ex)
+        {
+            // B-07, read in the engine (D-202): the same as the library's own password question.
+            tab.PasswordError = ex.PasswordSupplied ? WrongPassword : null;
+            tab.Password = null;
+            tab.NeedsPassword = true;
+        }
+        catch (ChuvadiReader.Core.Engine.EngineStoppedException ex)
+        {
+            // D-202: the file stopped the reader; the bar says so. Nothing the person did is lost.
+            tab.EngineStopped = ChuvadiReader.Core.Engine.EngineStop.From(ex);
+            tab.ErrorDetail = ex.Message;
+        }
         catch (Exception ex) when (ex is Chuvadi.Pdf.Primitives.PdfParseException or Chuvadi.Pdf.Primitives.PdfCorruptionException)
         {
             // B-11: the handout's damaged-file state, not the parser's text (kept under Details).
@@ -872,6 +894,30 @@ public sealed class TabsService : IDisposable
             try { await OpenedAsync(CancellationToken.None).ConfigureAwait(false); } catch { }
             Changed?.Invoke();
         }
+    }
+
+    /// <summary>D-202: a page of <paramref name="tab"/> stopped the reader while it was drawn. The tab keeps its place
+    /// and everything the person did; the bar says so.</summary>
+    public void EngineStoppedWhileReading(ReaderTab tab, ChuvadiReader.Core.Engine.EngineStoppedException ex)
+    {
+        tab.EngineStopped = ChuvadiReader.Core.Engine.EngineStop.From(ex);
+        tab.ErrorDetail = ex.Message;
+        Changed?.Invoke();
+    }
+
+    /// <summary>D-202: the bar's Try again. The file is opened again on the reader (a new engine if it stopped); the
+    /// tab returns to its page. If it stops the reader again, the bar says it does so each time.</summary>
+    public async Task TryAgainAfterStopAsync(string id, CancellationToken ct = default)
+    {
+        var tab = _tabs.FirstOrDefault(t => t.Id == id);
+        if (tab is null || tab.EngineStopped is null) return;
+        var old = tab.Session;
+        tab.Session = null;
+        old?.Dispose();
+        tab.EngineStopped = null;
+        tab.ErrorDetail = null;
+        Changed?.Invoke();
+        await EnsureLoadedAsync(tab, ct).ConfigureAwait(false);
     }
 
     /// <summary>Opens a password-protected PDF tab with <paramref name="password"/> (kept in memory for this tab only).</summary>
