@@ -6,3 +6,6 @@ obj/
 localpackages/
 
 APPLY.ps1
+
+# D-228 proof screenshots are written beside signature-box-place.js / -cover.js: test output, never committed
+tools/PixelProof/s[0-9]-*.png
