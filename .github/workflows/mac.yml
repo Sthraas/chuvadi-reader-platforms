@@ -318,6 +318,8 @@ jobs:
             smoke-stall-*.log
             smoke-viewer-keys.log
             smoke-engine.log
+            smoke-right-click.log
+            right-click.txt
             *.ips
             chuvadi-logs-steps/
             chuvadi-logs-recovery/
