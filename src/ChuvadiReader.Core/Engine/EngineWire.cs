@@ -23,6 +23,11 @@ public static class EngineWire
     /// range, D-202 B1).</summary>
     public const byte LoadWorkbook = 11;
 
+    /// <summary>Engine step 2 (D-202, with D-207's addition): text decoded, Markdown rendered and HTML sanitised in the
+    /// engine; the answers are a <see cref="Documents.TextDocument"/> (without its lines: the app splits them),
+    /// a <see cref="Documents.MarkdownRenderResult"/> and a <see cref="Documents.HtmlSanitizeResult"/>.</summary>
+    public const byte LoadText = 12, RenderMarkdown = 13, SanitizeHtml = 14;
+
     /// <summary>Testing only: recurse this deep on a thread-pool thread (proves the 16 MB stacks); allocate this
     /// many MB and hold it (proves the heap cap); spin this many ms (proves the time limit).</summary>
     public const byte TestDepth = 60, TestAllocate = 61, TestSpin = 62, TestCrash = 63;
@@ -146,6 +151,10 @@ public sealed record WordRequest(string Path, string? Password, bool ServerSide)
 /// to send back.</summary>
 public sealed record WorkbookRequest(string Path, string? Password, string? Culture, long MaxBytes);
 
+public sealed record TextRequest(string Path, int? CodePage, long MaxBytes);
+
+public sealed record MarkupRequest(string Text, bool AllowRemoteImages, string? Highlight = null);
+
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(OpenRequest))]
 [JsonSerializable(typeof(OpenReply))]
@@ -162,6 +171,11 @@ public sealed record WorkbookRequest(string Path, string? Password, string? Cult
 [JsonSerializable(typeof(Documents.WordView))]
 [JsonSerializable(typeof(WorkbookRequest))]
 [JsonSerializable(typeof(Documents.WorkbookView))]
+[JsonSerializable(typeof(TextRequest))]
+[JsonSerializable(typeof(MarkupRequest))]
+[JsonSerializable(typeof(Documents.TextDocument))]
+[JsonSerializable(typeof(Documents.MarkdownRenderResult))]
+[JsonSerializable(typeof(Documents.HtmlSanitizeResult))]
 public sealed partial class EngineJson : JsonSerializerContext;
 
 /// <summary>The engine needed a password the app didn't give, or a wrong one (the library's own exception can't be

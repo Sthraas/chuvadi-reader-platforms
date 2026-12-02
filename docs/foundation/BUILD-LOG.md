@@ -1044,3 +1044,18 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
 - **Proofs with the engine on:** Excel grid 26 of 26.
 - **Proof:** both solutions build with 0 warnings; 732 tests pass, 10 skipped.
 - **For Windows:** step 2 needs nothing new from the host. Re-run section 70's steps with a Word document and a workbook open as well: the engine's process should be the one reading them, with the same screens.
+
+### 83. Engine step 2, piece 3: text, Markdown and HTML in the engine (D-202 with D-207's addition) (3 Dec)
+- **Text, Markdown and HTML files are handled in the engine.**
+  - **Text:** the file is decoded there (its size limit, BOM, strict UTF-8, then Windows-1252, and the binary check). The text comes back once and the app splits its lines, so a large file doesn't cross twice.
+  - **Markdown:** rendered there.
+  - **HTML:** sanitised there, including the Find highlights' pass.
+  - **How:** each goes through `IViewEngine` (`LoadText`, `RenderMarkdown`, `SanitizeHtml`; default members, so other hosts need nothing). `TextViewService` takes the engine when the kit has one, and the Markdown and HTML viewers ask it before doing the work themselves.
+- **Tests: EngineTextTests (2), against the real engine.**
+  - Text in UTF-8 (Tamil included), with a BOM, in Windows-1252 and in UTF-16 reads exactly as in the app, lines and all; a binary file is refused the same way.
+  - Markdown (with a script, a link and a remote image) and HTML (a script, `onload`, a `javascript:` link, an iframe, a remote image, with and without a Find highlight) give results identical to the app's own.
+- **Pixels, engine off and on:**
+  - all desktop screens identical except Home's clock and the usual Library pixel column;
+  - the 19 MB one-line text file identical except a faint edge on the encoding chip (10 px).
+- **Proof:** both solutions build with 0 warnings; 734 tests pass, 10 skipped; trimmed probe 60 of 60, the same 17 trim notes.
+- **Left in step 2:** Excel's cells by range (D-202 B1), so a workbook whose model is over 32 MB is read in the engine too.
