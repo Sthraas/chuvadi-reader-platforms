@@ -633,3 +633,14 @@ Branches checked: `platform/foundation-pr` 5e63202, `platform/foundation` e2fb8c
 - **What patch 37 changes:** Core, Platform and Hosting only (`ISessionSources`); no shared Ui file. The portal's own `ISessionSources` (paths never trusted) is Web's.
 - **Build and tests:** `-warnaserror` 0 warnings. Tests 497 + 16 + 51 + 103 = **667 pass**, 0 fail, 10 skipped (the Foundation's).
 - **Smoke check** (`d227.py`, Chromium / Firefox / WebKit): my preview uses the default, which trusts paths, as desktop does. Save session… at Sign out, then Open session… brings the desk back ("1 source(s) restored"), and desktop's Ctrl K is as before. The portal's no-paths behaviour can only be proved on the real portal (Web Test, WT-34).
+
+## 2026-12-03 — session 37 (coordinator 03:00: patch 38, engine step 1, merged at Reader main 6ca4c94; take it, confirm the portal UI is unchanged)
+- **Branches:** `platform/foundation-pr38` e5aa4cd, `platform/foundation-pr39` c3c707c, `platform/foundation` 56c607d (engine step 2 under way, not merged here), `main` 99cb917, `platform/web` 4219487, `platform/web-test` 730c199, `platform/mobile-ui` fc468cd, Reader main 6ca4c94 (fetched read-only).
+- **Merge:** no `platform/foundation` commit has exactly 6ca4c94's code, so I merged `platform/foundation-pr38` e5aa4cd (6ca4c94's second parent, same code). It builds on Reader main e2c5f7d, whose code this branch had through another history, so git reported 18 add/add conflicts. I resolved them by taking patch 38's files as they are for `src`, `tests`, `ci`, `global.json`, `tools/PixelProof`, `tools/StartupProbe`, `docs/foundation` and the solution file. Then I put my preview's line back into the solution. Result: shared code **byte-identical to Reader main 6ca4c94**. No deletions of this branch's own folders (`.github`, `docs/design-handoff`, `docs/web-ui`, my preview).
+- **Build and tests:** `-warnaserror` 0 warnings. Tests 504 + 16 + 51 + 111 = **682 pass**, 10 skipped (the Foundation's).
+  - One Hosting test, `SingleInstanceTests.The_background_claim_gives_the_same_answer`, failed in 2 of 5 runs here. It expected HandedOver and got Standalone. Neither it nor the single-instance code changed in patch 38, so it looks timing-sensitive under load; noted for the Foundation.
+- **Portal UI unchanged:** I swept 63 screens on patch 37 (a worktree at b8ae499) and on patch 38, in three browsers at portal desktop, tablet and phone.
+  - Text: identical (clock ignored).
+  - Pixels: identical apart from the known flaky Chromium chip sliver.
+  - Drop overlay: 6 of 6, no console errors.
+- **Note:** neither my preview nor `platform/web` (4219487) registers an engine host, so on the portal PDFs are still read in-process (`NoParseEngineHost`). Whether the portal runs the engine is Web's and the Foundation's to say.
