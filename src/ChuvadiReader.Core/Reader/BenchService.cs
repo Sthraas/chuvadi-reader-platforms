@@ -491,7 +491,7 @@ public sealed class BenchService
                                                     && string.Equals(s.Path, path, StringComparison.OrdinalIgnoreCase));
         if (existing is null)
         {
-            var session = await _reader.OpenAsync(path, fileName, PdfPasswords.For(path), ct).ConfigureAwait(false);   // BUG-19
+            var session = await OpenForShelfAsync(path, fileName, ct).ConfigureAwait(false);   // BUG-19, D-207
             _sources.Add(new BenchSource
             {
                 Index = (_sources.Count == 0 ? 0 : _sources.Max(s => s.Index) + 1),
@@ -503,6 +503,57 @@ public sealed class BenchService
 
         EnsureDesk();
         Raise();
+    }
+
+    /// <summary>D-207 (BUG-19, Windows Test re-test 2 Dec): encryption is never a restriction. The shelf opens a file
+    /// with the password already given for it in this run (in its tab or any tool); when none is known, it asks
+    /// (<see cref="OpenPasswordAsk"/>), again after a wrong one, and the password given is then used by every tool.
+    /// Cancelled, or with no one to ask, the file stays off the shelf with <see cref="NeedsPasswordException"/>.</summary>
+    private async Task<IPdfSession> OpenForShelfAsync(string path, string fileName, CancellationToken ct)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                return await _reader.OpenAsync(path, fileName, PdfPasswords.For(path), ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is Chuvadi.Pdf.Primitives.PdfPasswordRequiredException or ChuvadiReader.Core.Engine.PasswordNeededException)
+            {
+                if (attempt > 0 || OpenPasswordAsk is not { } ask) throw new NeedsPasswordException(fileName);
+                string? error = null;
+                while (true)
+                {
+                    var typed = await ask(new PasswordQuestion("Password", OpenPasswordText(fileName), error)).ConfigureAwait(false);
+                    if (typed is null) throw new NeedsPasswordException(fileName);
+                    if (await TryRememberAsync(path, typed, ct).ConfigureAwait(false)) break;   // known now: opened with it
+                    error = TabsService.WrongPassword;
+                }
+            }
+        }
+    }
+
+    private static Task<bool> TryRememberAsync(string path, string password, CancellationToken ct) => Task.Run(() =>
+    {
+        // Read shared (another program may hold the file); null means a wrong password: asked again, saying so.
+        var kind = ChuvadiReader.Core.Documents.SourceLock.Kind(SharedRead.AllBytes(path), password);
+        if (kind is null) return false;
+        var owner = kind == Chuvadi.Pdf.Encryption.PdfPasswordKind.Owner;
+        PdfPasswords.Remember(path, owner ? null : password, owner ? password : null);
+        return true;
+    }, ct);
+
+    /// <summary>The question the shelf asks for a file whose password isn't known yet.</summary>
+    public static string OpenPasswordText(string fileName) =>
+        $"{fileName} is locked with a password. Enter it to put its pages on the shelf.";
+
+    /// <summary>Set by the layout to the shell's password card (D-207). Returns the password typed, or null on Cancel.</summary>
+    public Func<PasswordQuestion, Task<string?>>? OpenPasswordAsk { get; set; }
+
+    /// <summary>A file left off the shelf because its password wasn't given.</summary>
+    public sealed class NeedsPasswordException(string fileName)
+        : Exception($"{fileName} wasn't added: it needs its password.")
+    {
+        public string FileName { get; } = fileName;
     }
 
     /// <summary>Find-or-add a source by (file name, path) and return its stable index.
@@ -1411,7 +1462,12 @@ public sealed class BenchService
         bytes = ApplyNumbering(bytes, desk, desk.Pages);
         bytes = ApplyBookmarks(bytes, desk, desk.Pages);
         ChuvadiReader.Core.Documents.NewFileLock.WriteBytes(outputPath, bytes, newLock, ScratchFiles.IsWorkingCopy(_paths, outputPath));
+        LastWriteNote = newLock.NewOwnerPassword ? ChuvadiReader.Core.Documents.SourceLock.NewOwnerNote : null;   // B-39 (D-210)
     }
+
+    /// <summary>B-39 (D-207, D-210): what the last Bind's file should be told with, on its own line under "Bound →":
+    /// that the copy opens with the same password and its permissions password is new. Null when there's nothing to say.</summary>
+    public string? LastWriteNote { get; private set; }
 
     private static ChuvadiReader.Core.Documents.SaveLock NewFileLockFor(IEnumerable<BenchPage> pages) =>
         ChuvadiReader.Core.Documents.NewFileLock.For(BenchComposer.SourcesOf(pages));
@@ -1892,7 +1948,7 @@ public sealed class BenchService
                     throw new FileNotFoundException(sd.FileName);
                 }
 
-                var pdfSession = await _reader.OpenAsync(open, Path.GetFileName(sd.FileName), PdfPasswords.For(open), ct).ConfigureAwait(false);   // BUG-19
+                var pdfSession = await OpenForShelfAsync(open, Path.GetFileName(sd.FileName), ct).ConfigureAwait(false);   // BUG-19, D-207: asks if not known
                 var src = new BenchSource
                 {
                     Index = _sources.Count == 0 ? 0 : _sources.Max(s => s.Index) + 1,

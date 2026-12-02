@@ -40,13 +40,18 @@
 
     @if (_status is not null)
     {
-        <div class="bench-status @(_error ? "err" : "ok")">
+        <div class="bench-status @(_error ? "err" : "ok") @(_statusNote is not null && !_error ? "has-note" : null)">
             @_status
             @if (_resultPath is not null && !_error)
             {
                 <button class="bench-status-open" @onclick="OpenResult">Open</button>
             }
             <button class="bench-status-x" @onclick="() => _status = null" aria-label="Dismiss"><Icon Name="x" Size="13" /></button>
+            @if (_statusNote is not null && !_error)
+            {
+                @* B-39 (D-210): on its own line, in body type *@
+                <div class="bench-savenote">@_statusNote</div>
+            }
         </div>
     }
 
@@ -1312,6 +1317,11 @@
                 await BenchSvc.AddSourceAsync(p, System.IO.Path.GetFileName(p));
                 added++;
             }
+            catch (BenchService.NeedsPasswordException ex)
+            {
+                _error = true;
+                _status = ex.Message;   // D-207: cancelled at the password card
+            }
             catch (Exception ex)
             {
                 _error = true;
@@ -1438,7 +1448,18 @@
         {
             foreach (var path in paths)
             {
-                await BenchSvc.AddSourceAsync(path, System.IO.Path.GetFileName(path));
+                try
+                {
+                    await BenchSvc.AddSourceAsync(path, System.IO.Path.GetFileName(path));
+                }
+                catch (BenchService.NeedsPasswordException ex)
+                {
+                    _status = ex.Message; _error = true;   // D-207: cancelled at the password card; the others still go on
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _status = $"Couldn't add {System.IO.Path.GetFileName(path)}: {ex.Message}"; _error = true;
+                }
             }
         }
         finally
@@ -2261,18 +2282,21 @@
 
     private async Task RunSave(Func<Task> action, string path, string verb, string? busyLabel = null)
     {
-        _busy = true; _busyLabel = busyLabel ?? "Working…"; _status = null; _error = false; StateHasChanged();
+        _busy = true; _busyLabel = busyLabel ?? "Working…"; _status = null; _statusNote = null; _error = false; StateHasChanged();
         await Task.Yield();
         try
         {
             await action();
             await WriteBack.DeliverOrThrowAsync(path);
             _status = $"{verb} → {System.IO.Path.GetFileName(path)}";
+            _statusNote = verb == "Bound" ? BenchSvc.LastWriteNote : null;
             _resultPath = path;
         }
         catch (Exception ex) { _status = ex.Message; _error = true; }
         finally { _busy = false; _busyLabel = null; StateHasChanged(); }
     }
+
+    private string? _statusNote;   // B-39
 
     private void OpenResult()
     {

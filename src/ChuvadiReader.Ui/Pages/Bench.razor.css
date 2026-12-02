@@ -110,6 +110,8 @@
     border: var(--chvd-stroke) solid var(--chvd-border-soft);
 }
 .bench-status.ok { color: var(--chvd-ink-soft); }
+.bench-status.has-note { flex-wrap: wrap; }
+.bench-savenote { flex-basis: 100%; font-family: var(--chvd-serif-body); font-size: 12px; color: var(--chvd-ink); line-height: 1.4; }   /* B-39 */
 .bench-status.err { color: var(--chvd-error); }
 .bench-status-open {
     font-family: var(--chvd-mono); font-size: 11px;

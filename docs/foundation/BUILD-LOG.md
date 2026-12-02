@@ -866,3 +866,30 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
 - **Not changed:** a page already being drawn in the engine finishes (at most its 30 s limit); ending the engine for it would restart every other tab's file. Arrange's shelf thumbnails are D-226 (next piece).
 - **CR21's own steps aren't in hand yet** (the package comes from Arun). When they come, I'll run them against this build and say which of the 12.7 GB these account for.
 - **Tests:** EngineClientTests 10 (new: with the engine busy, a tab asks for 8 pages and closes; all 8 are cancelled, none is sent, and a later draw on the closed tab sends nothing), three runs clean. 695 pass, 10 skipped; both solutions 0 warnings.
+
+### 75. Next patch, piece 3: B-39 Bind and BUG-19, the shelf and a locked file (D-207) (3 Dec)
+- **B-39, found and fixed: Bind from one locked file failed with "This PDF is encrypted and needs a password to open."**
+  - **Cause:** with a single source file, Arrange's composer took the file's own bytes, which were still encrypted, instead of the document already opened with the password. Every later step then opened those bytes without it: page by page (a page placed twice or out of order), crop, page size and margins. With two or more sources it merged them, which decrypts, so the bug showed only with one locked file.
+  - **Fix:** a locked single source is written out from the opened document, as several sources always were. Bind then puts the source's lock back on the result (D-223, unchanged).
+  - **The note (D-210):** when the permissions password isn't known, Bind's line says "Bound → name" with, on its own line in body type, "The copy opens with the same password and keeps the same permissions; its permissions password is new, and no one holds it."
+- **BUG-19: the shelf never asked.** A tab restored at start and not yet visited had no password noted, so Arrange's shelf failed on it with the library's "encrypted" text.
+  - **Now:**
+    - the tab's password goes with its file to the shelf;
+    - when none is known, the shelf asks with the same password card as the other tools ("<name> is locked with a password. Enter it to put its pages on the shelf.");
+    - after a wrong password it asks again, with "That password doesn't open this file.";
+    - the password given is noted for every tool.
+  - **Cancel** leaves the file off: "<name> wasn't added: it needs its password." When Arrange fills the shelf from the tabs, a file the person cancelled isn't asked about again in this run. Add file asks again.
+  - **The same question** is used when a kept Arrange session is opened.
+  - **Fixed on the way:** an error while adding files from the picker wasn't caught; each file is now said and the others still go on.
+- **Tests: ShelfPasswordTests (5).**
+  - Unlocked in its tab, then Bind with the page-by-page way, for three locks:
+    - all permissions;
+    - no changing contents;
+    - print only, which forbids assembling, so D-225 (2) asks for the permissions password.
+  - The bound file opens with the open password, and the note is set.
+  - A wrong password is asked again, then the right one is noted for every tool.
+  - Cancel, or no one to ask, gives the plain reason.
+- **Proof:**
+  - both solutions build with 0 warnings;
+  - 700 tests pass, 10 skipped;
+  - new-file lock 22 of 22, Arrange close 25 of 25, locked mark (B-38/B-39) 11 of 11.
