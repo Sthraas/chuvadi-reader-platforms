@@ -1025,3 +1025,22 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
 - **Pixels:** the preview with the engine off and on (`doc-identical.js`): `landscape.docx` identical; `discharge.docx` identical in the document, with 51 pixels one shade in 255 apart at the tabs' rounded corners.
 - **Proof:** both solutions build with 0 warnings; 724 tests pass, 10 skipped; trimmed probe 60 of 60, the same 17 trim notes.
 - **Next in step 2:** Excel by range (D-202 B1): the sheet's layout once, then the cells for the part on screen. Then text, Markdown and HTML (D-207's addition to D-202).
+
+### 82. Engine step 2, piece 2: Excel read in the engine, in the app's culture (D-202) (3 Dec)
+- **Excel workbooks are read in the engine.**
+  - **The path:** `XlsxViewService` uses `IViewEngine.LoadWorkbook`. The engine reads the workbook with the same service and limits, in the culture the app shows it in (sent with the request, as Excel takes it from the system), and sends the `WorkbookView` back.
+  - **Normal workbooks** cross whole: 1–3 ms (design section 7).
+  - **A model over 32 MB** isn't sent whole: the engine says so and the app reads it itself, as today. Nothing that opens today stops opening.
+  - **Next piece:** the viewer asks for cells by range (D-202 B1), and that fallback goes.
+- **Found and fixed: the engine was culture-blind.**
+  - **Cause:** piece 1 had set `InvariantGlobalization`, which is fine for PDFs but would have shown Excel's numbers and dates in invariant formatting, not the person's.
+  - **The engine now has cultures.** Measured: the engine's start to its first answer is the same (median about 32 ms either way); its idle memory 28 → 32 MB.
+- **The Excel viewer**, like Word's, says a stop as a stop and doesn't take it for a wrong password.
+- **Tests: EngineExcelTests (8), against the real engine.**
+  - Six fixtures in en-IN, de-DE and en-US give a model identical to the app's own, compared as JSON: values, formats, layout, realistic, dates1904 and the far cell at XFD1048576.
+  - A model over the size asked for comes back empty.
+  - A file that isn't a workbook fails the same way.
+- **Pixels, engine off and on** (`doc-identical.js`): realistic.xlsx, layout.xlsx and formats.xlsx identical.
+- **Proofs with the engine on:** Excel grid 26 of 26.
+- **Proof:** both solutions build with 0 warnings; 732 tests pass, 10 skipped.
+- **For Windows:** step 2 needs nothing new from the host. Re-run section 70's steps with a Word document and a workbook open as well: the engine's process should be the one reading them, with the same screens.

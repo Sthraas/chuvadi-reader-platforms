@@ -326,7 +326,7 @@
         catch (Exception ex)
         {
             if (v != _version) return;
-            if (pw is not null)
+            if (pw is not null && ex is not ChuvadiReader.Core.Engine.EngineStoppedException)   // D-202 step 2: a stop is said as a stop
             {
                 _locked = true; // a wrong password can surface as a read failure
                 _unlockError = $"Couldn't open it with that password: {ex.Message}";
