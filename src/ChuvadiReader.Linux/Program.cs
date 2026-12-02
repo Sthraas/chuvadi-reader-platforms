@@ -205,6 +205,10 @@ public static class Program
         services.AddSingleton<IFileManager, LinuxFileManager>();
         services.AddSingleton<IFilePicker, GtkFilePicker>();
         services.AddSingleton<IPrintService, CupsPrintService>();
+        // D-202, engine step 1: files are read in the engine (ChuvadiReader.Engine beside the app), which ends itself
+        // when the app dies (PR_SET_PDEATHSIG). It is started from a thread of its own (LinuxParseEngineHost): the kernel
+        // follows the parent thread, and a pool thread can retire under it. CHVD_NO_ENGINE=1 reads in the app as before.
+        services.AddSingleton<IParseEngineHost>(new LinuxParseEngineHost());
 
         return services.BuildServiceProvider();
     }

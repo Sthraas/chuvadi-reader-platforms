@@ -1,5 +1,8 @@
 # Proposal for the Foundation's combined patch: Print card errors in the error style
 
+> **Status, 3 Dec:** Approved (BUILD-LOG §32) and sent with the combined patches; not re-checked since. Do not re-apply without comparing with the current Print card. Kept as a record; not to be applied.
+
+
 Approved by the coordinator (7 Nov). One existing file: `src/ChuvadiReader.Ui/Components/Cards/PrintCard.razor`.
 
 **Bug.** The Print card hands every result message to `OnMessage`; the Reader page's `OnCardMessage` then

@@ -1,5 +1,8 @@
 # Proposal for the Foundation's next combined patch: shared fixes from the Linux Test chat, and D-101
 
+> **Status, 3 Dec:** Taken: Foundation's eighth combined patch carries these shared fixes (BUILD-LOG §40, 9 Nov); the local shared branch is retired. Kept as a record; not to be applied.
+
+
 8 Nov 2026, Linux chat. Every change below touches an existing shared file (Platform, Core, Ui, nuget.config),
 so it goes to the Foundation as one exact diff (bottom of this file, against `platform/linux` at `ffb2823`).
 Built with warnings as errors; tested on Linux with the diff applied (results per item). The Linux parts that

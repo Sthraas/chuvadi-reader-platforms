@@ -1,5 +1,8 @@
 # Proposal for the Foundation's next combined patch: B-24 (reopened), B-25, owner-password printing; B-26
 
+> **Status, 3 Dec:** Taken: Foundation's twelfth and thirteenth combined patches carry B-24, B-25 and owner-password printing (BUILD-LOG §43–44, 9 Nov). Kept as a record; not to be applied.
+
+
 9 Nov 2026, Linux chat. The changes touch existing shared files (Core, Ui), so they go to the Foundation as one
 exact diff (bottom of this file, against `platform/linux` at `c373a3d`, which carries `platform/foundation`
 `c91a581`; updated 9 Nov evening, first sent against `e242d92`). Built with warnings as errors. The Linux UI steps that test them (`tools/linux/uitest.py` 34e, 34f and 31b,

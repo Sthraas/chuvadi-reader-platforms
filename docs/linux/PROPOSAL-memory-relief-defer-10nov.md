@@ -1,5 +1,8 @@
 # Proposal for Foundation: a second heavy close within 30 s still gives its memory back (36c, 10 Nov)
 
+> **Status, 3 Dec:** Taken in another form: Foundation's D-156 deferral (seventeenth and eighteenth patches, BUILD-LOG §50). Kept as a record; not to be applied.
+
+
 Linux chat. With the sixteenth patch, part 3 (`3759b6f`), closing one drawing gives its memory back every time (36c
 cold, 4 of 4). In the full UI pass it failed (341 MB before opening, 671 MB with 5 sheets, 680 MB after closing):
 step 36b closes a CAD tab just before 36c. `MemoryRelief.Request` drops a request that comes within `MinGap`

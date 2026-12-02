@@ -16,6 +16,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\ChuvadiReader.Platform\ChuvadiReader.Platform.csproj" />
     <ProjectReference Include="..\..\src\ChuvadiReader.Core\ChuvadiReader.Core.csproj" />
+    <!-- D-202: the shared engine host, and the engine itself built beside the tests (LinuxParseEngineHostTests). -->
+    <ProjectReference Include="..\..\src\ChuvadiReader.Hosting\ChuvadiReader.Hosting.csproj" />
+    <ProjectReference Include="..\..\src\ChuvadiReader.Engine\ChuvadiReader.Engine.csproj" />
     <!-- The Linux host's pure-.NET parts, compiled in directly (the host itself needs GTK to build). -->
     <Compile Include="..\..\src\ChuvadiReader.Linux\Platform\GtkButtonLayout.cs" Link="GtkButtonLayout.cs" />
     <Compile Include="..\..\src\ChuvadiReader.Linux\Platform\CupsServer.cs" Link="CupsServer.cs" />
@@ -23,6 +26,7 @@
     <Compile Include="..\..\src\ChuvadiReader.Linux\Platform\HostPageTheme.cs" Link="HostPageTheme.cs" />
     <Compile Include="..\..\src\ChuvadiReader.Linux\Platform\WindowCloseGuard.cs" Link="WindowCloseGuard.cs" />
     <Compile Include="..\..\src\ChuvadiReader.Linux\Platform\SessionEndGuard.cs" Link="SessionEndGuard.cs" />
+    <Compile Include="..\..\src\ChuvadiReader.Linux\Platform\LinuxParseEngineHost.cs" Link="LinuxParseEngineHost.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\src\ChuvadiReader.Linux\wwwroot\index.html" Link="index.html" CopyToOutputDirectory="PreserveNewest" />

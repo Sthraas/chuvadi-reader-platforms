@@ -1,5 +1,8 @@
 # Proposal for Foundation: three findings from the corrected 36c (B-28), 10 Nov
 
+> **Status, 3 Dec:** Taken: Foundation's nineteenth combined patch carries the three render findings (BUILD-LOG §51, 10 Nov). Kept as a record; not to be applied.
+
+
 Linux chat, on `platform/linux` with `fc6286a` merged. With B-28 fixed (a page counts as drawn only when its
 page-sized svg is there), the stand-in drawing showed what 36c had been hiding. The stand-in is now 10,000 strokes a
 sheet, sized to the real CAD file's memory (~1 GB at sheet 1, ~2 GB over 5 sheets); it takes 5.5–7 s a sheet here

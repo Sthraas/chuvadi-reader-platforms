@@ -49,6 +49,8 @@ selfc=$([ "$mode" = "self-contained" ] && echo true || echo false)
 dotnet publish "$project/ChuvadiReader.Linux.csproj" -c Release -r "$rid" --self-contained "$selfc" \
     -p:PublishReadyToRun=true -o "$lib" -warnaserror -nologo -v quiet
 rm -f "$lib"/*.pdb
+# D-202: the engine program reads files in a separate process; the app starts it from its own folder.
+[ -f "$lib/ChuvadiReader.Engine" ] || { echo "the engine program is missing from the publish" >&2; exit 1; }
 # .NET's optional LTTng tracing hook: it links liblttng-ust.so.0, which Ubuntu 24.04+ no longer ships, and
 # .NET runs without it (Microsoft's guidance: remove it when LTTng tracing isn't used).
 rm -f "$lib/libcoreclrtraceptprovider.so"
@@ -173,10 +175,10 @@ SH
 chmod 755 "$stage/DEBIAN/postinst" "$stage/DEBIAN/postrm"
 
 # File modes (B-01): the publish keeps the NuGet cache's 0744 on everything. Files 0644, folders 0755;
-# executable only the apphost, .NET's crash-dump helper and the maintainer scripts.
+# executable only the apphost, the engine's apphost (D-202), .NET's crash-dump helper and the maintainer scripts.
 find "$stage" -type d -exec chmod 0755 {} +
 find "$stage" -type f -exec chmod 0644 {} +
-chmod 0755 "$lib/chuvadi-reader" "$stage/DEBIAN/postinst" "$stage/DEBIAN/postrm"
+chmod 0755 "$lib/chuvadi-reader" "$lib/ChuvadiReader.Engine" "$stage/DEBIAN/postinst" "$stage/DEBIAN/postrm"
 [ -f "$lib/createdump" ] && chmod 0755 "$lib/createdump"
 
 (cd "$stage" && find . -path ./DEBIAN -prune -o -type f -printf '%P\0' | sort -z | xargs -0 md5sum) > "$stage/DEBIAN/md5sums"

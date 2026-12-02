@@ -1,6 +1,9 @@
 # Microsoft's apphost (in both builds): built by Microsoft; shipped as published.
 chuvadi-reader: hardening-no-fortify-functions [usr/lib/chuvadi-reader/chuvadi-reader]
 chuvadi-reader: binary-has-unneeded-section * [usr/lib/chuvadi-reader/chuvadi-reader]
+# The engine program (D-202) is the same Microsoft apphost, renamed.
+chuvadi-reader: hardening-no-fortify-functions [usr/lib/chuvadi-reader/ChuvadiReader.Engine]
+chuvadi-reader: binary-has-unneeded-section * [usr/lib/chuvadi-reader/ChuvadiReader.Engine]
 # The app's own web fonts: loaded by its web view from its own folder, not system fonts.
 chuvadi-reader: font-outside-font-dir [usr/lib/chuvadi-reader/wwwroot/*]
 chuvadi-reader: font-in-non-font-package [usr/lib/chuvadi-reader/wwwroot/*]

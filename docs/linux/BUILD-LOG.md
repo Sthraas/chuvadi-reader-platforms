@@ -1009,3 +1009,40 @@ On b08b0e5d (patch 31, signed off by Linux Test). Patch 32 is not merged here ye
   items before and after it passed in the same run; it has passed on every earlier run). A test timing fault,
   not the app: `doc_menu_item` now waits up to 5 s for the item itself and opens the menu again once if it has
   not appeared. Step 15 passes here; CI re-run on the next commit.
+
+### 70. Patch 38 merged (Reader main 6ca4c94, D-238): files are read in the engine on Linux (3 Dec)
+Merged without conflicts; the shared trees are identical to `6ca4c94`. The two host lines Windows has: the engine
+project is referenced (built and published beside the app), and the host registers its engine host. On Linux that is
+`LinuxParseEngineHost`, the shared `ProcessParseEngineHost` started from a thread of its own (below).
+
+**Proofs with the engine on (UI-test build, Xvfb):** the engine starts about a second after the window, beside the app
+and as its child, with `DOTNET_GCHeapHardLimit=40000000` (1 GB); killing the engine leaves the app up with its pages
+shown, and the next file opens in 0.4 s on a new engine; killing the app ends the engine at once (PR_SET_PDEATHSIG).
+The same on the installed package: new `tools/linux/engine-installed-test.sh`, also a CI step.
+
+**Bug found and fixed (Linux host): the engine was killed under the app.** `PR_SET_PDEATHSIG` follows the parent
+*thread*, not the process. The kit starts the engine from a thread-pool thread, and .NET retires a spare pool thread
+after about 20 s idle: the engine then got SIGKILL, and a page being read at that moment would blame its file ("this
+file stopped the reader") with no reopen. Proved with the real engine: started from a thread that ends 3 s later, it is
+killed (exit −9); from the main thread it lives. `LinuxParseEngineHost` starts each engine on its own background
+thread that waits for that engine to end, so it can't retire first and still ends with the app. Tests:
+`LinuxParseEngineHostTests` (the kit's start from a passing thread is killed; the Linux host's engine outlives it and
+answers; its thread goes with its engine; a failed start leaves no thread).
+
+**Shared bug, to Foundation: UI step 36a (page 400 after fast paging) fails with the engine.** `EngineSession` trims its
+24 kept pages around the focus page, which after a jump is still the old one, so page 400 is drawn and dropped at once.
+One-line diff and test in `PROPOSAL-engine-keep-near.md`; with it, 36a passes 3 of 3. **Until Foundation takes it, 36a
+fails here and in CI** (honestly, not skipped).
+
+**Package:** the engine ships 0755 in both packages (build-deb.sh checks it is there); self-contained package, self-
+contained engine (its runtimeconfig carries the runtime like the app's); framework-dependent, both on the system .NET.
+`check-deb.py` now checks the engine: present, executable, same kind as the app, 16 MB stacks (D-219), every file its
+deps.json names present (except .NET's optional LTTng hook, removed on purpose). Two lintian overrides for the engine,
+as for the app's own launcher. Both packages: all checks pass; the installed engine test passes.
+
+**Tests:** Reader 504 passed, 10 skipped; host kit 111/111; Linux 101/101; Web Ui 51/51; Mobile Ui 16/16. Full UI pass
+with the engine on (build before the thread fix): 128/129, only 36a; the pass on the pushed build follows in §71. (Once, with every test project running at once on this 2-core machine, a
+single-instance timing test in the host kit failed; 8 of 8 on its own, and the next two full runs passed.)
+
+Also: older proposals in `docs/linux` now say at the top whether they were taken or superseded;
+`OPTIONS-FOR-COORDINATOR.md` has a dated status table and a new item, E-1 (a hard memory cap for the engine on Linux).

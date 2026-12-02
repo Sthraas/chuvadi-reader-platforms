@@ -50,6 +50,8 @@
     <ProjectReference Include="..\ChuvadiReader.Platform\ChuvadiReader.Platform.csproj" />
     <ProjectReference Include="..\ChuvadiReader.Ui\ChuvadiReader.Ui.csproj" />
     <ProjectReference Include="..\ChuvadiReader.Core\ChuvadiReader.Core.csproj" />
+    <!-- D-202: the engine program, built and copied beside the app (same .NET, same library files). -->
+    <ProjectReference Include="..\ChuvadiReader.Engine\ChuvadiReader.Engine.csproj" />
   </ItemGroup>
 
   <ItemGroup>

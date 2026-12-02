@@ -1,5 +1,33 @@
 # Linux — open options for the coordinator
 
+## Status, 3 Dec, and what is open for Arun
+
+| Item | Status |
+|---|---|
+| L-3 window buttons | **Done as B**: the exact desktop layout (D-93, BUILD-LOG §35–36), live changes (D-101, §40) |
+| L-5 to L-9 | Decided 6 Nov (below); L-5's library asks still open with the library |
+| L-1 Ubuntu releases | **Open**: no decision recorded. Lean A (24.04 + 26.04, GTK 4) |
+| L-2 .NET in the .deb | **Open**: no decision recorded. Lean A (self-contained, the default; the engine now ships the same way, §70) |
+| L-4 AppImage | **Open**: no decision recorded. Lean A (.deb only) |
+| Splash setting on Linux | **Open** (sent 16 Nov). Lean A: leave it; the start-up mark covers the gap |
+| Package placeholders (L-9 3) | **Open**: app ID, Maintainer, Homepage, licence. Lean: confirm before any public release |
+| Sign-out cases that can't be held | **Open** (D-194): the power button's own action, `systemctl poweroff`, a kill. Lean: accept as OS limits, say so in the help |
+
+### E-1 (new, 3 Dec): a hard memory cap for the engine on Linux (patch 38, D-202/D-219)
+On Windows each engine sits in a job object with D-219's 1.5 GB cap on the whole process, native memory included.
+On Linux the engine gets only the managed-heap cap (`DOTNET_GCHeapHardLimit`, 1 GB): memory a library takes outside
+the .NET heap is not capped, so a crafted file that makes native code allocate can still take the machine's memory
+(the engine dies alone if the kernel's OOM killer picks it, but it may pick something else first).
+
+| Option | For | Against |
+|---|---|---|
+| A. Heap cap only (today) | no change; covers pure-managed libraries, which is nearly all of the reading | native allocations uncapped; Linux weaker than Windows |
+| B. The engine sets `RLIMIT_DATA` to D-219's hard cap (1.5 GB) on itself at start, in its Linux branch beside `PR_SET_PDEATHSIG` (shared engine code: Foundation, a few lines) | kernel-enforced on every Linux, no systemd needed; measured to work as a backstop when well above the GC cap (D-198 note) | counts reserved, not used, memory: too tight breaks the runtime (512 MB did); must be measured with the real engine before it ships |
+| C. A cgroup `MemoryMax` through the systemd user session when there is one (host code, D-202's optional layer) | counts real memory, native included, exactly like the job object | not on every system (no systemd user session in some containers, WSL, other inits) |
+
+**Lean: B now (after a measurement on the real engine), C later as the optional extra D-202 already allows.**
+
+
 6 Nov 2026. Each with pros, cons and a recommendation. L-1 to L-3 are carried over from session 1.
 
 **Decided by the coordinator (6 Nov, 23:55):** L-5 A; L-6 A; L-7 A now, single instance on Arun's programme

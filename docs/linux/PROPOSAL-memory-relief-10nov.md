@@ -1,5 +1,8 @@
 # Proposal for Foundation: closing a mid-sized drawing gives its memory back too (36c, 10 Nov)
 
+> **Status, 3 Dec:** Superseded: memory relief after a heavy close was reworked in Foundation's patches 16 to 19, and the Linux glibc trim landed with them (BUILD-LOG §47–51); UI step 36c has passed since. Kept as a record; not to be applied.
+
+
 Linux chat. The sixteenth patch, part 2 (`4f67a4c`) gives memory back after a heavy document closes, but only when
 its pages held ≥ 64 MB **or its drawing allocated ≥ 256 MB**. The Linux stand-in drawing (5 A1 sheets, ~120,000
 strokes each) allocates close to that line, so it crosses it in some runs and not others:

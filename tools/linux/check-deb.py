@@ -5,7 +5,10 @@
 
 Fails when:
   B-01  lintian --pedantic reports anything not overridden (E, W, I or P); a file's mode is wrong (files 0644,
-        executable only the apphost and .NET's createdump; folders 0755)
+        executable only the apphost, the engine's apphost and .NET's createdump; folders 0755)
+  D-202 the engine program (ChuvadiReader.Engine) is missing, or it would not find the same .NET as the app: in a
+        self-contained package both must carry the runtime (includedFrameworks), in a framework-dependent one both
+        must name the shared framework, and every runtime file the engine lists must be in the package
   B-13  IntelliSense XML or precompressed .gz/.br copies are in /usr/lib/chuvadi-reader
   B-17  the runtime is told to show resource keys instead of .NET's messages (UseSystemResourceKeys)
   B-02  a font file isn't in a copyright stanza of its own (not Files: *), or that stanza's Copyright doesn't
@@ -18,7 +21,10 @@ import fnmatch, json, os, re, stat, subprocess, sys, tarfile, tempfile
 from fontTools.ttLib import TTFont
 
 LIB = "usr/lib/chuvadi-reader/"
-EXECUTABLE = {LIB + "chuvadi-reader", LIB + "createdump"}
+# Removed by build-deb.sh on purpose: .NET's LTTng tracing hook, loaded only when LTTng tracing is on (the app's own
+# deps.json lists it too).
+OPTIONAL_RUNTIME_FILES = {"libcoreclrtraceptprovider.so"}
+EXECUTABLE = {LIB + "chuvadi-reader", LIB + "ChuvadiReader.Engine", LIB + "createdump"}
 failures = []
 
 
@@ -73,6 +79,27 @@ for deb in sys.argv[1:]:
                 if rel.startswith(LIB) and (rel.endswith(".xml") or ((rel.endswith(".gz") or rel.endswith(".br"))
                                                                       and os.path.exists(p.rsplit(".", 1)[0]))):
                     fail(deb, "not needed at run time: " + rel)
+        # ── the engine (D-202): present, and on the same .NET as the app ──
+        engine = os.path.join(root, LIB, "ChuvadiReader.Engine")
+        if not os.path.exists(engine):
+            fail(deb, "the engine program ChuvadiReader.Engine is missing")
+        else:
+            app_rc = json.load(open(os.path.join(root, LIB, "chuvadi-reader.runtimeconfig.json"), encoding="utf-8"))["runtimeOptions"]
+            eng_rc = json.load(open(os.path.join(root, LIB, "ChuvadiReader.Engine.runtimeconfig.json"), encoding="utf-8"))["runtimeOptions"]
+            if ("includedFrameworks" in app_rc) != ("includedFrameworks" in eng_rc):
+                fail(deb, "the engine is " + ("framework-dependent" if "includedFrameworks" in app_rc else "self-contained")
+                     + " but the app is not: on a computer without .NET installed it would not start")
+            if eng_rc.get("configProperties", {}).get("System.Threading.DefaultStackSize") != 16777216:
+                fail(deb, "the engine's 16 MB thread stacks (D-219) are not in its runtimeconfig")
+            eng_deps = json.load(open(os.path.join(root, LIB, "ChuvadiReader.Engine.deps.json"), encoding="utf-8"))
+            for target in eng_deps.get("targets", {}).values():
+                for lib_info in target.values():
+                    for kind in ("runtime", "native"):
+                        for asset in lib_info.get(kind, {}):
+                            if os.path.basename(asset) in OPTIONAL_RUNTIME_FILES:
+                                continue
+                            if not os.path.exists(os.path.join(root, LIB, os.path.basename(asset))):
+                                fail(deb, f"the engine needs {os.path.basename(asset)}, which is not in the package")
         # ── .NET's messages (B-17) ──
         rc = open(os.path.join(root, LIB, "chuvadi-reader.runtimeconfig.json"), encoding="utf-8").read()
         if re.search(r'"System\.Resources\.UseSystemResourceKeys"\s*:\s*true', rc):

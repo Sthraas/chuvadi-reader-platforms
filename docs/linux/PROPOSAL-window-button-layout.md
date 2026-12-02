@@ -1,5 +1,8 @@
 # Proposal: window buttons follow the desktop's layout exactly (D-93, bug)
 
+> **Status, 3 Dec:** Done: the exact desktop layout was built on Linux (D-93, BUILD-LOG §35–36), and Foundation carries the D-101 contract (§40). Kept as a record; not to be applied.
+
+
 **Route (coordinator, 8 Nov 18:15):** fixed and pushed on `platform/linux` with its tests; the shared-file
 diff below (Platform contract + Ui) goes into the Foundation's next combined patch unchanged, so the Linux
 rebase onto it is a no-op.

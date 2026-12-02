@@ -122,6 +122,11 @@ jobs:
           test "$(xdg-mime query default application/pdf)" = "in.chuvadi.Reader.desktop" || xdg-mime query default application/pdf
           bash tools/linux/smoke.sh /usr/lib/chuvadi-reader "$PWD/smoke-installed" 2
 
+      - name: The installed app reads in its engine, and the engine goes with the app (D-202)
+        env:
+          DOTNET_ROOT: ${{ env.DISTRO_DOTNET }}
+        run: bash tools/linux/engine-installed-test.sh /usr/lib/chuvadi-reader "$PWD/tests/ChuvadiReader.Tests/Fixtures/Pdf/inherited-cropbox.pdf" "$PWD/engine-installed"
+
       - name: CUPS PDF queue for the print test
         run: |
           sudo systemctl start cups || sudo cupsd
