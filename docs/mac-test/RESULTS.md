@@ -30,7 +30,10 @@ a76ebbcd adds only smoke-mode reporting (MacSmoke.cs, used only when the smoke s
 - **shared** (46975610895, a990a3d8): every case passes on macOS 26, 15 and 15-Intel, with one exception: P26 on 15-Intel fails, and that is M-30 (known, open).
   P29, the stall check, P25, T4.0, T4.0d, the M-08/M-09/M-10 shared patch, M-14 and T3.5 all pass, and M-27 is info.
   **No change from patch 37, as expected.**
-- **all** (46985118796): running. **p36** (46989674518): queued. **rails** and **m30** come next.
+- **all** (46985118796, a990a3d8): macOS 26 had 21 passes, 9 info and 2 fails. The 2 fails are T4.6 and T4.9, both known harness items on 26. macOS 15 and 15-Intel each had 14 passes and 3 info, with no fails.
+  T2 startup: every launch drew its first frame, and the page showed in every launch. T5.10 quit cleanly on all three. **No change.**
+- **p36** (46989674518, a76ebbcd): running. **rails** is queued, and **m30** comes after it.
+- 233b5cb6 (Mac smoke: a screenshot for the right-click menu) changes only .github, so it needs no re-test.
 
 ## D-236 (3 Dec) — M-30 goes to Foundation (option 2); new suite `rails`
 
