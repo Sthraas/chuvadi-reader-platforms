@@ -1124,3 +1124,12 @@ Step 68, result: run 43899989183 (head 60171388; Foundation 4b704c8d3d32c9c21c5c
 - **P-12** (Back goes Home, D-234) is still pending and still applies; AT-40 and AT-44 come in patch 39.
 - **Sandbox:** Debug and Release 0 warnings; manifest 20/20; Core 504 (+10 skipped), Hosting 111, MobileUi 16, WebUi 51.
 - Run 46976739325 (head 407c0ffe): all four green. Phone API 36: gestures 11/11, platform 46/46; tablet API 36: gestures 13/13, platform 48/48; API 35 phone and tablet: WebView gate. Nothing changed on Android with engine step 1, as expected.
+
+## Step 83 — ready for patch 39 (trial, sandbox only; nothing pinned) — 3 Dec, overnight
+- platform/foundation-pr39 fff471a (patch 39: AT-40 and AT-44, D-232 "Saved → file") carries the D-234 hook as P-12
+  proposed: `IAppLifecycle.HomeRequested`, with a default `add {} remove {}` so no other host changes, and MainLayout's
+  `OnHomeRequested`, which also takes a Settings section back to the Settings list. The Android host fits it unchanged.
+- **Trial:** composed fff471a + Mobile UI 4a3bb13 (clean merge) with P-12 left out. Android Debug 0 warnings; Core
+  535 (+10), Hosting 118, MobileUi 16, WebUi 51.
+- **When patch 39 merges:** pin its ref and Mobile UI's head, move P-12 to `proposal/applied/`, then run all four.
+- **Device check 7g** now accepts D-232's "Saved → file" as well as "Saved to" (pushed in 5e70d6e3).
