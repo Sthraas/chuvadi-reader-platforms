@@ -320,6 +320,7 @@ jobs:
             smoke-engine.log
             smoke-right-click.log
             right-click.txt
+            right-click.png
             *.ips
             chuvadi-logs-steps/
             chuvadi-logs-recovery/
