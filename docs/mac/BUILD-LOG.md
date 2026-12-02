@@ -775,3 +775,15 @@ src, tests and global.json is empty). No Mac code needed changing. Core 506 pass
 - Run 46589665086 (code d7af1e0): macos-26, macos-15-intel, xcode-27 **0 failed** (M-04 passes on all four); macos-15
   1 failed — **the last of ten files never drawn** (zoom 1.000 → 1.000 → 1.000 in the several-files phase). Fourth
   sighting (macos-26 twice, xcode-27, now macos-15); shared, still with Foundation. Zip handed out by both runs.
+
+### 2026-12-03 — patch 38 (engine step 1, D-238)
+Rebased onto `platform/foundation-pr38` e5aa4cd — the same source tree as Reader main 6ca4c94 (PR #32; `git diff` of
+src, tests and global.json is empty). No Mac code needed changing. The Mac host registers no `IParseEngineHost`, so
+the shared `NoParseEngineHost` stands and `EnginePdfReader` reads PDFs in the app as before (it starts an engine
+only when `host.HasEngine`). Run 46975258781 (code a990a3d), as pushed, built on `xcode-27`: **0 failed on macos-26,
+macos-15, macos-15-intel and xcode-27**; Core 513 passed, 10 skipped; Mac 23; zip handed out. The first attempt of the
+xcode-27 check could not download the built app (ENOTFOUND on the runner), so nothing ran there; the re-run passed.
+- Smoke page report now gives the desk's size and how many pages are drawn or still loading, for the next sighting of
+  the never-drawn tab.
+- `docs/mac/DECISIONS-FOR-ARUN.md`: the Mac questions waiting for Arun, with options and lean.
+- Landed Foundation patches moved to `docs/mac/foundation/landed/`; D-148 is still pending.
