@@ -111,6 +111,11 @@ public sealed record RedactArgs(string Source, string Output, Dictionary<int, Li
 /// date is written in the app's culture.</summary>
 public sealed record StampArgs(LockWire Lock, DeskWatermark? Watermark, DeskHeaderFooter? HeaderFooter, string FilePath, string Culture);
 
+public sealed record RecoverArgs(string Source, string Folder);
+
+/// <summary>Bookmarks written into a tab's source (its bytes go with the request), through its lock.</summary>
+public sealed record OutlineArgs(LockWire Lock, List<BookmarkNode> Nodes);
+
 public sealed record ImposeArgs(string Input, string Output, int Rows, int Cols, double SheetW, double SheetH, double Gutter, double Margin, bool Booklet, string Folder);
 
 public sealed record NoAnswer(bool Done = true);
@@ -128,6 +133,9 @@ public sealed record NoAnswer(bool Done = true);
 [JsonSerializable(typeof(ComposeArgs))]
 [JsonSerializable(typeof(ImposeArgs))]
 [JsonSerializable(typeof(StampArgs))]
+[JsonSerializable(typeof(RecoverArgs))]
+[JsonSerializable(typeof(RecoveryResult))]
+[JsonSerializable(typeof(OutlineArgs))]
 [JsonSerializable(typeof(ProtectArgs))]
 [JsonSerializable(typeof(UnprotectArgs))]
 [JsonSerializable(typeof(ExportArgs))]
@@ -154,7 +162,8 @@ public static class EngineJobs
 {
     public const string Press = "press", Flatten = "flatten", Merge = "merge", Extract = "extract", Split = "split",
         Compose = "compose", MergeFiles = "merge-files", Impose = "impose",
-        Protect = "protect", Unprotect = "unprotect", Export = "export", Sign = "sign", Redact = "redact", Stamp = "stamp";
+        Protect = "protect", Unprotect = "unprotect", Export = "export", Sign = "sign", Redact = "redact", Stamp = "stamp",
+        Recover = "recover", Outline = "outline";
 
     /// <summary>App side: runs job <paramref name="name"/> in its own engine; null when there is none (the caller then
     /// runs it itself).</summary>
@@ -215,6 +224,8 @@ public static class EngineJobs
             Export => RunExport(JsonSerializer.Deserialize(r.Args, JobJson.Default.ExportArgs)!),
             Sign => RunSign(JsonSerializer.Deserialize(r.Args, JobJson.Default.SignArgs)!),
             Redact => RunRedact(JsonSerializer.Deserialize(r.Args, JobJson.Default.RedactArgs)!),
+            Recover => RunRecover(JsonSerializer.Deserialize(r.Args, JobJson.Default.RecoverArgs)!),
+            Outline => RunOutline(JsonSerializer.Deserialize(r.Args, JobJson.Default.OutlineArgs)!, input.ToArray(), out data),
             Stamp => RunStamp(JsonSerializer.Deserialize(r.Args, JobJson.Default.StampArgs)!, input.ToArray(), out data),
             Press => RunPress(JsonSerializer.Deserialize(r.Args, JobJson.Default.PressArgs)!),
             Flatten => RunFlatten(JsonSerializer.Deserialize(r.Args, JobJson.Default.FlattenArgs)!),
@@ -224,6 +235,16 @@ public static class EngineJobs
             _ => throw new InvalidOperationException("The engine has no job called " + r.Name + "."),
         };
         return Pack(JsonSerializer.SerializeToUtf8Bytes(new JobReply(result, JobState.Capture()), JobJson.Default.JobReply), data);
+    }
+
+    private static string RunRecover(RecoverArgs a) =>
+        JsonSerializer.Serialize(new RecoveryService(new SaveFolderService(new JobStorage())).RecoverAsync(a.Source, a.Folder).GetAwaiter().GetResult(),
+            JobJson.Default.RecoveryResult);
+
+    private static string RunOutline(OutlineArgs a, byte[] source, out byte[] data)
+    {
+        data = new OutlineService().WriteThrough(source, a.Lock.ToLock(), a.Nodes);
+        return Done;
     }
 
     private static string RunStamp(StampArgs a, byte[] source, out byte[] data)

@@ -1185,3 +1185,16 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
 - **Tests: EngineJobTests +1 (16):** a locked tab's watermark laid in the engine gives the same text as the app's, and the result opens only with the tab's password. (The footer waits for the library in both.)
 - **Proofs with the engine on:** new-file lock, library holds, close-guard Arrange, Arrange comes back and locked mark: 71 checks, 0 failures.
 - **Proof:** both solutions build with 0 warnings; 760 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes.
+
+### 90. Engine step 3, piece 6: Recovery and the bookmark editor's save in a job's engine (D-202 A2) (3 Dec)
+- **Recovery** ("Try to repair (new copy)", "Try recovery") repairs a damaged file in a short-lived engine of its own. That is where a damaged file most needs to be kept away from the app. The result card, and the refusal "This file couldn't be repaired. Nothing was saved.", are as before.
+- **The bookmark editor's save** writes the tab's bookmarks into its source (its bytes in memory, through its lock, D-207) in a job's engine. The new `OutlineService.WriteThrough` holds the read-write-lock steps the Reader page did itself.
+  - **Shared Ui:** Reader.razor now calls it (one line) and injects the job engine (for the coordinator: no change to what anyone sees).
+- **Measure stays as it is:** it only reads, through the page's session, which is already the engine's.
+- **Tests: EngineJobTests +2 (18), against the real engine:**
+  - a file with its trailer cut off is repaired to the app's own bytes and result, and a hopeless file is refused with the same message;
+  - bookmarks written through a locked tab's lock give the app's own outline, and the file still opens only with its password.
+- **Proofs with the engine on:**
+  - locked mark 11 of 11;
+  - desktop off against on: 25 of 27 identical. Home differs by 31 sub-pixels in the animated library chart, and Library by a 2-pixel sliver at the search box's edge. The same content is seen side by side; the home one has come and gone since section 84.
+- **Proof:** both solutions build with 0 warnings; 762 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes.
