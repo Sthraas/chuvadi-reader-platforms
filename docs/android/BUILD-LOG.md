@@ -1133,3 +1133,11 @@ Step 68, result: run 43899989183 (head 60171388; Foundation 4b704c8d3d32c9c21c5c
   535 (+10), Hosting 118, MobileUi 16, WebUi 51.
 - **When patch 39 merges:** pin its ref and Mobile UI's head, move P-12 to `proposal/applied/`, then run all four.
 - **Device check 7g** now accepts D-232's "Saved → file" as well as "Saved to" (pushed in 5e70d6e3).
+
+## Check-in, 3 Dec 04:41 IST
+- **Patch 39 not merged yet** (Reader main still 6ca4c94; platform/foundation-pr39 fff471a unchanged since the trial).
+- **Mobile UI moved to 4a14a32.** Not taken yet: the build stays on patch 38's pins until patch 39, then both move
+  together.
+- **Android Test:** round 24 (patch 38 regression on bb6a487) is dispatched, with no results yet. Their release note
+  on versionCode (always 1, so a store update would be refused) is Android's to build, and is in
+  FOR-ARUN-MORNING.md with options and a lean. Their donor-WebView option (d) for API 35 replaces my overnight item.

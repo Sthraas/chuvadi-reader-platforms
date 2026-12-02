@@ -2,22 +2,28 @@
 
 Each item has the options, what each costs, and my lean. Nothing here blocks tonight's work.
 
-## 1. Android 15 (API 35) is tested only up to the "update WebView" screen
+## 1. versionCode for store updates (Android Test's release note, 3 Dec; Android's to build)
 
-**Why.** The API 35 emulator image has WebView 124. The app needs 128 or later, so on API 35 CI checks the screen
-that asks to update WebView, not the app itself. Every gesture and platform check runs on Android 16 (API 36), phone
-and tablet. Real Android 15 phones get WebView updates from the Play Store, so this is a gap in testing, not a fault
-people would see.
+**Why.** Every build says `versionCode 1` (`ApplicationVersion` in `src/ChuvadiReader.Android/ChuvadiReader.Android.csproj`).
+Play refuses an update whose versionCode isn't higher than the one installed, so the first update after release would
+be refused. Not a Phase 1 blocker; it must be in place before the second store release.
 
 | Option | For | Against |
 |---|---|---|
-| **(a) Keep it as is; one check on a real Android 15 phone before release** | No new tooling; the code paths are the same as on 16 | Android 15 is never covered by CI |
-| (b) On the API 35 emulator only, install a newer WebView built by the Chromium project (a test tool, never shipped) | Full CI checks on Android 15 too | A download from Google's Chromium build storage in CI (a test-only external); the version has to be pinned and moved by hand |
-| (c) Drop API 35 from CI | Saves about 10 emulator minutes a run | Loses the check that the update screen works, which is what Android 15 users with old WebView see |
+| **(a) The release build takes its versionCode from the CI run number** (`-p:ApplicationVersion=<run number>`; versionName stays as set) | Can never be forgotten; always higher than the last | The numbers jump (1, 57, 63…), which only Play shows |
+| (b) Raise it by hand in the release checklist | Tidy numbers | Easy to miss, and a miss means Play refuses the upload |
 
-**Lean: (a).** The real-device check is needed before release anyway (item 3).
+**Lean: (a)** (Android Test's lean too). About an hour in the workflow, plus a check that the .aab carries the number.
 
-## 2. Play release: still waiting on Arun (from the 18 Nov handover)
+## 2. Android 15 (API 35) coverage: already decided, with a new option from Android Test
+
+The coordinator decided (c) on 9 Nov: API 36 is the Reader check, and API 35 only checks the WebView update screen.
+Android Test now proposes **(d)**: their donor job takes Google's own WebView out of the API 36 image already in CI
+(no outside download) and runs one full round per patch on the API 35 phone and tablet. **Lean: agree with (d)**,
+since it uses existing tooling and no externals. It's Android Test's work; nothing changes in the Android build. My
+overnight alternative, a Chromium-built WebView, is withdrawn: it needed an outside download, which (d) avoids.
+
+## 3. Play release: still waiting on Arun (from the 18 Nov handover)
 
 These are not decisions for tonight, but nothing can move without them:
 - **The final domain.** It sets the permanent application id (A-01; the placeholder is `in.chuvadi.reader`).
@@ -31,7 +37,7 @@ These are not decisions for tonight, but nothing can move without them:
   - icon check (A-09).
 - **The release path:** internal testing, then closed testing, then production.
 
-## 3. Real devices
+## 4. Real devices
 
 Everything so far has run on emulators. **Lean:** one mid-range phone (Android 15 or 16) and one tablet before the
 first closed-testing release, with Android Test's checklist run by hand.
