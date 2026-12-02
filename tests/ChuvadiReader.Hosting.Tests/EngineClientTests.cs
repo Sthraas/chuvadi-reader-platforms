@@ -230,6 +230,27 @@ public class EngineClientTests
         Assert.Equal(string.Empty, await session.RenderPageSvgAsync(3));   // closed: draws nothing, sends nothing
     }
 
+    [Fact]
+    public async Task A_thumbnail_drawn_in_the_engine_is_the_apps_own_picture()
+    {
+        var path = Pdf("Thumb", pages: 2);
+        var images = new PageImages();
+        using var reader = new EnginePdfReader(Host(), images, new Owner());
+        using var session = await reader.OpenAsync(path, "t.pdf");
+        var svg = await session.RenderThumbnailAsync(1, 300);
+        Assert.True(session.TryGetThumbnail(1, 300, out var cached));
+        Assert.Same(svg, cached);
+
+        var mine = new PageImages();
+        using var inApp = await new ChuvadiPdfReader(mine, new Owner()).OpenAsync(path, "t.pdf");
+        var own = await inApp.RenderThumbnailAsync(1, 300);
+        static string Token(string s) => System.Text.RegularExpressions.Regex.Match(s, "_chvd/pages/([0-9a-f]{32})\\.png").Groups[1].Value;
+        Assert.True(images.TryGet(Token(svg), "test", out var a));
+        Assert.True(mine.TryGet(Token(own), "test", out var b));
+        Assert.True(a.Span.SequenceEqual(b.Span), "the engine's thumbnail differs from the app's");
+        Assert.Equal(own.Replace(Token(own), "x"), svg.Replace(Token(svg), "x"));
+    }
+
     private static byte[] Json<T>(T value) =>
         System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(value, typeof(T), EngineJson.Default);
 }

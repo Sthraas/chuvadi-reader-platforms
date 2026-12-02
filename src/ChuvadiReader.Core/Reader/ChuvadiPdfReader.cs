@@ -705,7 +705,7 @@ public sealed class ChuvadiPdfSession : IPdfSession
     /// <summary>Keeps a drawn page's PNG in the store and returns its token (D-158).</summary>
     private string KeepImage(byte[] png) => Images!.Add(ImageOwner, png);
 
-    /// <summary>Under lock (_svgCache): frees every image of this document.</summary>
+    /// <summary>Under lock (_svgCache): frees every image of this document, its thumbnails' too.</summary>
     private void FreeImagesLocked()
     {
         foreach (var token in _imageTokens.Values)
@@ -714,6 +714,122 @@ public sealed class ChuvadiPdfSession : IPdfSession
         }
 
         _imageTokens.Clear();
+        foreach (var t in _thumbs.Values)
+        {
+            if (t.Token is not null) Images?.Remove(t.Token);
+        }
+
+        _thumbs.Clear();
+    }
+
+    // ── D-226 (BUG-25): thumbnails as small pictures ─────────────────────────────
+
+    // Under lock (_svgCache): thumbnails drawn, by page and size, with the image token behind each.
+    private readonly Dictionary<(int Page, int Max), (string Svg, string? Token)> _thumbs = new();
+
+    /// <summary>Thumbnails kept per document (a few KB each); the farthest from the one just drawn go first.</summary>
+    internal const int KeepThumbs = 600;
+
+    public bool TryGetThumbnail(int pageNumber, int maxPixels, out string svg)
+    {
+        lock (_svgCache)
+        {
+            if (_thumbs.TryGetValue((pageNumber, maxPixels), out var t))
+            {
+                svg = t.Svg;
+                return true;
+            }
+        }
+
+        svg = string.Empty;
+        return false;
+    }
+
+    public async Task<string> RenderThumbnailAsync(int pageNumber, int maxPixels, CancellationToken cancellationToken = default)
+    {
+        if (TryGetThumbnail(pageNumber, maxPixels, out var cached)) return cached;
+        if (_document is null || _closeRequested) return string.Empty;
+        return await Task.Run(async () =>
+        {
+            await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                if (TryGetThumbnail(pageNumber, maxPixels, out var again)) return again;
+                if (_document is not { } document || _closeRequested) return string.Empty;
+                int generation;
+                LayerOverrides? overrides;
+                lock (_svgCache)
+                {
+                    generation = _renderGeneration;
+                    overrides = CurrentOverrides;
+                }
+
+                using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _closing.Token);
+                var (svg, token) = DrawThumbnail(document, document.Pages[pageNumber], overrides, maxPixels, stop.Token);
+                lock (_svgCache)
+                {
+                    if (generation == _renderGeneration && !_closeRequested)
+                    {
+                        _thumbs[(pageNumber, maxPixels)] = (svg, token);
+                        EvictFarThumbsLocked(pageNumber);
+                    }
+                    else if (token is not null)
+                    {
+                        Images!.Remove(token);   // drawn for layers that changed, or a closed document: never shown
+                    }
+                }
+
+                return svg;
+            }
+            finally
+            {
+                if (_closeRequested)
+                {
+                    CloseDocument();   // Dispose came while this held the document; close it now
+                }
+
+                _gate.Release();
+            }
+        }, CancellationToken.None).ConfigureAwait(false);
+    }
+
+    /// <summary>Under lock (_svgCache).</summary>
+    private void EvictFarThumbsLocked(int near)
+    {
+        while (_thumbs.Count > KeepThumbs)
+        {
+            var far = _thumbs.Keys.MaxBy(k => Math.Abs(k.Page - near));
+            if (_thumbs.Remove(far, out var gone) && gone.Token is not null) Images?.Remove(gone.Token);
+        }
+    }
+
+    /// <summary>One page as a PNG at most <paramref name="maxPixels"/> on its longest side, in a raster page's SVG shell.</summary>
+    private (string Svg, string? Token) DrawThumbnail(PdfDocument document, PdfPage page, LayerOverrides? overrides, int maxPixels, CancellationToken cancellationToken)
+    {
+        var shown = ShownBox.Of(page);
+        var longest = Math.Max(1d, Math.Max(shown.W, shown.H));
+        var dpi = Math.Clamp(maxPixels * 72d / longest, 2d, RasterDpi);   // never sharper than a raster page
+        var buffer = new PageRasterizer(
+                document.Objects,
+                new RenderOptions
+                {
+                    Dpi = dpi,
+                    ApplyPageRotation = true,   // B-32
+                    Background = ColorF.White,
+                    AntiAlias = true,
+                    LayerVisibility = overrides?.ByName,
+                    LayerVisibilityById = overrides?.ById,
+                })
+            .Rasterize(page, cancellationToken);
+
+        using var ms = new MemoryStream();
+        PngEncoder.Encode(new ImageFrame(buffer, ImageColorFormat.Rgba32), ms, false);
+        bool sideways = (((page.Rotate % 180) + 180) % 180) == 90;
+        string w = (sideways ? shown.H : shown.W).ToString("0.###", CultureInfo.InvariantCulture);
+        string h = (sideways ? shown.W : shown.H).ToString("0.###", CultureInfo.InvariantCulture);
+        if (Images is null) return (RasterSvg(w, h, ms.GetBuffer(), (int)ms.Length), null);
+        var token = KeepImage(ms.ToArray());
+        return (RasterSvgByAddress(w, h, PageImages.AddressOf(token)), token);
     }
 
     private string RenderPage(PdfDocument document, SvgRenderer renderer, LayerOverrides? overrides, int pageNumber, CancellationToken cancellationToken, Func<byte[], string> keepImage)

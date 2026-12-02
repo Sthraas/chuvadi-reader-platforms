@@ -107,7 +107,9 @@ public sealed class FixturePicker : IFilePicker
         Task.FromResult<string?>(Fixtures.Document($"opened-{Interlocked.Increment(ref _n)}.pdf", 3));
 
     public Task<IReadOnlyList<string>> PickDocumentsAsync(CancellationToken ct = default) =>
-        Task.FromResult<IReadOnlyList<string>>(new[] { Fixtures.Document($"opened-{Interlocked.Increment(ref _n)}.pdf", 3) });
+        Environment.GetEnvironmentVariable("CHVD_PICK_FAILS") == "1"   // AR59 proof: an error inside a page's click
+            ? throw new InvalidOperationException("Preview: the picker failed (CHVD_PICK_FAILS).")
+            : Task.FromResult<IReadOnlyList<string>>(new[] { Fixtures.Document($"opened-{Interlocked.Increment(ref _n)}.pdf", 3) });
 
     public Task<string?> PickSavePdfAsync(string suggestedName, CancellationToken ct = default) =>
         Task.FromResult<string?>(Path.Combine(Fixtures.Folder, "saved-" + suggestedName));

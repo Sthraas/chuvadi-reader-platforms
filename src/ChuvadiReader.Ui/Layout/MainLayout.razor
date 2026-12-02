@@ -50,7 +50,7 @@
                                                                OpenLabel="@(IsPortal ? "Upload" : "Open")" OpenIcon="@(IsPortal ? "upload" : "folder")"
                                                                MenuFooter="@(Platform.Chrome.AccountMenu ? PortalMenuFooter : null)"
                                                                StatusSlot="_statusSlot">
-            <CascadingValue Value="_statusSlot" IsFixed="true">@Body</CascadingValue>
+            <CascadingValue Value="_statusSlot" IsFixed="true">@PageBody</CascadingValue>
         </ChuvadiReader.Ui.Components.Platform.Phone.PhoneShell>
     }
     else
@@ -210,7 +210,7 @@
         </nav>
 
         <main class="content">
-            <CascadingValue Value="_statusSlot" IsFixed="true">@Body</CascadingValue>
+            <CascadingValue Value="_statusSlot" IsFixed="true">@PageBody</CascadingValue>
         </main>
     </div>
 
@@ -477,6 +477,30 @@
 </div>
 
 @code {
+    // AR59 (Windows Test re-test, 2 Dec): an error in a page (a click on Arrange's shelf, say) stopped the whole
+    // interface: Blazor's red strip, the clock frozen, nothing answering, and nothing in the error log. The page is
+    // now held in an error boundary: only it is replaced, by a plain message with a way back; the side bar, the
+    // tabs and every open file stay, and the error goes to the host's error log through the framework's logger.
+    private ErrorBoundary? _pageBoundary;
+
+    private RenderFragment PageBody => @<ErrorBoundary @ref="_pageBoundary">
+        <ChildContent>@Body</ChildContent>
+        <ErrorContent>
+            <div class="pagefail" role="alert">
+                <Icon Name="warning" Size="40" />
+                <div class="pagefail-t">Something went wrong on this page.</div>
+                <div class="pagefail-sub">Your open files and unsaved changes are kept. The error was written to Chuvadi's error log.</div>
+                <button class="pagefail-btn" @onclick="RecoverPage">Go back to Home</button>
+            </div>
+        </ErrorContent>
+    </ErrorBoundary>;
+
+    private void RecoverPage()
+    {
+        Go("/");
+        _pageBoundary?.Recover();
+    }
+
     private static readonly (DocMode Mode, string Icon, string Label, string Key)[] _modeDefs =
     {
         (DocMode.Read, "reading-mode", "Read", "1"),
@@ -987,6 +1011,7 @@
 
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
     {
+        _pageBoundary?.Recover();   // AR59: going to another page leaves the failed one behind
         _docMenuOpen = false;
         if (!OnDocView)
         {

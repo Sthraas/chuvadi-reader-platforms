@@ -65,6 +65,7 @@ public sealed class EngineSession : IPdfSession
     private readonly PageImages _images;
     private readonly string _owner;
     private readonly ConcurrentDictionary<int, (string Svg, string[] Tokens)> _pages = new();
+    private readonly ConcurrentDictionary<(int Page, int Max), (string Svg, string[] Tokens)> _thumbs = new();   // D-226
     private readonly Dictionary<string, bool> _layerChanges = new(StringComparer.Ordinal);
     private int _id;
     private int _openedOn = -1;
@@ -158,17 +159,7 @@ public sealed class EngineSession : IPdfSession
         var generation = _generation;
         await EnsureOpenAsync(cancellationToken).ConfigureAwait(false);
         var payload = await SendAsync(EngineWire.Render, Json(new PageRequest(_id, pageNumber)), EngineLimits.Render, cancellationToken).ConfigureAwait(false);
-        var (head, images) = EngineWire.UnpackPage(payload);
-
-        // The page's images go into the app's own store, under this tab's owner, and the page points at them there:
-        // the app's image address (D-158) serves them as before.
-        var svg = head.Svg;
-        var tokens = new string[head.Images.Length];
-        for (var i = 0; i < head.Images.Length; i++)
-        {
-            tokens[i] = _images.Add(_owner, images[i]);
-            svg = svg.Replace(PageImages.AddressOf(head.Images[i].Token), PageImages.AddressOf(tokens[i]), StringComparison.Ordinal);
-        }
+        var (svg, tokens) = TakeImages(payload);
 
         if (generation != _generation || _closed)
         {
@@ -178,6 +169,53 @@ public sealed class EngineSession : IPdfSession
 
         _pages[pageNumber] = (svg, tokens);
         KeepNear(_focus);
+        return svg;
+    }
+
+    /// <summary>The page's images go into the app's own store, under this tab's owner, and the page points at them
+    /// there: the app's image address (D-158) serves them as before.</summary>
+    private (string Svg, string[] Tokens) TakeImages(byte[] payload)
+    {
+        var (head, images) = EngineWire.UnpackPage(payload);
+        var svg = head.Svg;
+        var tokens = new string[head.Images.Length];
+        for (var i = 0; i < head.Images.Length; i++)
+        {
+            tokens[i] = _images.Add(_owner, images[i]);
+            svg = svg.Replace(PageImages.AddressOf(head.Images[i].Token), PageImages.AddressOf(tokens[i]), StringComparison.Ordinal);
+        }
+
+        return (svg, tokens);
+    }
+
+    public bool TryGetThumbnail(int pageNumber, int maxPixels, out string svg)
+    {
+        if (_thumbs.TryGetValue((pageNumber, maxPixels), out var t))
+        {
+            svg = t.Svg;
+            return true;
+        }
+
+        svg = string.Empty;
+        return false;
+    }
+
+    /// <summary>D-226: drawn in the engine too, so a hostile file on Arrange's shelf stops only the engine.</summary>
+    public async Task<string> RenderThumbnailAsync(int pageNumber, int maxPixels, CancellationToken cancellationToken = default)
+    {
+        if (_thumbs.TryGetValue((pageNumber, maxPixels), out var cached)) return cached.Svg;
+        if (_closed) return string.Empty;
+        var generation = _generation;
+        await EnsureOpenAsync(cancellationToken).ConfigureAwait(false);
+        var payload = await SendAsync(EngineWire.Thumbnail, Json(new ThumbnailRequest(_id, pageNumber, maxPixels)), EngineLimits.Render, cancellationToken).ConfigureAwait(false);
+        var (svg, tokens) = TakeImages(payload);
+        if (generation != _generation || _closed)
+        {
+            foreach (var t in tokens) _images.Remove(t);
+            return svg;
+        }
+
+        _thumbs[(pageNumber, maxPixels)] = (svg, tokens);
         return svg;
     }
 
@@ -211,6 +249,12 @@ public sealed class EngineSession : IPdfSession
         foreach (var key in _pages.Keys.ToList())
         {
             if (_pages.TryRemove(key, out var gone))
+                foreach (var t in gone.Tokens) _images.Remove(t);
+        }
+
+        foreach (var key in _thumbs.Keys.ToList())
+        {
+            if (_thumbs.TryRemove(key, out var gone))
                 foreach (var t in gone.Tokens) _images.Remove(t);
         }
     }

@@ -1118,7 +1118,7 @@
                                 string? svgA = null;
                                 if (!cp.A.IsBlank && !cp.A.IsImage)
                                 {
-                                    BenchSvc.TryGetThumb(cp.A, out svgA);
+                                    BenchSvc.TryGetThumb(cp.A, large: true, out svgA);
                                 }
                             }
                             <div class="cmp-page" style="@PageAspectStyle(svgA);transform:rotate(@(cp.A.Rotation)deg)">
@@ -1144,7 +1144,7 @@
                                 string? svgB = null;
                                 if (!cp.B.IsBlank && !cp.B.IsImage)
                                 {
-                                    BenchSvc.TryGetThumb(cp.B, out svgB);
+                                    BenchSvc.TryGetThumb(cp.B, large: true, out svgB);
                                 }
                             }
                             <div class="cmp-page" style="@PageAspectStyle(svgB);transform:rotate(@(cp.B.Rotation)deg)">
@@ -1816,9 +1816,9 @@
 
         foreach (var page in new[] { p.A, p.B })
         {
-            if (!page.IsBlank && !page.IsImage && !BenchSvc.TryGetThumb(page, out _))
+            if (!page.IsBlank && !page.IsImage && !BenchSvc.TryGetThumb(page, large: true, out _))
             {
-                await BenchSvc.RenderThumbAsync(page);
+                await BenchSvc.RenderThumbAsync(page, large: true);   // D-226
             }
         }
 
@@ -1942,9 +1942,25 @@
         var page = BenchSvc.Desks.SelectMany(d => d.Pages).FirstOrDefault(p => p.Id == pageId);
         if (page is null || page.IsBlank) return;
         _cropPageId = pageId;
-        _cropThumb = BenchSvc.TryGetThumb(page, out var svg) ? FitCropSvg(svg) : null;
+        _cropThumb = BenchSvc.TryGetThumb(page, large: true, out var svg) ? FitCropSvg(svg) : null;
         _cropDrawing = false; _cropHasSel = false;
         _selX = _selY = _selW = _selH = 0; _cropOvW = _cropOvH = 0;
+        if (_cropThumb is null && !page.IsImage) _ = DrawCropThumbAsync(page);   // D-226: drawn now, at Crop's size
+    }
+
+    private async Task DrawCropThumbAsync(BenchPage page)
+    {
+        try
+        {
+            var svg = await BenchSvc.RenderThumbAsync(page, large: true);
+            if (_cropPageId != page.Id) return;   // closed or another page meanwhile
+            _cropThumb = FitCropSvg(svg);
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The crop box still works on an empty page; the page shows when it can be drawn.
+        }
     }
 
     // The library emits the page SVG at natural size with units (e.g. width="612pt").
@@ -3052,6 +3068,7 @@
             }
         }
         catch (JSException) { }
+        catch (JSDisconnectedException) { }   // the page's connection is already gone (closed, reloaded)
         catch (InvalidOperationException) { }
         _ref?.Dispose();
     }

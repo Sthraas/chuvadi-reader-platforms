@@ -13,7 +13,7 @@ namespace ChuvadiReader.Core.Engine;
 /// </summary>
 public static class EngineWire
 {
-    public const byte Ping = 1, Open = 2, Render = 3, Close = 4, Focus = 5, DropCache = 6, Layers = 7, Quit = 9;
+    public const byte Ping = 1, Open = 2, Render = 3, Close = 4, Focus = 5, DropCache = 6, Layers = 7, Thumbnail = 8, Quit = 9;
 
     /// <summary>Testing only: recurse this deep on a thread-pool thread (proves the 16 MB stacks); allocate this
     /// many MB and hold it (proves the heap cap); spin this many ms (proves the time limit).</summary>
@@ -109,6 +109,9 @@ public sealed record OpenReply(
 
 public sealed record PageRequest(int Id, int Page);
 
+/// <summary>D-226: a page as a small picture, at most <see cref="MaxPixels"/> on its longest side.</summary>
+public sealed record ThumbnailRequest(int Id, int Page, int MaxPixels);
+
 public sealed record FocusRequest(int Id, int? Page);
 
 /// <summary>LayerId null with Reset: back to the file's own layers.</summary>
@@ -132,6 +135,7 @@ public sealed record ErrorReply(string Kind, string Message, bool Supplied = fal
 [JsonSerializable(typeof(OpenRequest))]
 [JsonSerializable(typeof(OpenReply))]
 [JsonSerializable(typeof(PageRequest))]
+[JsonSerializable(typeof(ThumbnailRequest))]
 [JsonSerializable(typeof(FocusRequest))]
 [JsonSerializable(typeof(LayerRequest))]
 [JsonSerializable(typeof(LayersReply))]

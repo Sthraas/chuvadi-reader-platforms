@@ -893,3 +893,45 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
   - both solutions build with 0 warnings;
   - 700 tests pass, 10 skipped;
   - new-file lock 22 of 22, Arrange close 25 of 25, locked mark (B-38/B-39) 11 of 11.
+
+### 76. Next patch, piece 4: D-226 thumbnails as pictures; AR59 a failing page no longer kills the interface and is logged; CR21 very long lines (3 Dec)
+- **D-226 (BUG-25): Arrange's thumbnails are small pictures.**
+  - **What they are:** drawn with Chuvadi's own rasteriser, at most 300 px on the longest side for the shelf and desks (sharp at twice the largest shelf size), and 1,200 px for Crop and Compare. Each is one PNG in a raster page's SVG shell: the shown box, turned as the page is, with no live text.
+  - **How they're drawn:** sessions have `RenderThumbnailAsync` / `TryGetThumbnail`, kept apart from the full pages and let go with the document. The engine has a thumbnail request, so with the engine on a hostile file on the shelf stops only the engine; its thumbnail is byte-for-byte the app's own (test).
+  - **Crop** now draws its large picture when it opens; before, it only showed a page already in the cache.
+  - **Measured in the preview** (three text-dense files, 120 shelf pages, `tools/PixelProof/arrange-memory.js`):
+
+    | | Before (SVG thumbnails) | After (300 px pictures) |
+    |---|---|---|
+    | Shelf pages drawn | 72 of 120 after 78 s | 120 of 120 in 48 s |
+    | DOM nodes | 33,236 | 11,011 |
+    | Live text nodes | 5,544 | 0 |
+    | HTML | 12.96 MB | 0.54 MB |
+    | App memory | 301 MB | 314 MB (it holds the PNGs) |
+
+    The real WebView2 numbers are for Windows' `webview2-memory.ps1`.
+  - **Fixed on the way:** Arrange's thumbnail sizing rules used `:deep(svg)`, which is Vue's syntax; Blazor's is `::deep`. All four (shelf, desk, Crop, Compare) had been dead CSS since June. Desk pages were drawn at their natural size inside the card, which is why they showed a blurred corner of the page.
+- **AR59 (Critical): an error inside a page killed the whole interface, and nothing was logged.**
+  - **What happened:** an unhandled error in a click handler (on Arrange, the picker's file failing with "encrypted") stopped Blazor's renderer. That gave the red strip, the clock frozen, nothing answering, and "Opening file…" left on.
+  - **Now:** the page sits in an error boundary. Only the page is replaced, by "Something went wrong on this page. Your open files and unsaved changes are kept. The error was written to Chuvadi's error log." with **Go back to Home**. The side bar, tabs and files stay. Going to any other page also leaves the failed one behind.
+  - Proof `page-fails.js` (the preview's picker made to fail with `CHVD_PICK_FAILS=1`): 6 of 6.
+  - **The error log** gets the framework's errors through `ErrorLogProvider` (host kit): every Error, and every Warning that carries an exception, since the boundary reports what it caught as a warning. Windows adds it, and also logs every time the page's browser process stops: its kind, reason, exit code, and the app's memory at that moment. Linux can add the same provider.
+  - **The picker fix itself** (each file's error said, the others go on) is in piece 3.
+  - **Also fixed:** Arrange's teardown threw when its page connection was already gone. That was harmless, but noise in the log.
+  - **For Windows:** a page that hangs (rather than fails) still shows the BUG-21 panel's "Keep waiting" case through WebView2's unresponsive signal, unchanged.
+- **CR21: a very long line.**
+  - **Before:** a line was one row, so a file of one long line was one row of millions of characters, laid out whole by the page.
+  - **Now:** a line longer than 4,000 characters is shown as rows of 4,000, the later ones without a line number. The text is all there, exactly as stored, never splitting a character's two halves. Find counts on whole lines, and Go to line jumps to the line's first row.
+  - **Measured** (one-line 19 MB text file, `long-line.js`): before, the renderer took 2,001 MB and showed it after 7.2 s as one row of 19 million characters. After: 160 MB, shown in 1 s, 82 rows in the page.
+  - The text viewer refuses files over 20 MB, so CR21's 50 MB string isn't a plain text file. **Asked:** which file type it was, so I can check its path the same way.
+- **Tests:**
+  - ThumbnailTests (3);
+  - EngineClient (+1: the engine's thumbnail is the app's own);
+  - ErrorLogTests (2);
+  - LongLineRowsTests (2).
+- **Proof:**
+  - both solutions build with 0 warnings;
+  - 708 tests pass, 10 skipped;
+  - trimmed probe 59 of 59, the same 17 trim notes;
+  - against the build before this piece: 25 of 27 desktop screens identical. Home at 1x is the clock; Library at 1x is a one-pixel column of edge smoothing on the Search button (identical at 1.25x and 1.5x, and the page isn't touched).
+  - new-file lock 22 of 22, Arrange close 25 of 25, library holds 13 of 13.
