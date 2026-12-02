@@ -485,3 +485,15 @@ Tooling fixed in this pass (stale selectors after the viewer changes, not produc
 | **WT-33** (Low) | still open: Ctrl K + "layer", 20 tries no gap — Chromium 19, Firefox 19 (and one Ctrl B bookmark named "sReults"), WebKit 18 |
 
 **Sign-off:** moved to **4219487e**. Open, Low: WT-28, WT-29, WT-33.
+
+## 3 Dec 2026 (overnight) — the sign-off's own gaps, on **4219487e**
+| What | Result |
+|---|---|
+| Firefox and WebKit re-shot (desktop, frame, tablet, phone, 5 themes) | ✅ 297 shots, no layout faults seen on the sheets; Firefox has no phone-size 12a (no mobile emulation in Firefox) — `screenshots/n03-*-sheet.png` |
+| Close card at phone width — new `phone_close_card.py` | ✅ Chromium and WebKit 7/7, Firefox 6/7 (its miss is "WebSocket is not in the OPEN state" from the probe's own reload): card fits (380 px wide), buttons 44 px; Cancel, Save as… (downloads), Discard. Closing is in the tabs sheet; the top arrow is Back and keeps the file open |
+| Touch details — new `touch_probe.py` (Chromium phone) | ✅ the × on a mark's card closes it, mark kept; two-finger pinch in Mark zooms 388 → 1,359 px, draws nothing |
+| Find on a turned page | ❌ **WT-37** — the highlight lands on lines 37–40 instead of line 5 (desktop and phone; also on a70d6940) |
+| Settings on the portal | ❌ **WT-35** (desktop-only Kiosk, roles, sign-in method, audit trail, autosave, recent files), **WT-36** (settings lost at sign-out though "Changes save automatically") |
+| RECENT on Home after closing a file | ✅ reopens it (the upload stays until sign-out) |
+
+Sign-off unchanged (4219487e). Decisions for Arun: `DECISIONS-FOR-ARUN.md` (WT-35, WT-36 options; whether WT-35/36/37 hold the sign-off — my lean: no).

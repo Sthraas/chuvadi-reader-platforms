@@ -31,7 +31,7 @@
 
 **Limits of this sign-off — what I did not prove**
 1. **Design:** screenshots looked through for layout on 3f80768 and, for Firefox and WebKit, again on 4219487e (3 Dec); no frame-by-frame comparison with the handout. The close card is checked at phone width since 3 Dec.
-2. **Touch details from patches 28 and 30** (close control on a mark's card, pinch in Mark, Find on a turned page) — not checked by me; Mobile UI's tests cover them.
+2. **Touch details from patches 28 and 30:** checked on 3 Dec in Chromium's phone emulation (`touch_probe.py`): the × on a mark's card closes it and keeps the mark; a pinch in Mark zooms (raw touch events) and draws nothing. Find on a turned page: **WT-37** (wrong place, desktop too). Real devices remain Phase 2 (M-1…M-4).
 3. **Old Safari:** marks, move and resize verified on WebKit 17.4 (Redact too, before the hold); lines, images, signature at a zoom are in the Phase 2 device script.
 4. **Speed and load:** fine for 1 and 10 people on a 2-core sandbox; 20 people is not meaningful here.
 5. **A frozen worker** delays other people's session end by up to 10 s (bounded, logged) — note in BUGS.md, not a bug.
