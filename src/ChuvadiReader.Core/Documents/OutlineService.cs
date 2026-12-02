@@ -47,9 +47,18 @@ public sealed class OutlineService
     /// <summary>Reads the outline of a file into an editable tree.</summary>
     public IReadOnlyList<BookmarkNode> Read(string path)
     {
+        if (ChuvadiReader.Core.Engine.EngineReads.Ask(Engine, ChuvadiReader.Core.Engine.EngineReads.Outline, new ChuvadiReader.Core.Engine.PathArgs(path),
+                ChuvadiReader.Core.Engine.ReadJson.Default.PathArgs, ChuvadiReader.Core.Engine.ReadJson.Default.ListBookmarkNode, [path]) is { } remote)
+        {
+            return remote;   // step 3 (D-202): read in the engine
+        }
+
         using var doc = PdfFiles.Open(path);
         return Read(doc);
     }
+
+    /// <summary>Step 3 (D-202): where the outline is read when the host has the engine (null reads it here).</summary>
+    public ChuvadiReader.Core.Engine.IViewEngine? Engine { get; set; }
 
     /// <summary>Writes <paramref name="nodes"/> as the outline of <paramref name="srcBytes"/>,
     /// returning the new document bytes. An empty list clears the outline.</summary>

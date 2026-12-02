@@ -39,8 +39,10 @@ public sealed class BenchService
 
     public const int MaxDesks = 30;
 
-    public BenchService(IPdfReader reader, BenchComposer composer, ChuvadiReader.Core.Documents.ExportService export, IAppPaths? paths = null, SessionService? sessions = null, ISessionSources? sessionSources = null)
+    public BenchService(IPdfReader reader, BenchComposer composer, ChuvadiReader.Core.Documents.ExportService export, IAppPaths? paths = null, SessionService? sessions = null, ISessionSources? sessionSources = null,
+        ChuvadiReader.Core.Engine.IViewEngine? viewEngine = null)
     {
+        _outline.Engine = viewEngine;   // step 3 (D-202): a source's bookmarks are read in the engine
         _paths = paths;
         _sessionSources = sessionSources ?? new OwnSessionSources();
         _sessions = sessions;

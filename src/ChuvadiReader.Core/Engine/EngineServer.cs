@@ -125,6 +125,9 @@ public sealed partial class EngineServer
                 return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(Documents.HtmlSanitizer.Sanitize(r.Text, r.AllowRemoteImages, r.Highlight), EngineJson.Default.HtmlSanitizeResult);
             }
 
+            case EngineWire.RunReader:
+                return EngineReads.Run(System.Text.Json.JsonSerializer.Deserialize(payload, ReadJson.Default.ReadRequest)!);
+
             case EngineWire.Render:
             case EngineWire.Thumbnail:
             {

@@ -32,6 +32,9 @@ public static class EngineWire
     /// workbook the engine keeps open; and letting it go.</summary>
     public const byte SheetRows = 15, SheetFind = 16, SheetColumn = 17, WorkbookText = 18, CloseWorkbook = 19;
 
+    /// <summary>Step 3, piece 1: a small reader by name (<see cref="EngineReads"/>).</summary>
+    public const byte RunReader = 20;
+
     /// <summary>The first byte of <see cref="LoadWorkbook"/>'s answer: the whole model follows, or the layout only (the
     /// cells stay in the engine under <see cref="WorkbookLayout.Id"/>).</summary>
     public const byte WholeModel = (byte)'W', LayoutOnly = (byte)'L';

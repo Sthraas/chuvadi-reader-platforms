@@ -17,7 +17,39 @@ public sealed class FolderSearchService
 {
     private readonly LibraryService _library;
 
-    public FolderSearchService(LibraryService library) => _library = library;
+    private readonly ChuvadiReader.Core.Engine.IViewEngine? _engine;
+
+    public FolderSearchService(LibraryService library, ChuvadiReader.Core.Engine.IViewEngine? engine = null)
+    {
+        _library = library;
+        _engine = engine;
+    }
+
+    /// <summary>One file's hits (at most <paramref name="maxHits"/>): the pages whose text holds <paramref name="query"/>.</summary>
+    public static List<SearchHit> SearchFile(string path, string name, string query, int maxHits, CancellationToken ct)
+    {
+        var hits = new List<SearchHit>();
+        using var doc = PdfDocument.Open(path);
+        var extractor = new TextExtractor(doc.Objects, ExtractionStrategy.Layout);
+        foreach (var page in doc.Pages)
+        {
+            if (ct.IsCancellationRequested || hits.Count >= maxHits) break;
+            string text;
+            try
+            {
+                text = extractor.ExtractText(page) ?? string.Empty;
+            }
+            catch
+            {
+                continue;
+            }
+
+            var idx = text.IndexOf(query, StringComparison.OrdinalIgnoreCase);
+            if (idx >= 0) hits.Add(new SearchHit(path, name, page.PageNumber, Snippet(text, idx, query.Length)));
+        }
+
+        return hits;
+    }
 
     public Task<IReadOnlyList<SearchHit>> SearchAsync(string query, int maxHits = 300, CancellationToken ct = default)
     {
@@ -41,35 +73,16 @@ public sealed class FolderSearchService
 
                 try
                 {
-                    using var doc = PdfDocument.Open(path);
-                    var extractor = new TextExtractor(doc.Objects, ExtractionStrategy.Layout);
-                    foreach (var page in doc.Pages)
-                    {
-                        if (ct.IsCancellationRequested || hits.Count >= maxHits)
-                        {
-                            break;
-                        }
-
-                        string text;
-                        try
-                        {
-                            text = extractor.ExtractText(page) ?? string.Empty;
-                        }
-                        catch
-                        {
-                            continue;
-                        }
-
-                        var idx = text.IndexOf(query, StringComparison.OrdinalIgnoreCase);
-                        if (idx >= 0)
-                        {
-                            hits.Add(new SearchHit(path, name, page.PageNumber, Snippet(text, idx, query.Length)));
-                        }
-                    }
+                    // Step 3 (D-202): each file is searched in the engine where the host has one.
+                    var found = ChuvadiReader.Core.Engine.EngineReads.Ask(_engine, ChuvadiReader.Core.Engine.EngineReads.SearchFile,
+                                    new ChuvadiReader.Core.Engine.SearchFileArgs(path, name, query, maxHits - hits.Count),
+                                    ChuvadiReader.Core.Engine.ReadJson.Default.SearchFileArgs, ChuvadiReader.Core.Engine.ReadJson.Default.ListSearchHit, [path], ct)
+                                ?? SearchFile(path, name, query, maxHits - hits.Count, ct);
+                    hits.AddRange(found);
                 }
                 catch
                 {
-                    // unreadable / encrypted file — skip
+                    // unreadable / encrypted file, or one that stopped the engine — skip
                 }
             }
 

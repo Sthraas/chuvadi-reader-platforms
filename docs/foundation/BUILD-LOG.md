@@ -1084,3 +1084,22 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
 - **Excel grid proof 26 of 26** three ways: in the app, with the engine whole, and with the engine by range.
 - **Proof:** both solutions build with 0 warnings; 738 tests pass, 10 skipped; trimmed probe 60 of 60, the same 17 trim notes.
 - **Engine step 2 is complete on Linux, in the bench:** Word, Excel (whole and by range), text, Markdown and HTML are all read in the engine. For Windows: section 70's steps with a Word document, a workbook and a Markdown file open. A Windows-side large workbook check would be welcome (a sheet of 200,000 cells, the design's 100 MB case): it should open through the engine by range.
+
+### 85. Engine step 3, piece 1: the small readers in the engine (D-202) (3 Dec)
+- **The small readers run in the viewing engine:**
+  - document properties;
+  - the outline (a tab's bookmarks, and an Arrange source's);
+  - the signatures check (with the default options; anything else is checked in the app);
+  - what a page operation leaves out (the card before Bind, Merge and Split);
+  - folder search (each file);
+  - the Library's page count for each file.
+- **How:** one generic request, `RunReader`, names the reader and carries its arguments as JSON with the passwords already given for its files in this run, so a locked file the person unlocked is read there too. The engine runs the same Core code and sends the answer back (`EngineReads`, `ReadJson`). Each service takes the engine where the kit has one and runs itself where there is none (other hosts, or `CHVD_NO_ENGINE=1`).
+- **Tests: EngineReadTests (6), against the real engine.**
+  - rich.pdf (bookmarks, labels, language), layered.pdf, the signed F08 and inherited-cropbox.pdf: properties, outline, signatures and the page-operation check identical to the app's own.
+  - Folder search and the page count identical.
+  - A locked file read with the password given in the app.
+- **Proofs with the engine on:** library holds 13 of 13 (the page-operation card), new-file lock 22 of 22.
+- **Proof:** both solutions build with 0 warnings; 744 tests pass, 10 skipped.
+- **Next in step 3:** the writing jobs (Arrange's Bind, Combine, Lift and Scatter, Merge, Split, Stamp, Flatten, Press, Password, Sign, Redact, Export) in a short-lived engine per job (D-202 A2).
+  - **Design point:** a job needs the app's in-memory state: the passwords given, the lock chosen for a set of files (D-223) and the files made here. A job also adds to it.
+  - **Plan:** each job carries a snapshot in and brings back what it added. The library's `EncryptionOptions` inside a lock is sent as its parts (passwords, permissions, algorithm) and rebuilt.
