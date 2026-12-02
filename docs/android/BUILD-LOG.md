@@ -1112,3 +1112,14 @@ Step 68, result: run 43899989183 (head 60171388; Foundation 4b704c8d3d32c9c21c5c
   - Fix: once the person has answered and the app is to leave, the host raises HomeRequested first, so the app
     always leaves from Home.
 - Run 46712536187 (head 9926049b, API 36): all green. Phone: gestures 11/11, platform 46/46; tablet: gestures 13/13, platform 48/48. D-234 on both, with 5 files open: Reader → Home in one Back; the next Back asks "Keep what you arranged?"; after Discard the app leaves and reopens on Home. API 35 phone and tablet green in 46707932983 (the host change since only touches the path after the question).
+
+## Step 82 — patch 38, engine step 1 (Reader main 6ca4c94, PR #32, D-238) — coordinator, 3 Dec 03:00 IST
+- **Foundation:** platform/foundation-pr38 **e5aa4cd**, the same code as main 6ca4c94 (src and tests identical).
+  - PDFs are read in a separate engine process on hosts that register an `IParseEngineHost`. Android registers none,
+    so it gets Foundation's `NoParseEngineHost` and reads in-process as before. Nothing changes on Android, as the
+    coordinator said.
+  - The Release .apk has no new engine assemblies (44.6 MB).
+  - Foundation's copy of the Android host and global.json (10.0.403) are unchanged.
+- **Mobile UI fc468cd** (patch 37 merged) merges cleanly with patch 38.
+- **P-12** (Back goes Home, D-234) is still pending and still applies; AT-40 and AT-44 come in patch 39.
+- **Sandbox:** Debug and Release 0 warnings; manifest 20/20; Core 504 (+10 skipped), Hosting 111, MobileUi 16, WebUi 51.
