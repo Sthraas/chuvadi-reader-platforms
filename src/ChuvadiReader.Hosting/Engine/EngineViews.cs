@@ -24,19 +24,39 @@ public sealed class EngineViews(IPdfReader reader) : IViewEngine
             ?? throw new InvalidDataException("The engine sent an empty document.");
     }
 
-    /// <summary>Above this a workbook's model isn't sent whole; the app reads it, until cells come by range (D-202 B1).</summary>
+    /// <summary>Above this a workbook's model isn't sent whole: it stays in the engine and the viewer asks for the rows
+    /// it shows (D-202 B1).</summary>
     public const long WholeModelBytes = 32L * 1024 * 1024;
+
+    /// <summary>The size used (<see cref="WholeModelBytes"/>; tests set a smaller one).</summary>
+    public long WholeModelLimit { get; init; } = WholeModelBytes;
 
     public WorkbookView? LoadWorkbook(string path, string? password, System.Globalization.CultureInfo culture, CancellationToken cancellationToken)
     {
         if (Engine is not { } engine) return null;
         var payload = engine.SendAsync(EngineWire.LoadWorkbook,
-                System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new WorkbookRequest(path, password, culture.Name, WholeModelBytes), EngineJson.Default.WorkbookRequest),
+                System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new WorkbookRequest(path, password, culture.Name, WholeModelLimit), EngineJson.Default.WorkbookRequest),
                 EngineLimits.Open, Path.GetFileName(path), cancellationToken, path)
             .GetAwaiter().GetResult();
-        if (payload.Length == 0) return null;   // too large to send whole: read in the app
-        return System.Text.Json.JsonSerializer.Deserialize(payload, EngineJson.Default.WorkbookView)
+        if (payload.Length > 0 && payload[0] == EngineWire.WholeModel)
+        {
+            return System.Text.Json.JsonSerializer.Deserialize(payload.AsSpan(1), EngineJson.Default.WorkbookView)
+                ?? throw new InvalidDataException("The engine sent an empty workbook.");
+        }
+
+        if (payload.Length == 0 || payload[0] != EngineWire.LayoutOnly) throw new InvalidDataException("The engine's answer wasn't a workbook.");
+
+        // D-202 B1: too large to send whole. The cells stay in the engine; the sheets come with their layout, and the
+        // viewer asks for the rows it shows.
+        var layout = System.Text.Json.JsonSerializer.Deserialize(payload.AsSpan(1), EngineJson.Default.WorkbookLayout)
             ?? throw new InvalidDataException("The engine sent an empty workbook.");
+        var request = new WorkbookRequest(path, password, culture.Name, WholeModelLimit);
+        var remote = new EngineWorkbook(engine, request, layout.Id, layout.Book.Sheets.Count);
+        return layout.Book with
+        {
+            Remote = remote,
+            Sheets = layout.Book.Sheets.Select((s, i) => s with { Remote = remote.Sheet(i) }).ToList(),
+        };
     }
 
     public TextDocument? LoadText(string path, int? codePage, long maxBytes, CancellationToken cancellationToken) =>

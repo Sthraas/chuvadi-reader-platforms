@@ -10,8 +10,70 @@ namespace ChuvadiReader.Core.Documents;
 // its stored value underneath.
 // ─────────────────────────────────────────────────────────────────────────────
 
+/// <summary>D-202 B1: where a sheet's cells are when they aren't all in the app (a workbook too large to send whole,
+/// read in the engine). The viewer asks for the rows it shows; Find and column fit are answered where the cells are.</summary>
+public interface ISheetCells
+{
+    /// <summary>The cells in rows <paramref name="fromRow"/> to <paramref name="toRow"/>, in row then column order.</summary>
+    IReadOnlyList<SheetCell> Rows(int fromRow, int toRow);
+
+    /// <summary>The cells <see cref="SheetCell.Matches"/> finds, as (row, column).</summary>
+    IReadOnlyList<(int Row, int Col)> Find(string query);
+
+    /// <summary>The cells in column <paramref name="col"/> (at most <paramref name="max"/>).</summary>
+    IReadOnlyList<SheetCell> Column(int col, int max);
+}
+
+/// <summary>D-202 B1: a workbook whose cells are elsewhere (see <see cref="ISheetCells"/>); let go with the viewer.</summary>
+public interface IWorkbookCells : IDisposable
+{
+    ISheetCells Sheet(int index);
+
+    /// <summary>The whole workbook as text, for "Copy all text" (<see cref="WorkbookView.ToText"/>).</summary>
+    string AllText();
+}
+
 public sealed record WorkbookView(IReadOnlyList<SheetView> Sheets)
 {
+    /// <summary>D-202 B1: set when the cells stay in the engine (the sheets then carry their layout only).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IWorkbookCells? Remote { get; init; }
+
+    /// <summary>The whole workbook as text, for "Copy all text": each sheet's name (when there are several), then its
+    /// rows from its first to its last cell, cells by tabs, each the value the file stores (D-161).</summary>
+    public string ToText()
+    {
+        if (Remote is { } remote) return remote.AllText();
+        var sb = new System.Text.StringBuilder();
+        foreach (var sh in Sheets)
+        {
+            if (Sheets.Count > 1)
+            {
+                if (sb.Length > 0) sb.Append('\n');
+                sb.Append(sh.Name).Append('\n');
+            }
+            if (sh.IsEmpty) continue;
+            // Each row stops at its own last cell (a far cell at XFD1048576 made a grid of a million rows by 16,384
+            // columns of tabs, and ran out of memory); an empty row is a line break. Every value is carried as stored.
+            var rows = sh.Cells.GroupBy(c => c.Row).ToDictionary(g => g.Key, g => g.OrderBy(c => c.Col).ToArray());
+            for (int r = sh.FirstRow; r <= sh.LastRow; r++)
+            {
+                if (rows.TryGetValue(r, out var row))
+                {
+                    int col = sh.FirstCol;
+                    foreach (var cell in row)
+                    {
+                        if (cell.Col < sh.FirstCol) continue;
+                        for (; col < cell.Col; col++) sb.Append('\t');
+                        sb.Append(cell.Value);
+                    }
+                }
+                sb.Append('\n');
+            }
+        }
+        return sb.ToString();
+    }
+
     /// <summary>What reading the workbook allocated (WT-19). The viewer hands it to <see cref="ViewMemory.Released"/>
     /// when the workbook is closed, so a heavy one gives its memory back as a heavy PDF does.</summary>
     public long LoadedBytes { get; init; }
@@ -24,7 +86,42 @@ public sealed record SheetView(
     IReadOnlyDictionary<int, double> ColWidths,
     int FreezeRows, int FreezeCols)
 {
-    public bool IsEmpty => Cells.Count == 0;
+    public bool IsEmpty => CellCount == 0;
+
+    /// <summary>D-202 B1: set when this sheet's cells stay in the engine; <see cref="Cells"/> is then empty.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public ISheetCells? Remote { get; init; }
+
+    private int _cellCount = -1, _cellLastRow = -1, _cellLastCol = -1;
+
+    /// <summary>How many cells the sheet has (with <see cref="Remote"/>, as the engine counted them).</summary>
+    public int CellCount { get => _cellCount >= 0 ? _cellCount : Cells.Count; init => _cellCount = value; }
+
+    /// <summary>The last row and column any cell is in (0 for an empty sheet).</summary>
+    public int CellLastRow { get => _cellLastRow >= 0 ? _cellLastRow : (_cellLastRow = Cells.Count == 0 ? 0 : Cells.Max(c => c.Row)); init => _cellLastRow = value; }
+
+    public int CellLastCol { get => _cellLastCol >= 0 ? _cellLastCol : (_cellLastCol = Cells.Count == 0 ? 0 : Cells.Max(c => c.Col)); init => _cellLastCol = value; }
+
+    private Dictionary<int, SheetCell[]>? _byRow;
+
+    /// <summary>D-202 B1: the cells in rows <paramref name="fromRow"/> to <paramref name="toRow"/>, in row then column
+    /// order: asked of the engine when the cells are there, else from <see cref="Cells"/>.</summary>
+    public IReadOnlyList<SheetCell> CellsInRows(int fromRow, int toRow)
+    {
+        if (Remote is { } remote) return remote.Rows(fromRow, toRow);
+        _byRow ??= Cells.GroupBy(c => c.Row).ToDictionary(g => g.Key, g => g.OrderBy(c => c.Col).ToArray());
+        var list = new List<SheetCell>();
+        for (int r = fromRow; r <= toRow; r++) if (_byRow.TryGetValue(r, out var row)) list.AddRange(row);
+        return list;
+    }
+
+    /// <summary>The cells Find finds (<see cref="SheetCell.Matches"/>), as (row, column).</summary>
+    public IReadOnlyList<(int Row, int Col)> FindCells(string query) =>
+        Remote?.Find(query) ?? Cells.Where(c => c.Matches(query)).Select(c => (c.Row, c.Col)).ToList();
+
+    /// <summary>The cells in column <paramref name="col"/>, for a fit (at most 100,000).</summary>
+    public IReadOnlyList<SheetCell> CellsInColumn(int col) =>
+        Remote?.Column(col, 100_000) ?? Cells.Where(c => c.Col == col).Take(100_000).ToList();
     public int RowCount => LastRow - FirstRow + 1;
     public int ColCount => LastCol - FirstCol + 1;
 
@@ -172,6 +269,11 @@ public sealed record SheetCell(
 
     /// <summary>True for a cell with nothing to show but a style (a border or a fill on an empty cell).</summary>
     public bool StyleOnly { get; init; }
+
+    /// <summary>D-171: Find looks in the value the file stores and in the text the cell shows, so both 1234567 and
+    /// 12,34,567 find the cell, and "March" finds a date shown as 15 March 2023.</summary>
+    public bool Matches(string query) =>
+        Value.Contains(query, StringComparison.OrdinalIgnoreCase) || Text.Contains(query, StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>Loads an .xlsx into a <see cref="WorkbookView"/> via <c>Chuvadi.Sheets</c>.</summary>

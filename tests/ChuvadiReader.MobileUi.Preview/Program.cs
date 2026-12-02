@@ -27,6 +27,10 @@ builder.Services.AddSingleton<ChuvadiReader.Platform.IAppLifecycle>(lifecycle); 
 // Windows and Linux hosts do, so every proof can be run with the engine on and compared with it off.
 if (Environment.GetEnvironmentVariable("CHVD_PREVIEW_ENGINE") is { Length: > 0 } engineFolder)
     builder.Services.AddSingleton<ChuvadiReader.Platform.IParseEngineHost>(new ChuvadiReader.Hosting.Engine.ProcessParseEngineHost(engineFolder));
+// D-202 B1 proof: CHVD_PREVIEW_WHOLE_MODEL_BYTES makes every workbook larger than that stay in the engine, by range.
+if (long.TryParse(Environment.GetEnvironmentVariable("CHVD_PREVIEW_WHOLE_MODEL_BYTES"), out var wholeModel))
+    builder.Services.AddSingleton<ChuvadiReader.Core.Engine.IViewEngine>(sp =>
+        new ChuvadiReader.Hosting.Engine.EngineViews(sp.GetRequiredService<ChuvadiReader.Core.Reader.IPdfReader>()) { WholeModelLimit = wholeModel });
 builder.Services.AddSingleton<IAppStorage, MemoryStorage>();
 builder.Services.AddSingleton<IFilePicker, FixturePicker>();
 builder.Services.AddSingleton<IImageClipboard, NoClipboard>();

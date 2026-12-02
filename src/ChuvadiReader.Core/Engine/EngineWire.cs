@@ -28,6 +28,14 @@ public static class EngineWire
     /// a <see cref="Documents.MarkdownRenderResult"/> and a <see cref="Documents.HtmlSanitizeResult"/>.</summary>
     public const byte LoadText = 12, RenderMarkdown = 13, SanitizeHtml = 14;
 
+    /// <summary>D-202 B1, for a workbook too large to send whole: its rows, Find, a column and its text, asked of the
+    /// workbook the engine keeps open; and letting it go.</summary>
+    public const byte SheetRows = 15, SheetFind = 16, SheetColumn = 17, WorkbookText = 18, CloseWorkbook = 19;
+
+    /// <summary>The first byte of <see cref="LoadWorkbook"/>'s answer: the whole model follows, or the layout only (the
+    /// cells stay in the engine under <see cref="WorkbookLayout.Id"/>).</summary>
+    public const byte WholeModel = (byte)'W', LayoutOnly = (byte)'L';
+
     /// <summary>Testing only: recurse this deep on a thread-pool thread (proves the 16 MB stacks); allocate this
     /// many MB and hold it (proves the heap cap); spin this many ms (proves the time limit).</summary>
     public const byte TestDepth = 60, TestAllocate = 61, TestSpin = 62, TestCrash = 63;
@@ -153,6 +161,17 @@ public sealed record WorkbookRequest(string Path, string? Password, string? Cult
 
 public sealed record TextRequest(string Path, int? CodePage, long MaxBytes);
 
+/// <summary>D-202 B1: a workbook kept open in the engine, and its sheets' layout (no cells).</summary>
+public sealed record WorkbookLayout(int Id, Documents.WorkbookView Book);
+
+public sealed record SheetRequest(int Id, int Sheet, int From = 0, int To = 0, string? Query = null);
+
+public sealed record CellList(List<Documents.SheetCell> Cells);
+
+public sealed record HitList(int[] RowCol);
+
+public sealed record TextAnswer(string Text);
+
 public sealed record MarkupRequest(string Text, bool AllowRemoteImages, string? Highlight = null);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
@@ -172,6 +191,11 @@ public sealed record MarkupRequest(string Text, bool AllowRemoteImages, string? 
 [JsonSerializable(typeof(WorkbookRequest))]
 [JsonSerializable(typeof(Documents.WorkbookView))]
 [JsonSerializable(typeof(TextRequest))]
+[JsonSerializable(typeof(WorkbookLayout))]
+[JsonSerializable(typeof(SheetRequest))]
+[JsonSerializable(typeof(CellList))]
+[JsonSerializable(typeof(HitList))]
+[JsonSerializable(typeof(TextAnswer))]
 [JsonSerializable(typeof(MarkupRequest))]
 [JsonSerializable(typeof(Documents.TextDocument))]
 [JsonSerializable(typeof(Documents.MarkdownRenderResult))]
