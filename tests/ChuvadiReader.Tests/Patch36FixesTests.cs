@@ -59,3 +59,23 @@ public class HeaderFooterHeldTests
         Assert.Equal("Pg {page}", desk.HeaderFooter!.FooterCenter);   // and kept on the desk for when it returns
     }
 }
+
+/// <summary>Patch 37, AT-39: Bind with page numbers the file can't hold refuses with the sentence and writes nothing;
+/// it never writes the file without the numbers.</summary>
+public class NumbersNotHeldTests
+{
+    [Fact]
+    public async Task Bind_with_a_Tamil_prefix_refuses_and_writes_nothing()
+    {
+        var bench = new BenchService(new PlaceholderPdfReader(), new BenchComposer(), new ExportService());
+        var desk = bench.AddDesk();
+        var idx = await bench.EnsureSourceAsync(TestPdf.TextPage("Body"), "body.pdf");
+        bench.AddPageToDesk(desk.Id, idx, 0);
+        bench.SetDeskNumbering(desk.Id, new DeskNumbering { Style = NumberStyle.Bates, Prefix = "பக்கம் " });
+        var output = Path.Combine(Path.GetTempPath(), $"at39-{Guid.NewGuid():N}.pdf");
+
+        var ex = await Assert.ThrowsAsync<TextNotHeldException>(() => bench.BindDeskAsync(desk.Id, output));
+        Assert.StartsWith("These letters can't be saved into the file yet:", ex.Message);
+        Assert.False(File.Exists(output));
+    }
+}

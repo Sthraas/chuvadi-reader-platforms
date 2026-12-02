@@ -713,123 +713,19 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
 - **For Web (needed before the portal is fixed):** register `ISessionSources` with `TrustsPaths => false` and `PersonsFiles()` listing the person's own upload folder for this session, newest first. Nothing changes on desktop or Android.
 - **Engine step 1 moves:** it was due 2 Dec. Patch 37 came first at Arun's word, so step 1 is now due 4 Dec. Its Windows host part will be pushed as soon as it is built, for the Windows chat and Arun to prove.
 
-### 69. Engine step 1 (D-202, D-219), piece 1: the contract, the wire and the engine program (1 Dec)
-- **Contract (Platform):**
-  - `IParseEngineHost` (`HasEngine`, `StartAsync(EngineStart)`), `EngineStart(HeapLimitBytes, HardLimitBytes, Purpose)` and `IEngineProcess` (Input, Output, Errors, Exited, Kill).
-  - `NoParseEngineHost` is the default (no engine: read in the app, as today), so nothing changes until a host registers its engine.
-- **Wire (Core, `Engine/EngineWire.cs`):** the prototype's framing ([op][length][payload]), with one request and one answer in order.
-  - JSON through generated code, so trimming keeps it.
-  - A drawn page is a JSON head plus its images' bytes.
-  - `PasswordNeededException` (the library's own can't be made outside it) and `EngineStoppedException`.
-- **Engine side (Core, `Engine/EngineServer.cs`):** the app's own `ChuvadiPdfReader` moved as it is, holding documents by id.
-  - It answers Open, Render (the SVG plus the bytes of every page image it points at), Focus, DropCache, Layers and Close.
-  - Failures go back by kind (password with whether one was given, damaged, notfound, io, memory, failed), so the app says them as it does today.
-  - The testing requests (deep recursion, allocation, spin, crash) are honoured only with `CHVD_ENGINE_TESTS=1`.
-- **The engine program (`src/ChuvadiReader.Engine`):** framework-dependent, the same .NET and library files.
-  - **Windows:** `SetErrorMode` and `WerSetFlags`, so there's no fault dialog or error-reporting round.
-  - **Linux:** `PR_SET_PDEATHSIG`, plus a check that the app is still its parent.
-  - Requests are served on a 16 MB thread.
-- **Found and proved, the stack:** `DOTNET_DefaultStackSize` does nothing. The runtime's own name, found in libcoreclr, is `System.Threading.DefaultStackSize` (`DOTNET_Thread_DefaultStackSize`). It is now in the engine's runtimeconfig, so every thread the runtime makes, the thread pool's included (the reader draws on a pool worker), has 16 MB. Recursing 12 MB deep on a pool thread: 8 MB default, "Stack overflow"; with the setting, answered.
-- **Proved, the heap:** with `DOTNET_GCHeapHardLimit` at 1 GB (D-219), a 1.5 GB allocation is refused as "memory", and the engine keeps answering.
-- **Proved, the crash signal:** a real stack overflow ends the engine, and "Stack overflow." is on its stderr at once, the line the crash watch will act on.
-- **Tests:** EngineServerTests (4).
-  - A page drawn in the engine is the same SVG, character for character, as the app's own reader.
-  - Failures come back by kind, and the engine keeps answering.
-  - A locked file asks for its password and says whether one was given.
-  - Testing requests are refused without the switch.
-- **Proof:** both solutions (the engine added to both) build with 0 warnings. 682 tests pass, 10 skipped. Trim probe unchanged.
-- **Next pieces:**
-  - 2: the client (`IPdfReader` over the wire) and the Windows and Linux process hosts with the job object.
-  - 3: time limits, the crash watch, restart and reopen, no loops, back-off.
-  - 4: the bar on the tab.
-  - 5: proofs (every existing proof pixel-identical, crash checks, startup unchanged).
-
-### 70. Engine step 1, piece 2: the client and the Windows and Linux process host (1 Dec)
-- **The kit's `IPdfReader` is now `EnginePdfReader`.** With the default host (no engine) it is the app's own reader, as before: nothing changes on Android, Mac or the portal. With an engine it opens files there and returns an `EngineSession`, the same `IPdfSession` to the Ui.
-  - **Pages:** each page's images move into the app's own store under the tab's owner, and the page points at them there, so D-158's image address serves them as before. The 24 nearest pages are kept (BUG-20).
-  - **Layers:** the person's layer changes are kept in the app and put back after a restart.
-  - **Errors read as today:** a missing file, a damaged file (the library's public `PdfCorruptionException`), a read error, and a password needed or wrong (`PasswordNeededException`, carrying whether one was given). TabsService accepts it in piece 3.
-- **`EngineConnection`: one request at a time, and the app keeps the clock** (open 30 s, a page 30 s, small requests 10 s).
-  - **Crash watch:** it reads the engine's stderr. On "Stack overflow", "Fatal error", "Process terminated" or "Out of memory" it ends the engine at once and fails the request with `EngineStoppedException`, without waiting for the process to finish dying.
-  - **Time limit:** past it, the engine is ended ("time").
-  - **Memory:** a refusal under the heap cap is reported as "memory", and that engine stays.
-  - **Restart:** the next request starts a new engine, and an open session opens its file again by itself. Warm start (E1): about a second after the reader is first made, in the background.
-- **`ProcessParseEngineHost` (kit, used by Windows and Linux):**
-  - **The program:** `ChuvadiReader.Engine(.exe)` beside the app, with `DOTNET_GCHeapHardLimit` at 1 GB (D-219) and the app's process id for the Linux death check.
-  - **Windows:** every engine goes into one job object, with kill on job close, die on unhandled exception (no error-reporting round), and a per-process memory limit of 1.5 GB (D-219's hard cap).
-  - **Switch:** `CHVD_NO_ENGINE=1` reads in the app as before, for before-and-after comparisons.
-- **Windows host:** registers `ProcessParseEngineHost` and references the engine project, so the build copies `ChuvadiReader.Engine.exe`, its runtimeconfig (with the 16 MB stack) and deps beside the app. Linux's host (its own branch) needs the same two lines.
-- **Fixed on the way:** ending the engine could be entered twice at once (the time-out path and Dispose). It now takes the process once.
-- **Tests:** EngineClientTests (6), against the real engine program:
-  - pages identical to the app's own;
-  - no engine reads in the app;
-  - errors read as today;
-  - a real stack overflow is noticed at once (well inside the 5 s bound), the open file comes back by itself on the next engine, and it draws the same;
-  - a runaway request ends at its limit, and the next works;
-  - 1.5 GB is refused under the 1 GB cap, and the same engine stays.
-- **Proof:** both solutions build with 0 warnings. 688 tests pass, 10 skipped (Hosting four runs in a row clean). Trimmed probe 59 of 59 services (the engine host seam), the same 17 trim notes.
-- **For the Windows chat and Arun (proving piece 2 on Windows):**
-  1. **The setup:** build and run the Windows app. In Task Manager, `ChuvadiReader.Engine.exe` should appear about a second after the window, under Chuvadi Reader. In Process Explorer, its job should show "kill on close", "die on unhandled exception" and a 1.5 GB process memory limit.
-  2. **The probe files** (c08, c09, c23, sec01, sec-s1, and the 11-million-paragraph bomb when Word moves in step 2). Each must leave the app up: the engine is ended, and the next file opens.
-     - **Until the bar arrives in piece 4:** the tab says "couldn't open" with the reason under Details.
-     - **The number that matters:** how long from the crash to the next file opening. It was 5.7–7.4 s in the bench without the crash watch; it should now be under a second.
-  3. **Pages:** every Windows pixel proof should be identical with the engine, and identical with `CHVD_NO_ENGINE=1`.
-  4. **Startup:** the time to the first window, with and without `CHVD_NO_ENGINE=1`. The engine starts after the first screen, so it should be the same.
-  5. **Memory:** the app and the engine's working sets, after opening F02 and scrolling it through.
-- **Still to come in step 1:**
-  - 3: TabsService and the other open paths accept the engine's exceptions; no loops (a file that stops the engine twice isn't reopened); back-off after 3 deaths in a minute.
-  - 4: the bar on the tab.
-  - 5: the full proofs.
-
-### 71. Engine step 1, pieces 3 and 4: no loops, back-off, and the bar on the tab (1 Dec)
-- **No loops.** A session whose own file stopped the engine (time or a crash) never opens that file again by itself. Other open files still come back on the next engine as before. A memory refusal isn't a stop: that engine stays, and the tab shows the usual error.
-- **Back-off.** After 3 engine deaths within a minute, the next start waits 5 s, then 20 s, then 60 s. It resets after a quiet minute. The app stays usable while it waits.
-- **Counting by file.** The connection counts stops per file path. A second stop on the same file says so in the bar.
-- **TabsService:**
-  - the engine's `PasswordNeededException` goes to the password card, the same as the library's (wrong password text included);
-  - `EngineStoppedException` sets the tab's `EngineStopped`, not the "couldn't open" error;
-  - a stopped tab isn't opened again by switching to it. **Try again** (`TryAgainAfterStopAsync`) is the only way.
-- **The bar (Reader.razor):**
-  - **Stopped while opening:** the tab shows "This file stopped Chuvadi's reader. Your marks and changes are kept." and the reason: "It took too long.", "It needed too much memory." or "The reader stopped while reading it.". The buttons are **Try again** and **Close the file**.
-  - **Stopped while drawing a page:** the same words as a banner above the pages; the pages already drawn stay.
-  - **Second time:** "This file stops the reader each time. It may be damaged or made to attack the reader."
-- **Left for later (noted, not in step 1):** a "the reader is resting" note during the back-off wait, and section 6's "save its marks into a new file" offer.
-- **Tests:**
-  - EngineClientTests: 2 new (8 in all), against the real engine:
-    - a file that stops it twice is counted per path and gets the "each time" text;
-    - after 3 deaths, the next start waits (scaled down in the test), and the wait after it is longer.
-  - EngineStoppedTabTests (3):
-    - a stop gives the bar, not the error; switching doesn't reopen; Try again does;
-    - the engine's password question is the password card;
-    - the plain-word reasons.
-- **Proof:** both solutions build with 0 warnings. 693 tests pass, 10 skipped. Trimmed probe 59 of 59 services, the same 17 trim notes.
-- **Windows (behaviour change, on top of section 70's steps):** with c08/c09/c23, the tab now shows the bar instead of "couldn't open". Try again on the same file gives the "each time" text. Opening 3 crash files in a row makes the 4th open wait about 5 s.
-
-### 72. Engine step 1, piece 5: the proofs with the engine on (1 Dec)
-- **Switches for proving (testing tools only, nothing shipped changes):**
-  - the desktop preview reads files in the engine when `CHVD_PREVIEW_ENGINE` names the engine's folder, as the Windows and Linux hosts do;
-  - the startup probe registers the engine host the same way with `CHVD_PROBE_ENGINE`.
-- **Pixels:** the same code with the engine off (before) and on (after), all 27 desktop screens (9 screens at 1x, 1.25x and 1.5x). 26 are identical; Home at 1x differs by 25 px, which is the clock.
-- **Behaviour proofs with the engine on, all pass:**
-  - close-guard: 24 of 24;
-  - Arrange close: 25 of 25;
-  - library holds: 13 of 13;
-  - locked mark (B-38/B-39): 11 of 11;
-  - new-file lock: 22 of 22;
-  - Find on phone and tablet (AT-24): 4 of 4;
-  - AT-37: 6 of 6 rounds land on page 3.
-  - Not run with the engine: Excel and Word (they don't go through the engine until step 2), and D-228 (held for the patch after step 1).
-- **Crashes, against the real engine program (EngineClientTests, 8):**
-  - **stack overflow:** noticed and the open file back in about 1 s;
-  - **endless loop:** ended at its limit, and the next request works;
-  - **memory bomb:** 1.5 GB is refused under the 1 GB cap, and the engine stays;
-  - a file that stops it twice gets the "each time" bar, and the back-off waits.
-- **The engine dies with its app:** ending the preview took its engine with it within 2 s (Linux's parent-death signal). On Windows it's the job object.
-- **Startup (StartupProbe, 8 runs each, alternating):**
-  - the page, its size and the assemblies loaded are the same;
-  - the engine host adds 17 JIT methods;
-  - medians are about 291 ms off and 300 ms on, within run-to-run noise on this shared box, where the ranges overlap (284–305 ms and 293–330 ms);
-  - the engine program itself starts about a second after the reader is made, after the first screen, and no probe run lived long enough to start it.
-  - **For Windows:** the real number is time to first window, with and without `CHVD_NO_ENGINE=1` (section 70, step 4).
-- **Proof:** both solutions build with 0 warnings. 693 tests pass, 10 skipped. Trimmed probe 59 of 59 services, the same 17 trim notes.
-- **Step 1 is complete on Linux, in the bench.** The Windows proof is section 70's five steps plus section 71's bar. **Linux's host** needs the same two lines as Windows: register `ProcessParseEngineHost`, and reference the engine project.
+### 68. Ready for the patch after engine step 1: AT-39 and D-228 (1 Dec; not in patch 37)
+- **AT-39 (S2, Android Test round 20): Bind with a Tamil Bates prefix wrote the file with no page numbers and said nothing.**
+  - **Cause:** Arrange's numbering (and its footer) wrapped the writer in `catch { return bytes; }`, so the D-210 refusal was swallowed.
+  - **Fix:** the refusal is now a `TextNotHeldException` (still an InvalidOperationException), and those catches let it through. Bind says the sentence and writes nothing.
+  - **Also:** the AT-33 check before the picker already catches it on desktop; this covers every Bind path.
+  - **Test:** NumbersNotHeldTests.
+- **D-228 (platform/windows b6fab2a):** the visible signature box, taken as the Windows chat wrote it (Core `SignatureBox`, the signing service, the Reader's card and box), held behind `LibraryHolds.VisibleSignatureHeld` (true).
+  - **Added here:** the box's text goes through the D-210 check, so a signer name or reason the standard fonts can't hold is refused, not garbled. A reason that isn't shown in the box isn't drawn, so it isn't refused.
+  - **Tests:** SignatureBoxTests (10, one new).
+  - **Proof:** signature-box-place.js on the Linux preview with `CHVD_SIGBOX=1` and a made-up certificate signs the copy with the box on page 2's "Signed:" line, with no page errors.
+- **Proof on this tree:** 677 tests pass, 10 skipped, 0 warnings.
+- **Browser proofs, all passing:** library-holds 14, close-guard 24, Arrange close 25, locked-mark 12, new-file-lock 23, close-guard-work 7.
+- **Still to do for that patch:**
+  - **AT-37:** not reproduced on Foundation's code in the tablet layout with touch (6 of 6 back on page 3). It first appeared with Mobile UI 6e1d634.
+  - **AT-40:** needs a decision on Back, and the Android host's part.
+  - **D-226:** raster thumbnails.

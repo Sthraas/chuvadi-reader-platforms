@@ -440,7 +440,8 @@ public class LayersMeasureSignatureTests
         Assert.True(info.HasPrivateKey);
         Assert.True(info.IsCurrentlyValid);
         Assert.StartsWith("RSA", info.KeyAlgorithm);
-        Assert.False(svc.SupportsVisibleAppearance);
+        Assert.True(svc.SupportsVisibleAppearance);          // D-228: the service can draw the box
+        Assert.True(LibraryHolds.VisibleSignatureHeld);       // ...but the Reader offers it only when Protect returns (Pdf 3.35.1)
     }
 
     [Fact]
