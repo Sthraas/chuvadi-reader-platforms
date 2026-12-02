@@ -20,7 +20,7 @@ public sealed class EngineJobRunner(IParseEngineHost host) : IJobEngine
     public byte[]? RunJob(JobRequest request, string? fileName, CancellationToken cancellationToken)
     {
         if (!host.HasEngine) return null;
-        using var engine = new EngineConnection(host, EngineLimits.Desktop with { Purpose = "job" });
+        using var engine = new EngineConnection(host, EngineLimits.Desktop with { Purpose = "tool" });   // the platform contract's name for a writing job's engine
         var payload = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(request, JobJson.Default.JobRequest);
         var answer = engine.SendAsync(EngineWire.RunJob, payload, JobLimit, fileName, cancellationToken).GetAwaiter().GetResult();
         Jobs++;

@@ -85,6 +85,12 @@ public sealed record SplitArgs(string Input, string Folder);
 
 public sealed record CountAnswer(int Count);
 
+/// <summary>Arrange (step 3, piece 3): pages to compose, with the scratch folder the app uses. With
+/// <paramref name="Output"/> the file is written there (its lock kept, D-223); without it the composed bytes come back.</summary>
+public sealed record ComposeArgs(List<BenchPage> Pages, string? NormalizeSize, string Folder, string? Output, bool Working);
+
+public sealed record ImposeArgs(string Input, string Output, int Rows, int Cols, double SheetW, double SheetH, double Gutter, double Margin, bool Booklet, string Folder);
+
 public sealed record NoAnswer(bool Done = true);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
@@ -97,6 +103,8 @@ public sealed record NoAnswer(bool Done = true);
 [JsonSerializable(typeof(ExtractArgs))]
 [JsonSerializable(typeof(SplitArgs))]
 [JsonSerializable(typeof(CountAnswer))]
+[JsonSerializable(typeof(ComposeArgs))]
+[JsonSerializable(typeof(ImposeArgs))]
 [JsonSerializable(typeof(NoAnswer))]
 public sealed partial class JobJson : JsonSerializerContext;
 
@@ -115,7 +123,8 @@ public interface IJobEngine
 /// </summary>
 public static class EngineJobs
 {
-    public const string Press = "press", Flatten = "flatten", Merge = "merge", Extract = "extract", Split = "split";
+    public const string Press = "press", Flatten = "flatten", Merge = "merge", Extract = "extract", Split = "split",
+        Compose = "compose", MergeFiles = "merge-files", Impose = "impose";
 
     /// <summary>App side: runs job <paramref name="name"/> in its own engine; null when there is none (the caller then
     /// runs it itself).</summary>
@@ -123,20 +132,36 @@ public static class EngineJobs
         string? fileName, CancellationToken ct = default)
         where TResult : class
     {
+        return AskWithData(jobs, name, args, argsType, resultType, fileName, ct) is { } answer ? answer.Result : null;
+    }
+
+    /// <summary>As <see cref="Ask"/>, with the bytes the job sent after its answer (a composed file, say).</summary>
+    public static (TResult Result, byte[] Data)? AskWithData<TArgs, TResult>(IJobEngine? jobs, string name, TArgs args, JsonTypeInfo<TArgs> argsType,
+        JsonTypeInfo<TResult> resultType, string? fileName, CancellationToken ct = default)
+        where TResult : class
+    {
         if (jobs is null) return null;
         var answer = jobs.RunJob(new JobRequest(name, JsonSerializer.Serialize(args, argsType), JobState.Capture()), fileName, ct);
         if (answer is null) return null;
-        var reply = JsonSerializer.Deserialize(answer, JobJson.Default.JobReply) ?? throw new InvalidDataException("The job's engine sent an empty answer.");
+        if (answer.Length < 4) throw new InvalidDataException("The job's engine sent an empty answer.");
+        var head = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(answer);
+        if (head < 0 || head > answer.Length - 4) throw new InvalidDataException("The job's engine sent a damaged answer.");
+        var reply = JsonSerializer.Deserialize(answer.AsSpan(4, head), JobJson.Default.JobReply) ?? throw new InvalidDataException("The job's engine sent an empty answer.");
         reply.State.Apply();
-        return JsonSerializer.Deserialize(reply.Result, resultType) ?? throw new InvalidDataException("The job's engine sent an empty result.");
+        var result = JsonSerializer.Deserialize(reply.Result, resultType) ?? throw new InvalidDataException("The job's engine sent an empty result.");
+        return (result, answer.AsSpan(4 + head).ToArray());
     }
 
     /// <summary>Engine side: takes the app's state, runs the job, and answers with its result and the state after it.</summary>
     internal static byte[] Run(JobRequest r)
     {
         r.State.Apply();
+        byte[] data = [];
         string result = r.Name switch
         {
+            Compose => RunCompose(JsonSerializer.Deserialize(r.Args, JobJson.Default.ComposeArgs)!, out data),
+            MergeFiles => RunMergeFiles(JsonSerializer.Deserialize(r.Args, JobJson.Default.MergeArgs)!),
+            Impose => RunImpose(JsonSerializer.Deserialize(r.Args, JobJson.Default.ImposeArgs)!),
             Press => RunPress(JsonSerializer.Deserialize(r.Args, JobJson.Default.PressArgs)!),
             Flatten => RunFlatten(JsonSerializer.Deserialize(r.Args, JobJson.Default.FlattenArgs)!),
             Merge => RunMerge(JsonSerializer.Deserialize(r.Args, JobJson.Default.MergeArgs)!),
@@ -144,7 +169,56 @@ public static class EngineJobs
             Split => RunSplit(JsonSerializer.Deserialize(r.Args, JobJson.Default.SplitArgs)!),
             _ => throw new InvalidOperationException("The engine has no job called " + r.Name + "."),
         };
-        return JsonSerializer.SerializeToUtf8Bytes(new JobReply(result, JobState.Capture()), JobJson.Default.JobReply);
+        // [4 bytes head length][the reply as JSON][the job's bytes], as a drawn page is sent
+        var json = JsonSerializer.SerializeToUtf8Bytes(new JobReply(result, JobState.Capture()), JobJson.Default.JobReply);
+        var packed = new byte[4 + json.Length + data.Length];
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(packed, json.Length);
+        json.CopyTo(packed, 4);
+        data.CopyTo(packed, 4 + json.Length);
+        return packed;
+    }
+
+    private static string Done => JsonSerializer.Serialize(new NoAnswer(), JobJson.Default.NoAnswer);
+
+    private static string RunCompose(ComposeArgs a, out byte[] data)
+    {
+        var composer = new BenchComposer(new JobPaths(a.Folder));
+        if (a.Output is { } output)
+        {
+            composer.ComposeToFileAsync(a.Pages, output, default, a.NormalizeSize, a.Working).GetAwaiter().GetResult();
+            data = [];
+        }
+        else
+        {
+            data = composer.ComposeAsync(a.Pages, default, a.NormalizeSize).GetAwaiter().GetResult();
+        }
+
+        return Done;
+    }
+
+    private static string RunMergeFiles(MergeArgs a)
+    {
+        new BenchComposer().MergeFilesAsync(a.Inputs, a.Output).GetAwaiter().GetResult();
+        return Done;
+    }
+
+    private static string RunImpose(ImposeArgs a)
+    {
+        var composer = new BenchComposer(new JobPaths(a.Folder));
+        (a.Booklet
+            ? composer.ImposeBookletAsync(a.Input, a.Output, a.SheetW, a.SheetH, a.Gutter, a.Margin)
+            : composer.ImposeNupAsync(a.Input, a.Output, a.Rows, a.Cols, a.SheetW, a.SheetH, a.Gutter, a.Margin)).GetAwaiter().GetResult();
+        return Done;
+    }
+
+    /// <summary>The app's scratch folder, in a job's engine.</summary>
+    private sealed class JobPaths(string folder) : ChuvadiReader.Platform.IAppPaths
+    {
+        public string AppDataFolder => folder;
+
+        public string WorkingFolder => folder;
+
+        public string? DefaultSaveFolder => null;
     }
 
     private static string RunPress(PressArgs a)

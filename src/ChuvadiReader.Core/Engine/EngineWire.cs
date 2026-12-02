@@ -51,6 +51,10 @@ public static class EngineWire
     /// <summary>The largest frame either side accepts (a drawn page is at most a few MB; images by address).</summary>
     public const int MaxFrame = 256 * 1024 * 1024;
 
+    /// <summary>The largest frame a writing job's engine may send back: a bound file, as large as the app itself could
+    /// hold it (step 3, piece 3).</summary>
+    public static readonly int MaxJobFrame = Array.MaxLength;
+
     public static void Write(Stream s, byte code, ReadOnlySpan<byte> payload)
     {
         Span<byte> head = stackalloc byte[5];
@@ -68,12 +72,15 @@ public static class EngineWire
         (T)(JsonSerializer.Deserialize(payload, typeof(T), EngineJson.Default) ?? throw new InvalidDataException("Empty engine message."));
 
     /// <summary>Null at the end of the stream (the other side has gone).</summary>
-    public static (byte Code, byte[] Payload)? Read(Stream s)
+    public static (byte Code, byte[] Payload)? Read(Stream s) => Read(s, MaxFrame);
+
+    /// <summary>As <see cref="Read(Stream)"/>, accepting frames up to <paramref name="max"/> bytes.</summary>
+    public static (byte Code, byte[] Payload)? Read(Stream s, int max)
     {
         Span<byte> head = stackalloc byte[5];
         if (!Fill(s, head)) return null;
         var n = BinaryPrimitives.ReadInt32LittleEndian(head[1..]);
-        if (n < 0 || n > MaxFrame) throw new InvalidDataException($"Engine frame of {n} bytes refused.");
+        if (n < 0 || n > max) throw new InvalidDataException($"Engine frame of {n} bytes refused.");
         var payload = new byte[n];
         if (!Fill(s, payload)) return null;
         return (head[0], payload);
