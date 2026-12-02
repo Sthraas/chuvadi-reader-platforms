@@ -71,6 +71,7 @@ public sealed class EngineSession : IPdfSession
     private int _focus;
     private int _generation;
     private bool _closed;
+    private readonly CancellationTokenSource _closing = new();   // CR21: closing the tab stops its waiting requests
     private EngineStoppedException? _stoppedHere;
 
     internal EngineSession(EngineConnection engine, OpenRequest request, PageImages images, string owner)
@@ -124,9 +125,12 @@ public sealed class EngineSession : IPdfSession
 
     private async Task<byte[]> SendAsync(byte op, byte[] payload, TimeSpan limit, CancellationToken ct)
     {
+        // CR21: a request still waiting for its turn when the tab closes is dropped, never sent; nor does a closed tab
+        // open its file again on a new engine.
+        using var both = CancellationTokenSource.CreateLinkedTokenSource(ct, _closing.Token);
         try
         {
-            return await _engine.SendAsync(op, payload, limit, _request.FileName, ct, _request.Path).ConfigureAwait(false);
+            return await _engine.SendAsync(op, payload, limit, _request.FileName, both.Token, _request.Path).ConfigureAwait(false);
         }
         catch (EngineStoppedException ex) when (ex.Reason != "memory")
         {
@@ -150,6 +154,7 @@ public sealed class EngineSession : IPdfSession
     public async Task<string> RenderPageSvgAsync(int pageNumber, CancellationToken cancellationToken = default)
     {
         if (_pages.TryGetValue(pageNumber, out var cached)) return cached.Svg;
+        if (_closed) return string.Empty;   // as the in-app session: a closed document draws nothing
         var generation = _generation;
         await EnsureOpenAsync(cancellationToken).ConfigureAwait(false);
         var payload = await SendAsync(EngineWire.Render, Json(new PageRequest(_id, pageNumber)), EngineLimits.Render, cancellationToken).ConfigureAwait(false);
@@ -243,6 +248,7 @@ public sealed class EngineSession : IPdfSession
     {
         if (_closed) return;
         _closed = true;
+        try { _closing.Cancel(); } catch (ObjectDisposedException) { }
         ClearPages();
         if (_openedOn == _engine.Generation) _engine.Post(EngineWire.Close, Json(new IdRequest(_id)));
     }

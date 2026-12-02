@@ -35,6 +35,9 @@ public sealed class EngineConnection : IDisposable
 
     public bool IsRunning => _process is { Exited.IsCompleted: false };
 
+    /// <summary>How many requests were sent to an engine (CR21's proof reads it).</summary>
+    public int Requests { get; private set; }
+
     /// <summary>How many engines have stopped while a request was running (the crash proofs read it).</summary>
     public int Stops { get; private set; }
 
@@ -80,7 +83,10 @@ public sealed class EngineConnection : IDisposable
         try
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
+            ct.ThrowIfCancellationRequested();   // CR21: its tab closed while it waited for its turn
             var process = await EnsureStartedAsync(ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            Requests++;
             var dying = _dying!.Task;
             var exchange = Task.Run(() =>
             {

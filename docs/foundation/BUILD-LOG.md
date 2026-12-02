@@ -857,3 +857,12 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
 - **(c) No blank page under the bar.** A file that stops the reader before any of its pages is drawn now shows only the bar (the reason, Try again, Close the file): no blank "page 1, 1 of 1" and no pager. A file that stops it later keeps its drawn pages under the banner, as before.
 - **Tests:** EngineClientTests 9 (new: after a crash the replacement is running without any request, and the next request uses it), three runs in a row clean.
 - **For Windows:** crash to next file should now be about the crash-noticed time (0.5 s) plus a warm engine's open, when the next file is asked for more than about 1.3 s after the crash.
+
+### 74. Next patch, piece 2: CR21, closing a tab stops its work (3 Dec)
+- **What still ran after a tab closed, and now stops:**
+  - **Pages waiting in the engine.** A tab's pages queued behind another request were still sent and drawn after the tab closed, one by one (each up to 30 s), and a closed tab could even open its file again on a new engine. Now the session has its own "closing" signal: its waiting requests are dropped without being sent, a closed session draws nothing and opens nothing, and only its close message goes out.
+  - **Find.** A search ran over the whole file with nothing to stop it (and on the window's thread). Now it runs off the window's thread and stops when Find closes, the query is cleared, a newer search starts, the tab changes or closes, or the Reader goes away; a stopped search's results are dropped.
+- **Already stopping, checked:** the app's own page drawing (the session's close cancels the page being drawn and drops the queue), the Excel and Word viewers' loads (cancelled when the viewer goes), and a file still opening (cancelled on close, B-24).
+- **Not changed:** a page already being drawn in the engine finishes (at most its 30 s limit); ending the engine for it would restart every other tab's file. Arrange's shelf thumbnails are D-226 (next piece).
+- **CR21's own steps aren't in hand yet** (the package comes from Arun). When they come, I'll run them against this build and say which of the 12.7 GB these account for.
+- **Tests:** EngineClientTests 10 (new: with the engine busy, a tab asks for 8 pages and closes; all 8 are cancelled, none is sent, and a later draw on the closed tab sends nothing), three runs clean. 695 pass, 10 skipped; both solutions 0 warnings.
