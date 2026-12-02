@@ -1198,3 +1198,17 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
   - locked mark 11 of 11;
   - desktop off against on: 25 of 27 identical. Home differs by 31 sub-pixels in the animated library chart, and Library by a 2-pixel sliver at the search box's edge. The same content is seen side by side; the home one has come and gone since section 84.
 - **Proof:** both solutions build with 0 warnings; 762 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes.
+
+### 91. Engine step 3, piece 7: Mark's save and Protect's save in a job's engine (D-202 A2) (3 Dec)
+- **Found while taking stock of what still opens a file in the app:** Mark's save (Save and Save as from Mark) and Protect's save flatten what was drawn into the source through `RedactService.FlattenAsync` / `FlattenToFileAsync`. Those are the most used saves, and they now run in a short-lived engine per save:
+  - **Mark:** the tab's bytes go with the request and come back flattened, with the same lock (D-207). Nothing is written to disk on the way.
+  - **Protect:** the source is read and the file written there.
+- **What crosses:** each page's redaction boxes, text boxes, pictures (their bytes) and shapes. A freehand line's points are value tuples, so the job's JSON now includes fields.
+- **"Nothing to save — …"** is still said in the app before any job starts.
+- **Tests: EngineJobTests +1 (19):** a locked tab with a redaction, a text box, a picture, a rectangle and a freehand line flattens in the engine to the app's own document (compared opened with its password). It still opens only with that password. The same drawing into a plain file writes the app's own bytes, and the refusal is the same.
+- **Proofs with the engine on:** locked mark (its Save as is Mark's save) 11 of 11, new-file lock 22 of 22. Two engines run at once while saving.
+- **Proof:** both solutions build with 0 warnings; 763 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes.
+- **Still read in the app (next piece):**
+  - the Redact page's text search and "is this file tagged" check;
+  - Arrange's search in a source;
+  - a tab's save reading its source's lock (`TabSave`: which password, may it change).
