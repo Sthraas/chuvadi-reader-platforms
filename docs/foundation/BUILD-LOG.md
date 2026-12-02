@@ -972,3 +972,17 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
   - The new-file-lock and library-holds proofs read the new wording (22 of 22, 13 of 13).
 - **Proof:** both solutions build with 0 warnings; 710 tests pass, 10 skipped; close-guard 24 of 24.
 - **For the Android chat:** with this, P-12's `HomeRequested` is answered by the shared Ui. For the test chats: the save messages now all start "Saved →".
+
+### 79. Next patch, piece 7: M-30 option 2, the rail opens on the pointer (D-236) (3 Dec)
+- **M-30 option 2: the rail opens on the pointer.**
+  - **How:** the side rails (Tools and View) open when the pointer comes onto them, whether mouse, pen or touch, through one listener in the shell that sets `.open` on the rail. They close when the pointer leaves.
+  - **CSS:** every `.srail:hover` / `.srail-view:hover` rule has an `.open` twin, including the tablet layout's rules that keep its rails narrow. So a Mac that doesn't report `:hover` until a first click (the macOS 15 Intel VM) still opens the rail before the click, and the first click on an item acts.
+  - **Not adopted:** the Info.plist key `UIApplicationSupportsIndirectInputEvents`.
+- **Proof** `rail-pointer.js`, 5 of 5:
+  - the View rail starts closed (54 px);
+  - the pointer coming onto it opens it (210 px);
+  - the first click on Zoom in acts (70% → 95%);
+  - leaving closes it;
+  - a touch tap acts at once (95% → 120%).
+- **Pixels:** against the build before pieces 4–7, 25 of 27 desktop screens are identical. Home at 1x is the clock. Library at 1x is the same one-pixel column at the search box's rounded edge seen in section 76; the Search button's position and size are identical to the fraction of a pixel in both builds, so it's edge smoothing caught mid-transition.
+- **For Mac Test (and the other test chats):** check the rail on macOS 26, 15 and 15-Intel. Move onto the rail and it opens; the first click on any item acts.
