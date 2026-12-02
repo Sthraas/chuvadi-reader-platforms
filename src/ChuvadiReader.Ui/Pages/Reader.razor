@@ -2438,6 +2438,8 @@
 
     private void ClearFind()
     {
+        CancelFindSearch();
+        _findSearching = false;
         _findMatches = new();
         _findByPage = new();
         _findIndex = -1;
@@ -2477,22 +2479,41 @@
         }
     }
 
+    // CR21: a search runs for one tab; closing Find, the tab, or the Reader, or a new search, stops it.
+    private CancellationTokenSource? _findCts;
+
+    private void CancelFindSearch()
+    {
+        try { _findCts?.Cancel(); } catch (ObjectDisposedException) { }
+        _findCts = null;
+    }
+
     private async Task RunFindSearch()
     {
         var path = Tab?.Path;
         if (path is null || string.IsNullOrWhiteSpace(_findQuery)) return;
 
+        CancelFindSearch();
+        var cts = _findCts = new CancellationTokenSource();
+        var token = cts.Token;
+        var query = _findQuery;
+        var wholeWord = _findWholeWord;
         _findSearching = true; _findStatus = null;
         StateHasChanged();
         await Task.Yield();
         try
         {
-            var found = await Redact.SearchAsync(path, _findQuery, caseSensitive: false, wholeWord: _findWholeWord);
+            var found = await Task.Run(() => Redact.SearchAsync(path, query, caseSensitive: false, wholeWord: wholeWord, ct: token), token);
+            if (token.IsCancellationRequested) return;
             _findMatches = found.Where(f => f.Boxes.Count > 0).ToList();
             _findByPage = _findMatches.GroupBy(m => m.PageIndex).ToDictionary(g => g.Key, g => g.ToList());
             _lastFindQuery = _findQuery;
             _findIndex = _findMatches.Count > 0 ? 0 : -1;
             if (_findIndex == 0) await JumpToFindMatch();
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // Stopped: Find closed, the tab closed or changed, or a newer search started.
         }
         catch (Exception ex)
         {
@@ -2500,7 +2521,13 @@
         }
         finally
         {
-            _findSearching = false;
+            if (ReferenceEquals(_findCts, cts))
+            {
+                _findCts = null;
+                _findSearching = false;
+            }
+
+            cts.Dispose();
             StateHasChanged();
         }
     }
@@ -3896,6 +3923,7 @@
             _shownPageCount = pageCount;
             _pageInput = (tab?.CurrentPage ?? 1).ToString();
             CancelRenders();
+            CancelFindSearch();   // CR21
             _pages = pageCount > 0 ? Enumerable.Range(0, pageCount).ToList() : new();
             _loadGen++;
             _initNewDocument = true;
@@ -4828,6 +4856,7 @@
     public async ValueTask DisposeAsync()
     {
         ShellDispose();
+        CancelFindSearch();   // CR21
         StatusSlot?.Clear();
         Tabs.Changed -= OnTabsChanged;
         OpenDoc.Requested -= OnOpenRequestedLive;

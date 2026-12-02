@@ -207,6 +207,29 @@ public class EngineClientTests
         Assert.Equal(before + 1, engine.Generation);
     }
 
+    [Fact]
+    public async Task Closing_a_tab_drops_its_waiting_pages_and_never_opens_its_file_again()
+    {
+        using var reader = new EnginePdfReader(Host(tests: true), new PageImages(), new Owner());
+        var engine = reader.Engine!;
+        var session = await reader.OpenAsync(Pdf("Closed", pages: 8), "c.pdf");
+
+        // The engine is busy with someone else's request; this tab asks for its pages meanwhile, then closes.
+        var busy = engine.SendAsync(EngineWire.TestSpin, Json(new TestRequest(800)), TimeSpan.FromSeconds(30), null);
+        await Task.Delay(100);
+        var sentBefore = engine.Requests;
+        var pages = Enumerable.Range(1, 8).Select(n => session.RenderPageSvgAsync(n)).ToList();
+        session.Dispose();
+        await busy;
+        foreach (var p in pages)
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => p);
+
+        await engine.SendAsync(EngineWire.Ping, [], TimeSpan.FromSeconds(30), null);
+        await Task.Delay(300);   // the close message is posted, not awaited
+        Assert.True(engine.Requests - sentBefore <= 2, $"{engine.Requests - sentBefore} requests went out after the tab closed");   // the ping and the close
+        Assert.Equal(string.Empty, await session.RenderPageSvgAsync(3));   // closed: draws nothing, sends nothing
+    }
+
     private static byte[] Json<T>(T value) =>
         System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(value, typeof(T), EngineJson.Default);
 }
