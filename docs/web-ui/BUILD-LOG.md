@@ -650,3 +650,5 @@ Branches checked: `platform/foundation-pr` 5e63202, `platform/foundation` e2fb8c
   - Also logged N-2: the portal doesn't use the engine yet.
 - **Check-ins:** a scheduled check-in every 90 minutes overnight looks for new pushes.
 - **CI on 2dca343 (patch 38):** first run, eight of nine jobs green. The ninth, windows-latest, failed once in the Foundation's engine crash test (empty stderr). I re-ran that job and it passed: **all nine green**. Logged as flaky for the Foundation, alongside similar one-offs in its own CI.
+- **Check-in 1 (04:50 IST):** Reader main still 6ca4c94; no new patch to merge. Moved since: `platform/foundation` 9cb3719, `platform/foundation-pr39` fff471a, `platform/foundation-pr40` (new), `platform/web` 1492a5b, `platform/web-test` b33becd, `platform/mobile-ui` 4a14a32.
+  - Web Test's newest report has two Web portal UI items: WT-35 (desktop-only settings on the portal) and WT-36 (settings lost at sign-out). For WT-35 I wrote and proved the diff for the lean, (a): `proposal/web-ui-wt35-portal-hides-desktop-settings.patch`. The Windows profile is identical in three browsers. Not applied; see OPTIONS N-4.

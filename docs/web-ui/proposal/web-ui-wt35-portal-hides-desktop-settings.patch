@@ -1,0 +1,157 @@
+diff --git a/src/ChuvadiReader.Ui/Components/Platform/PlatformText.cs b/src/ChuvadiReader.Ui/Components/Platform/PlatformText.cs
+index 8f8f13e0..f4f7bf94 100644
+--- a/src/ChuvadiReader.Ui/Components/Platform/PlatformText.cs
++++ b/src/ChuvadiReader.Ui/Components/Platform/PlatformText.cs
+@@ -68,6 +68,10 @@ public static class PlatformText
+     /// tap and its card shows the reason in place of its fields.</summary>
+     public static bool ReasonOnTap(IPlatformInfo platform) => platform.Input.HasFlag(InputKinds.Touch);
+ 
++    /// <summary>WT-35: settings that belong to the desktop app (kiosk, local sign-in and roles, the audit trail, crash
++    /// drafts, a diagnostics file on the Desktop) are left out where processing is on a shared server (the portal).</summary>
++    public static bool HidesDesktopOnlySettings(IPlatformInfo platform) => platform.Capabilities.ServerSide;
++
+     /// <summary>D-206: on the portal Arrange's desks end with the session (the app's data folder is the session's
+     /// own, deleted at Sign out), so its question at Sign out offers a download instead of D-203's keep. Desktop
+     /// and Android keep D-203.</summary>
+diff --git a/src/ChuvadiReader.Ui/Components/Settings/AboutSection.razor b/src/ChuvadiReader.Ui/Components/Settings/AboutSection.razor
+index e97ed6f5..2848ca3a 100644
+--- a/src/ChuvadiReader.Ui/Components/Settings/AboutSection.razor
++++ b/src/ChuvadiReader.Ui/Components/Settings/AboutSection.razor
+@@ -34,7 +34,11 @@
+         <SettingRow Label="Keyboard shortcuts"><RowButton OnClick="OpenShortcuts">Open</RowButton></SettingRow>
+         <SettingRow Label="What’s new" Soon="true"><RowButton>Open</RowButton></SettingRow>
+         <SettingRow Label="Licences" Hint="Licence agreement and third-party notices"><RowButton OnClick="OpenLicences">Open</RowButton></SettingRow>
+-        <SettingRow Label="Send diagnostics file" Hint="Saved to Desktop — you choose who gets it" Soon="true"><RowButton>Create…</RowButton></SettingRow>
++        @if (!ChuvadiReader.Ui.Components.Platform.PlatformText.HidesDesktopOnlySettings(Platform))
++        {
++            @* WT-35: a diagnostics file on the Desktop is the desktop app's. *@
++            <SettingRow Label="Send diagnostics file" Hint="Saved to Desktop — you choose who gets it" Soon="true"><RowButton>Create…</RowButton></SettingRow>
++        }
+     </SettingsCard>
+ </SettingsSection>
+ 
+diff --git a/src/ChuvadiReader.Ui/Components/Settings/AccountSection.razor b/src/ChuvadiReader.Ui/Components/Settings/AccountSection.razor
+index fe7588d1..ff0997e3 100644
+--- a/src/ChuvadiReader.Ui/Components/Settings/AccountSection.razor
++++ b/src/ChuvadiReader.Ui/Components/Settings/AccountSection.razor
+@@ -2,6 +2,17 @@
+ @inject ChuvadiReader.Platform.IPlatformInfo Platform
+ 
+ @* Sangam sign-in, roles and the audit trail are not built yet: every row is visible and greyed out. *@
++@if (DesktopOnlyHidden)
++{
++    @* WT-35 (portal): only the Sangam account. Local sign-in, roles and the audit trail belong to the desktop app. *@
++    <SettingsSection Title="Account" Sub="You are signed in with Sangam.">
++        <SettingsCard Title="Signed in">
++            <ChuvadiReader.Ui.Components.Platform.Portal.PortalAccountRows />
++        </SettingsCard>
++    </SettingsSection>
++}
++else
++{
+ <SettingsSection Title="@SectionTitle" Sub="Who is using Chuvadi, and what they may do.">
+     <SettingsCard Title="Signed in" IsNew="true">
+         @if (Platform.Chrome.AccountMenu)
+@@ -43,10 +54,13 @@
+         <SettingRow Label="Export" Hint="CSV for the records department" Soon="true"><RowButton>Export…</RowButton></SettingRow>
+     </SettingsCard>
+ </SettingsSection>
++}
+ 
+ @code {
+     private const string SectionTitle = "Account & roles";
+ 
++    private bool DesktopOnlyHidden => ChuvadiReader.Ui.Components.Platform.PlatformText.HidesDesktopOnlySettings(Platform);
++
+     private static readonly IReadOnlyList<SegOption> MethodOptions = SegOption.Of("Hospital ID", "PIN", "Smart card");
+     private static readonly IReadOnlyList<SegOption> IdleOptions = SegOption.Of("5 min", "15 min", "Never");
+     private static readonly IReadOnlyList<SegOption> KeepOptions = SegOption.Of("90 days", "1 year", "7 years");
+diff --git a/src/ChuvadiReader.Ui/Components/Settings/SavingSection.razor b/src/ChuvadiReader.Ui/Components/Settings/SavingSection.razor
+index ef2475db..28471fdc 100644
+--- a/src/ChuvadiReader.Ui/Components/Settings/SavingSection.razor
++++ b/src/ChuvadiReader.Ui/Components/Settings/SavingSection.razor
+@@ -33,9 +33,13 @@
+         <SettingRow Label="Keep recent files list" Soon="true" SoonText="Always on in this version">
+             <Segmented Options="OnOffOptions" Value="On" />
+         </SettingRow>
+-        <SettingRow Label="Autosave drafts" Hint="Recover unsaved marks after a crash" Soon="true">
+-            <Toggle Value="false" />
+-        </SettingRow>
++        @if (!ChuvadiReader.Ui.Components.Platform.PlatformText.HidesDesktopOnlySettings(Platform))
++        {
++            @* WT-35: crash drafts are kept on the device; the portal keeps nothing. *@
++            <SettingRow Label="Autosave drafts" Hint="Recover unsaved marks after a crash" Soon="true">
++                <Toggle Value="false" />
++            </SettingRow>
++        }
+     </SettingsCard>
+ </SettingsSection>
+ 
+diff --git a/src/ChuvadiReader.Ui/Pages/Settings.razor b/src/ChuvadiReader.Ui/Pages/Settings.razor
+index 5f3de532..bf2219c6 100644
+--- a/src/ChuvadiReader.Ui/Pages/Settings.razor
++++ b/src/ChuvadiReader.Ui/Pages/Settings.razor
+@@ -20,7 +20,7 @@
+ <div class="@(PhoneList ? "settings phone-list" : "settings")">
+     <nav class="snav" aria-label="Settings sections">
+         <h1 class="snav-title" tabindex="-1">Settings</h1>
+-        @foreach (var s in Sections)
++        @foreach (var s in VisibleSections)
+         {
+             var on = s.Id == _active || (s.Id == "about" && _active == "licences");
+             <button type="button" class="snav-item @(on ? "on" : null)" aria-current="@(on ? "page" : null)" @onclick="() => Show(s.Id)">
+@@ -112,6 +112,16 @@
+             "Versions · licences · data folder"),
+     };
+ 
++    /// <summary>WT-35: the portal leaves out Kiosk, and its Account card is about the Sangam account.</summary>
++    private IEnumerable<Section> VisibleSections => ChuvadiReader.Ui.Components.Platform.PlatformText.HidesDesktopOnlySettings(Platform)
++        ? Sections.Where(s => s.Id != "kiosk").Select(s => s.Id switch
++          {
++              "account" => s with { Label = "Account", IsNew = false, Summary = "Sangam account · sign out" },
++              "saving" => s with { Summary = "When I press Save · name new files" },
++              _ => s,
++          })
++        : Sections;
++
+     /// <summary>Optional deep link: /settings?section=reading.</summary>
+     [SupplyParameterFromQuery(Name = "section")]
+     public string? SectionQuery { get; set; }
+@@ -130,7 +140,7 @@
+ 
+     protected override void OnParametersSet()
+     {
+-        if (!string.IsNullOrEmpty(SectionQuery) && (Sections.Any(s => s.Id == SectionQuery) || SectionQuery == "licences"))
++        if (!string.IsNullOrEmpty(SectionQuery) && (VisibleSections.Any(s => s.Id == SectionQuery) || SectionQuery == "licences"))
+         {
+             _active = SectionQuery!;
+         }
+diff --git a/tests/ChuvadiReader.WebUi.Tests/PortalWordingTests.cs b/tests/ChuvadiReader.WebUi.Tests/PortalWordingTests.cs
+index a228e9f4..d2eb01e2 100644
+--- a/tests/ChuvadiReader.WebUi.Tests/PortalWordingTests.cs
++++ b/tests/ChuvadiReader.WebUi.Tests/PortalWordingTests.cs
+@@ -19,7 +19,7 @@ public class PortalWordingTests
+ 
+         public ShellChrome Chrome => new(ChuvadiReader.Platform.WindowButtons.None, false, true, false, 0);
+ 
+-        public PlatformCapabilities Capabilities => new();
++        public PlatformCapabilities Capabilities => new() { ServerSide = kind == PlatformKind.Web };
+ 
+         public IKeyLabels Keys => null!;
+     }
+@@ -54,6 +54,15 @@ public class PortalWordingTests
+         Assert.DoesNotContain("next time", PlatformText.ArrangeAtSignOut(2));
+     }
+ 
++    [Theory]   // WT-35: the desktop app's settings are left out only where processing is on a shared server
++    [InlineData(PlatformKind.Web, true)]
++    [InlineData(PlatformKind.Windows, false)]
++    [InlineData(PlatformKind.MacOS, false)]
++    [InlineData(PlatformKind.Linux, false)]
++    [InlineData(PlatformKind.Android, false)]
++    public void Desktop_only_settings_are_left_out_on_the_portal_only(PlatformKind kind, bool hidden) =>
++        Assert.Equal(hidden, PlatformText.HidesDesktopOnlySettings(new Platform(kind)));
++
+     [Fact]
+     public void Home_on_the_portal_speaks_of_this_session_only()
+     {

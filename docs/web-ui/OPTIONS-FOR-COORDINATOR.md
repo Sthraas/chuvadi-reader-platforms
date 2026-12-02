@@ -419,3 +419,21 @@ Patch 38 runs PDFs in a separate engine process where the host registers one (Wi
 - **Phone sheet badges** (my patch 26 observation): the phone now has the top "sheet 1 / 4" pager. The badge on the visible tab shows; with N-1 fixed, the tab strip shows again too.
 - **For the Foundation:** `SingleInstanceTests.The_background_claim_gives_the_same_answer` failed 2 of 5 runs on this machine (HandedOver expected, Standalone got). It was untouched by patch 38, so it looks timing-sensitive under load.
 - **For the Foundation, also flaky:** CI on 2dca343 (patch 38) failed once on windows-latest in `EngineClientTests.A_crash_ends_only_the_engine_is_noticed_at_once_and_open_files_come_back` (the engine's stderr was empty, so "Stack overflow" wasn't found). The rerun of that job passed. The Foundation's own CI shows the same kind of one-off failures: `A_request_past_its_time…` on 5715fde, and `SingleInstanceTests.Second_launch…` on 56c607d.
+
+### N-4. WT-35 (Web Test, 3 Dec): the portal's Settings show desktop-only pages — a ready diff for Web Test's lean (a)
+Web Test has the options for Arun in its `DECISIONS-FOR-ARUN.md`: (a) hide on the portal, (b) grey "On the desktop app", (c) leave. My lean matches theirs: **(a)**. So that Arun's yes can land at once, the diff is written and proved but **not applied**: `proposal/web-ui-wt35-portal-hides-desktop-settings.patch` (6 files, +52 −7).
+
+It decides by the host's existing `ServerSide` capability through one helper, `PlatformText.HidesDesktopOnlySettings`, so no new capability is needed. What it does on the portal:
+- **Kiosk** is gone from the list, and `?section=kiosk` falls back to Appearance.
+- **"Account & roles" becomes "Account"**, with only the Sangam card: who's signed in, Sangam account settings and Sign out. The local sign-in method, lock after idle, roles and audit trail cards are left out.
+- **Saving & files:** "Autosave drafts / Recover unsaved marks after a crash" is left out.
+- **About:** "Send diagnostics file — Saved to Desktop" is left out.
+- **The phone's section summaries match:** "Account — Sangam account · sign out", "Saving & files — When I press Save · name new files".
+- Kept: "Keep recent files list" (the portal has session Recents) and the Library page's server wording.
+
+Proof:
+- All ten Settings pages captured on four profiles in Chromium, Firefox and WebKit, with and without the diff. The **Windows profile is identical in all three browsers**; the portal changes only in the list, Saving, Account, Kiosk and About.
+- No console errors. Build 0 warnings; tests 687 pass (5 new: true for the portal only).
+- Screenshot: `screenshots/webkit-wt35-portal-account-phone.png`.
+
+**WT-36** ("Changes save automatically", yet settings are lost at sign-out) is separate. I lean with Web Test on (b) (keep them in the browser), which is Web's host storage. If Arun picks (a) instead, the wording change is one line in the Settings footer, and I'll write it.
