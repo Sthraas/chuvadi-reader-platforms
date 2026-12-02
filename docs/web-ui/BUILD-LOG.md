@@ -649,3 +649,4 @@ Branches checked: `platform/foundation-pr` 5e63202, `platform/foundation` e2fb8c
   - New finding: the phone's Excel footer runs off the screen whenever a held-feature note shows (since D-200). Diff `proposal/web-ui-phone-excel-footer-fits.patch` written and measured; not applied, it's in OPTIONS for Arun (N-1).
   - Also logged N-2: the portal doesn't use the engine yet.
 - **Check-ins:** a scheduled check-in every 90 minutes overnight looks for new pushes.
+- **CI on 2dca343 (patch 38):** first run, eight of nine jobs green. The ninth, windows-latest, failed once in the Foundation's engine crash test (empty stderr). I re-ran that job and it passed: **all nine green**. Logged as flaky for the Foundation, alongside similar one-offs in its own CI.
