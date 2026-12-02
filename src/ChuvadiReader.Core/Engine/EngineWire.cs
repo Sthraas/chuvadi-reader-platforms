@@ -18,6 +18,11 @@ public static class EngineWire
     /// <summary>Engine step 2 (D-202): a Word document read in the engine; the answer is its <see cref="Documents.WordView"/>.</summary>
     public const byte LoadWord = 10;
 
+    /// <summary>Engine step 2: an Excel workbook read in the engine; the answer is its <see cref="Documents.WorkbookView"/>,
+    /// or nothing when the model is larger than the request allows (then it is read in the app until cells come by
+    /// range, D-202 B1).</summary>
+    public const byte LoadWorkbook = 11;
+
     /// <summary>Testing only: recurse this deep on a thread-pool thread (proves the 16 MB stacks); allocate this
     /// many MB and hold it (proves the heap cap); spin this many ms (proves the time limit).</summary>
     public const byte TestDepth = 60, TestAllocate = 61, TestSpin = 62, TestCrash = 63;
@@ -137,6 +142,10 @@ public sealed record ErrorReply(string Kind, string Message, bool Supplied = fal
 /// <summary>Engine step 2: a Word document to read, with the password given and whether the limits are a shared server's.</summary>
 public sealed record WordRequest(string Path, string? Password, bool ServerSide);
 
+/// <summary>Engine step 2: a workbook to read, with the culture Excel shows it in (the app's) and the largest model
+/// to send back.</summary>
+public sealed record WorkbookRequest(string Path, string? Password, string? Culture, long MaxBytes);
+
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(OpenRequest))]
 [JsonSerializable(typeof(OpenReply))]
@@ -151,6 +160,8 @@ public sealed record WordRequest(string Path, string? Password, bool ServerSide)
 [JsonSerializable(typeof(ErrorReply))]
 [JsonSerializable(typeof(WordRequest))]
 [JsonSerializable(typeof(Documents.WordView))]
+[JsonSerializable(typeof(WorkbookRequest))]
+[JsonSerializable(typeof(Documents.WorkbookView))]
 public sealed partial class EngineJson : JsonSerializerContext;
 
 /// <summary>The engine needed a password the app didn't give, or a wrong one (the library's own exception can't be

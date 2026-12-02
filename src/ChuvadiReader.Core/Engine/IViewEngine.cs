@@ -13,4 +13,10 @@ public interface IViewEngine
     /// <exception cref="DocumentViewException">As the in-app reader raises it (password, refused, damaged).</exception>
     /// <exception cref="EngineStoppedException">The file stopped the engine.</exception>
     WordView? LoadWord(string path, string? password, bool serverSide, CancellationToken cancellationToken);
+
+    /// <summary>The workbook's model, read in the engine in <paramref name="culture"/>; null when there is no engine, or
+    /// when the model is too large to send whole (it is then read in the app, until cells come by range: D-202 B1).</summary>
+    /// <exception cref="DocumentViewException">As the in-app reader raises it.</exception>
+    /// <exception cref="EngineStoppedException">The file stopped the engine.</exception>
+    WorkbookView? LoadWorkbook(string path, string? password, System.Globalization.CultureInfo culture, CancellationToken cancellationToken) => null;
 }

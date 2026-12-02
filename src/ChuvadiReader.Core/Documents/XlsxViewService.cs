@@ -177,6 +177,12 @@ public sealed record SheetCell(
 /// <summary>Loads an .xlsx into a <see cref="WorkbookView"/> via <c>Chuvadi.Sheets</c>.</summary>
 public sealed class XlsxViewService
 {
+    private readonly ChuvadiReader.Core.Engine.IViewEngine? _engine;
+
+    /// <param name="engine">Engine step 2 (D-202): where a host has the engine, the workbook is read there; null reads
+    /// it in the app, as before.</param>
+    public XlsxViewService(ChuvadiReader.Core.Engine.IViewEngine? engine = null) => _engine = engine;
+
     /// <summary>B-08 (D-136): the library's limits for files from outside (256 MB per part, 1 GB in total,
     /// 500:1 compression, Excel's row maximum), checked against declared and actually inflated sizes; plus
     /// the read's cancellation (B-08b), which the library checks on every row.</summary>
@@ -198,7 +204,9 @@ public sealed class XlsxViewService
         long before = GC.GetAllocatedBytesForCurrentThread();
         try
         {
-            return LoadCore(path, password, cancellationToken) with { LoadedBytes = GC.GetAllocatedBytesForCurrentThread() - before };
+            var book = _engine?.LoadWorkbook(path, password, Culture ?? CultureInfo.CurrentCulture, cancellationToken)
+                       ?? LoadCore(path, password, cancellationToken);
+            return book with { LoadedBytes = GC.GetAllocatedBytesForCurrentThread() - before };
         }
         catch
         {

@@ -83,6 +83,17 @@ public sealed partial class EngineServer
                 return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(view, EngineJson.Default.WordView);
             }
 
+            case EngineWire.LoadWorkbook:
+            {
+                var r = EngineWire.Read<WorkbookRequest>(payload);
+                var service = new Documents.XlsxViewService
+                {
+                    Culture = r.Culture is null ? null : System.Globalization.CultureInfo.GetCultureInfo(r.Culture),
+                };
+                var book = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(service.Load(r.Path, r.Password), EngineJson.Default.WorkbookView);
+                return book.Length > r.MaxBytes ? [] : book;   // too large to send whole: the app reads it, until B1
+            }
+
             case EngineWire.Render:
             case EngineWire.Thumbnail:
             {
