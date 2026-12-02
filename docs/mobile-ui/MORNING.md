@@ -39,3 +39,8 @@ the top bar. You haven't said yes or no to this.
   PhoneCommands are phone-only. My guess, not checked: on the real tablet the page is still moving from the
   swipe (a fling) when Enter is pressed, and the fling wins over Find's jump. Worth one more round on Android with
   a pause before Enter, to tell.
+- **Patch 39 tried ahead** (foundation-pr39 fff471a merged locally on top of platform/mobile-ui; not pushed):
+  merges cleanly, hooks-19 applies. **M-30 on touch** (the rail opens when the pointer comes onto it): on the
+  tablet a finger opens the rail at touch-down and it closes when the finger lifts, but a tablet's open rail is
+  as wide as the folded one (72 / 60 px), so nothing moves under the finger; Find acted on the first tap. Zoom in
+  and Fit width the same. No rails on the phone. Nothing for you to decide here.

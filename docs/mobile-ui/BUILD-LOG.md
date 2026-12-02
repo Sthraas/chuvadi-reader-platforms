@@ -937,3 +937,13 @@ Evidence:
   1280×800 bring the match back on screen after swipes. Not reproduced; no Find-related change in my touch files
   between R18 (135eb21) and R19 (6e1d634).
 - Full touch suite with hooks-19, fresh hosts: 19 scripts at the four sizes, 652 checks pass, 0 fail.
+
+## 3 Dec, overnight: patch 39 tried ahead (not pushed)
+- `platform/mobile-ui` 4a14a32 + `platform/foundation-pr39` fff471a, merged in a separate worktree
+  (/home/claude/p39): clean merge (mobile.css and the preview host auto-merge); hooks-19 applies.
+- **M-30 by finger** (tablet, 800×1280 and 1280×800): the rail gets `.open` at touch-down and loses it when the finger
+  lifts; a tablet's open rail is as wide as the folded one (tools 72, view 60), so the button under the finger
+  doesn't move; Find, Zoom in and Fit width act on the first tap.
+- Full touch suite on the trial, fresh hosts, hooks-19: 19 scripts at the four sizes, 652 checks pass, 0 fail. (One
+  checks.py run at 800×1280 stopped on a Document menu without Print; it followed my M-30 probe on the same host,
+  which had tapped Find and Zoom in; the next two runs passed 12 / 12.)
