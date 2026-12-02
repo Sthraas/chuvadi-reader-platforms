@@ -257,6 +257,7 @@ public sealed partial class EngineServer
         FileNotFoundException or DirectoryNotFoundException => new("notfound", ex.Message),
         IOException or UnauthorizedAccessException => new("io", ex.Message),
         OutOfMemoryException or InsufficientExecutionStackException => new("memory", ex.Message),
+        InvalidOperationException => new("invalid", ex.Message),   // step 3: a tool's sentence, said as it is
         _ => new("failed", ex.Message),
     };
 

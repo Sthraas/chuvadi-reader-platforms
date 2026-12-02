@@ -1,6 +1,8 @@
 using Chuvadi.Pdf.Documents;
 using Chuvadi.Pdf.IO;
 using Chuvadi.Pdf.Primitives;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using ChuvadiReader.Core.Documents;
 using ChuvadiReader.Core.Engine;
 using ChuvadiReader.Core.Reader;
@@ -207,5 +209,109 @@ public class EngineJobTests : IDisposable
         await inJob.ImposeBookletAsync(Rich, f, 842, 595, 6, 18);
         Assert.Equal(File.ReadAllBytes(e), File.ReadAllBytes(f));
         Assert.Equal(3, jobs.Jobs);
+    }
+
+    private static string Pfx(string cn)
+    {
+        using var key = RSA.Create(2048);
+        using var cert = new CertificateRequest($"CN={cn}, O=Chuvadi Test", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)
+            .CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1));
+        var path = Temp("pfx");
+        File.WriteAllBytes(path, cert.Export(X509ContentType.Pfx, "pw"));
+        return path;
+    }
+
+    private static async Task<Exception> Fails(Func<Task> run) => await Assert.ThrowsAnyAsync<Exception>(run);
+
+    [Fact]
+    public async Task Password_set_and_removed_in_their_own_engine_as_in_the_app()
+    {
+        var jobs = new EngineJobRunner(Host());
+        var options = new PasswordProtectOptions { OpenPassword = "u", AllowPrint = false, AllowCopy = false };
+        string a = Temp(), b = Temp();
+        await new PasswordService().ProtectAsync(Rich, a, options);
+        await new PasswordService(jobs).ProtectAsync(Rich, b, options);
+        foreach (var f in new[] { a, b })
+        {
+            using var d = PdfDocument.Open(f, "u");
+            Assert.Equal(PdfPermissions.All & ~(PdfPermissions.Print | PdfPermissions.PrintHighQuality | PdfPermissions.CopyContents), d.Encryption!.EffectiveFlags);
+        }
+
+        string c = Temp(), e = Temp();
+        await new PasswordService().RemovePasswordAsync(a, "u", c);
+        await new PasswordService(jobs).RemovePasswordAsync(a, "u", e);
+        Assert.Equal(File.ReadAllBytes(c), File.ReadAllBytes(e));
+
+        var noChanges = Locked("open-me", PdfPermissions.Print);
+        var x = await Fails(() => new PasswordService().RemovePasswordAsync(noChanges, "open-me", Temp()));
+        var y = await Fails(() => new PasswordService(jobs).RemovePasswordAsync(noChanges, "open-me", Temp()));
+        Assert.Equal((x.GetType(), x.Message), (y.GetType(), y.Message));
+        var p = await Fails(() => new PasswordService().RemovePasswordAsync(noChanges, "wrong", Temp()));
+        var q = await Fails(() => new PasswordService(jobs).RemovePasswordAsync(noChanges, "wrong", Temp()));
+        Assert.IsAssignableFrom<PdfPasswordRequiredException>(p);
+        Assert.IsAssignableFrom<PdfPasswordRequiredException>(q);
+        Assert.Equal(4, jobs.Jobs);   // set, removed, refused, wrong password
+    }
+
+    [Fact]
+    public async Task A_wrong_password_in_a_jobs_engine_is_the_librarys_own_exception()
+    {
+        var src = Locked("open-me", PdfPermissions.All);   // no password given in the app
+        var a = await Fails(() => new PdfToolsService().MergeAsync([src, Rich], Temp()));
+        var b = await Fails(() => new PdfToolsService(new EngineJobRunner(Host())).MergeAsync([src, Rich], Temp()));
+        Assert.IsAssignableFrom<PdfPasswordRequiredException>(a);
+        Assert.IsAssignableFrom<PdfPasswordRequiredException>(b);
+    }
+
+    [Fact]
+    public async Task Export_in_its_own_engine_writes_the_apps_own_pictures()
+    {
+        var jobs = new EngineJobRunner(Host());
+        string a = Folder(), b = Folder();
+        var n = await new ExportService().ExportAsync(Rich, a, ExportFormat.Png, allPages: true, 0, 72);
+        var m = await new ExportService(jobs).ExportAsync(Rich, b, ExportFormat.Png, allPages: true, 0, 72);
+        Assert.Equal(n, m);
+        Assert.Equal(1, jobs.Jobs);
+        var fa = Directory.GetFiles(a).OrderBy(f => f, StringComparer.Ordinal).ToArray();
+        var fb = Directory.GetFiles(b).OrderBy(f => f, StringComparer.Ordinal).ToArray();
+        Assert.Equal(fa.Select(Path.GetFileName), fb.Select(Path.GetFileName));
+        for (int i = 0; i < fa.Length; i++) Assert.Equal(File.ReadAllBytes(fa[i]), File.ReadAllBytes(fb[i]));
+    }
+
+    [Fact]
+    public async Task Redact_in_its_own_engine_writes_the_apps_own_file()
+    {
+        var jobs = new EngineJobRunner(Host());
+        var boxes = new Dictionary<int, IReadOnlyList<NormBox>> { [0] = [new NormBox(0.1, 0.1, 0.3, 0.05)] };
+        var patterns = RedactService.BuildPatternRules(["[0-9]{4}"]);
+        string a = Temp(), b = Temp();
+        await new RedactService().ApplyAsync(Rich, a, boxes, patterns, glyphOnly: false, "#000000", 1.5);
+        await new RedactService(jobs).ApplyAsync(Rich, b, boxes, patterns, glyphOnly: false, "#000000", 1.5);
+        Assert.Equal(1, jobs.Jobs);
+        Assert.Equal(File.ReadAllBytes(a), File.ReadAllBytes(b));
+    }
+
+    [Fact]
+    public async Task Sign_in_its_own_engine_writes_a_signature_that_verifies_as_the_apps()
+    {
+        var jobs = new EngineJobRunner(Host());
+        var pfx = Pfx("A. Shiva");
+        var zone = TimeZoneInfo.CreateCustomTimeZone("test-ist", TimeSpan.FromMinutes(330), "India Standard Time", "India Standard Time");
+        var options = new CertificateSignOptions
+        {
+            Reason = "Approved", Location = "Pune", SigningTime = new DateTimeOffset(2026, 12, 3, 9, 0, 0, TimeSpan.Zero), TimeZone = zone,
+            Box = new SignatureBox(0, SignatureBox.DefaultSpot, ShowReason: true, ShowPlace: true),
+        };
+        string a = Temp(), b = Temp();
+        await new CertificateSignService().SignWithPfxAsync(Rich, a, pfx, "pw", options);
+        await new CertificateSignService(jobs).SignWithPfxAsync(Rich, b, pfx, "pw", options);
+        Assert.Equal(1, jobs.Jobs);
+        var sa = Assert.Single((await new SignatureCheckService().CheckAsync(a)).Signatures);
+        var sb = Assert.Single((await new SignatureCheckService().CheckAsync(b)).Signatures);
+        Assert.True(sb.IntegrityVerified);
+        Assert.Equal((sa.SignerName, sa.IntegrityVerified), (sb.SignerName, sb.IntegrityVerified));
+        var x = await Fails(() => new CertificateSignService().SignWithPfxAsync(Rich, Temp(), pfx, "wrong", options));
+        var y = await Fails(() => new CertificateSignService(jobs).SignWithPfxAsync(Rich, Temp(), pfx, "wrong", options));
+        Assert.Equal(x.Message, y.Message);
     }
 }
