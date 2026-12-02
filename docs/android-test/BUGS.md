@@ -49,6 +49,14 @@ run [42518447149](https://github.com/Sthraas/chuvadi-reader-platforms/actions/ru
 
 **My lean: (a).** It's shared Ui (Foundation), and D-198 ends when the engine keeps everything, so it is small and temporary either way.
 
+### API 35 coverage — a fourth option for Android's morning item 1 (FOR-ARUN-MORNING.md)
+Android lists (a) a real Android 15 phone, (b) a Chromium WebView download in CI, (c) dropping API 35. Android Test already has the tooling for a fourth:
+- (d) **Donor WebView:** my workflow's donor job takes Google's own WebView out of the API 36 system image (no download from outside; the emulator image is already in CI) and installs it on the API 35 emulator. My rounds 1–4 ran the whole app on API 35 this way. Since 9 Nov (decision (c)) `run-emulator.sh` runs only the update-screen check there.
+  - Pro: full suites on Android 15 in CI with no new external source; the update screen is still checked on a stock image.
+  - Con: about 60 more emulator minutes a round if every suite runs; the donor WebView is newer than what many real Android 15 phones have.
+
+**My lean: (d) for one round per patch (design + function + saves on tablet-35 and phone-35), plus Android's (a) before release.** That uses tooling that already exists and keeps CI free of new externals.
+
 ### Release note: versionCode stays 1 (not a bug today; flagged for the store build)
 Both builds I installed for R-08 (a941cff and 3a1843f) say `versionCode=1`, `versionName=1.0.0` (`src/ChuvadiReader.Android/ChuvadiReader.Android.csproj`: `ApplicationVersion` 1). Play refuses an update whose versionCode isn't higher than the one installed, so the first update after release would be refused.
 - (a) Android sets `ApplicationVersion` from the release pipeline (for example the CI run number) for store builds.
