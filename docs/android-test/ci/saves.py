@@ -1344,6 +1344,9 @@ def sv17_d205():
              "r18-shared.md": ("text/markdown", "# Shared notes\n\nSent with Share.\n"),
              "r18-shared.html": ("text/html", "<!doctype html><title>Shared page</title><h1>Shared page</h1>\n")}
     from lib import push_media, open_with, as_shell_user
+    fresh_app()
+    cdp.js("Blazor.navigateTo('/')")      # R24: started on Arrange, incoming files went to the shelf (AT-46, SV-31)
+    time.sleep(1.5)
     for name, (mime, body) in files.items():
         p = os.path.join(OUT, name)
         open(p, "w", encoding="utf-8").write(body)
@@ -2099,10 +2102,42 @@ def sv30_desk_first_look():
     menu = cdp.js("[...document.querySelectorAll('[role=menu] *, .ph-sheet button, .menu button, [role=menuitem]')].map(b => (b.innerText || '').trim()).filter(t => t && t.length < 40)") or []
     shot("sv30-desk-menu")
     sh("input keyevent KEYCODE_BACK") if phone() else cdp.js("document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))")
+    cdp.js("Blazor.navigateTo('/')")
+    time.sleep(1)
     small = [b for b in (desk or {}).get("buttons", []) if b[1] and b[1] < 44]
     R.check("SV-30 desk first look (recorded): Snapshot, To desk, the desk's tools; targets at least 44 dp",
             "n/a (recorded)" if not small else False,
             {"snapshot": bool(snap), "after_snapshot": after_snap, "to_desk": bool(todesk), "desk": desk, "more": bool(more), "menu": menu[:30], "small_targets": small})
+
+
+def sv31_open_with_on_arrange():
+    """AT-46 (R24): a file sent with Open with while Arrange is showing. It should open as a document, as it does from Home."""
+    from lib import push_media, open_with
+    out = {}
+    for name, mime, fx in (("sv31-notes.txt", "text/plain", None), ("sv31-doc.pdf", "application/pdf", "doc-12p.pdf")):
+        fresh_app()
+        cdp.js("Blazor.navigateTo('/bench')")
+        time.sleep(2.5)
+        p = os.path.join(OUT, name) if not fx else os.path.join(FX, fx)
+        if not fx:
+            open(p, "w", encoding="utf-8").write("Sent while Arrange was showing\n")
+        uri = push_media(p, name)
+        tabs0 = cdp.js("[...document.querySelectorAll('.rtab .rtab-name')].map(e => e.textContent.trim())")
+        open_with(uri, mime)
+        time.sleep(5)
+        cdp.close()
+        cdp.connect(60)
+        stem = name.rsplit(".", 1)[0]
+        st = cdp.js("(() => ({ path: location.pathname, tabs: [...document.querySelectorAll('.rtab .rtab-name')].map(e => e.textContent.trim()), title: ((document.querySelector('.rtab.active .rtab-name') || document.querySelector('.ph-t')) || {}).textContent || null,"
+                    " shelf: (document.querySelector('.shelf, [class*=shelf]') || {}).innerText ? document.querySelector('.shelf, [class*=shelf]').innerText.slice(0, 200) : null }))()")
+        st["says"] = says()
+        st["tabs_before"] = tabs0
+        shot("sv31-" + name)
+        out[name] = st
+        opened = (st.get("title") or "").strip().startswith(stem) or any(t.startswith(stem) for t in (st.get("tabs") or []))
+        R.check(f"SV-31 (AT-46) Open with {name} while Arrange is showing: opens as a document, not sent to the shelf",
+                opened and not any("shelf" in (m or "").lower() for m in (st["says"] or [])), st)
+    cdp.js("Blazor.navigateTo('/')")
 
 
 def r18_reset():
@@ -2184,7 +2219,7 @@ if R18:
     # Round 18 (patch 35): the new checks first, so they are covered whatever happens later in the run.
     CASES = [("SV-17", sv17_d205), ("SV-21", sv21_locked), ("SV-19", sv19_tamil_mark), ("SV-22", sv22_moved_or_changed), ("SV-18", sv18_back_cancel)] + ([("SV-23", sv23_b38_mark_password), ("SV-24", sv24_d225_assemble), ("SV-25", sv25_wt32), ("SV-26", sv26_d225_headers), ("SV-27", sv27_b40_hidden_sheet), ("SV-28", sv28_d227_open_session)] if R21 else []) + [("R18-reset", r18_reset)] + CASES + [("SV-20", sv20_desk_numbers), ("SV-20c", lambda: sv20_desk_numbers("Pg ", control=True))]
 if COVER:
-    CASES = [("SV-29", sv29_merge), ("SV-30", sv30_desk_first_look)] + CASES
+    CASES = [("SV-29", sv29_merge), ("SV-30", sv30_desk_first_look), ("SV-31", sv31_open_with_on_arrange)] + CASES
 if only:
     CASES = [c for c in CASES if c[0] in only]
 health("start")
