@@ -76,9 +76,20 @@ public sealed partial class EngineServer
             }
 
             case EngineWire.Render:
+            case EngineWire.Thumbnail:
             {
-                var r = EngineWire.Read<PageRequest>(payload);
-                var svg = Session(r.Id).RenderPageSvgAsync(r.Page).GetAwaiter().GetResult();
+                string svg;
+                if (op == EngineWire.Thumbnail)
+                {
+                    var t = EngineWire.Read<ThumbnailRequest>(payload);
+                    svg = Session(t.Id).RenderThumbnailAsync(t.Page, t.MaxPixels).GetAwaiter().GetResult();   // D-226
+                }
+                else
+                {
+                    var r = EngineWire.Read<PageRequest>(payload);
+                    svg = Session(r.Id).RenderPageSvgAsync(r.Page).GetAwaiter().GetResult();
+                }
+
                 var parts = new List<ImagePart>();
                 var bytes = new List<byte[]>();
                 foreach (var token in ImageTokens(svg))

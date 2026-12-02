@@ -694,14 +694,21 @@ public sealed class BenchService
             return false;
         }
 
-        return source.Session.TryGetRenderedSvg(pageIndex, out svg);
+        return source.Session.TryGetThumbnail(pageIndex, ThumbPixels, out svg);
     }
 
     public Task<string> RenderSourceThumbAsync(int sourceIndex, int pageIndex, CancellationToken ct = default)
     {
         var source = _sources.First(s => s.Index == sourceIndex);
-        return source.Session.RenderPageSvgAsync(pageIndex, ct);
+        return source.Session.RenderThumbnailAsync(pageIndex, ThumbPixels, ct);
     }
+
+    /// <summary>D-226 (BUG-25): the shelf's and desks' thumbnails are small pictures, this many pixels on their longest
+    /// side: sharp at twice the largest shelf size (104 × 147 px) and the desk's (84 px wide).</summary>
+    public const int ThumbPixels = 300;
+
+    /// <summary>D-226: Crop and Compare show one page large; they get a larger picture.</summary>
+    public const int LargeThumbPixels = 1200;
 
     // ── desks ─────────────────────────────────────────────────────────────────
 
@@ -1048,7 +1055,10 @@ public sealed class BenchService
 
     // ── desk-page thumbnails ────────────────────────────────────────────────────
 
-    public bool TryGetThumb(BenchPage page, out string svg)
+    public bool TryGetThumb(BenchPage page, out string svg) => TryGetThumb(page, large: false, out svg);
+
+    /// <summary>A desk page's thumbnail if drawn; <paramref name="large"/> for Crop and Compare (D-226).</summary>
+    public bool TryGetThumb(BenchPage page, bool large, out string svg)
     {
         if (page.IsBlank)
         {
@@ -1063,13 +1073,13 @@ public sealed class BenchService
             return false;
         }
 
-        return source.Session.TryGetRenderedSvg(page.OriginalIndex, out svg);
+        return source.Session.TryGetThumbnail(page.OriginalIndex, large ? LargeThumbPixels : ThumbPixels, out svg);
     }
 
-    public Task<string> RenderThumbAsync(BenchPage page, CancellationToken ct = default)
+    public Task<string> RenderThumbAsync(BenchPage page, CancellationToken ct = default, bool large = false)
     {
         var source = _sources.First(s => s.Index == page.SourceIndex);
-        return source.Session.RenderPageSvgAsync(page.OriginalIndex, ct);
+        return source.Session.RenderThumbnailAsync(page.OriginalIndex, large ? LargeThumbPixels : ThumbPixels, ct);
     }
 
     // ── selection (global across desks) ─────────────────────────────────────────
