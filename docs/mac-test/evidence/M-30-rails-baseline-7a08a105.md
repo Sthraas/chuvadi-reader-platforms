@@ -30,3 +30,25 @@ M-30 still shows in P26 on 15-Intel, but in the rails case it shows in neither p
 P26 does two other things before its click: it comes straight after typing (Find, Escape), and it reads the AX tree between the move and the click.
 422b7a67 adds pass c (Escape just before the move) and pass d (an AX read between the move and the click), and runs P29 before P26.
 Next run on the same head: see RESULTS.md.
+
+## Run 46970427604 (harness 422b7a67: passes c and d, P29 before P26)
+
+| Runner | rails a, b, c, d | P29 | P26 eye button |
+|---|---|---|---|
+| macOS 26 | 200 of 200 acted on the first click | pass | first click acts |
+| macOS 15 | 200 of 200 | pass | first click acts |
+| macOS 15-Intel | 200 of 200 | pass | **first click only opened the rail, and the second click didn't list the hidden sheet either** (4th of 4 P26 runs) |
+
+Neither cause reproduces M-30: a key pressed just before the move (c) doesn't, and an AX read between the move and the click (d) doesn't.
+In P26, M-30 shows every time on 15-Intel. In the rails case it never shows, for any item, with any of the four click methods.
+So it depends on P26's earlier steps on that sheet. P26 runs Find three times: it opens Find, clicks into the field, types, presses Return, then Escape.
+The rails case opens the same workbook fresh and clicks straight away.
+Next: suite `m30` (bisect) opens formats.xlsx fresh for each variant, then presses the eye button the way P26 does. The variants are:
+- nothing first
+- ⌘F then Escape
+- Find typed with Return
+- Find typed without Return
+- Find typed, then a click on the sheet
+- Find typed, then a smooth hand-like move to the rail
+- P26's three Finds
+- nothing first, again

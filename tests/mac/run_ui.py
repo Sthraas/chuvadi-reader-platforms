@@ -2646,6 +2646,87 @@ def rails():
            items=items)
 
 
+# ── M-30 bisect: what before the eye-button click makes the first click only open the rail on 15-Intel ───────
+def eye_click_p26(tag, smooth=False):
+    """P26's own way of pressing "Show hidden rows, columns and sheets": move onto the icon, rest 1.5 s, read the AX
+    tree, click the icon. Returns whether the first click listed the hidden sheet, and whether a second one did."""
+    res = {}
+    rc, o = find("Show hidden rows, columns and sheets", timeout=3)
+    m0 = re.search(r"@(-?\d+),(-?\d+) (\d+)x(\d+)", o)
+    if not m0:
+        return {"found": False}
+    ix, iy = int(m0.group(1)) + 18, int(m0.group(2)) + int(m0.group(4)) // 2
+    if smooth:
+        # a person's hand: many small moves from where the pointer is to the icon
+        w = window_up(3)
+        mw = re.search(r"\t(\d+),(\d+) (\d+)x(\d+)", w or "")
+        sx, sy = (int(mw.group(1)) + 600, int(mw.group(2)) + 400) if mw else (ix - 400, iy)
+        for k in range(1, 21):
+            drive("move", sx + (ix - sx) * k // 20, sy + (iy - sy) * k // 20)
+            time.sleep(0.03)
+    else:
+        drive("move", ix, iy)
+    time.sleep(1.5)
+    find("Show hidden rows, columns and sheets", timeout=3)
+    drive("click", ix, iy)
+    time.sleep(3)
+    st = axdump(f"m30-{tag}-1")
+    res["first_click_acts"] = "Hidden notes" in st
+    if not res["first_click_acts"]:
+        res["first_shot"] = shot(f"m30-{tag}-first")
+        drive("click", ix, iy)
+        time.sleep(3)
+        res["second_click_acts"] = "Hidden notes" in axdump(f"m30-{tag}-2")
+    return res
+
+
+def find_and_type(needle, ret=True):
+    press("Find ⌘F", role="AXButton", click=True)
+    time.sleep(1.5)
+    ft0 = axdump("m30-find-open")
+    m = re.search(r'AXTextField value="Find in Excel…" @(-?\d+),(-?\d+) (\d+)x(\d+)', ft0)
+    if m:
+        fx, fy, fw, fh = map(int, m.groups())
+        drive("click", fx + fw // 2, fy + fh // 2)
+        time.sleep(0.5)
+    drive("key", "cmd+a")
+    for ch in needle:
+        drive("key", ch)
+        time.sleep(0.08)
+    time.sleep(0.5)
+    if ret:
+        drive("key", "return")
+        time.sleep(2)
+    drive("key", "escape")
+    time.sleep(0.8)
+
+
+@case("M-30 bisect: what before the click makes it only open the rail")
+def m30_bisect():
+    variants = [
+        ("v0-nothing", lambda: None, False),
+        ("v1-cmdf-escape", lambda: (drive("key", "cmd+f"), time.sleep(1.5), drive("key", "escape"), time.sleep(0.8)), False),
+        ("v2-find-typed", lambda: find_and_type("1234"), False),
+        ("v3-find-typed-no-return", lambda: find_and_type("1234", ret=False), False),
+        ("v4-find-typed-then-page-click", lambda: (find_and_type("1234"), drive("click", *main_centre()[:2]), time.sleep(1)), False),
+        ("v5-find-typed-smooth-move", lambda: find_and_type("1234"), True),
+        ("v6-p26-three-finds", lambda: [find_and_type(n) for n in ("1234", "50", "7777")], False),
+        ("v0-nothing-again", lambda: None, False),
+    ]
+    out = {}
+    for name, before, smooth in variants:
+        reset_state({"theme": "light"})
+        launch(settle=4)
+        open_doc(f"{FX}/formats.xlsx", settle=5)
+        before()
+        out[name] = eye_click_p26(name, smooth=smooth)
+        quit_app()
+    missed = [n for n, r in out.items() if r.get("first_click_acts") is False]
+    record("M-30 bisect: what before the click makes it only open the rail", "info",
+           f"first click acts: {[(n, r.get('first_click_acts'), r.get('second_click_acts')) for n, r in out.items()]}; missed: {missed}",
+           variants=out)
+
+
 def main():
     if A.suite == "pw":
         t4_6()
@@ -2662,6 +2743,9 @@ def main():
         return
     if A.suite == "p36":
         p36()
+        return
+    if A.suite == "m30":
+        m30_bisect()
         return
     if A.suite == "rails":
         rails()
