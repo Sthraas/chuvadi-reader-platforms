@@ -911,3 +911,16 @@ Evidence:
   run clean (58 registrations, 58 services, 38 encodings); Hosting 103, WebUi 51, MobileUi 16 pass.
 - Sessions on touch after the BenchService change (fresh previews, hooks-18): opensession.py and closework.py at
   412×915 and 1280×800 — 34 checks pass, 0 fail.
+
+## 3 Dec, 03:05: Foundation e5aa4cd (patch 38, PR #32: engine step 1, D-238; Reader main 6ca4c94) merged (4a3bb13e)
+- Clean merge. UI change: Reader.razor's D-202 "stopped" bar and empty state, only when an engine is registered
+  (not on Android or the preview, so nothing to see on touch). H-33 + H-34 (hooks-18) still apply.
+- CI as the workflows run it, on the branch as pushed: build 0 warnings; ChuvadiReader.Tests 504 pass, 10 skipped;
+  TrimProbe linux-x64 -warnaserror clean (59 registrations, 59 services, 38 encodings); Hosting 111, WebUi 51,
+  MobileUi 16 pass.
+- **Touch checks unchanged:** fresh hosts, hooks-18, all 18 scripts at the four sizes — 636 pass, 0 fail. (The
+  first script on the freshly started phone host, checks.py at 412×915, failed two steps once — the page counter
+  and the Properties card — and passed 11 / 11 twice when run again: warm-up, as on 30 Nov.)
+- Patch 39 tried ahead in a separate worktree (not pushed): merges cleanly. Its M-30 changes my tablet rail rules
+  (`.srail.open` beside `:hover`); H-33 no longer applies there (RD39 made v.find async), so a version for after
+  patch 39 is ready in `proposal/after-pr39/`.
