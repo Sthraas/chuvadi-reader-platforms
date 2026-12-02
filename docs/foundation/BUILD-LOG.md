@@ -986,3 +986,26 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
   - a touch tap acts at once (95% → 120%).
 - **Pixels:** against the build before pieces 4–7, 25 of 27 desktop screens are identical. Home at 1x is the clock. Library at 1x is the same one-pixel column at the search box's rounded edge seen in section 76; the Search button's position and size are identical to the fraction of a pixel in both builds, so it's edge smoothing caught mid-transition.
 - **For Mac Test (and the other test chats):** check the rail on macOS 26, 15 and 15-Intel. Move onto the rail and it opens; the first click on any item acts.
+
+### 80. Next patch, piece 8: PS13 "Name new files"; PR19 an expired certificate; RD39 Find takes the selection (D-236) (3 Dec)
+- **PS13: "Name new files" works** (Settings › Saving & files; it was greyed "Coming soon").
+  - **How:** one place, `NewFileNames`, makes every new file's name, so the setting governs every ending the Reader adds: Mark's -edited, Stamp's -stamped, Protect's -redacted, Press's -pressed and signing's " (signed)".
+  - **-marked (the default):** each tool adds its own word, as before.
+  - **(copy):** every new file is "name (copy).pdf".
+  - **Kept exactly:** the source's own name, spaces and all; only the ending is added.
+  - **Stored** under `saving.name-new-files`; the hint under the row says what the choice does.
+  - **Asked, not built: "Ask".** If the save dialog suggests the file's own name, Save would land on the source, and not every tool can safely write into its own source (signing reads and writes it). Arun's answer decides what Ask does; until then the row offers -marked and (copy).
+- **PR19: an expired certificate.**
+  - **What's asked:** signing with a certificate that has expired, or isn't valid yet, asks first with the existing choice card. It says "This certificate has expired" and "It expired on 3 December 2026. A signature made with it will show as not valid to anyone who checks it, here and in other PDF readers.", with **Sign anyway** and **Cancel**.
+  - **A valid certificate** asks nothing.
+  - **Sign anyway signs:** the signed copy's own check is about its integrity, which an expired certificate doesn't affect.
+  - **Tests:** an expired made-up certificate, one not valid yet, and a valid one.
+- **RD39: Find takes the selection.**
+  - **Cause:** the prefill was there, but it read the selection when the Find box got focus, and by then the focus had taken the selection away.
+  - **Now:** the words selected on the page are read before Find opens, by Ctrl+F, the rail's Find or the command. For a PDF they replace the query and are looked for at once; Word, Excel, text and HTML viewers get the same. One line of up to 200 characters; nothing selected leaves the box as it was.
+  - **Proof** `find-prefill.js`: before, the box stays empty; after, "Discharge" fills it and is found (1/1). Find proofs (AT-24) 4 of 4.
+- **Fixed on the way:** CR21's engine test could, under load, let a page in before the "busy" request reached the engine. The test now waits until it has (five full runs clean).
+- **Tests:**
+  - NewFileNamesTests (8: each tool's word, (copy), the choice kept, Press following it);
+  - ExpiredCertificateTests (2).
+- **Proof:** both solutions build with 0 warnings; 720 tests pass, 10 skipped.

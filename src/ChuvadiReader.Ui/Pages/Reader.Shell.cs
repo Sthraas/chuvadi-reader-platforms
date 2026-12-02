@@ -511,7 +511,7 @@ public partial class Reader
 
         if (tab.Format.IsViewOnly())
         {
-            yield return new("v.find", "Find in this file", "Read", "find-in-page", null, () => { OpenViewerFind(); return Task.CompletedTask; });
+            yield return new("v.find", "Find in this file", "Read", "find-in-page", null, OpenViewerFind);
             yield return new("v.copy", "Copy all text", "Read", "copy", null, CopyAllViewerText);
             yield return new("v.outline", "Outline", "Read", "outline", null, () => { TogglePagesDrawer(); return Task.CompletedTask; }, _viewerOutline.Count == 0 ? "No headings in this file" : null);
             yield return new("v.view", "View options", "View", "sliders", null, () => { ToggleCard("view"); return Task.CompletedTask; });
@@ -897,9 +897,10 @@ public partial class Reader
             return;
         }
 
+        CertificateSummary who;
         try
         {
-            var who = CertSign.InspectPfx(_certPath, _certPwd);
+            who = CertSign.InspectPfx(_certPath, _certPwd);
             _certSummary = $"{who.SubjectName} · issued by {who.IssuerName}";
         }
         catch (Exception ex)
@@ -908,7 +909,13 @@ public partial class Reader
             return;
         }
 
-        var output = await Picker.PickSavePdfAsync(System.IO.Path.GetFileNameWithoutExtension(source) + " (signed).pdf");
+        // PR19 (D-236): an expired certificate (or one not valid yet) is said first; the person may sign anyway.
+        if (who.ValidityQuestion() is { } validity && await Shell.AskChoiceAsync(validity) != 0)
+        {
+            return;
+        }
+
+        var output = await Picker.PickSavePdfAsync(NewFileNames.Suggest(source, NewFileNames.Signed, Prefs.Naming)   /* PS13 */);
         if (string.IsNullOrEmpty(output))
         {
             return;
@@ -1476,10 +1483,33 @@ public partial class Reader
         }
     }
 
-    private void OpenViewerFind()
+    private async Task OpenViewerFind()
     {
+        // RD39 (D-236): words selected on the page fill Find and are looked for at once.
+        if (await SelectionForFind() is { } sel)
+        {
+            _viewerFindInput = sel;
+            _viewerFind = sel;
+        }
+
         _viewerFindOpen = true;
         _focusViewerFind = true;
+    }
+
+    /// <summary>RD39 (D-236): the words selected on the page, read before Find takes the focus (the selection goes when
+    /// the box is focused). One line of up to 200 characters; null when nothing (or too much) is selected.</summary>
+    private async Task<string?> SelectionForFind()
+    {
+        if (_js is null) return null;
+        try
+        {
+            var s = (await _js.InvokeAsync<string?>("selectedText"))?.Trim();
+            return string.IsNullOrEmpty(s) || s.Length > 200 || s.Contains('\n') || s.Contains('\r') ? null : s;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private void CloseViewerFind()
@@ -1535,7 +1565,7 @@ public partial class Reader
     {
         if (Tab is { } t && t.Format.IsViewOnly())
         {
-            OpenViewerFind();
+            await OpenViewerFind();
             StateHasChanged();
             return;
         }

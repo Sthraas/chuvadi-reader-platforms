@@ -215,9 +215,11 @@ public class EngineClientTests
         var session = await reader.OpenAsync(Pdf("Closed", pages: 8), "c.pdf");
 
         // The engine is busy with someone else's request; this tab asks for its pages meanwhile, then closes.
-        var busy = engine.SendAsync(EngineWire.TestSpin, Json(new TestRequest(800)), TimeSpan.FromSeconds(30), null);
-        await Task.Delay(100);
         var sentBefore = engine.Requests;
+        var busy = engine.SendAsync(EngineWire.TestSpin, Json(new TestRequest(800)), TimeSpan.FromSeconds(30), null);
+        for (var i = 0; i < 200 && engine.Requests == sentBefore; i++) await Task.Delay(10);   // the busy request is in the engine
+        Assert.Equal(sentBefore + 1, engine.Requests);
+        sentBefore = engine.Requests;
         var pages = Enumerable.Range(1, 8).Select(n => session.RenderPageSvgAsync(n)).ToList();
         session.Dispose();
         await busy;
