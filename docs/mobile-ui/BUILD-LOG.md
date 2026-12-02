@@ -947,3 +947,7 @@ Evidence:
 - Full touch suite on the trial, fresh hosts, hooks-19: 19 scripts at the four sizes, 652 checks pass, 0 fail. (One
   checks.py run at 800×1280 stopped on a Document menu without Print; it followed my M-30 probe on the same host,
   which had tapped Find and Zoom in; the next two runs passed 12 / 12.)
+- **AT-44 on the patch-39 trial (phone):** Back on PDF Find, ⋮ sheet, View card: closed first, next Back Home ✓; Back
+  on Find in an Excel file went Home ✗ — Reader's OnBackRequested checks `_findOpen` only. **H-36** for Foundation
+  (`proposal/for-pr39/`): also `_viewerFindOpen` → `CloseViewerFind()`. With it, `backorder.py` (new) 6 / 6 at both
+  phone sizes.

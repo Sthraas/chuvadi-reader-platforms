@@ -76,6 +76,7 @@ Each prints PASS / FAIL lines and exits 1 on any FAIL. Run at 412×915, 915×412
 | `heldhf.py` | D-225 (1): headers and footers held — Protect › Stamp's note, the desk ··· item greyed, 44 px, a tap says why; arg `<some.pdf>` | |
 | `opensession.py` | D-227: phone Arrange's ⋮ "Open session…" (44 px, not outside Arrange, Cancel leaves the desks); tablet rail Session… menu | |
 | `markrefuse.py` | AT-42: a mark's text the file can't hold is refused before the picker and said on the Marks card, from the phone's floating Save as new PDF and the tablet's rail; needs H-35 on the phone | |
+| `backorder.py` | AT-44 / D-236 (a), phone: Back closes what's on top (Find, ⋮ sheet, View card, a viewer's Find) and the next Back goes Home; needs patch 39 (and H-36 for a viewer's Find); arg `<workbook.xlsx>` | |
 | `cards.py` | Export and Press cards, Merge and Split pages | |
 | `encpicker.py` | "Read this file as" for text, Markdown, HTML | |
 | `encnote.py` | D-205: the encoding on the phone's ⋮ row (value + red note) and the tablet's chip beside the page box; needs H-32 (hooks-17) | |

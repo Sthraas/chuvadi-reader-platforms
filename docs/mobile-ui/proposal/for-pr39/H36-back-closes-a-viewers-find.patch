@@ -1,0 +1,24 @@
+diff --git a/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs b/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs
+index 784b9788..12f9f23c 100644
+--- a/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs
++++ b/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs
+@@ -723,7 +723,7 @@ public partial class Reader
+     /// </summary>
+     private bool OnBackRequested()
+     {
+-        if (!_measureOn && _card is null && !_findOpen)
++        if (!_measureOn && _card is null && !_findOpen && !_viewerFindOpen)   // H-36: a viewer's Find bar too
+         {
+             return false;
+         }
+@@ -734,6 +734,10 @@ public partial class Reader
+             {
+                 CloseFind();   // AT-44: the Find bar is what's on top; the next Back goes Home (D-234)
+             }
++            else if (_viewerFindOpen && !_measureOn && _card is null)
++            {
++                CloseViewerFind();   // H-36: the same for Find in a Word, Excel, text or web file
++            }
+             else if (_measureOn)
+             {
+                 CloseMeasure();

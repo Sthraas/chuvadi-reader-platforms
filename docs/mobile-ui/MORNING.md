@@ -44,3 +44,6 @@ the top bar. You haven't said yes or no to this.
   tablet a finger opens the rail at touch-down and it closes when the finger lifts, but a tablet's open rail is
   as wide as the folded one (72 / 60 px), so nothing moves under the finger; Find acted on the first tap. Zoom in
   and Fit width the same. No rails on the phone. Nothing for you to decide here.
+- **AT-44 on patch 39, tried ahead** (phone): Back closes PDF Find, the ⋮ sheet and the View card first, then goes
+  Home — but Find in an Excel / Word / text file was skipped (Back went Home). One small fix for Foundation, **H-36**,
+  sent before patch 39 lands; with it all pass. New check `tools/mobile-ui/backorder.py`.

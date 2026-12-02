@@ -9,6 +9,16 @@ own: `proposal/H35-reader-commands-redraw-the-reader.patch`, `proposal/H34-featu
 **H-35 replaces H-33** (withdrawn; H33 file kept for the record): it fixes the same thing for every command, not
 three, and it doesn't clash with patch 39's RD39, which made `v.find` async and so broke H-33's first line.
 
+### H-36, for patch 39 before it lands: Back closes a viewer's Find too (AT-44)
+(`Ui/Pages/Reader.Shell.cs` on foundation-pr39 fff471a, +5 / −1: `proposal/for-pr39/H36-back-closes-a-viewers-find.patch`)
+- Patch 39's AT-44 makes Back close the Find bar first, but it looks at `_findOpen` (a PDF's Find) only. Find in a
+  Word, Excel, text or web file is `_viewerFindOpen`, so there Back skips it and goes Home. Tried on the phone with
+  patch 39 merged locally: PDF Find ✓, ⋮ sheet ✓, View card ✓, **Excel Find ✗ (Home)**.
+- The change: `OnBackRequested` also answers when `_viewerFindOpen`, and closes it with `CloseViewerFind()`.
+- **For:** one more case of the same rule (D-236 (a)). **Against:** none I can see.
+- Checked with it (patch 39 + hooks-19 + H-36): `tools/mobile-ui/backorder.py` (new) 6 / 6 at 412×915 and 915×412.
+  It is against pr39's code, so it isn't in hooks-19; it goes into the outstanding set once patch 39 merges here.
+
 ### H-35: every Reader command redraws the Reader (AT-42; D-214 on the phone; replaces H-33)
 (`Ui/Pages/Reader.Shell.cs`, +9 / −2)
 - Reader's commands run from outside the Reader too: the phone's ⋮ sheet and floating button, a shortcut through
