@@ -343,4 +343,50 @@ public class EngineJobTests : IDisposable
         Assert.Equal(Text(a), Text(b));
         Assert.Contains("DRAFT", Text(b));   // the footer waits for the library (D-225), in both
     }
+
+    [Fact]
+    public async Task Recovery_in_its_own_engine_repairs_as_the_app_does()
+    {
+        var whole = File.ReadAllBytes(Rich);
+        var damaged = Temp();
+        File.WriteAllBytes(damaged, whole[..^120]);   // the trailer is gone
+        var jobs = new EngineJobRunner(Host());
+        string a = Folder(), b = Folder();
+        var x = await new RecoveryService(new SaveFolderService(new Store())).RecoverAsync(damaged, a);
+        var y = await new RecoveryService(new SaveFolderService(new Store()), jobs).RecoverAsync(damaged, b);
+        Assert.Equal(1, jobs.Jobs);
+        Assert.Equal(x with { OutputPath = "" }, y with { OutputPath = "" });
+        Assert.Equal(Path.GetFileName(x.OutputPath), Path.GetFileName(y.OutputPath));
+        Assert.Equal(File.ReadAllBytes(x.OutputPath), File.ReadAllBytes(y.OutputPath));
+
+        var hopeless = Temp();
+        File.WriteAllBytes(hopeless, "not a pdf at all"u8.ToArray());
+        var p = await Fails(() => new RecoveryService(new SaveFolderService(new Store())).RecoverAsync(hopeless, Folder()));
+        var q = await Fails(() => new RecoveryService(new SaveFolderService(new Store()), jobs).RecoverAsync(hopeless, Folder()));
+        Assert.Equal((p.GetType(), p.Message), (q.GetType(), q.Message));
+    }
+
+    [Fact]
+    public void Bookmarks_written_in_their_own_engine_through_the_tabs_lock_are_the_apps()
+    {
+        var src = Locked("open-me", PdfPermissions.All);
+        var source = File.ReadAllBytes(src);
+        var saveLock = SourceLock.Plan(source, "open-me", null, intoSource: false);
+        var outline = new OutlineService();
+        var nodes = outline.Read(PdfDocument.Open(new MemoryStream(SourceLock.Plain(source, "open-me")))).Select(n => n.Clone()).ToList();
+        nodes.Add(new BookmarkNode { Title = "Added in the engine", PageIndex = 0, TopFraction = 0.5 });
+        var a = outline.WriteThrough(source, saveLock, nodes);
+        var jobs = new EngineJobRunner(Host());
+        var b = new OutlineService { Jobs = jobs }.WriteThrough(source, saveLock, nodes);
+        Assert.Equal(1, jobs.Jobs);
+        string Titles(byte[] bytes)
+        {
+            using var d = PdfDocument.Open(new MemoryStream(bytes), "open-me");
+            return string.Join("|", outline.Read(d).Select(n => n.Title + "@" + n.PageIndex));
+        }
+
+        Assert.Equal(Titles(a), Titles(b));
+        Assert.Contains("Added in the engine@0", Titles(b));
+        Assert.ThrowsAny<Exception>(() => { using var d = PdfDocument.Open(new MemoryStream(b)); _ = d.Pages[0]; });
+    }
 }
