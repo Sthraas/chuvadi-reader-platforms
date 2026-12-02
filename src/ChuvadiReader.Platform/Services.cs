@@ -104,6 +104,57 @@ public sealed class LocalPageImageOwner : IPageImageOwner
 }
 
 /// <summary>
+/// D-202 (parse process, engine step 1): starts the engine, a separate process that does all the library work of
+/// reading files, so a file that crashes or exhausts the reader takes down the engine and not the app. The host's only
+/// job is to start the process and hand back its streams; the kit does the rest (the client, time limits, noticing a
+/// death, restarts, holding back after repeated crashes, reopening documents).
+/// </summary>
+public interface IParseEngineHost
+{
+    /// <summary>False where the host has no engine yet (it then reads in the app, as before engine step 1).</summary>
+    bool HasEngine { get; }
+
+    /// <summary>Starts one engine process with <paramref name="start"/>'s limits.</summary>
+    Task<IEngineProcess> StartAsync(EngineStart start, CancellationToken ct = default);
+}
+
+/// <summary>The limits an engine runs under (D-219: desktop 1 GB heap, 1.5 GB hard cap; D-221: Android lower).</summary>
+/// <param name="HeapLimitBytes">The managed-heap cap the runtime enforces inside the engine.</param>
+/// <param name="HardLimitBytes">The operating system's cap on the whole process, where the host has one (a Windows job
+/// object); 0 for none.</param>
+/// <param name="Purpose">"view" for the long-lived viewing engine; "tool" for a writing job's.</param>
+public sealed record EngineStart(long HeapLimitBytes, long HardLimitBytes, string Purpose = "view");
+
+/// <summary>One running engine process.</summary>
+public interface IEngineProcess : IDisposable
+{
+    /// <summary>App → engine.</summary>
+    Stream Input { get; }
+
+    /// <summary>Engine → app.</summary>
+    Stream Output { get; }
+
+    /// <summary>The engine's error stream, which the kit watches: the runtime writes "Stack overflow" or "Fatal error"
+    /// there before the process finishes dying (on Windows, seconds before).</summary>
+    TextReader Errors { get; }
+
+    /// <summary>Completes when the process has ended.</summary>
+    Task Exited { get; }
+
+    /// <summary>Ends the process now (a time limit passed, or it is known to be dying).</summary>
+    void Kill();
+}
+
+/// <summary>Default: no engine; files are read in the app (hosts before their engine step).</summary>
+public sealed class NoParseEngineHost : IParseEngineHost
+{
+    public bool HasEngine => false;
+
+    public Task<IEngineProcess> StartAsync(EngineStart start, CancellationToken ct = default) =>
+        throw new NotSupportedException("This host has no parse engine.");
+}
+
+/// <summary>
 /// WT-34 / D-230: where Arrange's Open session… may take a session file's PDFs and pictures from. A session file is
 /// something a person hands in, so on a host shared by many people (the portal) the paths inside it are never
 /// trusted: each source is matched by its file name to a file the person has in this session, and the session file

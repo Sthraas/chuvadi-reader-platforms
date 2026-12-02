@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    D-202, engine step 1: the parse engine, a separate process that does the library work of reading files, so a
+    file that crashes or exhausts the reader ends the engine and not the app. Started by the app through
+    IParseEngineHost; never started by a person. Same .NET and library files as the app (framework-dependent).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>ChuvadiReader.Engine</RootNamespace>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The engine reads in the background: the workstation GC, not concurrent, keeps its idle memory small. -->
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- 16 MB for every thread the runtime makes, the thread pool's included (the reader draws on a pool worker).
+         Windows gives 1.5 MB, which the deepest real files overflow; this is what makes every host safe (section 12).
+         The runtime's own name for it, found in libcoreclr (DOTNET_DefaultStackSize does nothing). -->
+    <RuntimeHostConfigurationOption Include="System.Threading.DefaultStackSize" Value="16777216" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ChuvadiReader.Core\ChuvadiReader.Core.csproj" />
+  </ItemGroup>
+</Project>
