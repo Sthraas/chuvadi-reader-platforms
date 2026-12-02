@@ -478,6 +478,14 @@ internal static class MacSmoke
                   var d = document.querySelector('.rdesk');
                   return d ? ' zoom=' + (parseFloat(getComputedStyle(d).getPropertyValue('--rpage-zoom')) || 1).toFixed(3) : '';
                 })()
+                + (function () {   // a page never drawn (several files at once): desk size, pages, drawn, still "page n"
+                  var d = document.querySelector('.rdesk');
+                  if (!d) { return ''; }
+                  var wraps = d.querySelectorAll('.rpage-wrap').length, drawn = d.querySelectorAll('.rpage svg').length;
+                  var waiting = d.querySelectorAll('.rpage-load').length;
+                  return ' desk=' + d.clientWidth + 'x' + d.clientHeight + ' pages=' + wraps + ' drawn=' + drawn + ' loading=' + waiting
+                    + (d.hidden || getComputedStyle(d).display === 'none' ? ' deskhidden=1' : '');
+                })()
                 + (function () {   // M-08 / M-23: the tab strip as shown — the active tab and the first tab
                   var a = document.querySelector('.rtab.active'), f = document.querySelector('.rtab');
                   var t = function (e) { return e ? JSON.stringify(e.textContent.replace(/\s+/g, ' ').trim().slice(0, 40)) : '-'; };
