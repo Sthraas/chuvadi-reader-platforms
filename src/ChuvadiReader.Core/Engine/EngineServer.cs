@@ -94,6 +94,25 @@ public sealed partial class EngineServer
                 return book.Length > r.MaxBytes ? [] : book;   // too large to send whole: the app reads it, until B1
             }
 
+            case EngineWire.LoadText:
+            {
+                var r = EngineWire.Read<TextRequest>(payload);
+                var doc = new Documents.TextViewService(r.MaxBytes).Load(r.Path, r.CodePage);
+                return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(doc with { Lines = [] }, EngineJson.Default.TextDocument);   // the app splits the lines
+            }
+
+            case EngineWire.RenderMarkdown:
+            {
+                var r = EngineWire.Read<MarkupRequest>(payload);
+                return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(Documents.MarkdownRenderer.Render(r.Text, r.AllowRemoteImages), EngineJson.Default.MarkdownRenderResult);
+            }
+
+            case EngineWire.SanitizeHtml:
+            {
+                var r = EngineWire.Read<MarkupRequest>(payload);
+                return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(Documents.HtmlSanitizer.Sanitize(r.Text, r.AllowRemoteImages, r.Highlight), EngineJson.Default.HtmlSanitizeResult);
+            }
+
             case EngineWire.Render:
             case EngineWire.Thumbnail:
             {

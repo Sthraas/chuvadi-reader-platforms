@@ -38,4 +38,24 @@ public sealed class EngineViews(IPdfReader reader) : IViewEngine
         return System.Text.Json.JsonSerializer.Deserialize(payload, EngineJson.Default.WorkbookView)
             ?? throw new InvalidDataException("The engine sent an empty workbook.");
     }
+
+    public TextDocument? LoadText(string path, int? codePage, long maxBytes, CancellationToken cancellationToken) =>
+        Ask(EngineWire.LoadText, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new TextRequest(path, codePage, maxBytes), EngineJson.Default.TextRequest),
+            EngineJson.Default.TextDocument, Path.GetFileName(path), path, cancellationToken);
+
+    public MarkdownRenderResult? RenderMarkdown(string markdown, bool allowRemoteImages, CancellationToken cancellationToken = default) =>
+        Ask(EngineWire.RenderMarkdown, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new MarkupRequest(markdown, allowRemoteImages), EngineJson.Default.MarkupRequest),
+            EngineJson.Default.MarkdownRenderResult, null, null, cancellationToken);
+
+    public HtmlSanitizeResult? SanitizeHtml(string html, bool allowRemoteImages, string? highlight, CancellationToken cancellationToken = default) =>
+        Ask(EngineWire.SanitizeHtml, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new MarkupRequest(html, allowRemoteImages, highlight), EngineJson.Default.MarkupRequest),
+            EngineJson.Default.HtmlSanitizeResult, null, null, cancellationToken);
+
+    private T? Ask<T>(byte op, byte[] request, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type, string? fileName, string? path, CancellationToken cancellationToken)
+        where T : class
+    {
+        if (Engine is not { } engine) return null;
+        var payload = engine.SendAsync(op, request, EngineLimits.Open, fileName, cancellationToken, path).GetAwaiter().GetResult();
+        return System.Text.Json.JsonSerializer.Deserialize(payload, type) ?? throw new InvalidDataException("The engine sent an empty answer.");
+    }
 }

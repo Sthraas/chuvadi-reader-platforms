@@ -19,4 +19,13 @@ public interface IViewEngine
     /// <exception cref="DocumentViewException">As the in-app reader raises it.</exception>
     /// <exception cref="EngineStoppedException">The file stopped the engine.</exception>
     WorkbookView? LoadWorkbook(string path, string? password, System.Globalization.CultureInfo culture, CancellationToken cancellationToken) => null;
+
+    /// <summary>A text, Markdown or HTML file decoded in the engine (its lines split by the caller); null when there is no engine.</summary>
+    TextDocument? LoadText(string path, int? codePage, long maxBytes, CancellationToken cancellationToken) => null;
+
+    /// <summary>Markdown rendered in the engine; null when there is no engine.</summary>
+    MarkdownRenderResult? RenderMarkdown(string markdown, bool allowRemoteImages, CancellationToken cancellationToken = default) => null;
+
+    /// <summary>HTML sanitised in the engine; null when there is no engine.</summary>
+    HtmlSanitizeResult? SanitizeHtml(string html, bool allowRemoteImages, string? highlight, CancellationToken cancellationToken = default) => null;
 }
