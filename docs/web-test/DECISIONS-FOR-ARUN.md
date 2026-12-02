@@ -25,3 +25,13 @@ The portal's Settings show Kiosk, Account & roles (Hospital ID / PIN / smart-car
 | (c) Keep them on the server per Sangam account | Follows the person everywhere | A new per-person store on the server, against "nothing stays" |
 
 **My lean: (b)**: appearance and reading settings aren't documents, and keeping them in the browser leaves the server holding nothing. The page then says "Saved in this browser".
+
+## 3. Do WT-35, WT-36 and WT-37 hold the Web sign-off? (3 Dec 2026)
+All three are older than the signed head (4219487e) and none puts files or security at risk. WT-37 (Find highlights the wrong line on a page turned for viewing) is a plain bug for the Foundation.
+
+| Option | Pros | Cons |
+|---|---|---|
+| **(a) Keep the sign-off on 4219487e; fix them in the next patch and re-test** | Phase 1 isn't held for wording and a Find highlight; matches how WT-28/29/33 were treated | Two Mediums open on a signed head |
+| (b) Hold the sign-off until they're fixed | The portal never promises what it doesn't do (the rule WT-30 set) | Holds Phase 1 for things that were already there when it was signed |
+
+**My lean: (a)**, with WT-35 and WT-36 settled by the options above. I'll say so plainly in the sign-off file and re-test when they land.

@@ -1,5 +1,7 @@
 # Web — what remains for a Phase 1 sign-off (Web Test chat)
 
+> **3 Dec 2026 (overnight, on 4219487e):** the close card at phone width now checked (Chromium and WebKit 7/7, Firefox 6/7 — its one miss is a harness reload message); Firefox and WebKit desktop and phone re-shot (297 shots, no layout faults). Three older issues found while doing it, none a data or security risk: **WT-35** (desktop-only settings on the portal), **WT-36** (settings end at sign-out though the page says they save), **WT-37** (Find highlights the wrong line on a page turned for viewing). The sign-off stays on 4219487e; whether these should hold it is in `DECISIONS-FOR-ARUN.md` (my lean: no).
+
 > **1 Dec 2026 — SIGNED OFF AGAIN, on `platform/web` 4219487e (patch 37).** WT-34 (the security hole that withdrew the sign-off) is verified fixed: a session file can no longer open another person's file or any server file, by path, by name, through `../`, or as an image page, and the answer is the same whether a path exists. WT-30 is verified fixed under D-230: the Sign out card is honest, the saved session file holds names only, and reopening it after uploading the PDF again gives back the same desks and pages; desktop in three engines and phone in three. Patch 36's claims hold on this head (31/31 × 3), and the full regression is clean. **Open, all Low, not blocking:** WT-28, WT-29, WT-33 (WT-32 is fixed). The limits below still apply, plus: my security checks now include paths inside session files, which they missed before 1 Dec.
 
 > **1 Dec 2026 (later) — patch 36 head 6a2e6e7d tested: all its claims pass (B-38, B-39, B-40, AT-33, WT-32 fixed, D-225, D-227), regression clean; still withdrawn for WT-34, whose fix (with D-230 for WT-30) is patch 37.**
@@ -28,7 +30,7 @@
 **What patch 33 holds back on this head (D-198, until Pdf 3.35.1):** redaction is off; signatures are shown without a verdict; every page operation asks first; Excel conditional colours are not drawn. These come back with the patched libraries in Phase 2 and must be re-tested then (Redact at a zoom included).
 
 **Limits of this sign-off — what I did not prove**
-1. **Design:** screenshots taken and looked through for layout on 3f80768; no frame-by-frame comparison with the handout; Firefox and WebKit desktop not re-shot; the close card not checked at phone width.
+1. **Design:** screenshots looked through for layout on 3f80768 and, for Firefox and WebKit, again on 4219487e (3 Dec); no frame-by-frame comparison with the handout. The close card is checked at phone width since 3 Dec.
 2. **Touch details from patches 28 and 30** (close control on a mark's card, pinch in Mark, Find on a turned page) — not checked by me; Mobile UI's tests cover them.
 3. **Old Safari:** marks, move and resize verified on WebKit 17.4 (Redact too, before the hold); lines, images, signature at a zoom are in the Phase 2 device script.
 4. **Speed and load:** fine for 1 and 10 people on a 2-core sandbox; 20 people is not meaningful here.
@@ -39,7 +41,7 @@
 | When | What |
 |---|---|
 | Phase 2, with the patched libraries | Lift the D-198 holds; re-test redaction (and Redact at a zoom on WebKit 17.4), the signature verdict, page operations without the card, Excel conditional colours |
-| Web / Foundation | WT-28, WT-29, WT-33 (Low) |
+| Web / Foundation | WT-28, WT-29, WT-33 (Low); WT-35, WT-36, WT-37 (Medium, older than the sign-off; see DECISIONS-FOR-ARUN.md) |
 | Phase 2, production server | 40-person load (sessions kept 30 min after a browser closes count against `MaxWorkers = 40`), V-1 to V-7, https back-channel, M-1 to M-4 incl. Safari 17/18 devices, G-12, speed at 20–40 people |
 | Runbook | `dotnet workload update` once per build machine; `Workers:ControlTimeout` (10 s) is a new setting |
 
