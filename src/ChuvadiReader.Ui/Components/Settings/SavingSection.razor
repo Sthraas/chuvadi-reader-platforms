@@ -1,5 +1,6 @@
 @namespace ChuvadiReader.Ui.Components.Settings
 @inject SaveFolderService SaveFolders
+@inject PreferencesService Prefs
 @inject IFilePicker Picker
 @inject ChuvadiReader.Platform.IPlatformInfo Platform
 @inject ChuvadiReader.Platform.IPathLabels PathLabels
@@ -27,8 +28,11 @@
         <SettingRow Label="When I press Save" Hint="Marks, stamps and flatten" Soon="true">
             <Segmented Options="SaveOptions" Value="New copy" />
         </SettingRow>
-        <SettingRow Label="Name new files" Soon="true">
-            <Segmented Options="NameOptions" Value="-marked" />
+        @* PS13 (D-236): governs every ending the Reader adds to a new file's name. "Ask" waits for Arun's answer on
+           what a save that suggests the file's own name should do. *@
+        <SettingRow Label="Name new files" Hint="@NamingHint">
+            <Segmented Options="NameOptions" Value="@(Prefs.Naming == NewFileNaming.Copy ? "(copy)" : "-marked")"
+                       ValueChanged='v => Prefs.SetNamingAsync(v == "(copy)" ? NewFileNaming.Copy : NewFileNaming.ToolWord)' />
         </SettingRow>
         <SettingRow Label="Keep recent files list" Soon="true" SoonText="Always on in this version">
             <Segmented Options="OnOffOptions" Value="On" />
@@ -45,7 +49,11 @@
     private const string SectionTitle = "Saving & files";
 
     private static readonly IReadOnlyList<SegOption> SaveOptions = SegOption.Of("Ask", "New copy", "Overwrite");
-    private static readonly IReadOnlyList<SegOption> NameOptions = SegOption.Of("-marked", "(copy)", "Ask");
+    private static readonly IReadOnlyList<SegOption> NameOptions = SegOption.Of("-marked", "(copy)");
+
+    private string NamingHint => Prefs.Naming == NewFileNaming.Copy
+        ? "report.pdf becomes report (copy).pdf"
+        : "Each tool says what it did: -edited, -stamped, -redacted, -pressed, (signed)";
     private static readonly IReadOnlyList<SegOption> OnOffOptions = SegOption.Of("On", "Off");
 
     private async Task ChangeFolder()

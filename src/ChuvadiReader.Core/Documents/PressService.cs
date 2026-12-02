@@ -65,10 +65,13 @@ public sealed class PressService
 
     private readonly IAppPaths? _paths;
 
-    public PressService(SaveFolderService saveFolders, IAppPaths? paths = null)
+    private readonly ChuvadiReader.Core.Storage.PreferencesService? _prefs;   // PS13: "Name new files"
+
+    public PressService(SaveFolderService saveFolders, IAppPaths? paths = null, ChuvadiReader.Core.Storage.PreferencesService? prefs = null)
     {
         _saveFolders = saveFolders;
         _paths = paths;
+        _prefs = prefs;
     }
 
     public string DefaultFolder => _saveFolders.SubFolder("Compressed");
@@ -130,9 +133,9 @@ public sealed class PressService
         return (source, SourceLock.Plain(source, saveLock.OpenPassword), saveLock);
     }
 
-    private static string Write(string folder, string pdfPath, byte[] bytes)
+    private string Write(string folder, string pdfPath, byte[] bytes)
     {
-        var outPath = ExportService.UniquePath(folder, Path.GetFileNameWithoutExtension(pdfPath) + "-pressed", "pdf");
+        var outPath = ExportService.UniquePath(folder, NewFileNames.Stem(pdfPath, NewFileNames.Pressed, _prefs?.Naming ?? NewFileNaming.ToolWord), "pdf");   // PS13
         var temp = outPath + ".chuvadi-tmp";
         try
         {

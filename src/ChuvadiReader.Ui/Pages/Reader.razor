@@ -3,6 +3,7 @@
 @inject NavigationManager Nav
 @inject TabsService Tabs
 @inject IFilePicker Picker
+@inject PreferencesService Prefs
 @inject OpenDocumentService OpenDoc
 @inject RecentFilesService Recents
 @inject IJSRuntime JS
@@ -2198,7 +2199,7 @@
             return;
         }
 
-        var suggested = System.IO.Path.GetFileNameWithoutExtension(active.Path) + "-stamped.pdf";
+        var suggested = NewFileNames.Suggest(active.Path, NewFileNames.Stamped, Prefs.Naming);   // PS13
         var output = await Picker.PickSavePdfAsync(suggested);
         if (string.IsNullOrWhiteSpace(output)) return;
         await RunStamp(output!, inPlace: false);
@@ -2413,15 +2414,18 @@
         // Find button and the shell's command do; the PDF Find bar below does not exist for those (Mac Test M-28).
         if (Tab is { } viewOnly && viewOnly.Format.IsViewOnly())
         {
-            OpenViewerFind();
+            await OpenViewerFind();
             StateHasChanged();
             return;
         }
 
+        var sel = await SelectionForFind();   // RD39 (D-236): read before the box takes the focus
+        if (sel is not null) _findQuery = sel;
         _findOpen = true;
         StateHasChanged();
         await Task.Yield();
         try { await _findBoxRef.FocusAsync(); } catch { }
+        if (sel is not null) await RunFindSearch();
     }
 
     private void ToggleWholeWord()
@@ -3664,7 +3668,7 @@
             return;
         }
 
-        var suggested = System.IO.Path.GetFileNameWithoutExtension(active.Path) + "-edited.pdf";
+        var suggested = NewFileNames.Suggest(active.Path, NewFileNames.Edited, Prefs.Naming);   // PS13
         // B-39 (A): the text box being typed in lets go before the file dialog, so the focus doesn't come back to it.
         if (_js is not null) { try { await _js.InvokeVoidAsync("blurTyping"); } catch { } }
         var output = await Picker.PickSavePdfAsync(suggested);

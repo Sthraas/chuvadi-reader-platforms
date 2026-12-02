@@ -46,6 +46,22 @@ public sealed record CertificateSummary(
     string Thumbprint)
 {
     public bool IsCurrentlyValid => DateTimeOffset.UtcNow >= NotBefore && DateTimeOffset.UtcNow <= NotAfter;
+
+    /// <summary>PR19 (D-236): signing with a certificate that has expired (or isn't valid yet) is asked about first;
+    /// the person may go on. Null when the certificate is valid now. "Sign anyway" is option 0.</summary>
+    public ChuvadiReader.Core.Reader.ChoiceQuestion? ValidityQuestion(DateTimeOffset? now = null)
+    {
+        var at = now ?? DateTimeOffset.UtcNow;
+        static string Day(DateTimeOffset d) => d.ToLocalTime().ToString("d MMMM yyyy", System.Globalization.CultureInfo.CurrentCulture);
+        (string Title, string Text)? q = at > NotAfter
+            ? ("This certificate has expired", $"It expired on {Day(NotAfter)}. A signature made with it will show as not valid to anyone who checks it, here and in other PDF readers.")
+            : at < NotBefore
+                ? ("This certificate isn't valid yet", $"It becomes valid on {Day(NotBefore)}. A signature made with it now will show as not valid to anyone who checks it, here and in other PDF readers.")
+                : null;
+        return q is { } t
+            ? new ChuvadiReader.Core.Reader.ChoiceQuestion(t.Title, t.Text, [new("Sign anyway", "The copy is signed with this certificate."), new("Cancel", "Nothing is signed.")])
+            : null;
+    }
 }
 
 /// <summary>
