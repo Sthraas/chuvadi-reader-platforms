@@ -252,6 +252,28 @@ cp "$LOG" "$PWD/smoke-appearance.log"; cp -R "$LOGDIR" "$PWD/chuvadi-logs-recove
 quit_app || fail "recovery run did not quit"
 sleep 2
 
+# --- M-25 (Mac Test, Intel only, intermittent): the first ⌘O of a session straight after closing ⌘K with Esc opened no
+# panel. Same order here on a fresh launch; if the first ⌘O opens nothing, a second ⌘O says whether a second press works.
+cp "$DOCS/five-pages.pdf" "$DOCS/m25a.pdf"; cp "$DOCS/five-pages.pdf" "$DOCS/m25b.pdf"
+rm -f "$LOG"
+open -n --env CHUVADI_SMOKE=1 --env "CHUVADI_SMOKE_PICK=$DOCS/m25a.pdf;$DOCS/m25b.pdf" \
+  --env "CHUVADI_SMOKE_STEPS=wait;native:cmd-k;native:escape;native:cmd-o;wait;native:cmd-o;wait" \
+  --stdout "$LOG" --stderr "$LOG" -a "$APP"
+native_watch 120 &
+NW=$!
+wait_for 'CHUVADI steps done' 120 || fail "M-25 steps did not finish"
+wait $NW 2>/dev/null || true
+grep -E "CHUVADI (native-key|picked|tabs)" "$LOG" | sed -E 's/^.*CHUVADI //' | cut -c1-160
+picks=$(grep -c "CHUVADI picked " "$LOG" || true)
+case "$picks" in
+  2) pass "M-25 ⌘O straight after ⌘K and Esc opens the panel (first press), and again (second)" ;;
+  1) fail "M-25 seen: one of two ⌘O presses after ⌘K and Esc opened no panel — $(grep 'CHUVADI picked ' "$LOG" | sed -E 's/^.*CHUVADI //' | tr '\n' ' ')" ;;
+  *) fail "M-25 seen: neither ⌘O after ⌘K and Esc opened a panel" ;;
+esac
+cp "$LOG" "$PWD/smoke-m25.log"
+quit_app || fail "M-25 run did not quit"
+sleep 2
+
 # --- M-21 / M-15 on the tester's path: two documents through the Open panel, then real ⌃⌘F, Esc and ⌘O ----------
 for k in k1 k2 k3 locked; do cp "$DOCS/five-pages.pdf" "$DOCS/$k.pdf"; done   # names no other phase opens
 chmod 000 "$DOCS/locked.pdf"   # M-14: an unreadable file — the Ui shows .NET's own message for it
