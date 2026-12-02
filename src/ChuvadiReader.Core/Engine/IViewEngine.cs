@@ -28,4 +28,8 @@ public interface IViewEngine
 
     /// <summary>HTML sanitised in the engine; null when there is no engine.</summary>
     HtmlSanitizeResult? SanitizeHtml(string html, bool allowRemoteImages, string? highlight, CancellationToken cancellationToken = default) => null;
+
+    /// <summary>Step 3 (D-202): a small reader (<see cref="EngineReads"/>) run in the engine; its answer as JSON, or
+    /// null when there is no engine.</summary>
+    byte[]? Read(ReadRequest request, CancellationToken cancellationToken = default) => null;
 }

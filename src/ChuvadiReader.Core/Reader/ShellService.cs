@@ -51,6 +51,11 @@ public sealed record ShellMessage(
 /// </summary>
 public sealed class ShellService
 {
+    private readonly ChuvadiReader.Core.Engine.IViewEngine? _viewEngine;
+
+    /// <param name="viewEngine">Step 3 (D-202): what a page operation leaves out is read in the engine where the host has one.</param>
+    public ShellService(ChuvadiReader.Core.Engine.IViewEngine? viewEngine = null) => _viewEngine = viewEngine;
+
     private readonly Dictionary<string, DocMode> _tabModes = new();
     private readonly Dictionary<object, IReadOnlyList<ShellCommand>> _commands = new();
     private readonly List<ShellMessage> _messages = new();
@@ -167,7 +172,7 @@ public sealed class ShellService
         lock (_pageOpsAccepted) list.RemoveAll(_pageOpsAccepted.Contains);
         if (list.Count > 0 && PageOperationAskHandler is { } handler)
         {
-            var files = await Task.Run(() => list.Select(ChuvadiReader.Core.Documents.PageOperationCheck.Inspect).ToList()).ConfigureAwait(false);
+            var files = await Task.Run(() => list.Select(p => ChuvadiReader.Core.Documents.PageOperationCheck.Inspect(p, _viewEngine)).ToList()).ConfigureAwait(false);
             if (!await handler(files).ConfigureAwait(false)) return false;
             lock (_pageOpsAccepted) foreach (var path in list) _pageOpsAccepted.Add(path);
         }

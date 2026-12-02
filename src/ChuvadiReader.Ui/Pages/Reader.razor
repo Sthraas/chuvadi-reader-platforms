@@ -3827,8 +3827,11 @@
         public double height { get; set; }
     }
 
+    [Inject] private ChuvadiReader.Core.Engine.IViewEngine? ViewEngine { get; set; }
+
     protected override async Task OnInitializedAsync()
     {
+        _outline.Engine = ViewEngine;   // step 3 (D-202): the tab's bookmarks are read in the engine
         Tabs.Changed += OnTabsChanged;
         OpenDoc.Requested += OnOpenRequestedLive;
         Lifecycle.BackRequested += OnBackRequested;
