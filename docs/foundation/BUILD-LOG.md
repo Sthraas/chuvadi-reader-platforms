@@ -850,3 +850,10 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
   - **For Windows:** the real number is time to first window, with and without `CHVD_NO_ENGINE=1` (section 70, step 4).
 - **Proof:** both solutions build with 0 warnings. 693 tests pass, 10 skipped. Trimmed probe 59 of 59 services, the same 17 trim notes.
 - **Step 1 is complete on Linux, in the bench.** The Windows proof is section 70's five steps plus section 71's bar. **Linux's host** needs the same two lines as Windows: register `ProcessParseEngineHost`, and reference the engine project.
+
+### 73. Next patch, piece 1: engine fixes from the Windows proof (2 Dec)
+- **(a) The replacement engine starts at once.** When an engine dies (a crash, or a request past its time), the next engine starts in the background straight away instead of on the next request. Windows measured crash to the next file's first page at 2.4–2.7 s, of which about 1.3–1.9 s was the fresh engine's start; that now happens while the person reads the bar. The back-off still applies: after 3 deaths in a minute the replacement waits its 5, 20 or 60 s. If the app closes while it starts, the new engine is ended.
+- **(b) ReadyToRun measured by Windows** (platform/windows c9115268): a fresh engine opens F01 and draws page 1 in 1,331–1,346 ms ReadyToRun against 1,880–1,903 ms plain; crash to next file 1,525–2,087 ms ReadyToRun before (a). Nothing to change on our side: the shipped installers are ReadyToRun and the engine beside the app is compiled ahead with it.
+- **(c) No blank page under the bar.** A file that stops the reader before any of its pages is drawn now shows only the bar (the reason, Try again, Close the file): no blank "page 1, 1 of 1" and no pager. A file that stops it later keeps its drawn pages under the banner, as before.
+- **Tests:** EngineClientTests 9 (new: after a crash the replacement is running without any request, and the next request uses it), three runs in a row clean.
+- **For Windows:** crash to next file should now be about the crash-noticed time (0.5 s) plus a warm engine's open, when the next file is asked for more than about 1.3 s after the crash.

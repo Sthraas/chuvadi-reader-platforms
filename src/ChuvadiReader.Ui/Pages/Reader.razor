@@ -310,9 +310,10 @@
             <SlowOpenNote OnStop="StopOpening" />
         </div>
     }
-    else if (tab.EngineStopped is { } stop && tab.Session is null)
+    else if (tab.EngineStopped is { } stop && (tab.Session is null || !AnyPageDrawn(tab.Session)))
     {
-        @* D-202: the file stopped Chuvadi's reader while it was being opened. *@
+        @* D-202: the file stopped Chuvadi's reader while it was being opened, or before any of its pages was drawn. Only
+           the bar shows then: no blank page and no pager (Windows proof, 2 Dec). *@
         <div class="rempty rstopped" role="alert">
             <Icon Name="warning" Size="40" />
             <div class="rempty-t">@stop.Text</div>
@@ -4144,6 +4145,14 @@
         var cts = new CancellationTokenSource();
         _rendering[(session, n)] = cts;
         _ = RenderOneAsync(session, n, cts);
+    }
+
+    /// <summary>D-202: whether any page of <paramref name="session"/> has been drawn (a stopped file keeps those on screen).</summary>
+    private static bool AnyPageDrawn(IPdfSession session)
+    {
+        for (var n = 1; n <= session.Document.PageCount; n++)
+            if (session.TryGetRenderedSvg(n, out _)) return true;
+        return false;
     }
 
     private async Task RenderOneAsync(IPdfSession session, int n, CancellationTokenSource cts)

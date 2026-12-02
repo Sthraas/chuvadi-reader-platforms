@@ -187,6 +187,26 @@ public class EngineClientTests
         Assert.Equal(TimeSpan.FromSeconds(20), engine.RestBeforeStart());   // the next wait is longer
     }
 
+    [Fact]
+    public async Task After_a_crash_the_replacement_engine_starts_at_once_without_waiting_for_a_request()
+    {
+        using var reader = new EnginePdfReader(Host(tests: true), new PageImages(), new Owner());
+        var engine = reader.Engine!;
+        await engine.SendAsync(EngineWire.Ping, [], TimeSpan.FromSeconds(30), null);
+        var before = engine.Generation;
+        await Assert.ThrowsAsync<EngineStoppedException>(() =>
+            engine.SendAsync(EngineWire.TestCrash, Json(new TestRequest(0)), TimeSpan.FromSeconds(30), "x.pdf"));
+
+        var clock = Stopwatch.StartNew();
+        while (!(engine.IsRunning && engine.Generation == before + 1) && clock.Elapsed < TimeSpan.FromSeconds(10))
+            await Task.Delay(20);
+        Assert.True(engine.IsRunning, "no engine was started after the crash");
+        Assert.Equal(before + 1, engine.Generation);
+
+        await engine.SendAsync(EngineWire.Ping, [], TimeSpan.FromSeconds(30), null);   // the next request uses it
+        Assert.Equal(before + 1, engine.Generation);
+    }
+
     private static byte[] Json<T>(T value) =>
         System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(value, typeof(T), EngineJson.Default);
 }
