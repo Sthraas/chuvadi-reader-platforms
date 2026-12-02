@@ -1160,6 +1160,12 @@ def draw_box():
     return ok
 
 
+def saved(st):
+    """A save went in: "Saved to …" before patch 39, "Saved → <file>" from it (D-232)."""
+    t = (st or {}).get("text") or ""
+    return not (st or {}).get("err") and ("Saved to" in t or "Saved →" in t)
+
+
 def save_status():
     tap_el(".rb", "Save")
     end = time.time() + 30
@@ -1188,7 +1194,7 @@ if not phone():
     st2 = save_status() if draw_box() else {}
     shot("p12a-guard-ok")
     check("AT-34 control: Save into an unchanged opened document goes in, twice in a row",
-          opened and "Saved to" in (st1.get("text") or "") and "Saved to" in (st2.get("text") or "")
+          opened and saved(st1) and saved(st2)
           and mid != before and md5(GUARD_OK) != mid, {"first": st1, "second": st2, "md5": [before, mid, md5(GUARD_OK)]})
 
     # (b) Replaced after opening, same size: nothing written, Foundation's sentence, Save as offered.
