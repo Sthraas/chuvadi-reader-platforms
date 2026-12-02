@@ -1,0 +1,153 @@
+using Chuvadi.Pdf.Documents;
+using Chuvadi.Pdf.IO;
+using Chuvadi.Pdf.Primitives;
+using ChuvadiReader.Core.Documents;
+using ChuvadiReader.Core.Engine;
+using ChuvadiReader.Core.Reader;
+using ChuvadiReader.Core.Storage;
+using ChuvadiReader.Hosting.Engine;
+using Xunit;
+using Path = System.IO.Path;
+
+namespace ChuvadiReader.Hosting.Tests;
+
+/// <summary>Engine step 3, piece 2 (D-202 A2): writing jobs run in a short-lived engine of their own; their output is
+/// the app's own, locks are kept, what the job learned comes back, and refusals are the same exceptions.</summary>
+[Collection("PdfPasswords")]
+public class EngineJobTests : IDisposable
+{
+    public EngineJobTests()
+    {
+        PdfPasswords.ForgetAll();
+        NewFileLock.ResetForTests();
+    }
+
+    public void Dispose()
+    {
+        PdfPasswords.ForgetAll();
+        NewFileLock.ResetForTests();
+    }
+
+    private static string Root() => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
+
+    private static string Rich => Path.Combine(Root(), "tools", "PixelProof", "fixtures", "rich.pdf");
+
+    private static ProcessParseEngineHost Host()
+    {
+        var config = new DirectoryInfo(AppContext.BaseDirectory).Parent!.Name;
+        return new ProcessParseEngineHost(Path.Combine(Root(), "src", "ChuvadiReader.Engine", "bin", config, "net10.0"));
+    }
+
+    private sealed class Store : IAppStorage
+    {
+        private readonly Dictionary<string, string> _v = new();
+        public Task<string?> GetAsync(string key, CancellationToken ct = default) => Task.FromResult(_v.TryGetValue(key, out var x) ? x : null);
+        public Task SetAsync(string key, string value, CancellationToken ct = default) { _v[key] = value; return Task.CompletedTask; }
+    }
+
+    private static string Temp(string ext = "pdf") => Path.Combine(Path.GetTempPath(), $"chvd-job-{Guid.NewGuid():N}.{ext}");
+
+    private static string Folder() => Directory.CreateTempSubdirectory("chvd-job-").FullName;
+
+    private static string Locked(string user, PdfPermissions perms)
+    {
+        using var doc = PdfDocument.Open(Rich);
+        using var ms = new MemoryStream();
+        doc.Save(ms, EncryptionOptions.Aes256(user, "own-" + Guid.NewGuid().ToString("N")).WithPermissions(perms));
+        var p = Temp();
+        File.WriteAllBytes(p, ms.ToArray());
+        return p;
+    }
+
+    [Fact]
+    public async Task Press_in_its_own_engine_writes_the_apps_own_file()
+    {
+        var jobs = new EngineJobRunner(Host());
+        var a = await new PressService(new SaveFolderService(new Store())).PressAsync(Rich, Folder(), PressOptions.For(PressPreset.Balanced));
+        var b = await new PressService(new SaveFolderService(new Store()), jobs: jobs).PressAsync(Rich, Folder(), PressOptions.For(PressPreset.Balanced));
+        Assert.Equal(1, jobs.Jobs);
+        Assert.Equal(Path.GetFileName(a.OutputPath), Path.GetFileName(b.OutputPath));
+        Assert.Equal(File.ReadAllBytes(a.OutputPath), File.ReadAllBytes(b.OutputPath));
+        Assert.Equal((a.BeforeBytes, a.AfterBytes, a.ImagesRecompressed, a.StreamsCompressed, a.ObjectsRemoved), (b.BeforeBytes, b.AfterBytes, b.ImagesRecompressed, b.StreamsCompressed, b.ObjectsRemoved));
+    }
+
+    [Fact]
+    public async Task Flatten_in_its_own_engine_writes_the_apps_own_file()
+    {
+        var jobs = new EngineJobRunner(Host());
+        string a = Temp(), b = Temp();
+        await new FlattenService().FlattenToFileAsync(Rich, a);
+        await new FlattenService(jobs).FlattenToFileAsync(Rich, b);
+        Assert.Equal(1, jobs.Jobs);
+        Assert.Equal(File.ReadAllBytes(a), File.ReadAllBytes(b));
+    }
+
+    [Fact]
+    public async Task Merge_with_a_locked_file_keeps_the_lock_as_in_the_app()
+    {
+        var src = Locked("open-me", PdfPermissions.All);
+        PdfPasswords.Remember(src, "open-me");   // given in the app
+        var jobs = new EngineJobRunner(Host());
+        var output = Temp();
+        await new PdfToolsService(jobs).MergeAsync([src, Rich], output);
+        Assert.Equal(1, jobs.Jobs);
+        Assert.True(PdfDocument.RequiresPassword(output));
+        using (var doc = PdfDocument.Open(output, "open-me")) Assert.Equal(2 * PdfDocument.Open(Rich).PageCount, doc.PageCount);
+        Assert.Null(PdfPasswords.Both(output).Open);   // as in the app: only a working copy's passwords are noted
+    }
+
+    [Fact]
+    public void The_apps_state_crosses_to_a_job_and_what_it_adds_comes_back()
+    {
+        PdfPasswords.Remember("/x/a.pdf", "pa", "oa");
+        var sent = System.Text.Json.JsonSerializer.Serialize(JobState.Capture(), JobJson.Default.JobState);
+        PdfPasswords.ForgetAll();
+        var state = System.Text.Json.JsonSerializer.Deserialize(sent, JobJson.Default.JobState)!;
+        state.Made["/x/copy.pdf"] = new PasswordPair("pc", null);   // as a job writing a working copy adds
+        state.Apply();
+        Assert.Equal(("pa", "oa"), PdfPasswords.Both("/x/a.pdf"));
+        Assert.True(NewFileLock.MadeHere("/x/copy.pdf", out var open, out var owner));
+        Assert.Equal(("pc", (string?)null), (open, owner));
+    }
+
+    [Fact]
+    public async Task Split_and_extract_write_the_same_pages()
+    {
+        var jobs = new EngineJobRunner(Host());
+        var f1 = Folder();
+        var f2 = Folder();
+        var n1 = await new PdfToolsService().SplitToFolderAsync(Rich, f1);
+        var n2 = await new PdfToolsService(jobs).SplitToFolderAsync(Rich, f2);
+        Assert.Equal(n1, n2);
+        Assert.Equal(Directory.GetFiles(f1).Select(Path.GetFileName).Order(), Directory.GetFiles(f2).Select(Path.GetFileName).Order());
+        var o = Temp();
+        await new PdfToolsService(jobs).ExtractRangeAsync(Rich, o, 0, 1);
+        using var doc = PdfDocument.Open(o);
+        Assert.Equal(1, doc.PageCount);
+        Assert.Equal(2, jobs.Jobs);
+    }
+
+    [Fact]
+    public async Task A_refused_job_is_the_same_exception_as_in_the_app()
+    {
+        var src = Locked("open-me", PdfPermissions.Print);   // assembling forbidden
+        PdfPasswords.Remember(src, "open-me");
+        var a = await Assert.ThrowsAnyAsync<Exception>(() => new PdfToolsService().ExtractRangeAsync(src, Temp(), 0, 1));
+        var b = await Assert.ThrowsAnyAsync<Exception>(() => new PdfToolsService(new EngineJobRunner(Host())).ExtractRangeAsync(src, Temp(), 0, 1));
+        Assert.Equal(a.GetType(), b.GetType());
+        Assert.Equal(a.Message, b.Message);
+    }
+
+    [Fact]
+    public void A_lock_crosses_and_comes_back_the_same()
+    {
+        var l = new SaveLock("u", EncryptionOptions.Aes256("u", "o").WithPermissions(PdfPermissions.Print | PdfPermissions.CopyContents).WithEncryptMetadata(false), NewOwnerPassword: true)
+        {
+            User = "u", Owner = "o", Flags = PdfPermissions.Print | PdfPermissions.CopyContents, Key = "k",
+        };
+        var back = LockWire.From(l).ToLock();
+        Assert.Equal((l.OpenPassword, l.NewOwnerPassword, l.User, l.Owner, l.Flags, l.Key), (back.OpenPassword, back.NewOwnerPassword, back.User, back.Owner, back.Flags, back.Key));
+        Assert.Equal((l.Encryption!.Algorithm, l.Encryption.UserPassword, l.Encryption.OwnerPassword, l.Encryption.Permissions, l.Encryption.EncryptMetadata),
+                     (back.Encryption!.Algorithm, back.Encryption.UserPassword, back.Encryption.OwnerPassword, back.Encryption.Permissions, back.Encryption.EncryptMetadata));
+    }
+}

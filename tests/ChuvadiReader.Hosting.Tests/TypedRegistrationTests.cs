@@ -33,6 +33,7 @@ public sealed class TypedRegistrationTests
         "PressService = PressService",
         "IPdfReader = EnginePdfReader",
         "IViewEngine = EngineViews",
+        "IJobEngine = EngineJobRunner",
         "TabsService = TabsService",
         "PdfToolsService = PdfToolsService",
         "BenchComposer = BenchComposer",

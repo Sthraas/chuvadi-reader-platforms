@@ -35,6 +35,9 @@ public static class EngineWire
     /// <summary>Step 3, piece 1: a small reader by name (<see cref="EngineReads"/>).</summary>
     public const byte RunReader = 20;
 
+    /// <summary>Step 3, piece 2: a writing job by name (<see cref="EngineJobs"/>), in a short-lived engine of its own.</summary>
+    public const byte RunJob = 21;
+
     /// <summary>The first byte of <see cref="LoadWorkbook"/>'s answer: the whole model follows, or the layout only (the
     /// cells stay in the engine under <see cref="WorkbookLayout.Id"/>).</summary>
     public const byte WholeModel = (byte)'W', LayoutOnly = (byte)'L';
