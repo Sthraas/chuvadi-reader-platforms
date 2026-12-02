@@ -776,7 +776,7 @@ The sentence it already has for this case ("Chuvadi couldn't read that file: the
 
 Recommendation: (a).
 
-## AT-44 · S3 · Android host / Foundation (D-234 Back) · **open** (R23 + R23b, tablet, 2 of 2; phone not measured yet) — Tablet: Back with the Find bar open leaves the document for Home instead of closing Find
+## AT-44 · S3 · Android host / Foundation (D-234 Back) · **open, fix decided** (D-236, 3 Dec: option (a), Back closes what is on top first, the next Back goes Home; Foundation, with P-12, in the patch after engine step 1) (R23 + R23b, tablet, 2 of 2; phone not measured yet) — Tablet: Back with the Find bar open leaves the document for Home instead of closing Find
 **Steps:** open `drift-doc.pdf`, open Find, type "zephyrine", Enter (Find shows 1/1). Press Android Back.
 **Seen:** the app goes to Home; the document's Find bar is never closed first. Screenshots: `screenshots/r23/tablet-find-open-before-back.png` (before), `screenshots/r23/tablet-home-after-back-with-find.png` (after, from R23).
 **Expected:** Android's usual rule is that Back first closes whatever is open on top (a search bar, a sheet, a card), and only then moves between screens. D-234 says what Back does from the Reader; it doesn't say Find is skipped.
