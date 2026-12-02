@@ -88,3 +88,15 @@ What this says for Linux:
 ## Not measured here
 A real helper with the document libraries loaded (start time, memory at rest); cgroups on a desktop; what the
 namespaces cost at start-up; any of this on KDE/Fedora.
+
+## Engine step 1 on Linux, as built (patch 38, 3 Dec)
+- The engine is `ChuvadiReader.Engine` beside the app, started by `LinuxParseEngineHost` (the shared
+  `ProcessParseEngineHost`, from a thread of its own: `PR_SET_PDEATHSIG` follows the parent *thread*, and a retired
+  pool thread killed the engine under the app; build log §70).
+- Limits in force: the managed-heap cap only (`DOTNET_GCHeapHardLimit` 1 GB). No hard cap on the whole process yet:
+  option E-1 in `OPTIONS-FOR-COORDINATOR.md` (lean: `RLIMIT_DATA` at D-219's 1.5 GB after a measurement; cgroup later).
+- Measured with UI step 36c (5-sheet CAD drawing): the engine 27 MB → 508 MB with every sheet drawn → 60 MB 30 s after
+  closing. The app now keeps ~100 MB after the close (no memory relief for an engine session): finding 5 in
+  `FINDINGS-PATCH38-FOR-FOUNDATION.md`.
+- Ships in both .deb packages (0755; self-contained with the self-contained app), checked by `check-deb.py`; the
+  installed engine is proved in CI (`tools/linux/engine-installed-test.sh`).
