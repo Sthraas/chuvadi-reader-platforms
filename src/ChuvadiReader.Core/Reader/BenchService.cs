@@ -33,6 +33,7 @@ public sealed class BenchService
     private string _baselineSig = "";   // structural signature of that state
     private bool _restoring;            // true while applying a snapshot, to suppress re-recording
     private readonly ChuvadiReader.Core.Documents.StampService _stamp;
+    private readonly ChuvadiReader.Core.Engine.IJobEngine? _jobs;
     private readonly IAppPaths? _paths;
     private readonly ISessionSources _sessionSources;
     private readonly ChuvadiReader.Core.Documents.OutlineService _outline = new();
@@ -40,8 +41,9 @@ public sealed class BenchService
     public const int MaxDesks = 30;
 
     public BenchService(IPdfReader reader, BenchComposer composer, ChuvadiReader.Core.Documents.ExportService export, IAppPaths? paths = null, SessionService? sessions = null, ISessionSources? sessionSources = null,
-        ChuvadiReader.Core.Engine.IViewEngine? viewEngine = null)
+        ChuvadiReader.Core.Engine.IViewEngine? viewEngine = null, ChuvadiReader.Core.Engine.IJobEngine? jobs = null)
     {
+        _jobs = jobs;
         _outline.Engine = viewEngine;   // step 3 (D-202): a source's bookmarks are read in the engine
         _paths = paths;
         _sessionSources = sessionSources ?? new OwnSessionSources();
@@ -650,12 +652,26 @@ public sealed class BenchService
     {
         var s = _sources.FirstOrDefault(x => x.Index == sourceIndex);
         if (s is null || string.IsNullOrWhiteSpace(query)) return System.Array.Empty<int>();
+        if (_jobs is not null && await Task.Run(() => ChuvadiReader.Core.Engine.EngineJobs.Ask(_jobs, ChuvadiReader.Core.Engine.EngineJobs.SourceSearch,
+                new ChuvadiReader.Core.Engine.TextSearchArgs(s.Path, query, false, false, null, null, s.PageCount),
+                ChuvadiReader.Core.Engine.JobJson.Default.TextSearchArgs, ChuvadiReader.Core.Engine.JobJson.Default.ListInt32, s.FileName, ct), ct).ConfigureAwait(false) is { } found)
+        {
+            return found.ToArray();   // step 3, piece 8: searched in a job's engine, so viewing never waits behind it
+        }
+
+        return await SearchPages(s.Path, query, s.PageCount, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>The pages of <paramref name="path"/> (below <paramref name="pageCount"/>) where <paramref name="query"/>
+    /// appears, in order; the same in the app and in a job's engine.</summary>
+    public static async Task<int[]> SearchPages(string path, string query, int pageCount, CancellationToken ct)
+    {
         var pages = new SortedSet<int>();
         var opts = new Chuvadi.Pdf.Rendering.DisplayList.SearchOptions { CaseSensitive = false, WholeWord = false };
-        using var doc = PdfFiles.Open(s.Path);
+        using var doc = PdfFiles.Open(path);
         await foreach (var m in Chuvadi.Pdf.Rendering.DisplayList.DocumentSearch.SearchAsync(doc, query, opts, ct).WithCancellation(ct))
         {
-            if (m.PageNumber >= 0 && m.PageNumber < s.PageCount) pages.Add(m.PageNumber);
+            if (m.PageNumber >= 0 && m.PageNumber < pageCount) pages.Add(m.PageNumber);
         }
         return pages.ToArray();
     }
