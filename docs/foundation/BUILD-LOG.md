@@ -1143,3 +1143,33 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
 - **Proofs with the engine on:** new-file lock 22 of 22, library holds, close-guard Arrange and Arrange comes back: 60 checks, 0 failures. Two engines run at once during a Bind: the viewing engine and the job's.
 - **Proof:** both solutions build with 0 warnings; 754 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes.
 - **Next in step 3:** Stamp, Password, Sign, Redact and Export as jobs.
+
+### 88. Engine step 3, piece 4: Password, Export, Sign and Redact in a job's engine (D-202 A2) (3 Dec)
+- **Now in a short-lived engine per job:**
+  - setting a password and removing it;
+  - exporting pages as pictures;
+  - signing with a certificate file (the .pfx is opened there too);
+  - redaction, boxes and patterns in one pass.
+- **How they cross:**
+  - a signature's time zone in its serialized form, so the local zone and a custom one arrive the same;
+  - a redaction pattern as its regex, options, time-out and pages. A pattern with a validator (none today: the Redact page's patterns have none) is applied in the app.
+- **Failures in a job's engine are now the exceptions the tool throws in the app**, so the Ui says them as before:
+  - a wrong or missing password is the library's own `PdfPasswordRequiredException`. Before this, Merge (piece 2) said "The password is wrong." where the app says "One of the files is locked with a password…";
+  - a tool's own sentence (`InvalidOperationException`) stays one;
+  - any other failure stays not one, so Merge says "Merge failed: …" as in the app.
+  The viewing engine's mapping is unchanged.
+- **Job counting:** a refused or failed job counts as run in its engine.
+- **Tests: EngineJobTests +5 (15), against the real engine:**
+  - a password set with print and copy off grants the same actions;
+  - a removed password writes the app's own bytes;
+  - a refused removal is the same exception and message, and a wrong password is the library's exception, in both;
+  - a wrong password in Merge is the library's exception;
+  - Export's pictures are byte for byte the app's;
+  - Redact with a box and a pattern writes the app's own file;
+  - a signature with a box, reason, place and a custom time zone verifies with the same signer, and a wrong .pfx password says the same.
+- **Proofs with the engine on:**
+  - signature box: place, then cover over the engine-signed copy, the same as before;
+  - locked mark 11 of 11.
+  Two engines run at once while signing.
+- **Proof:** both solutions build with 0 warnings; 759 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes.
+- **Next in step 3:** Stamp (its source is the tab's bytes in memory, so the job takes bytes in as well as out).

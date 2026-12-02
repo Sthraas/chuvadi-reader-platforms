@@ -81,6 +81,11 @@ public sealed record PageShape(int ViewRotation, IReadOnlyList<ShapeAnno> Items)
 /// </summary>
 public sealed class RedactService
 {
+    private readonly ChuvadiReader.Core.Engine.IJobEngine? _jobs;
+
+    /// <param name="jobs">Step 3 (D-202 A2): where the kit has one, the redacted copy is written in a short-lived engine of its own.</param>
+    public RedactService(ChuvadiReader.Core.Engine.IJobEngine? jobs = null) => _jobs = jobs;
+
     /// <summary>Redaction-only convenience wrapper.</summary>
     public Task RedactToFileAsync(
         string sourcePath,
@@ -639,6 +644,15 @@ public sealed class RedactService
         bool hasPatterns = patterns.Count > 0;
         if (!hasBoxes && !hasPatterns)
             throw new InvalidOperationException("Nothing to redact — no boxes and no patterns.");
+
+        if (_jobs is not null && patterns.All(p => p.Validator is null) && await Task.Run(() => ChuvadiReader.Core.Engine.EngineJobs.Ask(_jobs, ChuvadiReader.Core.Engine.EngineJobs.Redact,
+                new ChuvadiReader.Core.Engine.RedactArgs(sourcePath, outputPath, boxesByPage.ToDictionary(kv => kv.Key, kv => kv.Value.ToList()),
+                    [.. patterns.Select(p => new ChuvadiReader.Core.Engine.PatternWire(p.Regex.ToString(), (int)p.Regex.Options, p.Regex.MatchTimeout.Ticks, p.PageIndices is { } pages ? [.. pages] : null))],
+                    glyphOnly, overlayHex, padding),
+                ChuvadiReader.Core.Engine.JobJson.Default.RedactArgs, ChuvadiReader.Core.Engine.JobJson.Default.NoAnswer, System.IO.Path.GetFileName(sourcePath), ct), ct).ConfigureAwait(false) is not null)
+        {
+            return;   // redacted in a job's engine (a pattern with a validator is applied in the app)
+        }
 
         await Task.Run(() =>
         {

@@ -98,7 +98,7 @@ public sealed class EngineConnection : IDisposable
             if (first == exchange && exchange.Result is { } answer)
             {
                 if (answer.Code == EngineWire.Ok) return answer.Payload;
-                throw ToException(EngineWire.Read<ErrorReply>(answer.Payload), fileName);
+                throw ToException(EngineWire.Read<ErrorReply>(answer.Payload), fileName, _limits.Purpose == "view");
             }
 
             // Past its time, dying, or gone: end it now; the next request starts another.
@@ -217,8 +217,16 @@ public sealed class EngineConnection : IDisposable
         process.Dispose();
     }
 
-    private static Exception ToException(ErrorReply e, string? fileName) => e.Kind switch
+    /// <param name="e">The engine's description of the failure.</param>
+    /// <param name="fileName">The file it was working on.</param>
+    /// <param name="viewing">The viewing engine. A writing job's engine answers with the exceptions the tool throws in the
+    /// app, so the Ui tells them as before: the library's own password exception, and a general failure that is not an
+    /// <see cref="InvalidOperationException"/> stays one that isn't.</param>
+    private static Exception ToException(ErrorReply e, string? fileName, bool viewing) => e.Kind switch
     {
+        "password" when !viewing => new Chuvadi.Pdf.Primitives.PdfPasswordRequiredException(e.Supplied),
+        "failed" when !viewing => new Exception(e.Message),
+        "invalid" => new InvalidOperationException(e.Message),
         "password" => new PasswordNeededException(e.Supplied),
         "damaged" => new Chuvadi.Pdf.Primitives.PdfCorruptionException(e.Message),
         "notfound" => new FileNotFoundException(e.Message, fileName),

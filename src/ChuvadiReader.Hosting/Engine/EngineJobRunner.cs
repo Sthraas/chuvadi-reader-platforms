@@ -14,7 +14,7 @@ public sealed class EngineJobRunner(IParseEngineHost host) : IJobEngine
     /// <summary>How long a job may take before its engine is ended ("it took too long").</summary>
     public static readonly TimeSpan JobLimit = TimeSpan.FromMinutes(10);
 
-    /// <summary>How many jobs ran in an engine of their own (the proofs read it).</summary>
+    /// <summary>How many jobs ran in an engine of their own, refused ones included (the proofs read it).</summary>
     public int Jobs { get; private set; }
 
     public byte[]? RunJob(JobRequest request, string? fileName, CancellationToken cancellationToken)
@@ -22,8 +22,7 @@ public sealed class EngineJobRunner(IParseEngineHost host) : IJobEngine
         if (!host.HasEngine) return null;
         using var engine = new EngineConnection(host, EngineLimits.Desktop with { Purpose = "tool" });   // the platform contract's name for a writing job's engine
         var payload = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(request, JobJson.Default.JobRequest);
-        var answer = engine.SendAsync(EngineWire.RunJob, payload, JobLimit, fileName, cancellationToken).GetAwaiter().GetResult();
-        Jobs++;
-        return answer;
+        Jobs++;   // refused or failed jobs ran there too
+        return engine.SendAsync(EngineWire.RunJob, payload, JobLimit, fileName, cancellationToken).GetAwaiter().GetResult();
     }
 }

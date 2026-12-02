@@ -89,6 +89,24 @@ public sealed record CountAnswer(int Count);
 /// <paramref name="Output"/> the file is written there (its lock kept, D-223); without it the composed bytes come back.</summary>
 public sealed record ComposeArgs(List<BenchPage> Pages, string? NormalizeSize, string Folder, string? Output, bool Working);
 
+public sealed record ProtectArgs(string Source, string Output, PasswordProtectOptions Options, string? SourcePassword);
+
+public sealed record UnprotectArgs(string Source, string Password, string Output);
+
+public sealed record ExportArgs(string Path, string Folder, ExportFormat Format, bool AllPages, int CurrentPage, int Dpi, string? BaseName);
+
+/// <summary>A signature's options as they cross: the time zone in its serialized form (the local zone and a custom
+/// one alike).</summary>
+public sealed record SignArgs(string Source, string Output, string PfxPath, string PfxPassword, string? Reason, string? Location, string? ContactInfo,
+    string? FieldName, DateTimeOffset? SigningTime, SignatureBox? Box, string? TimeZone, bool HasOptions);
+
+/// <summary>A redaction pattern as it crosses: its regex, options, time-out and pages (a rule with a validator stays in
+/// the app).</summary>
+public sealed record PatternWire(string Pattern, int Options, long TimeoutTicks, int[]? Pages);
+
+public sealed record RedactArgs(string Source, string Output, Dictionary<int, List<NormBox>> Boxes, List<PatternWire> Patterns, bool GlyphOnly,
+    string Overlay, double Padding);
+
 public sealed record ImposeArgs(string Input, string Output, int Rows, int Cols, double SheetW, double SheetH, double Gutter, double Margin, bool Booklet, string Folder);
 
 public sealed record NoAnswer(bool Done = true);
@@ -105,6 +123,11 @@ public sealed record NoAnswer(bool Done = true);
 [JsonSerializable(typeof(CountAnswer))]
 [JsonSerializable(typeof(ComposeArgs))]
 [JsonSerializable(typeof(ImposeArgs))]
+[JsonSerializable(typeof(ProtectArgs))]
+[JsonSerializable(typeof(UnprotectArgs))]
+[JsonSerializable(typeof(ExportArgs))]
+[JsonSerializable(typeof(SignArgs))]
+[JsonSerializable(typeof(RedactArgs))]
 [JsonSerializable(typeof(NoAnswer))]
 public sealed partial class JobJson : JsonSerializerContext;
 
@@ -124,7 +147,8 @@ public interface IJobEngine
 public static class EngineJobs
 {
     public const string Press = "press", Flatten = "flatten", Merge = "merge", Extract = "extract", Split = "split",
-        Compose = "compose", MergeFiles = "merge-files", Impose = "impose";
+        Compose = "compose", MergeFiles = "merge-files", Impose = "impose",
+        Protect = "protect", Unprotect = "unprotect", Export = "export", Sign = "sign", Redact = "redact";
 
     /// <summary>App side: runs job <paramref name="name"/> in its own engine; null when there is none (the caller then
     /// runs it itself).</summary>
@@ -162,6 +186,11 @@ public static class EngineJobs
             Compose => RunCompose(JsonSerializer.Deserialize(r.Args, JobJson.Default.ComposeArgs)!, out data),
             MergeFiles => RunMergeFiles(JsonSerializer.Deserialize(r.Args, JobJson.Default.MergeArgs)!),
             Impose => RunImpose(JsonSerializer.Deserialize(r.Args, JobJson.Default.ImposeArgs)!),
+            Protect => RunProtect(JsonSerializer.Deserialize(r.Args, JobJson.Default.ProtectArgs)!),
+            Unprotect => RunUnprotect(JsonSerializer.Deserialize(r.Args, JobJson.Default.UnprotectArgs)!),
+            Export => RunExport(JsonSerializer.Deserialize(r.Args, JobJson.Default.ExportArgs)!),
+            Sign => RunSign(JsonSerializer.Deserialize(r.Args, JobJson.Default.SignArgs)!),
+            Redact => RunRedact(JsonSerializer.Deserialize(r.Args, JobJson.Default.RedactArgs)!),
             Press => RunPress(JsonSerializer.Deserialize(r.Args, JobJson.Default.PressArgs)!),
             Flatten => RunFlatten(JsonSerializer.Deserialize(r.Args, JobJson.Default.FlattenArgs)!),
             Merge => RunMerge(JsonSerializer.Deserialize(r.Args, JobJson.Default.MergeArgs)!),
@@ -208,6 +237,44 @@ public static class EngineJobs
         (a.Booklet
             ? composer.ImposeBookletAsync(a.Input, a.Output, a.SheetW, a.SheetH, a.Gutter, a.Margin)
             : composer.ImposeNupAsync(a.Input, a.Output, a.Rows, a.Cols, a.SheetW, a.SheetH, a.Gutter, a.Margin)).GetAwaiter().GetResult();
+        return Done;
+    }
+
+    private static string RunProtect(ProtectArgs a)
+    {
+        new PasswordService().ProtectAsync(a.Source, a.Output, a.Options, a.SourcePassword).GetAwaiter().GetResult();
+        return Done;
+    }
+
+    private static string RunUnprotect(UnprotectArgs a)
+    {
+        new PasswordService().RemovePasswordAsync(a.Source, a.Password, a.Output).GetAwaiter().GetResult();
+        return Done;
+    }
+
+    private static string RunExport(ExportArgs a) =>
+        JsonSerializer.Serialize(new CountAnswer(new ExportService().ExportAsync(a.Path, a.Folder, a.Format, a.AllPages, a.CurrentPage, a.Dpi, a.BaseName)
+            .GetAwaiter().GetResult()), JobJson.Default.CountAnswer);
+
+    private static string RunSign(SignArgs a)
+    {
+        var options = a.HasOptions
+            ? new CertificateSignOptions
+            {
+                Reason = a.Reason, Location = a.Location, ContactInfo = a.ContactInfo, FieldName = a.FieldName, SigningTime = a.SigningTime, Box = a.Box,
+                TimeZone = a.TimeZone is { } zone ? TimeZoneInfo.FromSerializedString(zone) : null,
+            }
+            : null;
+        new CertificateSignService().SignWithPfxAsync(a.Source, a.Output, a.PfxPath, a.PfxPassword, options).GetAwaiter().GetResult();
+        return Done;
+    }
+
+    private static string RunRedact(RedactArgs a)
+    {
+        var boxes = a.Boxes.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<NormBox>)kv.Value);
+        var rules = a.Patterns.Select(p => new Chuvadi.Pdf.Redaction.PatternRule(
+            new System.Text.RegularExpressions.Regex(p.Pattern, (System.Text.RegularExpressions.RegexOptions)p.Options, TimeSpan.FromTicks(p.TimeoutTicks)), p.Pages, null)).ToList();
+        new RedactService().ApplyAsync(a.Source, a.Output, boxes, rules, a.GlyphOnly, a.Overlay, a.Padding).GetAwaiter().GetResult();
         return Done;
     }
 
