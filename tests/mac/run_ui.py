@@ -2452,6 +2452,166 @@ def m29_probe():
         quit_app()
 
 
+# ── D-236 (M-30 fix check): every rail item, a real mouse click, one click must act ──────────────────────────
+RAIL_SKIP = {"Fetch file", "Upload file", "Redact another file…"}   # open a system file panel; nothing to judge in the app
+
+
+def rail_state(tag):
+    """The app's state as AX text with positions stripped, the clock dropped, plus the clipboard and extra windows,
+    taken with the pointer parked away from the rails (so the rail's hover slide never shows as a change)."""
+    t = axdump(tag)
+    lines = []
+    for l in t.splitlines():
+        if re.search(r'desc="\d\d:\d\d(:\d\d)?"', l):
+            continue
+        lines.append(re.sub(r"@-?\d+,-?\d+ ", "@ ", l.rstrip()))
+    _, pb = drive("pasteboard", f"{OUT}/pb")
+    return t, lines, pb.strip(), extra_windows()
+
+
+def rail_groups(t):
+    """{rail name: [(kind, label, x, y, w, h, disabled, on)]} from an AX dump, in screen order."""
+    out, cur, ind = {}, None, None
+    for l in t.splitlines():
+        m = re.match(r'(\s*)AXGroup desc="([^"]+), complementary" @', l)
+        if m:
+            cur, ind = m.group(2), len(m.group(1))
+            out[cur] = []
+            continue
+        if cur is None:
+            continue
+        if len(l) - len(l.lstrip()) <= ind:
+            cur = None
+            continue
+        m = re.search(r'(AXButton|AXCheckBox\[AXSwitch\]) desc="([^"]*)"(?: value="(\d)")? @(-?\d+),(-?\d+) (\d+)x(\d+)(.*)$', l)
+        if m:
+            out[cur].append((m.group(1), m.group(2), int(m.group(4)), int(m.group(5)), int(m.group(6)), int(m.group(7)),
+                             "disabled" in m.group(8), m.group(3) == "1"))
+    return out
+
+
+def park():
+    w = window_up(3)
+    m = re.search(r"\t(\d+),(\d+) (\d+)x(\d+)", w or "")
+    if m:
+        x, y, wd, ht = map(int, m.groups())
+        drive("move", x + 160, y + ht - 12)   # the status line, far from both rails
+    time.sleep(1.2)
+
+
+def rail_scene(scene):
+    reset_state({"theme": "light"})
+    launch(settle=4)
+    kind, f, mode = scene
+    open_doc(f"{FX}/{f}", settle=4)
+    if mode:
+        press(f"{mode} ", contains=True)
+        time.sleep(2.5)
+    park()
+
+
+@case("D-236 every rail item acts on one real click (M-30)")
+def rails():
+    scenes = [("pdf", "five-pages.pdf", None), ("pdf", "five-pages.pdf", "Mark"), ("pdf", "five-pages.pdf", "Arrange"),
+              ("pdf", "five-pages.pdf", "Protect"), ("view", "formats.xlsx", None), ("view", "notes.txt", None),
+              ("view", "notes.md", None)]
+    items, done = [], set()
+    for si, scene in enumerate(scenes):
+        sname = f"{scene[1]}{'/' + scene[2] if scene[2] else ''}"
+        rail_scene(scene)
+        t, before, pb, ew = rail_state(f"rails-{si}-start")
+        # noise: a second look with nothing done; lines that differ between the two are ignored for this scene
+        time.sleep(2)
+        _, b2, _, _ = rail_state(f"rails-{si}-start2")
+        noise = set(before) ^ set(b2)
+        before = b2
+        groups = rail_groups(t)
+        todo = []
+        for rail, its in groups.items():
+            for (k, label, *_r, dis, on) in its:
+                key = (rail, label)
+                if dis or label in RAIL_SKIP or key in done:
+                    continue
+                if scene[0] == "pdf" and scene[2] and rail == "VIEW":
+                    continue   # the PDF View rail is the same in every mode; Read covers it
+                todo.append(key)
+                done.add(key)
+        deferred, tries = [], {}
+        queue = list(todo)
+        while queue:
+            rail, label = queue.pop(0)
+            t = axdump(f"rails-{si}-look")
+            g = rail_groups(t)
+            hit = [it for it in g.get(rail, []) if it[1] == label]
+            if not g.get(rail):
+                rail_scene(scene)   # the last item took the rail away (Immersive, another page): start the scene again
+                t, before, pb, ew = rail_state(f"rails-{si}-restart")
+                g = rail_groups(t)
+                hit = [it for it in g.get(rail, []) if it[1] == label]
+            r = {"scene": sname, "rail": rail, "item": label}
+            if not hit:
+                r["status"] = "not found"
+                items.append(r)
+                continue
+            k, _, bx, by, bw, bh, dis, on = hit[0]
+            if dis:
+                r["status"] = "disabled now"
+                items.append(r)
+                continue
+            if on and tries.get(label, 0) == 0:
+                tries[label] = 1
+                queue.append((rail, label))   # already on: try it after the others have moved the state
+                continue
+            if on and label not in ("Show hidden rows, columns and sheets", "Wrap lines", "Measure", "Immersive", "Hand", "Loupe", "Shelf"):
+                r["status"] = "still on (a choice already made; a click would change nothing)"
+                items.append(r)
+                continue
+            r["was_on"] = on
+            px, py = bx + 18, by + bh // 2     # the icon, which stays in the rail whether it is open or not
+            r["at"] = [px, py]
+            drive("move", px, py)
+            time.sleep(0.5)
+            drive("click", px, py)
+            time.sleep(1.5)
+            if extra_windows():
+                r["opened_window"] = True
+            park()
+            safe = re.sub(r"[^A-Za-z0-9]+", "-", label)[:30]
+            t2, after, pb2, ew2 = rail_state(f"rails-{si}-{safe}-1")
+            diff = [l.strip()[:160] for l in (set(after) ^ set(before)) - noise]
+            r["acts_first_click"] = bool(diff) or pb2 != pb or ew2 != ew or r.get("opened_window", False)
+            r["change"] = sorted(diff)[:4] + (["(clipboard changed)"] if pb2 != pb else [])
+            if not r["acts_first_click"]:
+                r["shot_first"] = shot(f"rails-{si}-{safe}-first")
+                drive("move", px, py)
+                time.sleep(0.5)
+                drive("click", px, py)
+                time.sleep(1.5)
+                park()
+                t2, after, pb2, ew2 = rail_state(f"rails-{si}-{safe}-2")
+                diff = [l.strip()[:160] for l in (set(after) ^ set(before)) - noise]
+                r["acts_second_click"] = bool(diff) or pb2 != pb or ew2 != ew
+                r["change_second"] = sorted(diff)[:4]
+            for _ in range(2):
+                if extra_windows():
+                    drive("key", "escape")
+                    time.sleep(1)
+            if r.get("opened_window") or r["acts_first_click"] and label in ("Print", "Find", "Immersive", "Signature", "Image"):
+                drive("key", "escape")
+                time.sleep(1)
+                park()
+            t3, before, pb, ew = rail_state(f"rails-{si}-{safe}-settled")
+            items.append(r)
+        quit_app()
+    clicked = [i for i in items if "acts_first_click" in i]
+    missed = [i for i in clicked if not i["acts_first_click"]]
+    record("D-236 every rail item acts on one real click (M-30)", "fail" if missed else ("pass" if clicked else "error"),
+           f"{len(clicked)} rail items clicked, {len(clicked) - len(missed)} acted on the first click; "
+           f"missed: {[(i['scene'], i['rail'], i['item'], 'second click acts' if i.get('acts_second_click') else 'second click no') for i in missed]}; "
+           f"not tried: {[(i['scene'], i['item'], i['status']) for i in items if 'status' in i]}",
+           items=items)
+
+
 def main():
     if A.suite == "pw":
         t4_6()
@@ -2468,6 +2628,10 @@ def main():
         return
     if A.suite == "p36":
         p36()
+        return
+    if A.suite == "rails":
+        rails()
+        p29()
         return
     if A.suite == "shared":
         m27()
