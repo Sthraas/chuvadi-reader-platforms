@@ -107,6 +107,11 @@ mode = re.findall(r"mode=(\w+)", acts[acts.find(PKG):acts.find(PKG) + 3000]) if 
 free = []
 if task:
     cdp.close()
+    cdp.connect(60)
+    cdp.wait("!!(window.Blazor && Blazor.navigateTo) && document.getElementById('app').children.length > 0", 60)
+    open_with(uri, wait=True)      # the freeform start is a fresh start: open the document again
+    cdp.wait("document.querySelectorAll('.rpage svg').length > 0", 40)
+    time.sleep(2)
     for name, (l, t, r, b) in (("small", (60, 120, 60 + int(W * 0.45), 120 + int(H * 0.5))),
                                ("large", (40, 80, 40 + int(W * 0.9), 80 + int(H * 0.8)))):
         res = sh(f"am task resize {task} {l} {t} {r} {b}")

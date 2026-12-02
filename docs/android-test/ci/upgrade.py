@@ -44,8 +44,33 @@ if not (os.path.exists(PREV) and os.path.exists(CUR)):
     R.check("R-08 upgrade install over the previous build", "n/a (no previous build downloaded)", {"prev": PREV})
     sys.exit(0)
 
+# Each CI build is signed with its own throwaway key, and Android refuses an update signed by another key.
+# Re-sign both copies with one test key (test tooling only; the app's code is unchanged) so the update can happen.
+import glob
+import shutil
+import subprocess
+KS = os.path.join(OUT, "at-upgrade.jks")
+tools = sorted(glob.glob(os.path.expanduser(os.environ.get("ANDROID_HOME", os.environ.get("ANDROID_SDK_ROOT", "/usr/local/lib/android/sdk"))) + "/build-tools/*/apksigner"))
+signed = {}
+if tools and shutil.which("keytool"):
+    subprocess.run(["keytool", "-genkeypair", "-keystore", KS, "-storepass", "attest1", "-keypass", "attest1", "-alias", "at", "-keyalg", "RSA",
+                    "-keysize", "2048", "-validity", "30", "-dname", "CN=Android Test"], capture_output=True)
+    for tag, src in (("prev", PREV), ("cur", CUR)):
+        dst = os.path.join(OUT, f"{tag}-resigned.apk")
+        r = subprocess.run([tools[-1], "sign", "--ks", KS, "--ks-pass", "pass:attest1", "--out", dst, src], capture_output=True, text=True)
+        signed[tag] = dst if r.returncode == 0 else None
+        if r.returncode:
+            print("apksigner:", r.stderr[-300:])
+PREV, CUR_SIGNED = signed.get("prev") or PREV, signed.get("cur") or CUR
+
+
+def install(*args):
+    r = subprocess.run(["adb", "install", *args], capture_output=True, text=True, timeout=600)
+    return (r.stdout + r.stderr).strip()
+
+
 adb("uninstall", PKG)
-inst_prev = adb("install", PREV)
+inst_prev = install(PREV)
 v_prev = version()
 start()
 # Use it: theme Night paper (the app's own setting), open two documents so they are recent and open as tabs.
@@ -70,7 +95,7 @@ shot("before-upgrade-home")
 sh(f"am force-stop {PKG}")   # Play stops the app before it replaces it
 time.sleep(1)
 
-inst_cur = adb("install", "-r", CUR)
+inst_cur = install("-r", CUR_SIGNED)
 v_cur = version()
 start()
 after = cdp.js(STATE)
@@ -84,7 +109,7 @@ reader = cdp.js(STATE)
 shot("after-upgrade-reader")
 
 R.check("R-08a the build under test installs over the previous one (adb install -r, as an update)",
-        "Success" in (inst_cur or "") and bool(pid()), {"install_prev": (inst_prev or "")[-80:], "install_cur": (inst_cur or "")[-120:], "prev": v_prev, "cur": v_cur})
+        "Success" in (inst_cur or "") and v_prev != v_cur and bool(pid()), {"resigned_with_one_test_key": bool(signed.get("prev") and signed.get("cur")), "install_prev": (inst_prev or "")[-200:], "install_cur": (inst_cur or "")[-300:], "prev": v_prev, "cur": v_cur})
 R.check("R-08b theme kept across the update", before.get("theme") == "dark" and after.get("theme") == "dark",
         {"set_by_tap": hit, "before": before.get("theme"), "after": after.get("theme")})
 R.check("R-08c recent files kept across the update", all(n.rsplit(".", 1)[0] in home_after for n in names),

@@ -2051,6 +2051,7 @@ def sv29_merge():
     mark_time()
     go = tap("Merge & Save", "Merge and save", "Merge")
     time.sleep(2)
+    q = page_op_ask("Merge & Save") if go else None
     saved = save_picker("sv-merged.pdf") if go else False
     time.sleep(6)
     files = new_pdfs()
@@ -2068,7 +2069,7 @@ def sv29_merge():
             {"menu": act, "page": where, "add_open": bool(add_open), "after_add_open": after_open, "add_files": bool(add_files), "picked": picked, "listed": listed, "buttons": buttons})
     R.check("SV-29b Merge & Save writes one file through the system picker: 12 + 4 + rotated pages, in the listed order",
             bool(got and got["pages"] >= 17 and "Discharge summary - page 1" in (got["first"] or [""])[0] and "Wide report - page 1" in (got["p13"] or [""])[0]),
-            {"save_picker": saved, "files": files, "pdf": got, "app_says": msg})
+            {"question": q, "save_picker": saved, "files": files, "pdf": got, "app_says": msg})
     R.check("SV-29c the source files are untouched", not src, {"changed": src})
 
 
