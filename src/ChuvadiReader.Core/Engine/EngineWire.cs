@@ -75,11 +75,16 @@ public static class EngineWire
     public static (byte Code, byte[] Payload)? Read(Stream s) => Read(s, MaxFrame);
 
     /// <summary>As <see cref="Read(Stream)"/>, accepting frames up to <paramref name="max"/> bytes.</summary>
-    public static (byte Code, byte[] Payload)? Read(Stream s, int max)
+    public static (byte Code, byte[] Payload)? Read(Stream s, int max) => Read(s, _ => max);
+
+    /// <summary>As <see cref="Read(Stream)"/>, accepting frames up to the size <paramref name="maxFor"/> gives for the
+    /// frame's code (a writing job may carry a whole file).</summary>
+    public static (byte Code, byte[] Payload)? Read(Stream s, Func<byte, int> maxFor)
     {
         Span<byte> head = stackalloc byte[5];
         if (!Fill(s, head)) return null;
         var n = BinaryPrimitives.ReadInt32LittleEndian(head[1..]);
+        var max = maxFor(head[0]);
         if (n < 0 || n > max) throw new InvalidDataException($"Engine frame of {n} bytes refused.");
         var payload = new byte[n];
         if (!Fill(s, payload)) return null;

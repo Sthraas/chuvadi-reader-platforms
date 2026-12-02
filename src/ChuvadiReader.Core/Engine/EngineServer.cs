@@ -32,7 +32,7 @@ public sealed partial class EngineServer
     /// <summary>Answers requests from <paramref name="input"/> until it ends or a Quit arrives.</summary>
     public void Serve(Stream input, Stream output)
     {
-        while (EngineWire.Read(input) is { } frame)
+        while (EngineWire.Read(input, code => code == EngineWire.RunJob ? EngineWire.MaxJobFrame : EngineWire.MaxFrame) is { } frame)
         {
             if (frame.Code == EngineWire.Quit) break;
             byte status;
@@ -126,7 +126,7 @@ public sealed partial class EngineServer
             }
 
             case EngineWire.RunJob:
-                return EngineJobs.Run(System.Text.Json.JsonSerializer.Deserialize(payload, JobJson.Default.JobRequest)!);
+                return EngineJobs.Run(payload);
 
             case EngineWire.RunReader:
                 return EngineReads.Run(System.Text.Json.JsonSerializer.Deserialize(payload, ReadJson.Default.ReadRequest)!);
