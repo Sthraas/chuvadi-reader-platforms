@@ -1,0 +1,219 @@
+using ChuvadiReader.Core.Engine;
+using ChuvadiReader.Platform;
+
+namespace ChuvadiReader.Hosting.Engine;
+
+/// <summary>
+/// D-202, engine step 1: the app's side of one engine process. One request at a time, in order. The app keeps the
+/// clock: a request past its limit ends the engine ("it took too long"). The engine's stderr is watched: the moment
+/// the runtime writes that it is dying (a stack overflow, a fatal error), the engine is ended and the request fails at
+/// once, without waiting for the process to finish dying (on Windows that took 5–7 s, section 12). The next request
+/// starts a new engine; the sessions open their files again on it.
+/// </summary>
+public sealed class EngineConnection : IDisposable
+{
+    private static readonly string[] DyingLines = ["Stack overflow", "Fatal error", "Process terminated", "OutOfMemory", "Out of memory"];
+    private readonly IParseEngineHost _host;
+    private readonly EngineStart _limits;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly Dictionary<string, int> _stopsByFile = new(OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
+    private readonly Queue<DateTime> _deaths = new();
+    private int _restStage;
+    private IEngineProcess? _process;
+    private TaskCompletionSource<string>? _dying;
+    private int _generation;
+    private bool _disposed;
+
+    public EngineConnection(IParseEngineHost host, EngineStart limits)
+    {
+        _host = host;
+        _limits = limits;
+    }
+
+    /// <summary>Counts engine starts; a session opened on an earlier one opens its file again.</summary>
+    public int Generation => _generation;
+
+    public bool IsRunning => _process is { Exited.IsCompleted: false };
+
+    /// <summary>How many engines have stopped while a request was running (the crash proofs read it).</summary>
+    public int Stops { get; private set; }
+
+    /// <summary>What the runtime last said as an engine died (kept for the bar's detail and the logs).</summary>
+    public string? LastDyingLine { get; private set; }
+
+    /// <summary>E1 (D-202): the engine starts about a second after the first screen, in the background.</summary>
+    public void WarmUpSoon() => _ = Task.Run(async () =>
+    {
+        await Task.Delay(1000).ConfigureAwait(false);
+        await _gate.WaitAsync().ConfigureAwait(false);
+        try { await EnsureStartedAsync(CancellationToken.None).ConfigureAwait(false); }
+        catch { /* the first request starts it, and says what's wrong */ }
+        finally { _gate.Release(); }
+    });
+
+    /// <summary>Sends one request and returns the answer's payload.</summary>
+    /// <exception cref="EngineStoppedException">The engine stopped while it was running: too long, too much memory, or a crash.</exception>
+    /// <param name="op">The request (<see cref="EngineWire"/>).</param>
+    /// <param name="payload">Its body.</param>
+    /// <param name="limit">How long it may take before the engine is ended ("it took too long").</param>
+    /// <param name="fileName">The file's name, for the bar.</param>
+    /// <param name="ct">Stops waiting for a turn; a request already sent is answered and its answer dropped.</param>
+    /// <param name="path">The file the request reads, so a file that stops the engine is known (no loops).</param>
+    public async Task<byte[]> SendAsync(byte op, byte[] payload, TimeSpan limit, string? fileName, CancellationToken ct = default, string? path = null)
+    {
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            var process = await EnsureStartedAsync(ct).ConfigureAwait(false);
+            var dying = _dying!.Task;
+            var exchange = Task.Run(() =>
+            {
+                EngineWire.Write(process.Input, op, payload);
+                return EngineWire.Read(process.Output);
+            }, CancellationToken.None);
+
+            var first = await Task.WhenAny(exchange, dying, Task.Delay(limit, CancellationToken.None)).ConfigureAwait(false);
+            if (first == exchange && exchange.Result is { } answer)
+            {
+                if (answer.Code == EngineWire.Ok) return answer.Payload;
+                throw ToException(EngineWire.Read<ErrorReply>(answer.Payload), fileName);
+            }
+
+            // Past its time, dying, or gone: end it now; the next request starts another.
+            var reason = first == exchange || first == dying
+                ? (LastDyingLine is { } line && line.Contains("memory", StringComparison.OrdinalIgnoreCase) ? "memory" : "stopped")
+                : "time";
+            Stops++;
+            EndProcess();
+            lock (_deaths) _deaths.Enqueue(DateTime.UtcNow);
+            var times = 1;
+            if (path is not null)
+            {
+                lock (_stopsByFile) _stopsByFile[path] = times = _stopsByFile.GetValueOrDefault(path) + 1;
+            }
+
+            throw new EngineStoppedException(reason, fileName, times);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>A request whose answer nobody waits for (focus, drop cache, close). Never starts an engine.</summary>
+    public void Post(byte op, byte[] payload)
+    {
+        if (!IsRunning) return;
+        _ = Task.Run(async () =>
+        {
+            try { await SendAsync(op, payload, EngineLimits.Small, null).ConfigureAwait(false); }
+            catch { /* best effort */ }
+        });
+    }
+
+    /// <summary>How many times <paramref name="path"/> has stopped the engine in this run.</summary>
+    public int StopsOf(string path)
+    {
+        lock (_stopsByFile) return _stopsByFile.GetValueOrDefault(path);
+    }
+
+    /// <summary>D-202 section 6: after 3 engine deaths in a minute, the next start waits 5 s, then 20 s, then 60 s, so
+    /// a hostile file can't keep a processor busy restarting. Zero when there's no wait.</summary>
+    public TimeSpan RestBeforeStart()
+    {
+        lock (_deaths)
+        {
+            var now = DateTime.UtcNow;
+            while (_deaths.Count > 0 && now - _deaths.Peek() > TimeSpan.FromMinutes(1)) _deaths.Dequeue();
+            if (_deaths.Count < 3)
+            {
+                _restStage = 0;
+                return TimeSpan.Zero;
+            }
+
+            return _restStage switch { 0 => TimeSpan.FromSeconds(5), 1 => TimeSpan.FromSeconds(20), _ => TimeSpan.FromSeconds(60) };
+        }
+    }
+
+    /// <summary>When the engine is resting before its next start (the tabs waiting can say so); null when not.</summary>
+    public DateTime? RestingUntil { get; private set; }
+
+    /// <summary>For tests: how long the rests are.</summary>
+    public double RestScale { get; set; } = 1;
+
+    private async Task<IEngineProcess> EnsureStartedAsync(CancellationToken ct)
+    {
+        if (_process is { Exited.IsCompleted: false } running) return running;
+        EndProcess();
+        var rest = RestBeforeStart();
+        if (rest > TimeSpan.Zero)
+        {
+            rest *= RestScale;
+            RestingUntil = DateTime.UtcNow + rest;
+            try { await Task.Delay(rest, ct).ConfigureAwait(false); }
+            finally { RestingUntil = null; }
+            lock (_deaths) _restStage++;
+        }
+
+        var process = await _host.StartAsync(_limits, ct).ConfigureAwait(false);
+        var dying = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = Task.Run(() => WatchErrors(process, dying));
+        _ = process.Exited.ContinueWith(_ => dying.TrySetResult("exited"), TaskScheduler.Default);
+        _process = process;
+        _dying = dying;
+        Interlocked.Increment(ref _generation);
+        return process;
+    }
+
+    private void WatchErrors(IEngineProcess process, TaskCompletionSource<string> dying)
+    {
+        try
+        {
+            while (process.Errors.ReadLine() is { } line)
+            {
+                if (DyingLines.Any(d => line.Contains(d, StringComparison.OrdinalIgnoreCase)))
+                {
+                    LastDyingLine = line.Trim();
+                    process.Kill();   // don't wait for it to finish dying
+                    dying.TrySetResult(line);
+                    return;
+                }
+            }
+        }
+        catch
+        {
+            // The stream closed with the process.
+        }
+    }
+
+    private void EndProcess()
+    {
+        // Taken once: the time-out path and Dispose can both get here.
+        if (Interlocked.Exchange(ref _process, null) is not { } process) return;
+        try { process.Kill(); } catch { }
+        process.Dispose();
+    }
+
+    private static Exception ToException(ErrorReply e, string? fileName) => e.Kind switch
+    {
+        "password" => new PasswordNeededException(e.Supplied),
+        "damaged" => new Chuvadi.Pdf.Primitives.PdfCorruptionException(e.Message),
+        "notfound" => new FileNotFoundException(e.Message, fileName),
+        "io" => new IOException(e.Message),
+        "memory" => new EngineStoppedException("memory", fileName),
+        _ => new InvalidOperationException(e.Message),
+    };
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        if (Volatile.Read(ref _process) is { } p)
+        {
+            try { EngineWire.Write(p.Input, EngineWire.Quit, []); } catch { }
+        }
+
+        EndProcess();
+    }
+}
