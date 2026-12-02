@@ -11,6 +11,14 @@ Runs (one each, read before the next — no retries):
 | 3 | 42494662734 | ⌘O found not to open a panel → the Open button; app stdout per launch; diagnostic exception build |
 | 4 | 42517758923 | panel path set through Accessibility (typing into the Go-to field was lossy) → documents open; timing sets skipped |
 
+## D-236 (3 Dec) — M-30 goes to Foundation (option 2); new suite `rails`
+
+Arun has no Intel Mac, so M-30 gets no real-Intel check. Foundation will make the View rail open on pointerenter, and a click or tap will act at once. That lands in the patch after engine step 1. The `UIApplicationSupportsIndirectInputEvents` key is not adopted, and 2038fcaa stays the reference.
+
+How it will be checked: the new suite `rails` (82e40686) opens each mode: Read, Mark, Arrange and Protect on five-pages.pdf, plus the viewer on formats.xlsx, notes.txt and notes.md. It gives every enabled rail item one real mouse click: the pointer moves onto the icon, waits 0.5 s, then clicks. The item passes only if the app's state changes after that first click. The state is compared as AX text with positions stripped, plus the clipboard and any new window, with the pointer parked on the status line before and after, so the rail's hover slide never counts as a change. When an item misses, a second click is tried, so 'first click only opens the rail' is recorded separately. P29 follows in the same run, for Tab actions. Pass: every item acts on the first click on macOS 26, 15 and 15-Intel, and P29 passes.
+
+A baseline run on the current head, 7a08a105, is in flight. It checks that the suite reads 26 and 15 correctly, and lists which rail items miss on 15-Intel today, for Foundation.
+
 ## D-234 trial (1 Dec) — `UIApplicationSupportsIndirectInputEvents`, runner-only, diagnostic; nothing adopted
 
 On app ref 7a08a105 (same app as a8dcea36) with `tests/mac/patches/m30-indirect-input-trial.patch` (f8a2689d): shared **46706210359**,
