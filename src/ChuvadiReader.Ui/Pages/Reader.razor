@@ -1540,7 +1540,7 @@
         {
             var n = await Export.ExportAsync(active.Path, _expFolder, _expFormat, _expAll, CurPage - 1, _expDpi);
             if (n > 0) await WriteBack.DeliverOrThrowAsync(_expFolder);
-            _expStatus = $"Exported {n} file{(n == 1 ? "" : "s")} → {PathLabels.Describe(_expFolder)}";
+            _expStatus = $"Saved {n} file{(n == 1 ? "" : "s")} → {PathLabels.Describe(_expFolder)}";   // D-232
         }
         catch (Exception ex)
         {
@@ -2326,7 +2326,7 @@
         {
             await System.IO.File.WriteAllBytesAsync(path!, bytes);
             await WriteBack.DeliverOrThrowAsync(path);
-            ShowToast("Saved snapshot");
+            ShowToast($"Saved → {System.IO.Path.GetFileName(path)}");   // D-232
             CloseSnapMenu();
         }
         catch (Exception ex) { _snapStatus = ex.Message; }
@@ -2783,7 +2783,7 @@
             }
 
             await WriteBack.DeliverOrThrowAsync(target);
-            _bmStatus = $"Saved {BmFlat().Count()} bookmark(s)" + (into ? "" : $" → {System.IO.Path.GetFileName(target)}");
+            _bmStatus = $"Saved → {System.IO.Path.GetFileName(target)} · {BmFlat().Count()} bookmark(s)";   // D-232
         }
         catch (LockNeedsPasswordException lk)
         {
@@ -3167,6 +3167,9 @@
 
     private void SelectText(int page, TextBox tb)
     {
+        // B-39 (B, Linux Test 129ca1c): the same box getting its focus back (after a save's file dialog closes, on Linux)
+        // is not a new pick; the save's result and its note stay. Picking another box clears them, as before.
+        if (ReferenceEquals(_selText, tb) && _selTextPage == page) return;
         _selText = tb; _selTextPage = page;
         _mkStatus = null; _mkNote = null; _mkSavedPath = null;
     }
@@ -3626,7 +3629,7 @@
             // back a mark the file already holds).
             _marks.Discard();
             _selText = null; _selShape = null; _selImage = null;
-            _mkStatus = $"Saved to {System.IO.Path.GetFileName(src)}";
+            _mkStatus = $"Saved → {System.IO.Path.GetFileName(src)}";   // D-232
             _mkError = false;
         }
         catch (LockNeedsPasswordException lk)
@@ -3662,6 +3665,8 @@
         }
 
         var suggested = System.IO.Path.GetFileNameWithoutExtension(active.Path) + "-edited.pdf";
+        // B-39 (A): the text box being typed in lets go before the file dialog, so the focus doesn't come back to it.
+        if (_js is not null) { try { await _js.InvokeVoidAsync("blurTyping"); } catch { } }
         var output = await Picker.PickSavePdfAsync(suggested);
         if (string.IsNullOrWhiteSpace(output)) return;
         if (string.Equals(System.IO.Path.GetFullPath(output!), System.IO.Path.GetFullPath(active.Path), StringComparison.OrdinalIgnoreCase))

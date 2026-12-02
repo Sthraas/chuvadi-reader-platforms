@@ -952,6 +952,7 @@
         Shell.PasswordAskHandler = AskPasswordAsync;
         Bench.OpenPasswordAsk = AskPasswordAsync;   // D-207: the shelf asks with the same card
         Life.BackRequested += OnBackOnQuestion;   // subscribed before the shells', so a question is answered first
+        Life.HomeRequested += OnHomeRequested;    // D-234: the Back nobody took
         Theme.Changed += OnThemeChanged;
         Win.StateChanged += OnWinChanged;
         Tabs.Changed += OnTabsChanged;
@@ -976,6 +977,18 @@
 
     // ── where are we ──────────────────────────────────────────────────────
     private string Path => "/" + Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].TrimEnd('/');
+
+    /// <summary>D-234 (AT-40): Back that nothing on screen took. From any page it goes Home (a Settings section goes to
+    /// Settings); on Home it answers false, so the host leaves the app (asking first about unsaved work).</summary>
+    private bool OnHomeRequested()
+    {
+        if (IsAt("/")) return false;
+        // A Settings section (settings?section=…, the phone's section page) goes back to the list, as the phone's own
+        // Back button does; everything else goes Home.
+        var to = IsAt("/settings") && Nav.Uri.Contains("section=", StringComparison.OrdinalIgnoreCase) ? "/settings" : "/";
+        _ = InvokeAsync(() => Go(to));
+        return true;
+    }
 
     private bool IsAt(string p) => p == "/" ? Path == "/" : Path.StartsWith(p, StringComparison.OrdinalIgnoreCase);
 
@@ -1534,6 +1547,7 @@
         if (Bench.OpenPasswordAsk == AskPasswordAsync) Bench.OpenPasswordAsk = null;
         _pwAnswer?.TrySetResult(null);
         Life.BackRequested -= OnBackOnQuestion;
+        Life.HomeRequested -= OnHomeRequested;
         _choiceAnswer?.TrySetResult(null);
         _pageOpAnswer?.TrySetResult(false);
         Theme.Changed -= OnThemeChanged;

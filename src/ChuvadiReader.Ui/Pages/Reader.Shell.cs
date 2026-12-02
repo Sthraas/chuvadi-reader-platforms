@@ -723,14 +723,18 @@ public partial class Reader
     /// </summary>
     private bool OnBackRequested()
     {
-        if (!_measureOn && _card is null)
+        if (!_measureOn && _card is null && !_findOpen)
         {
             return false;
         }
 
         _ = InvokeAsync(() =>
         {
-            if (_measureOn)
+            if (_findOpen && !_measureOn && _card is null)
+            {
+                CloseFind();   // AT-44: the Find bar is what's on top; the next Back goes Home (D-234)
+            }
+            else if (_measureOn)
             {
                 CloseMeasure();
             }

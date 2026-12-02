@@ -11,7 +11,7 @@ const post = (path) => fetch(base + path, { method: 'POST' }).then(r => r.json()
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
   const errs = []; p.on('pageerror', e => errs.push(String(e)));
   const card = () => p.evaluate(() => { const c = document.querySelector('.pageopq'); return c ? { title: c.querySelector('.closeq-title').textContent.trim(), text: c.querySelector('.closeq-text').textContent.replace(/\s+/g, ' ').trim(), buttons: [...c.querySelectorAll('button')].map(x => x.textContent.trim()), focus: document.activeElement && document.activeElement.textContent.trim() } : null; });
-  const status = () => p.evaluate(() => document.body.innerText.match(/Bound →[^\n]*/)?.[0] || '');
+  const status = () => p.evaluate(() => document.body.innerText.match(/Saved →[^\n]*/)?.[0] || '');
   const bindLast = async () => { const n = await p.locator('.bt-bind').count(); await p.locator('.bt-bind').nth(n - 1).click(); await p.waitForSelector('.pageopq', { timeout: 8000 }).catch(() => { }); await p.waitForTimeout(500); };
   const toBench = async (file) => { await post('/__preview/arrange?path=' + encodeURIComponent(file)); await p.goto(base + '/bench', { waitUntil: 'networkidle' }); await p.waitForSelector('.bt-bind', { timeout: 30000 }); await p.waitForTimeout(800); };
 
@@ -25,7 +25,7 @@ const post = (path) => fetch(base + path, { method: 'POST' }).then(r => r.json()
   const before = await status(); await p.keyboard.press('Escape'); await p.waitForTimeout(800);
   check(!(await card()) && (await status()) === before, 'Esc cancels: nothing is bound');
   await bindLast(); await p.locator('.pageopq button', { hasText: 'Continue' }).click(); await p.waitForTimeout(2500);
-  check(!(await card()) && /plain/.test(await status()), 'Continue binds the desk', await status());
+  check(!(await card()) && /plain/.test(await status()), 'Continue binds the desk', JSON.stringify(await p.evaluate(() => document.querySelector('.bench-status')?.innerText)));
   await bindLast(); await p.waitForTimeout(1500);
   check(!(await card()), 'the same file is not asked about again while the app runs');
 

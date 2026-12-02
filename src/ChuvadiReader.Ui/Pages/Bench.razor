@@ -2289,7 +2289,7 @@
         {
             var n = await BenchSvc.CombineAllAsync(path!);
             if (n > 0) await WriteBack.DeliverOrThrowAsync(path);
-            _status = n == 0 ? "Nothing to combine." : $"Combined {n} desk{(n == 1 ? "" : "s")} → {System.IO.Path.GetFileName(path)}";
+            _status = n == 0 ? "Nothing to combine." : $"Saved → {System.IO.Path.GetFileName(path)} · {n} desk{(n == 1 ? "" : "s")} combined";   // D-232
             _resultPath = n == 0 ? null : path;
         }
         catch (Exception ex) { _status = ex.Message; _error = true; }
@@ -2304,7 +2304,7 @@
         {
             await action();
             await WriteBack.DeliverOrThrowAsync(path);
-            _status = $"{verb} → {System.IO.Path.GetFileName(path)}";
+            _status = $"Saved → {System.IO.Path.GetFileName(path)}";   // D-232: every save says where it went
             _statusNote = verb == "Bound" ? BenchSvc.LastWriteNote : null;
             _resultPath = path;
         }
@@ -2902,7 +2902,7 @@
 
                 await WriteBack.DeliverOrThrowAsync(path);
                 _expDesk = null;
-                _status = $"Exported PDF: {System.IO.Path.GetFileName(path)}";
+                _status = $"Saved → {System.IO.Path.GetFileName(path)}";   // D-232
                 _error = false; _resultPath = path;
             }
             catch (Exception ex) { _status = ex.Message; _error = true; }
@@ -2916,7 +2916,7 @@
             var n = await BenchSvc.ExportDeskAsync(deskId, _expFolder, _expFormat, _expDpi, _expSelectedOnly);
             if (n > 0) await WriteBack.DeliverOrThrowAsync(_expFolder);
             _expDesk = null;
-            _status = $"Exported {n} image{(n == 1 ? "" : "s")} into {PathLabels.Describe(_expFolder)}";
+            _status = $"Saved {n} image{(n == 1 ? "" : "s")} → {PathLabels.Describe(_expFolder)}";   // D-232
             _error = false; _resultPath = null;
         }
         catch (Exception ex) { _status = ex.Message; _error = true; }

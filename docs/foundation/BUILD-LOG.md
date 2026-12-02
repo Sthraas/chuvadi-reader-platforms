@@ -948,3 +948,27 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
   - **Unchanged:** every other cell shows its stored value as before. The stored value itself is untouched, so Find and copy still have the number (D-161's corpus test is unchanged).
   - **Proof** `date-value-bar.js`: before, A3 and A8 show 46034; after, both show the date, and a text cell shows as stored. Excel grid proof 23 of 23.
 - **Tests:** OfficeViewTests +2 (every corpus date has the date in its bar and keeps its stored number; nothing else gets bar text). Both solutions 0 warnings; 710 tests pass, 10 skipped.
+
+### 78. Next patch, piece 6: AT-40 and AT-44 Back; B-41 sheet counter; B-39 on Linux; D-232 "Saved → <file>" (3 Dec)
+- **AT-40 (D-234) and AT-44 (D-236): Back.**
+  - **The contract:** `IAppLifecycle` has `HomeRequested`, raised by a host after `BackRequested` when nothing on screen took the Back. It's a default member, so hosts that don't raise it need no change. Android's host (P-12) already declares and raises it.
+  - **The layout answers it:** from any page Back goes Home, and a Settings section (`settings?section=…`) goes back to the list. On Home it answers false, so the host leaves, asking first about unsaved work.
+  - **AT-44:** the Reader's Back closes the Find bar first (as it already closed a card or measure; sheets are the phone shell's). The next Back goes Home.
+  - **The preview** raises Back the way Android does (`POST /__preview/back`).
+  - **Proof** `back-home.js`, phone layout, 6 of 6: Find open, then Back closes it and stays; Back goes Home; Back on Home answers leave; a Settings section goes back to the list; the list goes Home.
+- **B-41 (D-234): the sheet counter counts the sheets on show.** With hidden sheets off, the title bar's counter, its number box and arrows count only the sheets on show ("1 / 2", not "3 / 7"), and the status says "2 sheets". With the switch on, every sheet counts. Typing a number past the last shown sheet goes to the last shown sheet. Excel grid proof 26 of 26, with three new B-41 checks: 2 with the switch off, 4 with it on, 2 again.
+- **B-39 on Linux (Linux Test 129ca1c, A and B):**
+  - **(A)** before Save as's file dialog, a Mark text box being typed in lets go of the focus;
+  - **(B)** the same box getting its focus back is no longer a new pick, so it doesn't clear the save's result and note. Picking another box still does.
+  - Windows already kept the note (re-test). The preview can't show the GTK dialog's focus return; locked mark (B-38/B-39) is 11 of 11 and NEW-4's text box proof 5 of 5.
+- **D-232: every save says "Saved → <file>".** Anything more goes after a dot:
+  - **Arrange:** Bind, Lift and the desk's PDF export say "Saved → name"; Combine says "Saved → name · 2 desks combined"; images say "Saved 3 images → folder".
+  - **Merge:** "Saved → name · 3 documents merged".
+  - **Split:** "Saved → name · pages 2–5", or "Saved 4 files → folder".
+  - **Reader:** the snapshot, bookmarks ("· 5 bookmark(s)"), marks saved into the file, and Export images ("Saved 3 files → folder").
+  - **The password card:** "· a protected copy" or "· a copy without a password".
+  - **Library's Press:** "Saved 2 pressed files · 1.2 MB to 300 KB (75% smaller)".
+  - Mark, Stamp, Protect and signing already said "Saved → name".
+  - The new-file-lock and library-holds proofs read the new wording (22 of 22, 13 of 13).
+- **Proof:** both solutions build with 0 warnings; 710 tests pass, 10 skipped; close-guard 24 of 24.
+- **For the Android chat:** with this, P-12's `HomeRequested` is answered by the shared Ui. For the test chats: the save messages now all start "Saved →".
