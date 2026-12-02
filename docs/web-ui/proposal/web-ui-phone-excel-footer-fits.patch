@@ -1,0 +1,14 @@
+diff --git a/src/ChuvadiReader.Ui/wwwroot/css/shell.css b/src/ChuvadiReader.Ui/wwwroot/css/shell.css
+index 727265d0..8f9447d0 100644
+--- a/src/ChuvadiReader.Ui/wwwroot/css/shell.css
++++ b/src/ChuvadiReader.Ui/wwwroot/css/shell.css
+@@ -501,6 +501,9 @@ html[data-shell="phone"] .closeq { top: auto; bottom: calc(16px + env(safe-area-
+ html[data-shell="phone"] .closeq .fc-btn { min-height: 44px; flex: 1 1 auto; white-space: nowrap; }   /* sized to the label first, so "Save bookmarks" and "Save session…" stay on one line */
+ html[data-shell="tablet"] .closeq .fc-btn { min-height: 44px; min-width: 80px; }   /* AT-26: finger-sized on the tablet too */
+ html[data-shell="phone"] .closeq-gap { display: none; }
++/* Excel on the phone: the Grid / As printed switch has nothing to switch yet (As printed waits for the Layout library),
++   and beside a held-feature note (D-200) or the pictures note it ran off the screen. */
++html[data-shell="phone"] .xv-mode { display: none; }
+ 
+ /* D-198: the page-operation question. */
+ .pageopq-file, .pageopq-layers { display: block; margin-top: 8px; }

@@ -644,3 +644,8 @@ Branches checked: `platform/foundation-pr` 5e63202, `platform/foundation` e2fb8c
   - Pixels: identical apart from the known flaky Chromium chip sliver.
   - Drop overlay: 6 of 6, no console errors.
 - **Note:** neither my preview nor `platform/web` (4219487) registers an engine host, so on the portal PDFs are still read in-process (`NoParseEngineHost`). Whether the portal runs the engine is Web's and the Foundation's to say.
+- **Overnight, my own list:**
+  - Re-checked my patch 26 phone Excel observations on patch 38.
+  - New finding: the phone's Excel footer runs off the screen whenever a held-feature note shows (since D-200). Diff `proposal/web-ui-phone-excel-footer-fits.patch` written and measured; not applied, it's in OPTIONS for Arun (N-1).
+  - Also logged N-2: the portal doesn't use the engine yet.
+- **Check-ins:** a scheduled check-in every 90 minutes overnight looks for new pushes.

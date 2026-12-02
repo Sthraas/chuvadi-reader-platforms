@@ -386,3 +386,35 @@ The exact diff, with proofs that desktop is unchanged, is in HOOKS (`web-ui-port
 
 ## Decided: D-215 (coordinator 24 Nov 02:05) — "language", and "Read this file as…"
 The exact diff is in HOOKS (`web-ui-d215-wording.patch`).
+
+## For Arun's morning (logged overnight, 3 Dec) — each with options and my lean
+
+### N-1. Phone, Excel: the footer runs off the screen when a "held" note shows (found 3 Dec on patch 38; since patch 33, D-200)
+On the phone, the bar under the sheet holds three things: the sheet tabs, a note ("Conditional colours return with the next update", or the pictures note), and the Grid / As printed switch. When a note shows, they don't fit:
+- The switch runs off the right edge (at 390 px it ends at 449 px), and "As printed" is cut.
+- The sheet tabs are squeezed to nothing.
+
+Measured in Chromium, Firefox and WebKit at 360, 390 and 412 px, with two files that have a rule. A workbook with no note fits. Tablet and desktop fit. The page itself doesn't scroll sideways; the bar is just clipped. Android's phone layout is the same shared Ui.
+- **(a) Hide the Grid / As printed switch on the phone only.** It has nothing to switch yet: "As printed" is disabled until the Layout library, and Grid is the only view.
+  - Pros: one CSS line; the note and the sheet tabs both come back (Layout, Settings…).
+  - Cons: the phone stops showing that "As printed" is coming; it has to come back when the Layout library lands.
+- **(b) Let the bar wrap onto a second line on the phone.** Pros: nothing hidden. Cons: about 30 px less grid on a small screen, only while a note shows.
+- **(c) Cut the note short with "…" on the phone** (full text in its tooltip). Pros: one line, nothing hidden. Cons: the note's key words ("next update") are the ones cut, and a phone has no tooltip.
+- **My lean: (a).** The diff is ready: `proposal/web-ui-phone-excel-footer-fits.patch`, one rule in `shell.css`, `html[data-shell="phone"] .xv-mode { display: none; }`.
+  - Measured in three browsers at three widths: before, overflow in 18 of 27 phone cases (every file with a note); after, 0 of 27.
+  - Tablet and desktop are byte-for-byte unchanged in all 18 cases. Phone rule-scope tests pass.
+  - Screenshot: `screenshots/webkit-phone-excel-footer-before-after.png`.
+  - Not applied on `platform/web-ui` until Arun chooses.
+
+### N-2. Should the portal read PDFs in the engine process too? (D-238 engine step 1)
+Patch 38 runs PDFs in a separate engine process where the host registers one (Windows and Linux do). The portal doesn't: `platform/web` 4219487 registers no `IParseEngineHost`, so the portal still reads every uploaded PDF inside the web server's own process. On the portal the files come from anyone who signs in, so that's where a crash or a hostile file costs most (every signed-in person shares the process).
+- **(a) The portal runs an engine per session.** Pros: one person's bad file stops only their reader, and the bar says so. Cons: one extra process per signed-in person (memory on the server).
+- **(b) A small shared pool of engines on the server.** Pros: fewer processes. Cons: a bad file can stop the reader for whoever shares that engine; more work.
+- **(c) Stay in-process for now.** Pros: no work. Cons: a crashing file can take the whole portal down for everyone.
+- **My lean: (a)**, with a cap on sessions, when Web has room. It's Web's and the Foundation's to build; I can check the bar's look and wording in the portal once it's on.
+- **Wording check of the engine bar** (patch 38's Ui, not yet reachable on the portal): "This file stopped Chuvadi's reader. Your marks and changes are kept." with "It took too long." / "It needed too much memory." / "The reader stopped while reading it.", and Try again / Close the file. Calm and clear. "made to attack the reader" (the repeated-stop text) is honest but the strongest phrase in the app; I'd keep it.
+
+### N-3. Small, no decision needed
+- **Phone Excel Find:** "2 found" sits on two lines in the Find box (32 px tall) at 360 and 390 px, as in patch 26. It's readable; I'd leave it.
+- **Phone sheet badges** (my patch 26 observation): the phone now has the top "sheet 1 / 4" pager. The badge on the visible tab shows; with N-1 fixed, the tab strip shows again too.
+- **For the Foundation:** `SingleInstanceTests.The_background_claim_gives_the_same_answer` failed 2 of 5 runs on this machine (HandedOver expected, Standalone got). It was untouched by patch 38, so it looks timing-sensitive under load.
