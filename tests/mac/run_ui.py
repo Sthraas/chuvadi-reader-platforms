@@ -2466,7 +2466,26 @@ def rail_state(tag):
             continue
         lines.append(re.sub(r"@-?\d+,-?\d+ ", "@ ", l.rstrip()))
     _, pb = drive("pasteboard", f"{OUT}/pb")
+    lines.append("rails-pixels " + rail_pixels(tag))
     return t, lines, pb.strip(), extra_windows()
+
+
+def rail_pixels(tag):
+    """A hash of the two rails' pixels (right 140 pt of the window, below the title bar, above the status line):
+    a tool switched on (Hand, Loupe, Mark's shapes) shows there even where WebKit's AX tree doesn't say so."""
+    f = f"{OUT}/shots/railpx-{tag}.png"
+    rc, _ = drive("capture", NAME, f)
+    if rc != 0:
+        return "no-capture"
+    _, o = sh(["sips", "-g", "pixelWidth", "-g", "pixelHeight", f])
+    m = re.search(r"pixelWidth: (\d+).*pixelHeight: (\d+)", o, re.S)
+    if not m:
+        return "no-size"
+    w, h = int(m.group(1)), int(m.group(2))
+    k = 2 if w > 1600 else 1
+    sh(["sips", "-c", str(h - 70 * k), str(140 * k), "--cropOffset", str(40 * k), str(w - 140 * k), f, "--out", f])
+    import hashlib
+    return hashlib.md5(open(f, "rb").read()).hexdigest()[:12]
 
 
 def rail_groups(t):
@@ -2515,8 +2534,13 @@ def rails():
     scenes = [("pdf", "five-pages.pdf", None), ("pdf", "five-pages.pdf", "Mark"), ("pdf", "five-pages.pdf", "Arrange"),
               ("pdf", "five-pages.pdf", "Protect"), ("view", "formats.xlsx", None), ("view", "notes.txt", None),
               ("view", "notes.md", None)]
-    items, done = [], set()
-    for si, scene in enumerate(scenes):
+    items = []
+    # pass a: the pointer moves onto the icon and clicks after 0.5 s; pass b: it rests 1.5 s first (as P26 does,
+    # which is where M-30 showed on 15-Intel). Each pass starts every scene afresh, so the states match.
+    for pas, rest in (("a", 0.5), ("b", 1.5)):
+      done = set()
+      for si0, scene in enumerate(scenes):
+        si = f"{pas}{si0}"
         sname = f"{scene[1]}{'/' + scene[2] if scene[2] else ''}"
         rail_scene(scene)
         t, before, pb, ew = rail_state(f"rails-{si}-start")
@@ -2548,7 +2572,7 @@ def rails():
                 t, before, pb, ew = rail_state(f"rails-{si}-restart")
                 g = rail_groups(t)
                 hit = [it for it in g.get(rail, []) if it[1] == label]
-            r = {"scene": sname, "rail": rail, "item": label}
+            r = {"pass": pas, "scene": sname, "rail": rail, "item": label}
             if not hit:
                 r["status"] = "not found"
                 items.append(r)
@@ -2570,7 +2594,7 @@ def rails():
             px, py = bx + 18, by + bh // 2     # the icon, which stays in the rail whether it is open or not
             r["at"] = [px, py]
             drive("move", px, py)
-            time.sleep(0.5)
+            time.sleep(rest)
             drive("click", px, py)
             time.sleep(1.5)
             if extra_windows():
@@ -2607,8 +2631,8 @@ def rails():
     missed = [i for i in clicked if not i["acts_first_click"]]
     record("D-236 every rail item acts on one real click (M-30)", "fail" if missed else ("pass" if clicked else "error"),
            f"{len(clicked)} rail items clicked, {len(clicked) - len(missed)} acted on the first click; "
-           f"missed: {[(i['scene'], i['rail'], i['item'], 'second click acts' if i.get('acts_second_click') else 'second click no') for i in missed]}; "
-           f"not tried: {[(i['scene'], i['item'], i['status']) for i in items if 'status' in i]}",
+           f"missed: {[(i['pass'], i['scene'], i['rail'], i['item'], 'second click acts' if i.get('acts_second_click') else 'second click no') for i in missed]}; "
+           f"not tried: {[(i['pass'], i['scene'], i['item'], i['status']) for i in items if 'status' in i]}",
            items=items)
 
 
@@ -2631,6 +2655,7 @@ def main():
         return
     if A.suite == "rails":
         rails()
+        p26()
         p29()
         return
     if A.suite == "shared":
