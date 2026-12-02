@@ -11,6 +11,16 @@ Runs (one each, read before the next — no retries):
 | 3 | 42494662734 | ⌘O found not to open a panel → the Open button; app stdout per launch; diagnostic exception build |
 | 4 | 42517758923 | panel path set through Accessibility (typing into the Go-to field was lossy) → documents open; timing sets skipped |
 
+## For Arun (morning, 3 Dec) — decisions and status from the Mac Test chat overnight
+
+1. **Sign-off wording for Intel (needs a yes or no).** With no Intel Mac (D-236), M-25, M-29 and M-30 can only be checked on GitHub's macOS 15 Intel VM.
+   - Option A: the sign-off says "verified on the 15-Intel VM only, not on real Intel hardware".
+   - Option B: Intel Macs are left out of the sign-off.
+   - Option C: the sign-off waits until someone lends an Intel Mac.
+   - Lean: **A**. The VM is where both bugs showed, and both have their own checks there, so A is honest without blocking the release.
+2. **Patch 38 (engine step 1) regression:** platform/mac was rebased onto main 6ca4c94; head a990a3d8. Shared run 46975610895 is queued, then all, p36 and rails. Results will follow below.
+3. **M-30:** still open, waiting for Foundation's rail fix (option 2). A diagnostic run (46970427604) is finding the exact trigger, so the fix and the check cover it.
+
 ## D-236 (3 Dec) — M-30 goes to Foundation (option 2); new suite `rails`
 
 Arun has no Intel Mac, so M-30 gets no real-Intel check. Foundation will make the View rail open on pointerenter, and a click or tap will act at once. That lands in the patch after engine step 1. The `UIApplicationSupportsIndirectInputEvents` key is not adopted, and 2038fcaa stays the reference.
