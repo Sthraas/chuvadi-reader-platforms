@@ -1009,3 +1009,19 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
   - NewFileNamesTests (8: each tool's word, (copy), the choice kept, Press following it);
   - ExpiredCertificateTests (2).
 - **Proof:** both solutions build with 0 warnings; 720 tests pass, 10 skipped.
+
+### 81. Engine step 2, piece 1: Word read in the engine (D-202) (3 Dec)
+- **Word documents are read in the engine.**
+  - **The seam:** Core has `IViewEngine` (`Core.Engine`). `DocxViewService` uses it when it's there and reads in the app as before when it isn't, or when it answers null.
+  - **The host kit's `EngineViews`** sends the document to the same viewing engine as the PDFs (D-202 A2), with the app's own limits, local or shared server (D-136/D-137). The engine reads it with the same `DocxViewService` and sends the `WordView` model back as JSON, each block carrying its kind.
+  - **Where it applies:** Windows and Linux, with their engine host. With no engine (Android, Mac and the portal until their steps, or `CHVD_NO_ENGINE=1`), nothing changes.
+- **Errors read as before:** a refusal or a password question crosses as the same `DocumentViewException` reason and words. A file that stops the engine shows the D-202 words in the viewer ("This file stopped Chuvadi's reader…"), and with a password given it isn't taken for a wrong password.
+- **The registration list** gains one entry, `IViewEngine = EngineViews`, so the trimmed probe has 60 of 60 services.
+- **Tests: EngineWordTests (4), against the real engine.**
+  - `discharge.docx` and `landscape.docx` give a model identical to the app's own, compared as JSON.
+  - A document nested 300 deep is refused with the same reason and words.
+  - A file that isn't a Word document fails the same way.
+  - With no engine, nothing goes to one.
+- **Pixels:** the preview with the engine off and on (`doc-identical.js`): `landscape.docx` identical; `discharge.docx` identical in the document, with 51 pixels one shade in 255 apart at the tabs' rounded corners.
+- **Proof:** both solutions build with 0 warnings; 724 tests pass, 10 skipped; trimmed probe 60 of 60, the same 17 trim notes.
+- **Next in step 2:** Excel by range (D-202 B1): the sheet's layout once, then the cells for the part on screen. Then text, Markdown and HTML (D-207's addition to D-202).

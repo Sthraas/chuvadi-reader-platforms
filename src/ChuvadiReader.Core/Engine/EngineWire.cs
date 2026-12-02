@@ -15,6 +15,9 @@ public static class EngineWire
 {
     public const byte Ping = 1, Open = 2, Render = 3, Close = 4, Focus = 5, DropCache = 6, Layers = 7, Thumbnail = 8, Quit = 9;
 
+    /// <summary>Engine step 2 (D-202): a Word document read in the engine; the answer is its <see cref="Documents.WordView"/>.</summary>
+    public const byte LoadWord = 10;
+
     /// <summary>Testing only: recurse this deep on a thread-pool thread (proves the 16 MB stacks); allocate this
     /// many MB and hold it (proves the heap cap); spin this many ms (proves the time limit).</summary>
     public const byte TestDepth = 60, TestAllocate = 61, TestSpin = 62, TestCrash = 63;
@@ -129,7 +132,10 @@ public sealed record TestRequest(int Amount);
 
 /// <summary>Why a request failed, by kind, so the app can say it as it does today: "password" (with Supplied),
 /// "damaged", "notfound", "io", "memory", "failed".</summary>
-public sealed record ErrorReply(string Kind, string Message, bool Supplied = false);
+public sealed record ErrorReply(string Kind, string Message, bool Supplied = false, string? Reason = null);
+
+/// <summary>Engine step 2: a Word document to read, with the password given and whether the limits are a shared server's.</summary>
+public sealed record WordRequest(string Path, string? Password, bool ServerSide);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(OpenRequest))]
@@ -143,6 +149,8 @@ public sealed record ErrorReply(string Kind, string Message, bool Supplied = fal
 [JsonSerializable(typeof(IdRequest))]
 [JsonSerializable(typeof(TestRequest))]
 [JsonSerializable(typeof(ErrorReply))]
+[JsonSerializable(typeof(WordRequest))]
+[JsonSerializable(typeof(Documents.WordView))]
 public sealed partial class EngineJson : JsonSerializerContext;
 
 /// <summary>The engine needed a password the app didn't give, or a wrong one (the library's own exception can't be
