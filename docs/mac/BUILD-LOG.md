@@ -787,3 +787,8 @@ xcode-27 check could not download the built app (ENOTFOUND on the runner), so no
   the never-drawn tab.
 - `docs/mac/DECISIONS-FOR-ARUN.md`: the Mac questions waiting for Arun, with options and lean.
 - Landed Foundation patches moved to `docs/mac/foundation/landed/`; D-148 is still pending.
+- **Right-click on a PDF page** (new smoke phase; runs 46989860744, 46994242793): WebKit's own menu — Cut, Copy,
+  Paste (greyed), Speech › — appears; Accessibility does not list it while the app tracks it, so a screenshot is
+  taken. Esc closes it and the app answers on all four runners. Decision item 0 in `DECISIONS-FOR-ARUN.md`.
+- Runs 46989860744 (all four) and 46994242793 (macos-26, macos-15-intel), code a76ebbc / 233b5cb: **0 failed**. The
+  new page report reads e.g. `desk=698x608 pages=5 drawn=3 loading=2`.

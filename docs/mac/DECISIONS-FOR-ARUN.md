@@ -3,6 +3,16 @@
 Open questions from the Mac chat, each with options and the Mac chat's lean. Strike or date an item when decided.
 Newest first.
 
+## 0. The right-click menu on a page — raised 3 Dec
+A real right-click on a PDF page shows WebKit's own menu: **Cut, Copy, Paste** (greyed with nothing selected) and
+**Speech ›**. No Reload, Back or Inspect, so nothing in it can lose work; Esc closes it and the app answers again
+(smoke, all four runners). Screenshots: `docs/mac/evidence/right-click-pdf-page-macos26.png`, `…-macos15intel.png`.
+Chuvadi has no right-click menu of its own on desktop (the Ui handles `contextmenu` only on the phone layout).
+- a. Leave it: it is the Mac's standard text menu; Copy and Speech work on selected text.
+- b. Suppress it on the page (the shared Ui would cancel `contextmenu` on desktop; Foundation's change).
+- c. A Chuvadi right-click menu (Rotate page, Snapshot, Bookmark…) — a design change, for the design owner.
+**Lean: a.** It is harmless and platform-native; b removes Copy and Speech for no gain.
+
 ## 1. Mac engine memory cap (D-198 / D-202, engine step 4) — raised 18 Nov
 macOS cannot cap one child's memory, and on the Mac the .NET start-up code overwrites a cap set by the parent
 (`docs/mac/D-198-helper-process-on-mac.md` §0). A cap baked into the app is honoured, but applies to the app too.
