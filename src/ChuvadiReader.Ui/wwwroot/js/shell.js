@@ -4,6 +4,8 @@
 let ref = null;
 let handler = null;
 
+// NEW-4: these still reach the app while a text box has focus.
+const APP_KEYS_WHILE_TYPING = new Set(['Ctrl S', 'Ctrl Shift S', 'Ctrl O', 'Ctrl P']);
 const READER_OWNED = new Set(['Ctrl F', 'Ctrl Z', 'Ctrl W', 'Ctrl Shift W', 'Ctrl Alt W', 'Ctrl Tab', 'Ctrl Shift Tab',
     'Ctrl =', 'Ctrl +', 'Ctrl -', 'Ctrl _', 'Ctrl 0', 'Escape', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown',
     'PageUp', 'PageDown', 'Home', 'End', ' ']);
@@ -87,7 +89,20 @@ export function init(dotnetRef) {
         if (!c) return;
         if (radioKey(e)) return;
         if (c === 'Ctrl K') { e.preventDefault(); e.stopPropagation(); expectTyping(); ref.invokeMethodAsync('OnShellKey', c); return; }
-        if (editing) return;
+        if (editing) {
+            // NEW-4 (Windows Test re-test, 2 Dec): in a text box the app's own Save, Save as, Open and Print were
+            // swallowed. They go to the app now; the field's value is handed over first (a field bound on "change"
+            // would otherwise keep what was typed to itself until it lost focus).
+            if (APP_KEYS_WHILE_TYPING.has(c) && tag !== 'SELECT') {
+                e.preventDefault();
+                try { t.dispatchEvent(new Event('change', { bubbles: true })); } catch { }
+                ref.invokeMethodAsync('OnShellKey', c);
+                return;
+            }
+            // NEW-4: Escape in a Mark text box lets go of it (the box stays, selected); the page's keys work again.
+            if (c === 'Escape' && t.classList && t.classList.contains('mk-ta')) { try { t.blur(); } catch { } return; }
+            return;
+        }
         if (typeAheadKey(e)) return;   // BUG-02 / BUG-10
         if (c === 'Ctrl B') expectTyping();   // the new bookmark's name field is on its way
         // AT-17: a selected text box takes plain typing — the key goes into the box (the caret is moved there before

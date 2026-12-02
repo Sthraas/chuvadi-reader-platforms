@@ -120,6 +120,11 @@ public sealed record SheetCell(
     /// numbers in Excel's date system), booleans TRUE/FALSE, text and errors as written.</summary>
     public string Value { get; init; } = Text;
 
+    /// <summary>VW19 (Windows Test re-test, 2 Dec): what the value bar shows for a date or time, which is the date as its
+    /// number format writes it, not the serial number Excel stores (46034). Null for every other cell, whose bar shows
+    /// <see cref="Value"/>. <see cref="Value"/> itself stays the stored number (Find and copy, D-161).</summary>
+    public string? BarText { get; init; }
+
     /// <summary>Where a "*x" format fills the cell with x (the index in <see cref="Text"/>), or null.</summary>
     public int? FillIndex { get; init; }
 
@@ -487,6 +492,7 @@ public sealed class XlsxViewService
             st is { } vs && vs.VAlign != VerticalAlign.Bottom ? vs.VAlign.ToString() : "Bottom")
         {
             Value = StoredValue(value, wb.Date1904),
+            BarText = detail is { IsDateTime: true } || value is DateTime or DateTimeOffset or DateOnly or TimeOnly ? text : null,   // VW19
             FillIndex = detail is { FillCharacter: not null } d ? d.FillIndex : null,
             FillCharacter = detail?.FillCharacter,
             BorderTop = BorderCss(st?.BorderTop),
