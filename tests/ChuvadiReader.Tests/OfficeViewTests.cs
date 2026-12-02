@@ -104,6 +104,23 @@ public sealed class OfficeViewTests
         Assert.True(dates > 0, "no dates in the corpus file");
     }
 
+    /// <summary>Copy all text from a workbook with a cell at XFD1048576 ran out of memory (a full grid of a million rows
+    /// by 16,384 columns of tabs). Each row now stops at its own last cell; every value is still there, in place.</summary>
+    [Fact]
+    public void Copy_all_text_from_a_far_cell_workbook_finishes_and_keeps_every_value()
+    {
+        var wb = new XlsxViewService().Load(Path.Combine(Dir, "far-cell.xlsx"));
+        var text = wb.ToText();
+        Assert.True(text.Length < 4_000_000, $"{text.Length:N0} characters");
+        var lines = text.Split('\n');
+        foreach (var sheet in wb.Sheets)
+            foreach (var c in sheet.Cells.Where(c => c.Value.Length > 0))
+            {
+                var line = lines.FirstOrDefault(l => l.Split('\t').ElementAtOrDefault(c.Col - sheet.FirstCol) == c.Value);
+                Assert.True(line is not null, $"{sheet.Name} R{c.Row}C{c.Col} '{c.Value}' not in its column");
+            }
+    }
+
     private static bool IsoDate(string s) =>
         DateTime.TryParseExact(s, ["yyyy-MM-dd", "yyyy-MM-dd HH:mm"], CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
 

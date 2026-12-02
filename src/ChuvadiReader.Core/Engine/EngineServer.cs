@@ -16,6 +16,7 @@ public sealed partial class EngineServer
     private readonly PageImages _images = new();
     private readonly ChuvadiPdfReader _reader;
     private readonly Dictionary<int, IPdfSession> _sessions = new();
+    private readonly Dictionary<int, Documents.WorkbookView> _books = new();   // D-202 B1: too large to send whole
     private readonly bool _tests;
     private readonly List<byte[]> _held = new();
     private int _nextId;
@@ -90,8 +91,19 @@ public sealed partial class EngineServer
                 {
                     Culture = r.Culture is null ? null : System.Globalization.CultureInfo.GetCultureInfo(r.Culture),
                 };
-                var book = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(service.Load(r.Path, r.Password), EngineJson.Default.WorkbookView);
-                return book.Length > r.MaxBytes ? [] : book;   // too large to send whole: the app reads it, until B1
+                var loaded = service.Load(r.Path, r.Password);
+                var whole = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(loaded, EngineJson.Default.WorkbookView);
+                if (whole.Length <= r.MaxBytes) return [EngineWire.WholeModel, .. whole];
+
+                // D-202 B1: too large to send whole. The workbook stays here; its layout goes, and the app asks for the
+                // rows it shows.
+                var id = ++_nextId;
+                _books[id] = loaded;
+                var layout = loaded with
+                {
+                    Sheets = loaded.Sheets.Select(s => s with { Cells = [], CellCount = s.CellCount, CellLastRow = s.CellLastRow, CellLastCol = s.CellLastCol }).ToList(),
+                };
+                return [EngineWire.LayoutOnly, .. System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new WorkbookLayout(id, layout), EngineJson.Default.WorkbookLayout)];
             }
 
             case EngineWire.LoadText:
@@ -161,6 +173,36 @@ public sealed partial class EngineServer
                 return Json(new LayersReply(LayersOf(s), s.RenderGeneration));
             }
 
+            case EngineWire.SheetRows:
+            {
+                var r = EngineWire.Read<SheetRequest>(payload);
+                var cells = Book(r.Id).Sheets[r.Sheet].CellsInRows(r.From, r.To);
+                return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new CellList([.. cells]), EngineJson.Default.CellList);
+            }
+
+            case EngineWire.SheetFind:
+            {
+                var r = EngineWire.Read<SheetRequest>(payload);
+                var hits = Book(r.Id).Sheets[r.Sheet].FindCells(r.Query ?? string.Empty);
+                var flat = new int[hits.Count * 2];
+                for (var i = 0; i < hits.Count; i++) (flat[2 * i], flat[2 * i + 1]) = hits[i];
+                return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new HitList(flat), EngineJson.Default.HitList);
+            }
+
+            case EngineWire.SheetColumn:
+            {
+                var r = EngineWire.Read<SheetRequest>(payload);
+                var cells = Book(r.Id).Sheets[r.Sheet].Cells.Where(c => c.Col == r.From).Take(Math.Max(1, r.To));
+                return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new CellList([.. cells]), EngineJson.Default.CellList);
+            }
+
+            case EngineWire.WorkbookText:
+                return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new TextAnswer(Book(EngineWire.Read<IdRequest>(payload).Id).ToText()), EngineJson.Default.TextAnswer);
+
+            case EngineWire.CloseWorkbook:
+                _books.Remove(EngineWire.Read<IdRequest>(payload).Id);
+                return [];
+
             case EngineWire.Close:
             {
                 var id = EngineWire.Read<IdRequest>(payload).Id;
@@ -191,6 +233,9 @@ public sealed partial class EngineServer
         ImageAddress().Matches(svg).Select(m => m.Groups[1].Value).Distinct(StringComparer.Ordinal);
 
     /// <summary>How a failure is told to the app, so it says it as it does today.</summary>
+    private Documents.WorkbookView Book(int id) =>
+        _books.TryGetValue(id, out var b) ? b : throw new InvalidOperationException("That workbook isn't open in the engine.");
+
     public static ErrorReply Describe(Exception ex) => ex switch
     {
         Chuvadi.Pdf.Primitives.PdfPasswordRequiredException p => new("password", ex.Message, p.PasswordSupplied),

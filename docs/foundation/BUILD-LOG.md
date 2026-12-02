@@ -1059,3 +1059,28 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
   - the 19 MB one-line text file identical except a faint edge on the encoding chip (10 px).
 - **Proof:** both solutions build with 0 warnings; 734 tests pass, 10 skipped; trimmed probe 60 of 60, the same 17 trim notes.
 - **Left in step 2:** Excel's cells by range (D-202 B1), so a workbook whose model is over 32 MB is read in the engine too.
+
+### 84. Engine step 2, piece 4: Excel's cells by range (D-202 B1); step 2 complete (3 Dec)
+- **B1: a workbook too large to send whole stays in the engine.**
+  - **What crosses:** when a workbook's model is over 32 MB, the engine keeps it open and sends the sheets' layout only (sizes, merges, frozen panes, hidden rows and columns, how many cells and how far they reach).
+  - **By range:** the viewer asks for the rows it shows, 128 at a time; the kit's `EngineWorkbook` asks the engine 256 rows at a time and keeps the latest 64 blocks per sheet.
+  - **Answered in the engine:** Find (D-171's match, now `SheetCell.Matches`, the same in both places), a column for a double-press fit, and "Copy all text".
+  - **After an engine restart** the workbook is opened there again by itself. Closing the tab lets the engine's copy go.
+  - **Normal workbooks** still cross whole (1–3 ms). **Nothing is read in the app any more on Windows and Linux**: the in-app read is only for hosts without the engine.
+- **The viewer reads a sheet through it, whichever side the cells are on:**
+  - `CellsInRows` for the rows drawn and a row fit;
+  - `FindCells` for Find;
+  - `CellsInColumn` for a column fit;
+  - `WorkbookView.ToText` for "Copy all text".
+
+  The grid's size comes from the sheet's extent, not from walking every cell, and the whole-sheet index is gone, so a cell is looked up in its row.
+- **Found and fixed on the way: "Copy all text" on a workbook with a far cell ran out of memory, in the app.**
+  - **Cause:** with a cell at XFD1048576 it built a grid of a million rows by 16,384 columns of tabs.
+  - **Now:** each row stops at its own last cell, and an empty row is a line break. Every value is carried as stored, in its column.
+- **Tests:**
+  - EngineExcelTests +3: for realistic, layout and far-cell.xlsx kept in the engine, every row, Find for four queries, column 1 and the workbook's text are exactly the app's own; after a crash the workbook reopens by itself;
+  - OfficeViewTests +1: copy all on far-cell finishes and keeps every value in its column.
+- **Pixels, every workbook by range** (the preview's `CHVD_PREVIEW_WHOLE_MODEL_BYTES=1`) against in the app: realistic, layout, formats and far-cell.xlsx identical.
+- **Excel grid proof 26 of 26** three ways: in the app, with the engine whole, and with the engine by range.
+- **Proof:** both solutions build with 0 warnings; 738 tests pass, 10 skipped; trimmed probe 60 of 60, the same 17 trim notes.
+- **Engine step 2 is complete on Linux, in the bench:** Word, Excel (whole and by range), text, Markdown and HTML are all read in the engine. For Windows: section 70's steps with a Word document, a workbook and a Markdown file open. A Windows-side large workbook check would be welcome (a sheet of 200,000 cells, the design's 100 MB case): it should open through the engine by range.
