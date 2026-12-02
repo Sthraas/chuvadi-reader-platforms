@@ -18,8 +18,19 @@ Runs (one each, read before the next — no retries):
    - Option B: Intel Macs are left out of the sign-off.
    - Option C: the sign-off waits until someone lends an Intel Mac.
    - Lean: **A**. The VM is where both bugs showed, and both have their own checks there, so A is honest without blocking the release.
-2. **Patch 38 (engine step 1) regression:** platform/mac was rebased onto main 6ca4c94; head a990a3d8. Shared run 46975610895 is queued, then all, p36 and rails. Results will follow below.
+2. **Patch 38 (engine step 1) regression:** shared is clean, with no change on any runner (see the patch 38 section). all, p36, rails and m30 are still running. Nothing to decide here.
 3. **M-30:** still open, waiting for Foundation's rail fix (option 2). A diagnostic run (46970427604) is finding the exact trigger, so the fix and the check cover it.
+
+## platform/mac a990a3d8 → a76ebbcd (patch 38 = engine step 1, Reader main 6ca4c94, D-238) — regression in progress
+
+platform/mac was rebased onto main: the patch 37 commits are now in its history under new hashes, and patch 38 sits on top.
+The Mac chat's build 46975258781 passed on all four runners.
+a76ebbcd adds only smoke-mode reporting (MacSmoke.cs, used only when the smoke script runs) and docs, so shared and all on a990a3d8 count for a76ebbcd. p36, rails and m30 run on a76ebbcd.
+
+- **shared** (46975610895, a990a3d8): every case passes on macOS 26, 15 and 15-Intel, with one exception: P26 on 15-Intel fails, and that is M-30 (known, open).
+  P29, the stall check, P25, T4.0, T4.0d, the M-08/M-09/M-10 shared patch, M-14 and T3.5 all pass, and M-27 is info.
+  **No change from patch 37, as expected.**
+- **all** (46985118796): running. **p36** (46989674518): queued. **rails** and **m30** come next.
 
 ## D-236 (3 Dec) — M-30 goes to Foundation (option 2); new suite `rails`
 
