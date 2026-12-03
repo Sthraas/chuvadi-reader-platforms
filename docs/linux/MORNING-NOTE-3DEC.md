@@ -1,47 +1,57 @@
 # Linux — morning note for Arun, 3 Dec
 
-Good morning, Arun! Here's the night on Linux, with the decisions that wait for you at the end.
+Good morning, Arun! Here's the night on Linux: a short version first, then the detail, then what waits for you.
 
-## Done overnight
-- **Patch 38 is on Linux** (`platform/linux` `61d2a524`, build log §70). Files are read in the engine, as on Windows.
-  The engine starts beside the app as its child with the 1 GB heap cap. If the engine dies, the app stays up and the
-  next file opens on a new engine in 0.4 s. If the app dies, the engine goes with it. The same holds on the installed
-  .deb, and CI now checks that on every push.
-- **A Linux-only engine bug, found and fixed.** The kernel ties the engine's lifetime to the *thread* that started it,
-  not to the app. .NET retires spare pool threads after about 20 s idle, so the engine could be killed under the
-  app at random. A page being read at that moment would have blamed its file ("this file stopped the reader"). The
-  engine is now started from a thread of its own. Proved with the real engine and covered by tests.
-- **A shared engine bug, sent to Foundation.** After fast paging, a jump to the last page left it undrawn (UI step
-  36a). The engine kept its 24 pages around the old focus page and dropped the page it had just drawn. There's a
-  one-line fix with a test in `docs/linux/PROPOSAL-engine-keep-near.md`; with it, 36a passes 3 of 3. **Until
-  Foundation takes it, 36a fails on Linux and in CI**, on purpose: I didn't skip it.
-- **B-43 (Linux Test): a link that slips past a viewer opened without asking.** The Linux host now asks the same
-  question as the viewers ("Open … in your browser?"). A failing `xdg-open` now says "Couldn't open …" instead of
-  passing silently. The Windows host has the same route (BlazorWebView's default opens such links outright); that's
-  noted for Foundation.
-- **A second engine finding, sent to Foundation:** after closing a heavy drawing mid-render, the next file can wait
-  9–10 s behind the abandoned drawing (UI step 36b), because the engine does one request at a time and can't stop a
-  render once sent. Options are in `docs/linux/FINDINGS-PATCH38-FOR-FOUNDATION.md`; I lean to a cancel on the wire.
-- **And a third:** with the engine, the app keeps about 100 MB after closing a heavy drawing, because its memory
-  relief no longer runs. The engine itself gives its memory back well (508 MB → 60 MB). UI step 36c sits on its line
-  (failed on CI, passes here); finding 5 for Foundation.
-- Full UI pass on the pushed build: 125/129 (36a and 36b from the engine; 41 and 39 were a one-off and pass 3 of 3).
-- **B-37 fixed (Linux Test, security S3, open since 18 Nov; I'd missed it in their list).** A print-server setting
-  the app couldn't read (like `192.0.2.2:631x`) was taken as "this computer", while GTK's dialog read it as another
-  machine and listed its printers. Now anything unreadable is refused before the dialog, with a plain message. The
-  end-to-end test passes 7/7.
-- **Linux Test signed off patch 38** on `eaa1804e`: every engine crash check passes, the deflate bomb is refused
-  with the engine under its cap (the app stays at 278 MB; it reached 4.85 GB before the engine), B-43 is fixed, and
-  regression is unchanged.
-- Patches 39–41 have PR bodies on main (39: Windows Test fixes and CR21, which drops a closed tab's waiting engine
-  requests; 40–41: engine step 3, every writing tool in an engine of its own). They aren't in Reader main yet;
-  I'll take them when asked.
-- Tidy-up: old proposals in `docs/linux` now say whether they were taken; the options file has a dated status table.
+## In short
+- **Patch 38 is on Linux with the engine on**, and Linux Test has signed it off (now on `84e3cbe0`).
+- **Three Linux bugs fixed:** the engine could be killed under the app; a stray link opened without asking (B-43);
+  an unreadable print-server setting was taken as this computer (B-37, security; Linux Test has closed it).
+- **Three engine bugs in shared code are with Foundation** (UI steps 36a, 36b and 36c), with a diff or options each.
+  Until they're in, CI's UI pass shows 36a and 36b failing. I left them visible rather than skipping them.
+- **Nine decisions for you** at the end; none blocks today's work.
+
+## What happened overnight
+**Patch 38, the engine (build log §70–72).** Files are now read in a separate engine process, as on Windows. The
+engine starts beside the app as its child with the 1 GB heap cap. If it dies, the app stays up and the next file opens
+on a new engine in 0.4 s; if the app dies, the engine goes with it. The same holds on the installed .deb, and CI checks
+it on every push. Linux Test's crash checks all pass. Their deflate bomb is refused with the app at 278 MB; before the
+engine it reached 4.85 GB.
+
+**Fixed in the Linux host:**
+- *The engine could be killed at random.* On Linux the kernel ties the engine to the **thread** that started it, not to
+  the app, and .NET retires spare threads after about 20 s idle. A page being read at that moment would have blamed
+  its file ("this file stopped the reader"). The engine now starts from a thread of its own; proved with the real
+  engine and covered by tests.
+- *B-43: a link that slipped past a viewer opened without asking.* It now gets the viewers' question ("Open … in your
+  browser?"), and a failed open says "Couldn't open …". Windows has the same route; noted for Foundation.
+- *B-37 (security; open since 18 Nov, I'd missed it in Linux Test's list):* a print-server setting the app couldn't
+  read, like `192.0.2.2:631x`, was treated as this computer, while GTK's dialog read it as another machine and listed
+  its printers. Anything unreadable is now refused before the dialog. 7/7 end to end; Linux Test closed it.
+
+**Found in shared code, with Foundation** (`docs/linux/FINDINGS-PATCH38-FOR-FOUNDATION.md`):
+- *36a:* after fast paging, a jump to the last page never draws: the engine drops the page it has just drawn. A
+  one-line fix with a test (`PROPOSAL-engine-keep-near.md`); with it, 36a passes 3 of 3.
+- *36b:* after closing a heavy drawing mid-draw, the next file can wait 9–10 s (0.3 s without the engine): the engine
+  does one job at a time and can't stop one. I lean to a cancel. Patch 39's CR21 (dropping a closed tab's *waiting*
+  requests) may help, but not with the job already running.
+- *36c:* with the engine, the app keeps about 100 MB after a drawing closes, because its memory clean-up no longer
+  runs; the engine gives its own back (508 MB → 60 MB). It sits right on the test's 100 MB line.
+- *Tests:* two timing faults in their Windows engine tests, and their single-instance test flaking on Linux CI beside
+  the engine tests (findings 3 and 6).
+
+**CI now:** both Linux architectures 127/129 in the UI pass (36a, 36b), the print step with the B-37 cases green.
+The x64 job on the B-37 push first stopped at Foundation's flaky test and built no x64 package. I re-ran it
+(run 47014428000, attempt 2): the tests passed, and both x64 packages are built and checked. **For your laptop
+checklist, use that run's `linux-x64` package: it has every fix above, B-37 included.**
+
+**Coming:** patches 39–42 have PR bodies on main (39: Windows Test fixes and CR21; 40–41: engine step 3, every
+writing tool in an engine of its own; 42: D-239 and Android fixes). None is in Reader main yet; I'll take each when
+asked. Also tidied: old proposals in `docs/linux` say whether they were taken, and the options file has a status table.
 
 ## Waiting on others
-- Foundation: the engine keep-near diff (36a); the 36b wait (a design choice for step 1); memory relief on closing an engine session (36c); two timing faults in their
-  Windows engine tests; their single-instance test now flaking on Linux CI beside the engine tests (findings 3 and 6); B-42 (deep form-field tree, signature check in the app); B-43's root
-  in the Markdown view and the Windows host's escape route.
+- Foundation: the three engine findings (36a, 36b, 36c) and their test fixes (above); B-42 (a deep form-field
+  tree takes the app to 4–5 GB in the signature check, outside the engine); B-43's root in the Markdown view and the
+  Windows host's escape route.
 - Linux Test: real-laptop checks (sign-out with unsaved work, pinch on Wayland, start-up mark, a real print server).
 - Library: B-31, B-08a, B-11a, B-27, the Print raster adapter.
 
