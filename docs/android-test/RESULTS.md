@@ -374,6 +374,15 @@ stays out); Open with / Share now also take text/plain, text/markdown, text/x-ma
 | Combine into one | — (one desk on the phone) | offered with two desks; asks the D-198 question listing "none of what is left out" (AT-45, decided) |
 | Press (from the shelf) | **writes** `Documents/Chuvadi Documents/Compressed/sv-desk-pressed.pdf`, visible in Files; card controls 14–34 px (**AT-48**) | card not found by my script |
 
+## Round 24k–l (runs 47032315168, 47043564454): patch 38 bb6a487 — desk tools by touch (AT-50)
+| Tool | Phone 36 | Tablet 36 |
+|---|---|---|
+| desk ⋯ menu | 24 items, runs off the screen; a swipe doesn't scroll it, so Scatter / Export / Lift / Bind desk / Delete desk **can't be reached** (AT-50, S2) | lower half under the Shelf; reachable after closing the Shelf (AT-50) |
+| Scatter | works when pressed from the page (R24j): 3 files in `Documents/Chuvadi Documents/Scattered` | **PASS** by touch after closing the Shelf: same folder |
+| Lift (selected) | not reachable | works by touch: Android's save picker → `Download/sv-desk-lift.pdf`. A copy stays in the app's save staging folder (`cache/work/save/…`); recorded, not judged yet |
+| Combine into one | (one desk) | works: two desks → picker → `Download/Combined.pdf` (the D-198 question asked when nothing is lost = AT-45) |
+| Press (shelf) | works, `Documents/Chuvadi Documents/Compressed/…`; card targets small (AT-48) | my script didn't find the shelf's Press with the Shelf closed |
+
 ## Round 24c–e (runs 47000792721, 47003649168, 47006388989): patch 38 bb6a487 — the rest of F-11 (print)
 | Check | Phone 36 | Tablet 36 |
 |---|---|---|
