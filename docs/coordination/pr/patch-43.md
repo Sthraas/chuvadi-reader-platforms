@@ -10,11 +10,14 @@ https://github.com/arunshivab/chuvadi-reader/compare/platform-foundation-42...pl
 
 **Title:**
 
-    Patch 43: the other chats' shared-code items (Mobile UI H-35/H-34/H-36, Linux's engine findings, Linux Test's B-42 and HO33)
+    Patch 43: D-240 (NEW-1 hand-over, AT-46 "opened") and the other chats' shared-code items (Mobile UI H-35/H-34/H-36, Linux's engine findings, Linux Test's B-42 and HO33)
 
 **Description:**
 
-    The shared-code items the other chats sent on 3 Dec. Build log sections 98 to 101.
+    D-240 and the shared-code items the other chats sent on 3 Dec. Build log sections 98 to 103.
+
+    - NEW-1 hand-over (D-240 2): a second launch's file is taken by a busy running copy within 5–6 s (was 1–1.5 s) instead of a second window opening; the listener can no longer stop for good (a hand-over slower than its 2 s read used to end it, and every later launch then opened its own window); one log line per launch ("Chuvadi launch: handed over 2 files to the running copy in 31 ms"), Windows writing it to its error log.
+    - AT-46 (D-240 4): a new platform-contract flag, IncomingWay. Files the person opened with Chuvadi (Open with, Share, a launch with files, a second launch) always open as documents, whatever screen is showing; a drop on Arrange still goes to the shelf. Windows and the kit pass it; the other hosts' one-line changes are listed in docs/foundation/SINGLE-INSTANCE.md.
 
     - Mobile UI H-35 (AT-42): every Reader command also redraws the Reader, so what a command changes shows at once when it ran from outside the Reader (the phone's ⋮ sheet and floating button, a shortcut, a native menu). On the phone, Save as new PDF with letters the file can't hold yet was refused without a word; now the Marks card says so within 2 s. H-34: FEATURES.md's viewers section. Mobile UI's diff, unchanged.
     - Mobile UI H-36 (AT-44): Android's Back also closes Find in a Word, Excel, text or web file, and stays on the Reader. Mobile UI's diff, unchanged.
@@ -26,9 +29,15 @@ https://github.com/arunshivab/chuvadi-reader/compare/platform-foundation-42...pl
     - Linux Test's B-42: the deep form-field file is checked in the engine since patch 41; proved here with the app's memory unchanged. Hosts without an engine still need the library's fix (asked of the library chat; an app-side guard would be a D-161 workaround).
     - Linux Test's HO33: a PDF still opening when the app dies now comes back held at the next start, as a viewer file does (the tab list is saved before the open starts).
 
-    Proof (Linux bench): both solutions 0 warnings; 784 tests pass, 10 skipped, three full runs clean (new: EngineMemoryTests 3 against the real engine, the 36a test, the HO33 test); trimmed probe 61 of 61, the same 17 trim notes. Mobile UI's backorder.py and markrefuse.py run here on the preview: before (patch 42) Excel Find's Back went Home and the phone's Save as said nothing; after, 5/5 and 4/4. Without the Cancel the next file waited 3,260 ms; with it under 2 s. Desktop engine off against on 27 of 27 identical; locked mark and new-file lock with the engine on 33/33.
+    Proof (Linux bench): both solutions 0 warnings; 788 tests pass, 10 skipped, full runs clean three times on the work branch and twice on this branch (new: EngineMemoryTests 3 against the real engine, the 36a test, the HO33 test, SingleInstanceTests +4 for NEW-1 and AT-46, each checked to fail without its fix); trimmed probe 61 of 61, the same 17 trim notes. Mobile UI's backorder.py and markrefuse.py run here on the preview: before (patch 42) Excel Find's Back went Home and the phone's Save as said nothing; after, 5/5 and 4/4. Without the Cancel the next file waited 3,260 ms; with it under 2 s. Desktop engine off against on 27 of 27 identical; locked mark and new-file lock with the engine on 33/33.
 
 **Still to come in this patch:** AT-50 (Arrange's desk ⋯ menu runs off the screen on the phone and tablet), once the coordinator has chosen between (a) a capped, scrolling menu, (b) a bottom sheet on touch shells (Android Test's and Foundation's lean) and (c) grouped submenus.
+
+**For the other chats (from the coordinator):**
+- Android: in `DocumentImport`, `_incoming.Receive([local], IncomingWay.Opened)`. One line; Open with and Share then open the file even on Arrange (AT-46).
+- Linux: pass the error log to `DesktopSingleInstance.ClaimAsync(args, log: …)` (NEW-1's line per launch); `incoming.Receive(launch files, IncomingWay.Opened)` in `Program`; drops unchanged.
+- Mac: `MacFileArrivals` passes `IncomingWay.Opened`.
+- Windows: done here (the launch's files are `Opened`, the drop stays a drop; the launch line goes to `startup-error.log`). NEW-1's fallback, (3) of D-240, is the Windows chat's.
 
 **For the coordinator:**
 - Library ask (B-42, for hosts without an engine): bound the form-field walk in `SignatureReader` and stop its growth with depth. In the app here a 10,000-deep tree allocates 576 MB in the signature check.
