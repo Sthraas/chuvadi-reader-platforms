@@ -2701,6 +2701,34 @@ def find_and_type(needle, ret=True):
     time.sleep(0.8)
 
 
+def drag_on_sheet():
+    _, _, win = main_centre()
+    drive("drag", win[0] + 300, win[1] + 160, win[0] + 420, win[1] + 260)
+    time.sleep(1)
+
+
+def p26_before_eye():
+    """P26's launches before the sheet: a rotated page with a mark drawn by a drag and saved, then a control mark on an
+    unrotated page drawn and saved (copies, so the fixtures stay as they are)."""
+    for src, dst in (("rotated.pdf", "m30-rot.pdf"), ("five-pages.pdf", "m30-ctl.pdf")):
+        if not os.path.exists(f"{FX}/{src}"):
+            continue
+        shutil.copy(f"{FX}/{src}", f"{FX}/{dst}")
+        reset_state({"theme": "light"})
+        launch(settle=4)
+        open_doc(f"{FX}/{dst}", settle=4)
+        press("Mark 2")
+        time.sleep(1.5)
+        press("Rectangle", role="AXButton")
+        time.sleep(1)
+        _, _, win = main_centre()
+        drive("drag", win[0] + 450, win[1] + 200, win[0] + 570, win[1] + 300)
+        time.sleep(1.5)
+        press("Save", role="AXButton")
+        time.sleep(4)
+        quit_app()
+
+
 @case("M-30 bisect: what before the click makes it only open the rail")
 def m30_bisect():
     variants = [
@@ -2712,9 +2740,29 @@ def m30_bisect():
         ("v5-find-typed-smooth-move", lambda: find_and_type("1234"), True),
         ("v6-p26-three-finds", lambda: [find_and_type(n) for n in ("1234", "50", "7777")], False),
         ("v0-nothing-again", lambda: None, False),
+        ("v7-drag-in-an-earlier-launch", None, False),
+        ("v8-drag-on-the-sheet-first", lambda: drag_on_sheet(), False),
+        ("v9-p26-whole-flow-before", None, False),
+        ("v0-nothing-last", lambda: None, False),
     ]
     out = {}
     for name, before, smooth in variants:
+        if name.startswith("v7"):
+            # P26 drags on a PDF page in earlier launches before it opens the sheet (M-29: the 15-Intel VM turns a
+            # drag into mouse + touch pointers). Is it the earlier drag?
+            reset_state({"theme": "light"})
+            launch(settle=4)
+            open_doc(f"{FX}/five-pages.pdf", settle=4)
+            _, _, win = main_centre()
+            drive("drag", win[0] + 450, win[1] + 200, win[0] + 570, win[1] + 300)
+            time.sleep(1)
+            quit_app()
+            before = lambda: None
+        if name.startswith("v9"):
+            # everything P26 does before the eye button, then its own click: the rotated page, the control mark, the
+            # sheet's Finds — run p26's first parts by running P26 itself is not possible here, so repeat its steps
+            p26_before_eye()
+            before = lambda: [drive("key", "cmd+f"), time.sleep(1.5), drive("key", "escape"), time.sleep(0.8)] + [find_and_type(n) for n in ("1234", "50", "7777")]
         reset_state({"theme": "light"})
         launch(settle=4)
         open_doc(f"{FX}/formats.xlsx", settle=5)
@@ -2829,6 +2877,8 @@ def main():
         return
     if A.suite == "m30":
         m30_bisect()
+        return
+    if A.suite == "rclick":
         right_click()
         return
     if A.suite == "rails":
