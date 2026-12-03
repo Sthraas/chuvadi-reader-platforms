@@ -221,3 +221,22 @@ Found by Windows Test on c911526: after the second screen was unplugged, the win
   in Read this run (no password box there; Fetch has no error handling). Asked: a password box on the shelf. For
   the next version: a lock mark on locked files in the Library.
 
+## 3 Dec — D-240: NEW-1, the Windows side (the fallback copy)
+
+Arun's decisions D-240 (platforms main 2e1e145). Foundation does the hand-over change (wait 5 to 6 s, the listener
+fix, a log line per launch) in patch 43; this is the Windows app's part.
+
+- **The fallback copy gets its own WebView2 folder** (`Platform/WebViewCache.cs`, `App.xaml.cs`, `MainWindow.xaml.cs`).
+  When a launch can't hand over (single instance's Standalone role), its window used the running copy's WebView2
+  folder, joined that copy's browser, and with that copy busy it hung without drawing (Windows Test, 09:08). It now
+  uses `s-<process id>-<random>` under `%LOCALAPPDATA%\Chuvadi\Reader\WebView2`, removed when it exits (trying for
+  about 2 s while WebView2 lets go; anything left is removed by a later start once nothing holds it). The cost is
+  a cold first paint for that copy only.
+- **The start-up clean-up skips folders in use.** It deleted every other build's folder, even one in use by
+  another running copy (the installed app beside a dev build), removing what it could under that copy's feet. Now
+  each copy holds a small mark file open in its folder for its life, and the clean-up leaves a folder alone while
+  that mark, or WebView2's own lock file, is held. Fallback folders of copies that have ended are cleaned up too.
+- The page rebuilt after a crash (BUG-21) keeps the same folder.
+- `scripts/windows/test-fallback-copy.ps1`: freezes a first copy, launches again, checks the fallback copy draws,
+  responds and has its own folder, that the folder goes when it closes, and that the first copy carries on.
+

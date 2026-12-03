@@ -63,6 +63,16 @@ switches Windows to "PC screen only" (like unplugging) with Windows' own `Displa
 came back onto the screen left, sized for it and still drawing; you confirm a file dialog opens on the app's screen.
 It ends by switching back to Extend.
 
+## Checking the fallback copy (D-240, NEW-1)
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\windows\test-fallback-copy.ps1
+```
+
+Starts the built Chuvadi, freezes it for a moment (Windows' own suspend, as Resource Monitor's "Suspend process"),
+launches Chuvadi again and checks that this fallback copy draws its window, responds and has a WebView2 folder of
+its own; closes it and checks the folder is removed; then un-freezes the first copy (always) and checks it carries on.
+
 ## CI
 
 `.github/workflows/windows.yml` on every push to `platform/windows` (docs-only pushes run nothing): build with zero

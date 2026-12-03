@@ -44,6 +44,8 @@ public partial class App : Application
             return;
         }
 
+        IsFallbackCopy = _instance.Role == InstanceRole.Standalone;
+
         // Nothing fails silently any more.
         DispatcherUnhandledException += (_, args) =>
         {
@@ -236,8 +238,13 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _instance?.Dispose();
+        WebViewCache.ReleaseOnExit(); // D-240: a fallback copy removes its own WebView2 folder
         base.OnExit(e);
     }
+
+    /// <summary>D-240: true when this copy opened its own window because a running copy didn't answer
+    /// (single instance's Standalone role). It then keeps its WebView2 data apart from the running copy's.</summary>
+    internal static bool IsFallbackCopy { get; private set; }
 
     /// <summary>True once the app has drawn its first screen: errors after that are not "during startup".</summary>
     private static bool _started;

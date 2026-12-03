@@ -226,7 +226,7 @@ public partial class MainWindow : Window
         // Stable per-build user-data folder: WebView2 reuses one profile across
         // launches of the same build (no first-run setup, so no white flash), and a
         // rebuild lands on a fresh folder so edited CSS/JS can't be served stale.
-        e.UserDataFolder = WebViewCache.ResolveAndPrune();
+        e.UserDataFolder = WebViewCache.ResolveAndPrune(App.IsFallbackCopy); // D-240: a fallback copy has its own
 
         // HTTP cache stays ON for fast startup. The build-keyed folder above means a
         // new build always starts from an empty cache, so there's nothing stale to
