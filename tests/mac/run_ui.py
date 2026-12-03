@@ -2876,6 +2876,44 @@ def right_click():
            spots=spots)
 
 
+# ── Patches 39–42 (D-241..D-244) on Mac: NEW-4 — ⌘O and ⌘P reach the app while a text box has focus ─────────────
+@case("NEW-4 ⌘O and ⌘P work from a text box (Find field)")
+def new4():
+    def open_panel_up(wait=2.5):
+        time.sleep(wait)
+        _, wins = drive("windows")
+        return any(l.startswith(NAME + "\t") and "Open a document" in l for l in wins.splitlines())
+    ev = {}
+    for key in ("cmd+o", "cmd+p"):
+        reset_state({"theme": "light"})
+        launch(settle=4)
+        open_doc(f"{FX}/five-pages.pdf", settle=4)
+        drive("key", "cmd+f")
+        time.sleep(1.5)
+        type_keys("page")
+        time.sleep(0.5)
+        t0 = axdump(f"new4-{key}-typing")
+        ev[f"{key}-field_focused"] = 'value="page"' in t0
+        drive("key", key)
+        if key == "cmd+o":
+            ev["cmd+o-panel"] = open_panel_up()
+            ev["cmd+o-shot"] = screen("new4-cmdo")
+            for _ in range(2):
+                drive("key", "escape"); time.sleep(1)
+        else:
+            time.sleep(2.5)
+            t = axdump("new4-cmdp")
+            ev["cmd+p-card"] = bool(re.search(r'AXButton desc="Print \d+ page', t))
+            ev["cmd+p-shot"] = shot("new4-cmdp")
+            drive("key", "escape"); time.sleep(1)
+        ev[f"{key}-alive"] = bool(pids())
+        quit_app()
+    ok = ev.get("cmd+o-panel") and ev.get("cmd+p-card")
+    record("NEW-4 ⌘O and ⌘P work from a text box (Find field)", "pass" if ok else "fail",
+           f"⌘O in the Find field opens the Open panel: {ev.get('cmd+o-panel')}; ⌘P opens the print card: {ev.get('cmd+p-card')}; "
+           f"field had the typing: {ev.get('cmd+o-field_focused')}/{ev.get('cmd+p-field_focused')}", **ev)
+
+
 def main():
     if A.suite == "pw":
         t4_6()
@@ -2898,6 +2936,11 @@ def main():
         return
     if A.suite == "railse":
         rails(only_passes="e")
+        return
+    if A.suite == "p42":
+        new4()
+        p36()
+        right_click()
         return
     if A.suite == "rclick":
         right_click()
