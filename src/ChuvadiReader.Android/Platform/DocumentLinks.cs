@@ -182,6 +182,28 @@ public sealed class DocumentLinks
         }
     }
 
+    /// <summary>D-240: forgets the links of working copies inside folders the start-up tidy deleted.</summary>
+    public void ForgetUnder(IReadOnlyCollection<string> deletedFolders)
+    {
+        lock (_gate)
+        {
+            var gone = _links.Keys
+                .Where(path => deletedFolders.Any(folder =>
+                    path.StartsWith(Path.GetFullPath(folder) + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+                    || path == Path.GetFullPath(folder)))
+                .ToList();
+            foreach (var path in gone)
+            {
+                _links.Remove(path);
+            }
+
+            if (gone.Count > 0)
+            {
+                Save();
+            }
+        }
+    }
+
     /// <summary>A new, empty working folder for one document (keeps its real file name without clashes).</summary>
     public string NewWorkingFolder(string kind)
     {

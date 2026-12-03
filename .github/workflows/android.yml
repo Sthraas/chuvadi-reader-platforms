@@ -128,16 +128,26 @@ jobs:
           -p:AndroidSdkDirectory=$ANDROID_HOME -p:AcceptAndroidSDKLicenses=True
 
       # Release: Play upload bundle (.aab) and .apk, signed only with the throwaway debug key.
+      # D-240 (versionCode, option a): the release build's versionCode is this workflow's run number, so every
+      # build Play receives is higher than the last. versionName (ApplicationDisplayVersion) stays as the csproj sets it.
       - name: Publish Release (.aab + .apk)
         working-directory: reader
         run: >
           dotnet publish src/ChuvadiReader.Android/ChuvadiReader.Android.csproj
           -c Release -f net10.0-android --no-restore
-          -p:AndroidSdkDirectory=$ANDROID_HOME
+          -p:AndroidSdkDirectory=$ANDROID_HOME -p:ApplicationVersion=${{ github.run_number }}
 
       # AT-02: the shipped manifest declares only what the app uses, and asks for no permissions.
       - name: Check the Release manifest
         run: bash platforms/docs/android/ci/manifest-check.sh "$(find reader/src/ChuvadiReader.Android/bin/Release -name '*-Signed.apk' | head -1)"
+
+      - name: Check the Release versionCode is this run's number (D-240)
+        run: |
+          apk="$(find reader/src/ChuvadiReader.Android/bin/Release -name '*-Signed.apk' | head -1)"
+          aapt2="$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)"
+          code="$("$aapt2" dump badging "$apk" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)"
+          echo "versionCode $code, run number ${{ github.run_number }}"
+          [ "$code" = "${{ github.run_number }}" ] || { echo "::error::Release versionCode $code is not the run number"; exit 1; }
 
       # Debug x86_64 .apk for the emulators.
       - name: Build Debug .apk for emulators (x86_64)
@@ -165,7 +175,8 @@ jobs:
           start=$(date +%s)
           # Restores again: the Debug x86_64 build above restored for android-x64 only.
           dotnet publish src/ChuvadiReader.Android/ChuvadiReader.Android.csproj -c Release -f net10.0-android \
-            -p:RestoreConfigFile=ci/nuget.config -p:AndroidSdkDirectory=$ANDROID_HOME -p:ChuvadiFullAot=true
+            -p:RestoreConfigFile=ci/nuget.config -p:AndroidSdkDirectory=$ANDROID_HOME -p:ChuvadiFullAot=true \
+            -p:ApplicationVersion=${{ github.run_number }}
           echo "variant build: $(( $(date +%s) - start )) s"
           find src/ChuvadiReader.Android/bin/Release -name '*-Signed.apk' -exec cp {} ../out/chuvadi-reader-release-chuvadi-aot.apk \;
           find src/ChuvadiReader.Android/bin/Release -name '*-Signed.aab' -exec cp {} ../out/chuvadi-reader-release-chuvadi-aot.aab \;

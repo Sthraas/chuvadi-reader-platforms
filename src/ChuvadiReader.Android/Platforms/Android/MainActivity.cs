@@ -51,16 +51,21 @@ public sealed class MainActivity : MauiAppCompatActivity
         base.OnCreate(savedInstanceState);
         SystemBars.Apply(this);
 
-        // Back gesture: the Ui gets the first chance (close a sheet, card or drawer); otherwise the
-        // next handler: BlazorWebView's (back through the WebView's history), then Android's
-        // default (leave the app). The dispatcher asks the most recently added callback first, and
-        // BlazorWebView adds its own when its handler connects, after this; so ours is re-added
-        // then (MainPage) and on every resume (PutBackFirst). Round 4 found Back going to the
-        // WebView history while a card stayed open.
+        // Back gesture: the Ui gets the first chance (close a question, sheet, card or drawer), then Home
+        // (D-234), then leaving the app, asking first about unsaved work. BlazorWebView's own callback (its
+        // history) is never reached: the dispatcher asks the most recently added callback first, and BlazorWebView
+        // adds its own when its handler connects, after this; so ours is re-added then (MainPage) and on every
+        // resume (PutBackFirst).
         _back = new BackCallback(this);
         OnBackPressedDispatcher.AddCallback(this, _back);
 
         Deliver(Intent);
+
+        // D-240: once per start, in the background, delete working copies nothing points at.
+        if (IPlatformApplication.Current?.Services is { } services)
+        {
+            WorkingCopyTidy.RunOnce(services);
+        }
     }
 
     protected override void OnNewIntent(Intent? intent)

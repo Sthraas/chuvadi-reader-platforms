@@ -1193,3 +1193,23 @@ Step 68, result: run 43899989183 (head 60171388; Foundation 4b704c8d3d32c9c21c5c
   the engine on desktop and Linux, still open on hosts without one, Android included. Foundation sent it to the
   library chat as an ask. Logged for Arun (FOR-ARUN-MORNING.md, item 6); lean: wait for the library, with Android
   Test measuring k11 on the emulators.
+
+
+## D-240 built, 4 Dec 00:15 IST
+
+Arun's decisions (coordinator, 3 Dec 23:45): AT-46 (a), versionCode (a), working copies (a).
+
+- **versionCode (a).** The Release publish passes `-p:ApplicationVersion=${{ github.run_number }}` (the AOT variant
+  too); versionName stays 1.0.0. CI checks the signed apk with aapt2 badging, and `emulator-tests.sh` checks the
+  installed Release with `dumpsys package`. Local check: `-p:ApplicationVersion=4242` gives `versionCode='4242'
+  versionName='1.0.0'`.
+- **Working-copy tidy (a).** New `Platform/WorkingCopyTidy.cs`, run once per process from `MainActivity.OnCreate` on
+  a background thread. It deletes `cache/work/{open,save,folder}/<32 hex>` folders whose id appears in no saved
+  state file (every file in `files/Chuvadi` but `document-links.json`), and that haven't changed in the last hour
+  (a cold-start import may be in flight). Foundation's other working subfolders are never touched. The links of
+  deleted copies go too (`DocumentLinks.ForgetUnder`). It logs `Working copies: removed N (k kB), kept M`. If a state
+  file can't be read, the tidy is skipped for that start rather than risking a copy something points at.
+- **Device check 7h** (`platform_checks.py`): two January-dated orphans (open/, save/) are gone after a restart, a
+  fresh orphan and a copy that the tabs or Recent point at are kept, and the log line is there.
+- **AT-46 (a)** waits for patch 43's "opened" contract.
+- Composition: patch 38 (e5aa4cd) + Mobile UI fc468cd + P-12; Debug build `-warnaserror` 0 warnings, 0 errors.

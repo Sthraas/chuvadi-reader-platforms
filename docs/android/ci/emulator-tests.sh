@@ -58,7 +58,13 @@ word() { [ "$1" -eq 0 ] && echo pass || echo FAIL; }
 release_launch() {
     [ -n "$RELEASE_APK" ] || { echo "release launch: not asked"; return 0; }
     adb uninstall "$PKG" >/dev/null 2>&1 || true
-    bash "$HERE/smoke-test.sh" "$RELEASE_APK" "$OUT/release"
+    bash "$HERE/smoke-test.sh" "$RELEASE_APK" "$OUT/release" || return 1
+    # D-240: the installed Release reports this run's number as its versionCode (what Play compares on update).
+    code="$(adb shell dumpsys package "$PKG" | sed -n 's/.*versionCode=\([0-9]*\).*/\1/p' | head -1)"
+    if [ -n "${GITHUB_RUN_NUMBER:-}" ] && [ "$code" != "$GITHUB_RUN_NUMBER" ]; then
+        echo "FAIL Release versionCode on the device: $code, run number $GITHUB_RUN_NUMBER"; return 1
+    fi
+    echo "PASS Release versionCode on the device: $code (run number ${GITHUB_RUN_NUMBER:-not set})"
 }
 
 # SUITE=smoke: a quick check after a rebase, without spending a full round.

@@ -20,6 +20,8 @@ app produced. Screenshots and raw evidence go to the results folder.
   7g. AT-34, AT-35 (tablet): Save into an opened document that is unchanged (goes in, twice), replaced at the same
      size (nothing written, Foundation's sentence, Save as; P-11: the working copy untouched too), deleted (Foundation's
      sentence, no exception text)
+  7h. D-240 working-copy tidy at start-up: old orphans in open/ and save/ deleted; a fresh one and one the saved
+     state points at kept
   8. Split screen → the app re-lays out to the half window, same process, no sideways overflow;
      back to full screen
 Writes platform.json; exits 1 if any check fails.
@@ -1228,6 +1230,40 @@ if not phone():
     check("AT-35: Save into a document deleted after it was opened says Foundation's sentence (no exception text), offers Save as",
           opened and MOVED_MSG in (st.get("text") or "") and "Exception" not in (st.get("text") or "") and st.get("saveAs"),
           {"status": st})
+
+# ── 7h. D-240: at start-up, working copies nothing points at are deleted; the rest stay ──
+# Debug build (run-as reads and writes the app's own files). Two "old" orphans (open/ and save/, dated January) must
+# go; a fresh orphan (the last hour: a cold-start import could be mid-way) and a copy the saved state points at (open
+# tabs, Recent) must stay.
+def run_as(cmd):
+    return adb("shell", f"run-as {PKG} sh -c '{cmd}'")
+
+
+OLD_OPEN, OLD_SAVE, FRESH = "a" * 32, "b" * 32, "c" * 32
+for kind, ident, old in (("open", OLD_OPEN, True), ("save", OLD_SAVE, True), ("open", FRESH, False)):
+    folder = f"cache/work/{kind}/{ident}"
+    run_as(f"mkdir -p {folder} && echo tidy-test > {folder}/orphan.pdf"
+           + (f" && touch -d 2026-01-01T00:00:00 {folder}/orphan.pdf {folder}" if old else ""))
+state_files = [f for f in run_as("ls files/Chuvadi").split() if not f.startswith("document-links")]
+state_ids = set(re.findall(r"[0-9a-f]{32}", "".join(run_as(f"cat files/Chuvadi/{f}") for f in state_files)))
+copies = run_as("ls cache/work/open").split()
+referenced = next((c for c in copies if c in state_ids and c not in (OLD_OPEN, FRESH)), None)
+adb("logcat", "-c")
+adb("shell", "am", "force-stop", PKG)
+time.sleep(1)
+launch()
+wait_for(lambda s: s.get("route") is not None, 30, "the app after the restart")
+time.sleep(5)
+after_open, after_save = run_as("ls cache/work/open").split(), run_as("ls cache/work/save").split()
+tidy_log = [ln for ln in adb("logcat", "-d", "-s", "Chuvadi:I").splitlines() if "Working copies:" in ln]
+shot("p13-after-tidy")
+check("D-240: at start-up, old working copies nothing points at are deleted (open/ and save/)",
+      OLD_OPEN not in after_open and OLD_SAVE not in after_save and bool(tidy_log),
+      {"open": len(after_open), "save": len(after_save), "log": tidy_log[-1:] if tidy_log else None})
+check("D-240: a copy from the last hour, and one that the open tabs or Recent point at, are kept",
+      FRESH in after_open and referenced is not None and referenced in after_open,
+      {"fresh": FRESH in after_open, "referenced": referenced, "kept": referenced in after_open if referenced else None})
+run_as(f"rm -rf cache/work/open/{FRESH}")
 
 # ── 8. Split screen ──────────────────────────────────────────────────────────
 def task_id():

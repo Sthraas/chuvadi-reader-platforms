@@ -2,7 +2,9 @@
 
 Each item has the options, what each costs, and my lean. Nothing here blocks tonight's work.
 
-## 0. AT-46: "Open with Chuvadi" while Arrange is showing puts a PDF on the shelf and refuses a .txt (Android Test, round 24)
+## 0. AT-46: "Open with Chuvadi" while Arrange is showing puts a PDF on the shelf and refuses a .txt (Android Test, round 24) — **decided (D-240, 3 Dec): option (a)**
+
+Foundation's router gets an "opened" flag; Android passes it for Open with and Share once patch 43's contract lands.
 
 **Why.** Every host hands incoming files to Foundation's one router (`IncomingFiles`; the handoff notes call it the one
 route every host uses). When Arrange is showing, it sends them to the shelf: PDFs are added ("Added 1 file to the
@@ -19,7 +21,9 @@ which screen the app was last left on.
 **Lean: (a)**, close to Android Test's (a). It keeps one route and gives every host the same rule. The Android side is
 about an hour once Foundation's contract says how to mark "opened"; I can write the proposal if Arun picks (a).
 
-## 1. versionCode for store updates (Android Test's release note, 3 Dec; Android's to build)
+## 1. versionCode for store updates (Android Test's release note, 3 Dec; Android's to build) — **decided (D-240): option (a), built 4 Dec**
+
+The Release build takes its versionCode from the CI run number; CI checks the signed apk (aapt2) and the installed app (dumpsys).
 
 **Why.** Every build says `versionCode 1` (`ApplicationVersion` in `src/ChuvadiReader.Android/ChuvadiReader.Android.csproj`).
 Play refuses an update whose versionCode isn't higher than the one installed, so the first update after release would
@@ -55,7 +59,9 @@ These are not decisions for tonight, but nothing can move without them:
 Everything so far has run on emulators. **Lean:** one mid-range phone (Android 15 or 16) and one tablet before the
 first closed-testing release, with Android Test's checklist run by hand.
 
-## 5. The app's working copies are never cleaned up (found from Android Test's R24l note, 3 Dec)
+## 5. The app's working copies are never cleaned up (found from Android Test's R24l note, 3 Dec) — **decided (D-240): option (a), built 4 Dec**
+
+At start-up, in the background, the host deletes copies in `open/`, `save/` and `folder/` that no saved state points at and that are over an hour old; their links go too. Device check 7h.
 
 **Why.** On Android every document opened is copied into the app's cache (`cache/work/open/…`). So is every file saved
 through Android's picker (`cache/work/save/…`) and every picked folder (`cache/work/folder/…`). The host deletes a copy
