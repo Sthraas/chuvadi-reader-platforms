@@ -2241,7 +2241,12 @@ def desk_menu(*names):
     tap("More actions", "More desk actions", sel=".desk-more")
     time.sleep(1.2)
     items = cdp.js("[...document.querySelectorAll('.desk-menu button, .desk-menu select')].map(b => [(b.innerText || '').trim().slice(0, 40), b.disabled])") or []
-    hit = tap(*names, sel=".desk-menu button") if names else None
+    hit = None
+    if names:
+        # the desk menu is long; bring the item into view before a finger can reach it
+        cdp.js("((ns) => { const b = [...document.querySelectorAll('.desk-menu button')].find(e => ns.some(n => (e.innerText || '').trim().toLowerCase().startsWith(n.toLowerCase()))); if (b) b.scrollIntoView({block: 'center'}); })(%s)" % json.dumps(list(names)))
+        time.sleep(0.8)
+        hit = tap(*names, sel=".desk-menu button")
     time.sleep(1.5)
     return {"items": items, "hit": hit}
 
@@ -2262,10 +2267,10 @@ def sv33_desk_tools():
     # Scatter: split the desk into separate files
     mark_time()
     m = desk_menu("Scatter")
-    card = cdp.js("(() => { " + VIS + " const c = [...document.querySelectorAll('.chvd-card, [role=dialog], .modal')].filter(vis)[0]; if (!c) return null; const r = c.getBoundingClientRect();"
-                  " return {text: c.innerText.slice(0, 300), inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1, buttons: [...c.querySelectorAll('button')].filter(vis).map(b => [(b.innerText || b.getAttribute('aria-label') || '').trim().slice(0, 30), Math.round(b.getBoundingClientRect().height), b.disabled])}; })()")
+    card = cdp.js("(() => { " + VIS + " const c = [...document.querySelectorAll('.chvd-card, [role=dialog], .modal, [class*=dlg], [class*=card]')].filter(vis).filter(e => /scatter/i.test(e.innerText || ''))[0]; if (!c) return null; const r = c.getBoundingClientRect();"
+                  " return {cls: (c.className || '').toString().slice(0, 60), text: c.innerText.slice(0, 300), inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1, buttons: [...c.querySelectorAll('button')].filter(vis).map(b => [(b.innerText || b.getAttribute('aria-label') || '').trim().slice(0, 30), Math.round(b.getBoundingClientRect().height), b.disabled])}; })()")
     shot("sv33-scatter-card")
-    go = tap("Scatter", sel=".chvd-card .footer button, [role=dialog] button, .modal button")
+    go = tap("Scatter", sel="[class*=card] button, [role=dialog] button, .modal button, .bdlg button, button")
     time.sleep(2)
     q = page_op_ask("Scatter")
     picker = None
@@ -2285,7 +2290,7 @@ def sv33_desk_tools():
     # Lift: selected pages out
     cdp.js("Blazor.navigateTo('/bench')")
     time.sleep(1.5)
-    tap("Select all", "All", sel=".desk-sel")
+    desk_menu("Select all pages")
     time.sleep(1)
     mark_time()
     m = desk_menu("Lift")
@@ -2319,14 +2324,16 @@ def sv33_desk_tools():
     if not st["shelfVisible"] and st["shelfHead"]:
         tap_xy(st["shelfHead"]["x"], st["shelfHead"]["y"])
         time.sleep(1.5)
-    tap("Press", sel=".shelf-ic")
+    cdp.js("(() => { const b = document.querySelector('.shelf-ic[title=Press]'); if (b) b.scrollIntoView({block: 'center'}); })()")
+    time.sleep(0.8)
+    pr = tap("Press", sel=".shelf-ic")
     time.sleep(2)
     card = cdp.js("(() => { " + VIS + " const c = [...document.querySelectorAll('.chvd-card, [role=dialog], .modal')].filter(vis)[0]; if (!c) return null; const r = c.getBoundingClientRect();"
                   " return {w: Math.round(r.width), h: Math.round(r.height), vw: innerWidth, vh: innerHeight, inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1, text: c.innerText.slice(0, 240),"
                   " buttons: [...c.querySelectorAll('button')].filter(vis).map(b => [(b.innerText || b.getAttribute('aria-label') || '').trim().slice(0, 30), Math.round(b.getBoundingClientRect().height)])}; })()")
     shot("sv33-press-card")
     mark_time()
-    go = tap("Press →", "Press", sel=".chvd-card .footer button, .chvd-card button")
+    go = tap("Press →", sel="button")
     time.sleep(3)
     if "documentsui" in ui_dump():
         save_picker()
@@ -2334,7 +2341,7 @@ def sv33_desk_tools():
     w = output_where("press")
     small = [b for b in (card or {}).get("buttons", []) if b[1] < 44]
     R.check("SV-33d shelf › Press: the card fits on screen with ≥ 44 dp buttons, and the pressed file lands where the person can find it",
-            bool(card and card["inside"] and not small and w["visible_to_the_person"] and not w["only_inside_the_app"]), {"card": card, "go": go, **w})
+            bool(card and card["inside"] and not small and w["visible_to_the_person"] and not w["only_inside_the_app"]), {"shelf_press": pr, "card": card, "go": go, **w})
     if in_picker():
         sh("input keyevent KEYCODE_BACK")
     cdp.js("Blazor.navigateTo('/')")
