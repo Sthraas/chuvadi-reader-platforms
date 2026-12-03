@@ -2166,9 +2166,11 @@ def sv32_print_range_and_owner():
             if f:
                 tap_xy(f[0], f[1])
                 time.sleep(0.6)
-                set_text(rng)
+                sh(f"input text '{rng}'")     # an input, not a textarea: a real key-by-key typing
+                time.sleep(1)
+                typed = cdp.js("(() => { const c = document.querySelector('section.chvd-card, .chvd-card'); const i = c && c.querySelector('input[type=text]'); return i ? i.value : null; })()")
                 keyboard_away()
-                typed = rng
+                time.sleep(1)
         shot(case_id.lower() + "-card")
         btn = find("Print", sel="section.chvd-card .footer button") or find("Print", sel=".chvd-card button")
         mark_time()
@@ -2202,7 +2204,7 @@ def sv32_print_range_and_owner():
         out[case_id] = {"card": fields, "range_typed": typed, "button": btn, "spooler": bool(m), "picker": picker, "files": files, "pdf": vec, "says": says()}
         if rng:
             R.check("SV-32a print a page range (2-3): the printed file has exactly those pages, as text",
-                    "n/a (no range field on the print card)" if not typed else bool(vec and vec["pages"] == 2 and "page 2" in (vec["heads"] or [""])[0] and vec["images"] == 0), out[case_id])
+                    "n/a (no range field on the print card)" if typed is None else bool(vec and vec["pages"] == 2 and "page 2" in (vec["heads"] or [""])[0] and vec["images"] == 0), out[case_id])
         else:
             R.check("SV-32b D-102 a file with only an owner password that allows printing prints without asking, as text",
                     bool(vec and vec["pages"] == 12 and vec["text_chars"] > 1000 and vec["images"] == 0), out[case_id])
