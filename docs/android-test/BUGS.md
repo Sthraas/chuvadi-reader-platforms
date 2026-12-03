@@ -90,6 +90,18 @@ Both builds I installed for R-08 (a941cff and 3a1843f) say `versionCode=1`, `ver
 
 **My lean: (a).** It's Android's (host project). Not a Phase 1 blocker, but it has to be in place before the second store release.
 
+## AT-48 · S3 · Foundation / Mobile UI (Press card, phone) · **open** (R24f + R24g, phone, 2 of 2) — the Press card's controls are 14–34 px tall on the phone
+**Steps:** phone, Arrange, shelf › a file's Press button. Screenshot: `screenshots/r24/phone-press-card-small-targets.png`.
+**Seen (heights):**
+- Close: 26 px.
+- Light / Balanced / Strong: 28 px.
+- "change…" (the folder): 14 px.
+- Press →: 34 px.
+
+Every other card on the phone meets the 44 dp rule. The card itself fits on screen (364 × 243).
+**Also seen, working:** Press → writes `Documents/Chuvadi Documents/Compressed/sv-desk-pressed.pdf`, where the Files app shows it (AT-23's route holds).
+**Fix:** the phone's 44 px rule for card buttons and chips (as `.closeq .fc-btn` got for AT-25) applied to the Press card, with "change…" given a 44 px hit area.
+
 ## AT-03 · S1 · Foundation (+ Android CI) · **verified** (Foundation f88f9ef + Mobile UI d34d542 + Android d134c74, run 42739175820: as-built Release 0 crashes in 3 launches on phone API 35, phone API 36, tablet API 36) — The Release app crashes at every launch (trimmed constructor)
 **Steps:** install the Release `.apk` from the build above (the same build as the Play `.aab`) on any emulator; tap the icon,
 or Open with a PDF.
