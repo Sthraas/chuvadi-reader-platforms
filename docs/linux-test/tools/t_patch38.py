@@ -271,19 +271,19 @@ elif PART in ("vstall", "vkill"):
         a.launch(); wait_engine(a, 20); open_tab(a, copy(PLAIN, "v-a.pdf"))
         if PART == "vstall":
             for f in ("/tmp/chvd-stall/slow.docx", "/tmp/chvd-stall/slow.xlsx"):
-                send_open(a, f); t0 = time.time()
-                dt, ui = wait_for(lambda: a.js("return [...document.querySelectorAll('.rstopped, .rempty, .verr, [class*=err]')].map(e=>e.innerText.replace(/\\s+/g,' ').trim()).filter(t=>t && !t.startsWith('Opening')).slice(0,2)"), 60, 0.5)
+                send_open(a, f); t0 = time.time(); wait_for(lambda: active(a) == os.path.basename(f), 10, 0.1)
+                dt, ui = wait_for(lambda: a.js("return [...document.querySelectorAll('.rstopped, .rempty, .verr, .vm-err')].map(e=>e.innerText.replace(/\\s+/g,' ').trim()).filter(t=>t && !t.startsWith('Opening')).slice(0,2)"), 60, 0.5)
                 P(f"{os.path.basename(f)}: after {dt and round(dt,1)} s: {ui} | app alive {a.alive()} | engine {engine_pid(a)}")
         else:
             e = engine_pid(a); sig(e, signal.SIGSTOP)
             D = copy(os.path.join(FX, "sample.docx") if os.path.exists(os.path.join(FX, "sample.docx")) else "/home/claude/mk/bl67w/link-out.docx", "v-doc.docx")
             send_open(a, D); time.sleep(1.5); sig(e, signal.SIGKILL)
-            dt, ui = wait_for(lambda: stopped(a) or a.js("return [...document.querySelectorAll('.rempty, .verr')].map(e=>e.innerText.replace(/\\s+/g,' ').trim()).filter(t=>t).slice(0,2)"), 20, 0.2)
+            dt, ui = wait_for(lambda: stopped(a) or a.js("return [...document.querySelectorAll('.rempty, .verr, .vm-err')].filter(e=>e.offsetParent).map(e=>e.innerText.replace(/\\s+/g,' ').trim()).filter(t=>t).slice(0,2)"), 20, 0.2)
             P(f"Word tab after the engine was killed: {dt and round(dt,2)} s: {ui}")
-            P("  buttons:", a.js("return [...document.querySelectorAll('.rstopped button, .rempty button')].map(b=>b.textContent.trim())"))
+            P("  buttons:", a.js("return [...document.querySelectorAll('.rstopped button, .rempty button, .vm-err button')].map(b=>b.textContent.trim())"))
             if click_text(a, ".rstopped button, .rempty button", "Try again"):
                 time.sleep(4); P("  after Try again:", a.js("return [...document.querySelectorAll('.rstopped, .rempty')].map(e=>e.innerText.slice(0,80))"), "| viewer text:", a.js("var v=document.querySelector('.docx-page, .dv-page, .viewer, .mdv-scroll'); return v ? v.innerText.slice(0,80) : null"))
-        switch(a, "v-a.pdf"); P("the PDF tab still works: pages", pages_drawn(a))
+        switch(a, "v-a.pdf"); P("the PDF tab still works: pages", wait_for(lambda: pages_drawn(a), 8, 0.3)[1])
     finally: fin(a)
 
 elif PART == "job":

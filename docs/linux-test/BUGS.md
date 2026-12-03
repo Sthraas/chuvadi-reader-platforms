@@ -1842,3 +1842,43 @@ engine with step 2) and HO33's PDF gap (I'd save the tab list before the open st
   **B-37 option C** is a yes once the secure printing design is done. Nothing for Arun from Linux Test now except
   ec348f0c.
 - Arun's checklist stays on run 47014428000 (c0bff359). The man page isn't in that package; it changes nothing to try.
+
+## Linux Test — 4 Dec, 677191f3 (build log 75: patches 39–42, Reader main c3d8452): targeted checks
+
+`platform/linux` 677191f3 merges Reader main c3d8452 (patches 39–42, D-241 to D-244) and adds AR59's error log. I built
+it (`-p:UiTest=true`, `/home/claude/uitest32`, worktree `/home/claude/lx32`) and ran the checks aimed at 39–42. Patch 43
+(Reader main 38c40fe) is already merged upstream and Linux will take it next, so **the full regression and the sign-off
+wait for that build**; doing them twice would cost an hour for nothing. b07d9422 (before this) was docs only.
+
+| Check | Result |
+|---|---|
+| **B-41** (patch 39): the sheet counter counts only the sheets you can see | **Fixed.** `t_patch36.py b40` on a workbook with 2 visible sheets of 4: the counter reads "sheet / 2"; Next/Previous stop at 2 and 1; the number box clamps 3, 4, 9 and `abc` to 2 (on c0bff359: "sheet / 4"). |
+| **B-39** (patch 39): after Save as with a text box just typed, the line about the copy's new permissions password stays | **Fixed, 3 of 3.** `t_patch36.py b39`: after Save as the card keeps "Saved → b39-as.pdf · The copy opens with the same password … its permissions password is new, and no one holds it"; it also survives a desk click and a second Save as (on patch 36 it failed 2 runs of 4). `t_patch35.py note`: the same. |
+| **D-232** "Saved → <file>" | Pass: Bind now says "Saved → d223-bound.pdf" (was "Bound → …"). |
+| **AT-45** (D-239): Merge, Split and Bind ask "The new file will not have everything" only when a file would lose something | **Pass both ways.** Plain and restricted files no longer get the question (`t_patch35.py d223`, `d223b`; `t_patch36.py merge`, `split`, `bind`; before, it came up saying "none of what is left out"). A file with bookmarks, page labels and a language still gets it from Merge and Bind, naming what goes; a layered file still gets it from Split (`t_patch33.py pageops`, `bind`). The permissions-password questions are unchanged. |
+| **Engine step 2** (patch 40): Word and Excel that never deliver (`/tmp/chvd-stall`) | Pass. Each tab shows its card after 30.2–30.4 s; Details say "It took too long."; the app and the PDF tab (2 pages) stay; a new engine starts for the next file. |
+| **Engine step 2**: the engine killed while a Word file opens | The tab shows its card in 0.21 s; the PDF tab keeps its 2 pages; closing the tab and opening the file again shows the document. **No Try again: see B-44.** |
+| **Engine step 3** (patch 41): Press's own engine killed mid-job | Pass. A second engine starts for the job; killed, the card says "Press failed: The reader stopped while reading it."; the viewing engine is the same process and the pages stay. |
+
+`t_patch38.py` fixed (my side): vstall/vkill now look for the viewer's card (`.vm-err`), wait for each file's own tab,
+and give the PDF tab up to 8 s to redraw. The first run had read the Word tab's card for the Excel file ("0.0 s") and the
+PDF tab too soon ("pages 0"); a probe with per-second readings showed both were my script.
+
+### B-44 (S4, shared UI → Foundation): a Word, Excel or text tab whose engine stopped has no Try again
+
+**What.** When the engine stops while a Word, Excel or text file opens (crash or the 30 s limit), its tab shows a card:
+"This file stopped Chuvadi's reader. Your marks and changes are kept.", with Details and **Close this tab** only. A PDF
+in the same state gets the bar with **Try again** and **Close the file** (patch 38). The line "Your marks and changes
+are kept" is the PDF text; these viewers have no marks or changes. Recovery today: Close this tab, then open the file
+again (checked: it opens). Nothing is lost and the app and other tabs are fine, so this is S4.
+
+- **A. Add Try again to the viewer's card (re-read through a new engine), as for PDFs; drop the marks line for viewers.**
+  For: one behaviour for every file; one click instead of close-and-reopen. Against: a viewer re-read path in shared code.
+- **B. Keep Close this tab, change only the text** ("This file stopped Chuvadi's reader." with no marks line).
+  For: a one-line change. Against: still two steps to retry, and it differs from PDFs.
+- **C. Leave it.** For: nothing to do. Against: the wrong line about marks stays.
+
+**Lean: A** (it's what patch 38 set for PDFs; the card already knows the file). If that waits, B now.
+
+Open after this: B-31, B-44; B-42 and the HO33 PDF gap come with patch 43; Linux's own page-process finding (the
+window freezes when WebKit's page process stops) has their options and lean.
