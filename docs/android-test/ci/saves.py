@@ -2237,28 +2237,60 @@ def build_desk(name, n=3):
     return cdp.js(BENCH)["order"]
 
 
+DM_REACH = ("((ns) => { const m = document.querySelector('.desk-menu'); const mr = m ? m.getBoundingClientRect() : null;"
+            " const b = [...document.querySelectorAll('.desk-menu button')].find(e => ns.some(n => (e.innerText || '').trim().toLowerCase().startsWith(n.toLowerCase())));"
+            " if (!b) return {open: !!m};"
+            " const r = b.getBoundingClientRect(); const on = r.top >= 0 && r.bottom <= innerHeight; const t = on ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;"
+            " return {open: true, menu: mr && [Math.round(mr.top), Math.round(mr.bottom)], item: [Math.round(r.top), Math.round(r.bottom)], vh: innerHeight, disabled: b.disabled,"
+            " on_screen: on, on_top: t ? (t.closest('.desk-menu') ? 'the menu' : (t.className || t.tagName).toString().slice(0, 60)) : null,"
+            " x: r.left + r.width / 2, y: r.top + r.height / 2}; })(%s)")
+
+
 def desk_menu(*names):
+    """Open the desk's ⋯ menu and press an item the way a person would (AT-50): if the Shelf covers it, close the
+    Shelf and reopen the menu; if it is below the screen, swipe the menu up. Returns the route taken."""
+    route = []
     tap("More actions", "More desk actions", sel=".desk-more")
     time.sleep(1.2)
     items = cdp.js("[...document.querySelectorAll('.desk-menu button, .desk-menu select')].map(b => [(b.innerText || '').trim().slice(0, 40), b.disabled])") or []
     shot("desk-menu-open-" + (names[0].split()[0].lower() if names else "list"))
-    # where is each wanted item, and what is on top of it (R24h–j: the tablet's items were never reached)
-    reach = cdp.js("((ns) => { const m = document.querySelector('.desk-menu'); const mr = m ? m.getBoundingClientRect() : null;"
-                   " const b = [...document.querySelectorAll('.desk-menu button')].find(e => ns.some(n => (e.innerText || '').trim().toLowerCase().startsWith(n.toLowerCase())));"
-                   " if (!b) return {menu: mr && [Math.round(mr.top), Math.round(mr.bottom), Math.round(mr.left), Math.round(mr.right)]};"
-                   " const r = b.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);"
-                   " return {menu: mr && [Math.round(mr.top), Math.round(mr.bottom), Math.round(mr.left), Math.round(mr.right)], item: [Math.round(r.top), Math.round(r.bottom)], vh: innerHeight,"
-                   " on_top: t ? ((t.closest('.desk-menu') ? 'the menu' : (t.className || t.tagName).toString().slice(0, 60))) : null}; })(%s)" % json.dumps(list(names) or ["Scatter"]))
+    want = json.dumps(list(names) or ["Scatter"])
+    reach = cdp.js(DM_REACH % want)
+    first = dict(reach or {})
     hit = None
-    if names:
-        # R24f–h: a finger couldn't reach items far down the long desk menu (and scrolling closes it); a finger
-        # tap when the item is on screen, otherwise pressed from the page while the menu is still open
-        hit = tap(*names, sel=".desk-menu button") if cdp.js("((ns) => { const b = [...document.querySelectorAll('.desk-menu button')].find(e => ns.some(n => (e.innerText || '').trim().toLowerCase().startsWith(n.toLowerCase()))); if (!b) return false; const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })(%s)" % json.dumps(list(names))) else None
-        if not hit:
-            # R24f/g: the finger tap found nothing (the menu runs below the fold or closes on scroll); press it from the page
-            hit = cdp.js("((ns) => { const b = [...document.querySelectorAll('.desk-menu button')].find(e => ns.some(n => (e.innerText || '').trim().toLowerCase().startsWith(n.toLowerCase()))); if (!b || b.disabled) return null; b.click(); return {js: (b.innerText || '').trim()}; })(%s)" % json.dumps(list(names)))
+    if names and reach:
+        if reach.get("on_screen") and reach.get("on_top") not in (None, "the menu"):
+            route.append("covered by " + str(reach.get("on_top")) + ": closed the Shelf, reopened the menu")
+            cdp.js("document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))")
+            time.sleep(0.8)
+            st = cdp.js(BENCH)
+            if st and st.get("shelfHead"):
+                tap_xy(st["shelfHead"]["x"], st["shelfHead"]["y"])
+                time.sleep(1.5)
+            if not cdp.js("!!document.querySelector('.desk-menu')"):
+                tap("More actions", "More desk actions", sel=".desk-more")
+                time.sleep(1.2)
+            reach = cdp.js(DM_REACH % want)
+        if reach and reach.get("open") and not reach.get("on_screen"):
+            route.append("below the screen: swiped the menu up")
+            mx = to_screen(200, 0)[0] if not reach.get("menu") else to_screen(200, 0)[0]
+            for _ in range(3):
+                a, b = to_screen(200, reach["vh"] * 0.8), to_screen(200, reach["vh"] * 0.3)
+                sh(f"input swipe {a[0]} {a[1]} {b[0]} {b[1]} 500")
+                time.sleep(1)
+                reach = cdp.js(DM_REACH % want)
+                if not reach or not reach.get("open") or reach.get("on_screen"):
+                    break
+            if reach and not reach.get("open"):
+                route.append("the swipe closed the menu")
+        if reach and reach.get("open") and reach.get("on_screen") and reach.get("on_top") == "the menu" and not reach.get("disabled"):
+            tap_xy(reach["x"], reach["y"])
+            hit = {"finger": True}
+            route.append("tapped with a finger")
+        else:
+            route.append("not reachable by touch")
     time.sleep(1.5)
-    return {"items": items, "hit": hit, "reach": reach}
+    return {"items": items, "hit": hit, "first": first, "reach": reach, "route": route}
 
 
 def output_where(tag):
