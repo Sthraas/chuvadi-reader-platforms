@@ -1232,3 +1232,64 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
   - **(b) Ask the viewing engine, which already has the tab's file open**, for its lock. No bytes cross, and nothing is parsed twice. Needs one new viewing request and a change to how the save plans its lock.
   - **(c) Plan the lock inside each save job** (the bytes already go there). The Ui keeps calling as now, and the lock questions come back as the same exceptions. But the password checks ("is this the owner password") still need (a) or (b).
   - **Lean: (b).** It removes the last parse of a tab's file in the app with the least moved, and the questions stay where they are.
+
+### 93. Patch 42, piece 1: WT-35, the portal's Settings hide the desktop-only items (D-239 4) (3 Dec)
+- Web UI's proved diff, taken into the shared Ui unchanged: `docs/web-ui/proposal/web-ui-wt35-portal-hides-desktop-settings.patch` on platform/web-ui (9c3de784), 6 files.
+- Where processing is on a shared server (`Capabilities.ServerSide`: the portal), Settings leave out what belongs to the desktop app: kiosk, local sign-in and roles, the audit trail, crash drafts, and a diagnostics file on the Desktop. A new `PlatformText.HidesDesktopOnlySettings` decides it. Desktop and Android are unchanged.
+- Tests: Web UI's PortalWordingTests +5 (56).
+- Proof: both solutions build with 0 warnings; Web UI 56, Mobile Ui 16, Core's Settings and Platform tests pass.
+
+### 94. Patch 42, piece 2: AT-47 and AT-48, Arrange's touch targets (3 Dec)
+- **AT-47:** the shelf tools ("Collapse all", "Interleave") are `min-height: 44px` in the tablet shell (and the phone's).
+- **AT-48:** Arrange's cards meet the phone's 44 px rule, as the other cards do (AT-25): the close button, Light / Balanced / Strong, the foot's buttons, and "change…" for the folder with a 44 px hit area. That is the Press card, and Numbering, Export and Scatter, which share its parts.
+- All in `mobile.css`, scoped to the tablet and phone shells; desktop is unchanged.
+- **New proof `tools/PixelProof/touch-targets.js`:**
+  - **tablet landscape** measures every shelf tool;
+  - **phone** opens the Shelf with a tap, opens a file's Press card and measures its controls.
+  - Before: tablet 0 of 2 (18 px in the preview, 43 on the device), phone 0 of 6. These are AT-48's own numbers: Close 26, the strengths 29, "change…" 14, Press → 34.
+  - After: tablet 2 of 2 and phone 6 of 6 at 44 px. The card still fits the phone (412 × 915).
+
+### 95. Patch 42, piece 3: AT-45, the D-198 question only when a file would lose something (D-239 5) (3 Dec)
+- `ShellService.ConfirmPageOperationAsync` (Merge, Split and extract, and everything Arrange writes) asks D-198's question only when at least one file would lose something: a thing in its lost list (bookmarks, form fields, links to places in the file, page labels, language, tags), or layers whose hidden ones may show (`PageOperationFile.LosesSomething`).
+  - Otherwise the operation goes straight to the save picker, after the lock questions as before (WT-32, D-225 (2), D-223).
+  - When the question is asked it still names every file, so a plain file beside a layered one says "none of what is left out" as before.
+  - A file that went through without a question is not inspected again while the app runs.
+- **Tests:**
+  - PageOperationAskTests: two plain files go straight on, a plain and a layered file are asked about together, and Cancel and Continue behave as before;
+  - NewFileLockTests: the lock still comes before the question, now with a file that loses something.
+- **Proofs:**
+  - library holds reworked: a plain file binds with no question, and rich.pdf is asked about first, with the keyboard, Esc, Continue and once-only checks. 13 of 13;
+  - new-file lock, close-guard Arrange, Arrange comes back and locked mark: 58 of 58.
+
+### 96. Patch 42, piece 4: PS13 "Ask" in "Name new files" (D-239 1) (3 Dec)
+- **Settings › Saving & files › Name new files** now offers -marked, (copy) and Ask. Ask is saved as "ask"; the hint reads "The save dialog offers the file's own name for you to change".
+- **Under Ask:**
+  - every save dialog suggests the file's own name: Mark's Save as, Stamp, Sign with a certificate, and Redact (still held, D-198);
+  - choosing the source itself is refused with "Choose another name" (a notice in the Reader, the page's status in Redact), and nothing is written. The comparison is on the full path, ignoring case on Windows and macOS.
+  - Press has no dialog, so it keeps its word (-pressed): there is nobody to ask.
+- **Under -marked and (copy) nothing changes.** Mark's Save as onto the file itself still saves into the source with its checks, as before.
+- `NewFileNames`: `Ask`, `ChooseAnother`, `RefusedAsSource`, `WithoutDialog`.
+- **Preview only:** `CHVD_PICK_SAVE_DIR` makes the save picker answer with the suggested name in that folder, as pressing Save on the suggestion does.
+- **Tests:** NewFileNamesTests +1 (9): Ask's suggestion, the refusal (and not under -marked), the choice kept, and Press's word under Ask.
+- **New proof `tools/PixelProof/ps13-ask.js`** (desktop): 7 of 7.
+  - The setting offers three choices.
+  - Under Ask, Mark's Save as on the suggestion is refused with "Choose another name", and the file is byte for byte unchanged.
+  - Back on -marked, the same Save as writes letter-edited.pdf.
+
+### 97. Patch 42, piece 5: a tab's lock is read in the viewing engine before a save (D-239 2) (3 Dec)
+- **Arun's lean (b), as decided:** before a tab's save, the app no longer opens the tab's file to read its lock.
+  - The viewing engine reads it from the tab's path and answers with the facts (`LockFacts`): locked, opens without a password, algorithm, permissions, what the reading password allows, metadata, which password it was read with, and the kind of each password asked about.
+  - SourceLock's decisions are now plain logic over those facts (`SourceLock.Plan(LockFacts, …)`, `ChangesForbidden(LockFacts)`), the same code the app ran before, so every answer is the app's own.
+- **Covered:**
+  - the plan before every save: Mark, Stamp, the bookmark save, Save, Save as;
+  - "may it change" before Mark;
+  - the checks on a permissions password or an open password given for a tab.
+- **No bytes cross to the viewing engine:** the request carries the path and the passwords, as piece 1's readers do.
+- **A file changed on disk since it was opened** (its stamp differs) is read from the tab's own copy in a job's engine instead, so Save as after an outside change still plans the lock of what was opened, without parsing in the app.
+- With no engine (other hosts), it is read in the app as before.
+- **Tests: EngineLockTests (8), against the real engine:**
+  - six lock cases plan the same lock in the app and through the engine, including the two questions (the open password, the permissions password), and the engine was asked;
+  - "may it change" and both password checks give the app's answers;
+  - a file changed on disk is read in a job's engine from the tab's copy, not the viewing engine, with the same plan.
+- **Proofs with the engine on:** locked mark 11 of 11, new-file lock 22 of 22, PS13 7 of 7, library holds 13 of 13, close-guard Arrange and Arrange comes back 25 of 25. Desktop off against on: 25 of 27 identical; Home's clock differs between runs.
+- **Proof:** both solutions build with 0 warnings; 779 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes.

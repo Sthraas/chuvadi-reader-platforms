@@ -112,7 +112,9 @@ public sealed class FixturePicker : IFilePicker
             : Task.FromResult<IReadOnlyList<string>>(new[] { Fixtures.Document($"opened-{Interlocked.Increment(ref _n)}.pdf", 3) });
 
     public Task<string?> PickSavePdfAsync(string suggestedName, CancellationToken ct = default) =>
-        Task.FromResult<string?>(Path.Combine(Fixtures.Folder, "saved-" + suggestedName));
+        Task.FromResult<string?>(Environment.GetEnvironmentVariable("CHVD_PICK_SAVE_DIR") is { Length: > 0 } dir
+            ? Path.Combine(dir, suggestedName)   // PS13 proof: Save pressed on the suggestion, in the folder given
+            : Path.Combine(Fixtures.Folder, "saved-" + suggestedName));
 
     public Task<string?> PickSaveSessionAsync(string suggestedName, CancellationToken ct = default) =>
         Task.FromResult<string?>(Path.Combine(Fixtures.Folder, suggestedName));

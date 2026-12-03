@@ -2202,6 +2202,12 @@
         var suggested = NewFileNames.Suggest(active.Path, NewFileNames.Stamped, Prefs.Naming);   // PS13
         var output = await Picker.PickSavePdfAsync(suggested);
         if (string.IsNullOrWhiteSpace(output)) return;
+        if (NewFileNames.RefusedAsSource(Prefs.Naming, active.Path, output!))
+        {
+            Shell.Notify(NewFileNames.ChooseAnother, isError: true);   // D-239 1
+            return;
+        }
+
         await RunStamp(output!, inPlace: false);
     }
 
@@ -2226,7 +2232,7 @@
             var hf = active.HeaderFooter.HasAnyContent ? active.HeaderFooter : null;
             var into = inPlace || string.Equals(System.IO.Path.GetFullPath(output), System.IO.Path.GetFullPath(active.Path), StringComparison.OrdinalIgnoreCase);
             // D-210: never onto a file that moved or changed since it was opened; D-207: the same lock.
-            var (source, saveLock) = await Task.Run(() => TabSave.Prepare(active, intoSource: into));
+            var (source, saveLock) = await Task.Run(() => TabSave.Prepare(active, intoSource: into, ViewEngine, Jobs));
             if (into) await WriteBack.CheckSourceOrThrowAsync(active.Path);   // P-11: nothing written if it changed
             var bytes = await Stamp.ApplyAsync(source, saveLock, wm, hf, active.FileName);
 
@@ -2769,7 +2775,7 @@
             var tree = _bmTree;
             // D-210: into the file only while it is still the one opened; D-207: it keeps its lock.
             bool into = target == path;
-            var (source, saveLock) = await Task.Run(() => TabSave.Prepare(tab, intoSource: into));
+            var (source, saveLock) = await Task.Run(() => TabSave.Prepare(tab, intoSource: into, ViewEngine, Jobs));
             if (into) await WriteBack.CheckSourceOrThrowAsync(path);   // P-11: nothing written if it changed
             var bytes = await Task.Run(() => _outline.WriteThrough(source, saveLock, tree));   // step 3: in a job's engine
             if (into)
@@ -3616,7 +3622,7 @@
             var shps = BuildShapesDict();
 
             // D-210: the file must still be the one the marks were placed on, and (D-207) it keeps its lock.
-            var (source, saveLock) = await Task.Run(() => TabSave.Prepare(active, intoSource: true));
+            var (source, saveLock) = await Task.Run(() => TabSave.Prepare(active, intoSource: true, ViewEngine, Jobs));
             await WriteBack.CheckSourceOrThrowAsync(src);   // P-11: nothing written, not even the working copy, if it changed
             var bytes = await Redact.FlattenAsync(source, saveLock, new Dictionary<int, PageRedaction>(), _mkColor, texts, imgs, shps);
 
@@ -3673,6 +3679,12 @@
         if (_js is not null) { try { await _js.InvokeVoidAsync("blurTyping"); } catch { } }
         var output = await Picker.PickSavePdfAsync(suggested);
         if (string.IsNullOrWhiteSpace(output)) return;
+        if (NewFileNames.RefusedAsSource(Prefs.Naming, active.Path, output!))
+        {
+            Shell.Notify(NewFileNames.ChooseAnother, isError: true);   // D-239 1: under "Ask", Save as never lands on the source
+            return;
+        }
+
         if (string.Equals(System.IO.Path.GetFullPath(output!), System.IO.Path.GetFullPath(active.Path), StringComparison.OrdinalIgnoreCase))
         {
             await SaveInPlace();   // the same file chosen: the into-the-source checks apply
@@ -3689,7 +3701,7 @@
             var shps = BuildShapesDict();
 
             // D-210: from the source as it was when the marks began (it may have moved since); D-207: same lock.
-            var (source, saveLock) = await Task.Run(() => TabSave.Prepare(active, intoSource: false));
+            var (source, saveLock) = await Task.Run(() => TabSave.Prepare(active, intoSource: false, ViewEngine, Jobs));
             var bytes = await Redact.FlattenAsync(source, saveLock, new Dictionary<int, PageRedaction>(), _mkColor, texts, imgs, shps);
             await Task.Run(() => SourceGuard.ReplaceAtomically(output!, bytes));
             await WriteBack.DeliverOrThrowAsync(output);

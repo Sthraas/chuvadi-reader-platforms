@@ -29,6 +29,23 @@ public sealed record SaveLock(string? OpenPassword, EncryptionOptions? Encryptio
 }
 
 /// <summary>What a save still needs from the person before it can keep the file's lock.</summary>
+/// <summary>D-239 2: what a save needs to know of a source's lock, read where the file is read (the viewing engine for a
+/// tab), so the app decides from these facts and never parses the file itself.</summary>
+/// <param name="Locked">The file is encrypted.</param>
+/// <param name="OpensWithout">It opens with no password (only a permissions password is set).</param>
+/// <param name="Algorithm">Its encryption.</param>
+/// <param name="Flags">The permissions it grants.</param>
+/// <param name="EffectiveFlags">What the password it was read with allows.</param>
+/// <param name="EncryptMetadata">Its metadata is encrypted.</param>
+/// <param name="OpenedWith">Which password it was read with.</param>
+/// <param name="Kinds">Which kind each password asked about is (null when it opens nothing).</param>
+public sealed record LockFacts(bool Locked, bool OpensWithout, EncryptionAlgorithm Algorithm, PdfPermissions Flags, PdfPermissions EffectiveFlags,
+    bool EncryptMetadata, PdfPasswordKind? OpenedWith, Dictionary<string, PdfPasswordKind?> Kinds)
+{
+    /// <summary>The kind of <paramref name="password"/>, if it was asked about.</summary>
+    public PdfPasswordKind? KindOf(string password) => Kinds.TryGetValue(password, out var k) ? k : null;
+}
+
 public enum LockNeed
 {
     /// <summary>The permissions (owner) password: without it the lock can't be written again the same.</summary>
@@ -99,9 +116,40 @@ public static class SourceLock
     public static bool ChangesForbidden(byte[] source, string? openPassword, string? ownerPassword)
     {
         if (!string.IsNullOrEmpty(ownerPassword)) return false;
-        var e = Inspect(source, openPassword);
-        return e is not null && !e.EffectiveFlags.HasFlag(PdfPermissions.ModifyContents);
+        return ChangesForbidden(Facts(() => new MemoryStream(source, writable: false), openPassword, []));
     }
+
+    /// <summary>D-239 2: as <see cref="ChangesForbidden(byte[], string?, string?)"/>, from facts read with the open password.</summary>
+    public static bool ChangesForbidden(LockFacts facts) => facts.Locked && !facts.EffectiveFlags.HasFlag(PdfPermissions.ModifyContents);
+
+    /// <summary>D-239 2: reads the lock's facts from <paramref name="source"/> (opened afresh for each look), read with
+    /// <paramref name="readWith"/>, and the kind of each of <paramref name="passwords"/>. The same code runs in the app
+    /// (no engine) and in the engine.</summary>
+    public static LockFacts Facts(Func<Stream> source, string? readWith, IEnumerable<string?> passwords)
+    {
+        var kinds = new Dictionary<string, PdfPasswordKind?>(StringComparer.Ordinal);
+        foreach (var pw in passwords)
+        {
+            if (string.IsNullOrEmpty(pw) || kinds.ContainsKey(pw)) continue;
+            try
+            {
+                using var d = OpenStream(source(), pw);
+                kinds[pw] = d.Encryption?.OpenedWith;
+            }
+            catch (PdfPasswordRequiredException)
+            {
+                kinds[pw] = null;
+            }
+        }
+
+        using var doc = OpenStream(source(), readWith);
+        if (doc.Encryption is not { } e) return new LockFacts(false, true, default, PdfPermissions.All, PdfPermissions.All, true, null, kinds);
+        using var again = source();
+        return new LockFacts(true, !PdfDocument.RequiresPassword(again), e.Algorithm, e.Flags, e.EffectiveFlags, e.EncryptMetadata, e.OpenedWith, kinds);
+    }
+
+    private static PdfDocument OpenStream(Stream s, string? password) =>
+        string.IsNullOrEmpty(password) ? PdfDocument.Open(s) : PdfDocument.Open(s, password, false);
 
     /// <summary>The source's bytes with no lock, in memory only. Unlocked sources come back as they are.</summary>
     public static byte[] Plain(byte[] source, string? openPassword)
@@ -129,18 +177,24 @@ public static class SourceLock
     /// <summary>How to keep <paramref name="source"/>'s lock when writing it again. <paramref name="intoSource"/>:
     /// the write replaces the source (Save); false for a new file (Save as).</summary>
     /// <exception cref="LockNeedsPasswordException">A password is missing; nothing has been written.</exception>
-    public static SaveLock Plan(byte[] source, string? openPassword, string? ownerPassword, bool intoSource)
-    {
-        using var doc = Open(source, string.IsNullOrEmpty(ownerPassword) ? openPassword : ownerPassword);
-        var e = doc.Encryption;
-        if (e is null) return SaveLock.None;
+    public static SaveLock Plan(byte[] source, string? openPassword, string? ownerPassword, bool intoSource) =>
+        Plan(Facts(() => new MemoryStream(source, writable: false), PlanReadWith(openPassword, ownerPassword), [openPassword]), openPassword, ownerPassword, intoSource);
 
-        bool opensWithout = !PdfDocument.RequiresPassword(new MemoryStream(source, writable: false));
+    /// <summary>D-239 2: the password <see cref="Plan(LockFacts, string?, string?, bool)"/>'s facts are read with.</summary>
+    public static string? PlanReadWith(string? openPassword, string? ownerPassword) => string.IsNullOrEmpty(ownerPassword) ? openPassword : ownerPassword;
+
+    /// <summary>D-239 2: as <see cref="Plan(byte[], string?, string?, bool)"/>, from facts read with
+    /// <see cref="PlanReadWith"/> and the kind of <paramref name="openPassword"/>; the decision is the same, made here.</summary>
+    public static SaveLock Plan(LockFacts e, string? openPassword, string? ownerPassword, bool intoSource)
+    {
+        if (!e.Locked) return SaveLock.None;
+
+        bool opensWithout = e.OpensWithout;
         string? owner = !string.IsNullOrEmpty(ownerPassword) && e.OpenedWith == PdfPasswordKind.Owner ? ownerPassword : null;
         string? user = opensWithout ? "" : null;
         if (!string.IsNullOrEmpty(openPassword))
         {
-            switch (Kind(source, openPassword))
+            switch (e.KindOf(openPassword))
             {
                 case PdfPasswordKind.Owner:
                     owner ??= openPassword;

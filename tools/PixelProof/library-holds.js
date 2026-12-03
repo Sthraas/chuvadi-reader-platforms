@@ -1,5 +1,5 @@
-// TESTING ONLY (never shipped). D-198, until Pdf 3.35.1: every page operation asks first and names what each file
-// will lose (with a line about layers when a file has them); redaction is hidden and says when it comes back.
+// TESTING ONLY (never shipped). D-198, until Pdf 3.35.1: a page operation asks first and names what each file
+// will lose (with a line about layers when a file has them), only when some file would lose something (AT-45); redaction is hidden and says when it comes back.
 // Usage: node library-holds.js <port> <plain.pdf> <layered.pdf> <rich.pdf>   (desktop preview on <port>)
 const { chromium } = require('playwright');
 const [port, PLAIN, LAYERED, RICH] = process.argv.slice(2);
@@ -15,25 +15,24 @@ const post = (path) => fetch(base + path, { method: 'POST' }).then(r => r.json()
   const bindLast = async () => { const n = await p.locator('.bt-bind').count(); await p.locator('.bt-bind').nth(n - 1).click(); await p.waitForSelector('.pageopq', { timeout: 8000 }).catch(() => { }); await p.waitForTimeout(500); };
   const toBench = async (file) => { await post('/__preview/arrange?path=' + encodeURIComponent(file)); await p.goto(base + '/bench', { waitUntil: 'networkidle' }); await p.waitForSelector('.bt-bind', { timeout: 30000 }); await p.waitForTimeout(800); };
 
-  // A file with nothing to lose and no layers is still asked about (OPS-03 is on every file).
-  await toBench(PLAIN); await bindLast();
+  // AT-45 (D-239): a file with nothing to lose and no layers is not asked about; the operation goes straight on.
+  await toBench(PLAIN); await bindLast(); await p.waitForTimeout(2000);
   let c = await card();
-  check(!!c && c.title === 'The new file will not have everything' && /plain\.pdf has none of what is left out/.test(c.text) && !/layer/.test(c.text), 'a plain file: asked first, and told it holds none of what is left out', c && c.text);
+  check(!c && /plain/.test(await status()), 'a plain file: no question, the desk binds straight away', JSON.stringify(await p.evaluate(() => document.querySelector('.bench-status')?.innerText)));
+
+  // A file holding bookmarks, page labels and a language: asked first, each is named.
+  await toBench(RICH); await bindLast(); c = await card();
+  check(!!c && c.title === 'The new file will not have everything' && /The new file will not have the bookmarks, page labels and language of rich\.pdf\./.test(c.text), 'a file with bookmarks, page labels and a language: asked first, each is named', c && c.text);
   check(!!c && JSON.stringify(c.buttons) === JSON.stringify(['Continue', 'Cancel']) && c.focus === 'Cancel', 'Continue and Cancel; the keyboard starts on Cancel', c && JSON.stringify(c.buttons) + ' focus ' + c.focus);
+  await p.screenshot({ path: 'holds-pageop-card.png' });
   await p.keyboard.press('Tab'); await p.waitForTimeout(150);
   check(await p.evaluate(() => !!document.activeElement.closest('.pageopq')), 'Tab stays inside the card');
   const before = await status(); await p.keyboard.press('Escape'); await p.waitForTimeout(800);
   check(!(await card()) && (await status()) === before, 'Esc cancels: nothing is bound');
   await bindLast(); await p.locator('.pageopq button', { hasText: 'Continue' }).click(); await p.waitForTimeout(2500);
-  check(!(await card()) && /plain/.test(await status()), 'Continue binds the desk', JSON.stringify(await p.evaluate(() => document.querySelector('.bench-status')?.innerText)));
+  check(!(await card()) && /rich/.test(await status()), 'Continue binds the desk', JSON.stringify(await p.evaluate(() => document.querySelector('.bench-status')?.innerText)));
   await bindLast(); await p.waitForTimeout(1500);
   check(!(await card()), 'the same file is not asked about again while the app runs');
-
-  // A file holding bookmarks, page labels and a language: each is named.
-  await toBench(RICH); await bindLast(); c = await card();
-  check(!!c && /The new file will not have the bookmarks, page labels and language of rich\.pdf\./.test(c.text), 'a file with bookmarks, page labels and a language: each is named', c && c.text);
-  await p.screenshot({ path: 'holds-pageop-card.png' });
-  await p.locator('.pageopq button', { hasText: 'Continue' }).click(); await p.waitForTimeout(2000);
 
   // A file with layers: the layer line is added.
   await toBench(LAYERED); await bindLast(); c = await card();
