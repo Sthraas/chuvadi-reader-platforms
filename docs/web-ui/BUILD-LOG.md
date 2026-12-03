@@ -679,3 +679,17 @@ Branches checked: `platform/foundation-pr` 5e63202, `platform/foundation` e2fb8c
   - **`EngineJobTests.The_apps_state_crosses_to_a_job_and_what_it_adds_comes_back` fails on Windows every time** (line 111). The cause looks like a path mismatch. `NewFileLock.Merge` (line 79) stores the job's keys as given, but `MadeHere` (line 201) looks up `Path.GetFullPath(path)`. On Windows the test's `/x/copy.pdf` becomes `D:\x\copy.pdf`, so the lookup misses. On Linux they're the same. In the app the keys come from `JobState.Capture`, which may already hold full paths, so this may be a test-only problem. Either way it's the Foundation's: normalise keys in `Merge`, or use a full path in the test.
   - **Flaky, as before:** `SingleInstanceTests` (2 tests) and `EngineClientTests.A_crash_ends_only_the_engine…`.
   - No Web UI file is involved.
+
+## 2026-12-04 — session 40 (coordinator 03:23: patch 43 merged into Reader main 38c40fe, D-246; take it in place of c3d8452)
+- **Branches:** Reader main 38c40fe (fetched read-only), `platform/foundation` d60586f, `platform/web` 544264e, `platform/web-test` 279c9e8, `platform/mobile-ui` d7a7df2, `main` 2ffcbcc.
+- **Merge:** `platform/foundation` d60586f ("PR text for patch 43") has exactly 38c40fe's code; the merge was clean. Shared code is **byte-identical to Reader main 38c40fe**.
+- **Build and tests:** `-warnaserror` 0 warnings. Tests 538 + 16 + 56 + 178 = **788 pass**, 0 fail, 10 skipped (the Foundation's).
+- **CI on c46e740:** 8 of 9 green. Windows fails only on the Foundation's `EngineJobTests.The_apps_state_crosses_to_a_job…`, the path-key mismatch logged in session 39. It's still in patch 43, and the Foundation's own CI fails the same way. No Web UI file is involved.
+- **My preview now serves page images** (`/_chvd/pages/…png`, the same endpoint the Foundation's preview has and Web's `FileEndpoints` serves on the portal). Since D-226 thumbnails are raster images there, and my preview answered 404, so Arrange showed "?" cards. Only my tool was affected; the portal serves them.
+- **Checks** (Chromium, Firefox, WebKit):
+  - **Portal sweep against c3d8452:** 63 screens, text and pixels the same apart from the known Chromium chip sliver.
+  - **AT-50:** Arrange's desk menu (⋯) is a bottom sheet on phone and tablet, rows 44 px, in all three browsers. Desktop keeps its drop-down menu. Thumbnails draw.
+  - **Drop overlay:** 6 of 6, no console errors.
+  - **Sessions:** Save session… at Sign out and the phone's ⋮ › Open session… restore the desk.
+- **Small, for the Foundation (old, not new):** Arrange's desk menu asks for an icon named `hash` (page numbers, `Bench.razor:286`, since 839d39d). The icon set has none, so the row has no icon and the log says "LipiIcon: unknown icon name 'hash'".
+- **Still open:** N-1 (phone Excel footer); my diff still applies.

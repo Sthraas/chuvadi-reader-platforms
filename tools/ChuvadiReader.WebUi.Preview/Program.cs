@@ -30,4 +30,17 @@ app.UseAntiforgery();
 app.MapStaticAssets();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode()
     .AddAdditionalAssemblies(typeof(ChuvadiReader.Ui.Layout.MainLayout).Assembly);
+// D-158 / D-226: drawn page images and thumbnails by address, as the Foundation's preview serves them. The preview is
+// one person on one machine (owner "local"); the portal's own endpoint (Web's FileEndpoints) checks the signed-in person.
+app.MapGet("/" + ChuvadiReader.Core.Reader.PageImages.PathPrefix + "{file}", (string file, HttpContext http,
+    ChuvadiReader.Core.Reader.PageImages images, ChuvadiReader.Platform.IPageImageOwner owner) =>
+{
+    if (!ChuvadiReader.Core.Reader.PageImages.TryParseAddress(file, out var token) || !images.TryGet(token, owner.Current, out var png))
+    {
+        return Results.NotFound();
+    }
+
+    http.Response.Headers.CacheControl = "private, no-store";
+    return Results.Bytes(png, "image/png");
+});
 app.Run();
