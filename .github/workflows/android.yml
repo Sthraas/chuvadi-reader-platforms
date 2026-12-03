@@ -31,9 +31,9 @@ on:
 
 env:
   # platform/foundation-pr38 e5aa4cd: patch 38, engine step 1 (PR #32, D-238), the same code as Reader main 6ca4c94.
-  FOUNDATION_REF: e5aa4cdb5eb6baa540301f7b570b5261a5a0bc7f
+  FOUNDATION_REF: 0283721fb3a67bc3ae671df2c68d1d13c3459178
   # platform/mobile-ui: fc468cd (patch 37 merged; merges cleanly with patch 38).
-  MOBILEUI_REF: fc468cda3d42d9c948db68eee84298ca7785f3a1
+  MOBILEUI_REF: b17895de2499feb7a4652820dce8f0cf2c9eae7b
   DOTNET_NOLOGO: '1'
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
 

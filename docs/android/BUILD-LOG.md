@@ -1219,3 +1219,14 @@ Arun's decisions (coordinator, 3 Dec 23:45): AT-46 (a), versionCode (a), working
 API 36: 50/50; API 35 phone and tablet: WebView gate 4/4. versionCode 91 in the signed apk (aapt2) and on the
 device (dumpsys). Tidy log on the phone: `Working copies: removed 2 (0 kB), kept 10`; the fresh orphan and a copy
 the tabs or Recent point at were kept.
+
+## Check-in, 4 Dec 01:45 IST — patches 39 and 40 merged (Reader main 8f5d337)
+
+- Reader main is 8f5d337 (PRs #33, #34: patch 39 = Back goes Home hook, patch 40 = engine step 2). Its src, tests
+  and global.json are identical to `platform/foundation-pr40` 0283721, so that is the new FOUNDATION_REF.
+- **P-12 retired to `proposal/applied/`**: main has `ILifecycle.HomeRequested` and MainLayout's handler, the same
+  shape. No pending proposals remain.
+- **Mobile UI b17895d** (AT-47/48, D-240 M-1 B) merges into 0283721 with no conflicts; it is the new MOBILEUI_REF.
+- Composition: Debug `-warnaserror` 0 warnings, 0 errors; MobileUi.Tests 16/16, Hosting.Tests 135/135.
+- Still stacked, not merged: pr41 6d18bce, pr42 bd89b7c, pr43 68e9d98 (was 8a2422f; AT-46's "opened" contract
+  waits on it). Android Test's round 25 (66077bf) builds 06a3ff3 with the run number as versionCode.
