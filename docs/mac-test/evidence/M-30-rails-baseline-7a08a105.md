@@ -96,3 +96,14 @@ It has only been seen on GitHub's Intel VM, with synthetic CGEvent drags. Whethe
 v7 differs in two ways. It read the AX tree between the move and the click, as P26 does. It also clicked straight away, with no "park" move inside the window first.
 Pass e now clicks P26's way, with the rest and the AX read (dcbe4684), in run 47018642410.
 If that still doesn't reproduce M-30, the check falls back to P26 itself and the bisect's v7 and v9, which do reproduce it. Those stay in the final check either way.
+
+### railse 47018642410 (pass e with the AX read, as P26 does)
+50 of 50 items acted on the first click on all three runners again. So the rails flow still doesn't reproduce M-30.
+One difference from v7 is left: the "park" move inside the window before the scene's first click. 794c7f19 drops that move in pass e (run 47023497356).
+
+**Final M-30 check, whatever that run shows:**
+- P26 (5 of 5 misses on 15-Intel)
+- m30 v7 and v9 (each misses on 15-Intel), plus v0 to v6 as controls
+- rails passes a to e (every item, every mode), plus P29
+
+The fix passes only when P26, v7 and v9 act on the first click on 15-Intel, and every rails item acts on all three runners.
