@@ -218,7 +218,6 @@
     private string? _unlockError;
     private int _version;
     private int _active;
-    private Dictionary<(int, int), SheetCell> _index = new();
     private HashSet<(int, int)> _hits = new();
     private int[] _sheetHits = Array.Empty<int>();
     private string? _query;
@@ -229,6 +228,7 @@
     private void Release()
     {
         var bytes = _wb?.LoadedBytes ?? 0;
+        _wb?.Remote?.Dispose();   // D-202 B1: the engine lets its copy go
         _wb = null;
         ChuvadiReader.Core.Documents.ViewMemory.Released(bytes);
     }
@@ -280,7 +280,6 @@
         _windowOn = false;
         _grid = null;
         _error = null; _errorDetail = null;
-        _index = new();
         _hits = new();
         _sheetHits = Array.Empty<int>();
         if (string.IsNullOrEmpty(Path)) { _locked = false; return; }
@@ -326,7 +325,7 @@
         catch (Exception ex)
         {
             if (v != _version) return;
-            if (pw is not null)
+            if (pw is not null && ex is not ChuvadiReader.Core.Engine.EngineStoppedException)   // D-202 step 2: a stop is said as a stop
             {
                 _locked = true; // a wrong password can surface as a read failure
                 _unlockError = $"Couldn't open it with that password: {ex.Message}";
@@ -385,8 +384,7 @@
             {
                 int n = 0;
                 if (!SheetShown(i)) { _sheetHits[i] = 0; continue; }   // D-214: hidden sheets aren't searched while hidden
-                foreach (var c in _wb.Sheets[i].Cells)
-                    if (Matches(c, _query)) n++;
+                n = _wb.Sheets[i].FindCells(_query).Count;   // D-202 B1: in the engine when the cells are there
                 _sheetHits[i] = n;
                 total += n;
             }
@@ -406,8 +404,7 @@
     {
         _hits = new();
         if (_wb is null || _query is null) return;
-        foreach (var c in Cur.Cells)
-            if (Matches(c, _query)) _hits.Add((c.Row, c.Col));
+        foreach (var hit in Cur.FindCells(_query)) _hits.Add(hit);
     }
 
     /// <summary>D-188: the sheet's Find matches that sit in a hidden row or column, in words with their cells:
@@ -432,8 +429,7 @@
 
     /// <summary>D-171: Find looks in the value the file stores and in the text the cell shows, so both 1234567 and
     /// 12,34,567 find the cell, and "March" finds a date shown as 15 March 2023.</summary>
-    internal static bool Matches(SheetCell c, string query) =>
-        c.Value.Contains(query, StringComparison.OrdinalIgnoreCase) || c.Text.Contains(query, StringComparison.OrdinalIgnoreCase);
+    internal static bool Matches(SheetCell c, string query) => c.Matches(query);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -546,7 +542,7 @@
         bool Counts(SheetCell c) => c.Text.Length > 0 && !g.MergeAt.ContainsKey((c.Row, c.Col)) && !g.Covered.Contains((c.Row, c.Col));
         if (!column)
         {
-            return g.Rows.TryGetValue(index, out var row)
+            return g.RowCells(index) is { Length: > 0 } row
                 ? row.Where(Counts).Where(c => g.ColWidth(c.Col) > 0).Take(FitLooksAt * 5).Select(c => (c, g.ColWidth(c.Col))).ToList()
                 : [];
         }
@@ -558,8 +554,8 @@
             return longest * (c.FontSizePt ?? 11) * (c.Bold ? 1.1 : 1) + c.Indent * 9;
         }
 
-        return _wb!.Sheets[_active].Cells
-            .Where(c => c.Col == index && Counts(c) && g.RowHeight(c.Row) > 0)
+        return _wb!.Sheets[_active].CellsInColumn(index)
+            .Where(c => Counts(c) && g.RowHeight(c.Row) > 0)
             .OrderByDescending(Likely).Take(FitLooksAt).Select(c => (c, 0d)).ToList();
     }
 
@@ -664,40 +660,13 @@
 
     /// <summary>Every sheet as tab-separated rows (each cell's stored value, D-161), sheets separated by a
     /// blank line and headed by their name when there is more than one.</summary>
-    public override string GetAllText()
-    {
-        if (_wb is null) return "";
-        var sb = new System.Text.StringBuilder();
-        foreach (var sh in _wb.Sheets)
-        {
-            if (_wb.Sheets.Count > 1)
-            {
-                if (sb.Length > 0) sb.Append('\n');
-                sb.Append(sh.Name).Append('\n');
-            }
-            if (sh.IsEmpty) continue;
-            var map = new Dictionary<(int, int), SheetCell>(sh.Cells.Count);
-            foreach (var c in sh.Cells) map[(c.Row, c.Col)] = c;
-            for (int r = sh.FirstRow; r <= sh.LastRow; r++)
-            {
-                for (int c = sh.FirstCol; c <= sh.LastCol; c++)
-                {
-                    if (c > sh.FirstCol) sb.Append('\t');
-                    if (map.TryGetValue((r, c), out var cell)) sb.Append(cell.Value);
-                }
-                sb.Append('\n');
-            }
-        }
-        return sb.ToString();
-    }
+    public override string GetAllText() => _wb?.ToText() ?? "";   // D-202 B1: asked of the engine when the cells are there
 
     private void Reindex()
     {
-        _index = new();
         _grid = null;
         if (_wb is null) return;
         var sheet = Cur;
-        foreach (var c in sheet.Cells) _index[(c.Row, c.Col)] = c;
         _grid = new GridLayout(sheet, SizeMemory.Find(Path, sheet.Name));
         _view = (0, 0, _view.W, _view.H);
         _goHome = true;
@@ -722,7 +691,34 @@
         public readonly double[] RowTop, ColLeft;     // [n] = where row or column n starts; [last + 1] = the total
         public readonly double HeadW;
         public double FrozenW, FrozenH;
-        public readonly Dictionary<int, SheetCell[]> Rows = new();
+        private readonly SheetView _sheet;
+        private readonly Dictionary<int, SheetCell[]> _rows = new();      // D-202 B1: rows asked for, by block
+        private readonly HashSet<int> _blocksAsked = new();
+        private const int Block = 128;
+
+        /// <summary>A row's cells in column order (empty when it has none), asked of the sheet a block at a time:
+        /// from the app's own cells, or from the engine when the cells are there (D-202 B1).</summary>
+        public SheetCell[] RowCells(int r)
+        {
+            if (_rows.TryGetValue(r, out var have)) return have;
+            int b = r / Block;
+            if (!_blocksAsked.Add(b)) return [];
+            foreach (var g in _sheet.CellsInRows(Math.Max(1, b * Block), b * Block + Block - 1).GroupBy(c => c.Row))
+                _rows[g.Key] = g.OrderBy(c => c.Col).ToArray();
+            return _rows.TryGetValue(r, out var now) ? now : [];
+        }
+
+        /// <summary>The cell at row <paramref name="r"/>, column <paramref name="c"/>, or null.</summary>
+        public SheetCell? CellAt(int r, int c)
+        {
+            foreach (var cell in RowCells(r))
+            {
+                if (cell.Col == c) return cell;
+                if (cell.Col > c) break;
+            }
+
+            return null;
+        }
         public readonly Dictionary<(int, int), SheetMerge> MergeAt = new();   // by top-left cell
         public readonly HashSet<(int, int)> Covered = new();                  // inside a merge, not its top-left
         public readonly IReadOnlyList<SheetMerge> Merges;
@@ -732,12 +728,8 @@
 
         public GridLayout(SheetView s, SheetSizeMemory.Sizes? own)
         {
-            int lastRow = s.LastRow, lastCol = s.LastCol;
-            foreach (var c in s.Cells)
-            {
-                if (c.Row > lastRow) lastRow = c.Row;
-                if (c.Col > lastCol) lastCol = c.Col;
-            }
+            _sheet = s;
+            int lastRow = Math.Max(s.LastRow, s.CellLastRow), lastCol = Math.Max(s.LastCol, s.CellLastCol);   // D-202 B1: the extent, not every cell
 
             foreach (var m in s.Merges)
             {
@@ -755,11 +747,6 @@
             ColLeft = new double[LastCol + 2];
             Place(s, own);
             HeadW = Math.Max(36, 14 + 7 * LastRow.ToString(System.Globalization.CultureInfo.InvariantCulture).Length);
-
-            foreach (var row in s.Cells.GroupBy(c => c.Row))
-            {
-                Rows[row.Key] = row.OrderBy(c => c.Col).ToArray();
-            }
 
             Merges = s.Merges;
             foreach (var m in s.Merges)
@@ -819,7 +806,7 @@
         }
     }
 
-    private SheetCell? Cell(int r, int c) => _index.TryGetValue((r, c), out var v) ? v : null;
+    private SheetCell? Cell(int r, int c) => _grid?.CellAt(r, c);   // D-202 B1: from the rows asked for, not a whole-sheet index
 
     private RenderFragment ColHeaders(GridLayout g, int c0, int c1, double originX) => @<text>
         @for (int c = c0; c <= c1; c++)
@@ -863,7 +850,7 @@
             }
             @for (int r = r0; r <= r1; r++)
             {
-                if (!g.Rows.TryGetValue(r, out var cells)) continue;
+                if (g.RowCells(r) is not { Length: > 0 } cells) continue;
                 // A cell belongs to one part only: the frozen columns, or the columns that scroll.
                 int colMin = c0 > g.FrozenCols ? g.FrozenCols + 1 : 1, colMax = c0 > g.FrozenCols ? g.LastCol : g.FrozenCols;
                 foreach (var cell in cells)
@@ -881,7 +868,7 @@
                 if (m.Row >= r0 && m.Col >= c0 - SpillCols) continue;   // drawn above, with its row
                 // Its top-left cell must be in this part (frozen or scrolling), or it is that part's to draw.
                 if ((m.Row <= g.FrozenRows) != (r0 <= g.FrozenRows) || (m.Col <= g.FrozenCols) != (c0 <= g.FrozenCols)) continue;
-                if (Cell(m.Row, m.Col) is { } anchor && g.Rows.TryGetValue(m.Row, out var row))
+                if (Cell(m.Row, m.Col) is { } anchor && g.RowCells(m.Row) is { Length: > 0 } row)
                 {
                     @CellBox(s, g, row, anchor, ox, oy)
                 }

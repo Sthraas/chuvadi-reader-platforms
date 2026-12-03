@@ -1009,3 +1009,78 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
   - NewFileNamesTests (8: each tool's word, (copy), the choice kept, Press following it);
   - ExpiredCertificateTests (2).
 - **Proof:** both solutions build with 0 warnings; 720 tests pass, 10 skipped.
+
+### 81. Engine step 2, piece 1: Word read in the engine (D-202) (3 Dec)
+- **Word documents are read in the engine.**
+  - **The seam:** Core has `IViewEngine` (`Core.Engine`). `DocxViewService` uses it when it's there and reads in the app as before when it isn't, or when it answers null.
+  - **The host kit's `EngineViews`** sends the document to the same viewing engine as the PDFs (D-202 A2), with the app's own limits, local or shared server (D-136/D-137). The engine reads it with the same `DocxViewService` and sends the `WordView` model back as JSON, each block carrying its kind.
+  - **Where it applies:** Windows and Linux, with their engine host. With no engine (Android, Mac and the portal until their steps, or `CHVD_NO_ENGINE=1`), nothing changes.
+- **Errors read as before:** a refusal or a password question crosses as the same `DocumentViewException` reason and words. A file that stops the engine shows the D-202 words in the viewer ("This file stopped Chuvadi's reader…"), and with a password given it isn't taken for a wrong password.
+- **The registration list** gains one entry, `IViewEngine = EngineViews`, so the trimmed probe has 60 of 60 services.
+- **Tests: EngineWordTests (4), against the real engine.**
+  - `discharge.docx` and `landscape.docx` give a model identical to the app's own, compared as JSON.
+  - A document nested 300 deep is refused with the same reason and words.
+  - A file that isn't a Word document fails the same way.
+  - With no engine, nothing goes to one.
+- **Pixels:** the preview with the engine off and on (`doc-identical.js`): `landscape.docx` identical; `discharge.docx` identical in the document, with 51 pixels one shade in 255 apart at the tabs' rounded corners.
+- **Proof:** both solutions build with 0 warnings; 724 tests pass, 10 skipped; trimmed probe 60 of 60, the same 17 trim notes.
+- **Next in step 2:** Excel by range (D-202 B1): the sheet's layout once, then the cells for the part on screen. Then text, Markdown and HTML (D-207's addition to D-202).
+
+### 82. Engine step 2, piece 2: Excel read in the engine, in the app's culture (D-202) (3 Dec)
+- **Excel workbooks are read in the engine.**
+  - **The path:** `XlsxViewService` uses `IViewEngine.LoadWorkbook`. The engine reads the workbook with the same service and limits, in the culture the app shows it in (sent with the request, as Excel takes it from the system), and sends the `WorkbookView` back.
+  - **Normal workbooks** cross whole: 1–3 ms (design section 7).
+  - **A model over 32 MB** isn't sent whole: the engine says so and the app reads it itself, as today. Nothing that opens today stops opening.
+  - **Next piece:** the viewer asks for cells by range (D-202 B1), and that fallback goes.
+- **Found and fixed: the engine was culture-blind.**
+  - **Cause:** piece 1 had set `InvariantGlobalization`, which is fine for PDFs but would have shown Excel's numbers and dates in invariant formatting, not the person's.
+  - **The engine now has cultures.** Measured: the engine's start to its first answer is the same (median about 32 ms either way); its idle memory 28 → 32 MB.
+- **The Excel viewer**, like Word's, says a stop as a stop and doesn't take it for a wrong password.
+- **Tests: EngineExcelTests (8), against the real engine.**
+  - Six fixtures in en-IN, de-DE and en-US give a model identical to the app's own, compared as JSON: values, formats, layout, realistic, dates1904 and the far cell at XFD1048576.
+  - A model over the size asked for comes back empty.
+  - A file that isn't a workbook fails the same way.
+- **Pixels, engine off and on** (`doc-identical.js`): realistic.xlsx, layout.xlsx and formats.xlsx identical.
+- **Proofs with the engine on:** Excel grid 26 of 26.
+- **Proof:** both solutions build with 0 warnings; 732 tests pass, 10 skipped.
+- **For Windows:** step 2 needs nothing new from the host. Re-run section 70's steps with a Word document and a workbook open as well: the engine's process should be the one reading them, with the same screens.
+
+### 83. Engine step 2, piece 3: text, Markdown and HTML in the engine (D-202 with D-207's addition) (3 Dec)
+- **Text, Markdown and HTML files are handled in the engine.**
+  - **Text:** the file is decoded there (its size limit, BOM, strict UTF-8, then Windows-1252, and the binary check). The text comes back once and the app splits its lines, so a large file doesn't cross twice.
+  - **Markdown:** rendered there.
+  - **HTML:** sanitised there, including the Find highlights' pass.
+  - **How:** each goes through `IViewEngine` (`LoadText`, `RenderMarkdown`, `SanitizeHtml`; default members, so other hosts need nothing). `TextViewService` takes the engine when the kit has one, and the Markdown and HTML viewers ask it before doing the work themselves.
+- **Tests: EngineTextTests (2), against the real engine.**
+  - Text in UTF-8 (Tamil included), with a BOM, in Windows-1252 and in UTF-16 reads exactly as in the app, lines and all; a binary file is refused the same way.
+  - Markdown (with a script, a link and a remote image) and HTML (a script, `onload`, a `javascript:` link, an iframe, a remote image, with and without a Find highlight) give results identical to the app's own.
+- **Pixels, engine off and on:**
+  - all desktop screens identical except Home's clock and the usual Library pixel column;
+  - the 19 MB one-line text file identical except a faint edge on the encoding chip (10 px).
+- **Proof:** both solutions build with 0 warnings; 734 tests pass, 10 skipped; trimmed probe 60 of 60, the same 17 trim notes.
+- **Left in step 2:** Excel's cells by range (D-202 B1), so a workbook whose model is over 32 MB is read in the engine too.
+
+### 84. Engine step 2, piece 4: Excel's cells by range (D-202 B1); step 2 complete (3 Dec)
+- **B1: a workbook too large to send whole stays in the engine.**
+  - **What crosses:** when a workbook's model is over 32 MB, the engine keeps it open and sends the sheets' layout only (sizes, merges, frozen panes, hidden rows and columns, how many cells and how far they reach).
+  - **By range:** the viewer asks for the rows it shows, 128 at a time; the kit's `EngineWorkbook` asks the engine 256 rows at a time and keeps the latest 64 blocks per sheet.
+  - **Answered in the engine:** Find (D-171's match, now `SheetCell.Matches`, the same in both places), a column for a double-press fit, and "Copy all text".
+  - **After an engine restart** the workbook is opened there again by itself. Closing the tab lets the engine's copy go.
+  - **Normal workbooks** still cross whole (1–3 ms). **Nothing is read in the app any more on Windows and Linux**: the in-app read is only for hosts without the engine.
+- **The viewer reads a sheet through it, whichever side the cells are on:**
+  - `CellsInRows` for the rows drawn and a row fit;
+  - `FindCells` for Find;
+  - `CellsInColumn` for a column fit;
+  - `WorkbookView.ToText` for "Copy all text".
+
+  The grid's size comes from the sheet's extent, not from walking every cell, and the whole-sheet index is gone, so a cell is looked up in its row.
+- **Found and fixed on the way: "Copy all text" on a workbook with a far cell ran out of memory, in the app.**
+  - **Cause:** with a cell at XFD1048576 it built a grid of a million rows by 16,384 columns of tabs.
+  - **Now:** each row stops at its own last cell, and an empty row is a line break. Every value is carried as stored, in its column.
+- **Tests:**
+  - EngineExcelTests +3: for realistic, layout and far-cell.xlsx kept in the engine, every row, Find for four queries, column 1 and the workbook's text are exactly the app's own; after a crash the workbook reopens by itself;
+  - OfficeViewTests +1: copy all on far-cell finishes and keeps every value in its column.
+- **Pixels, every workbook by range** (the preview's `CHVD_PREVIEW_WHOLE_MODEL_BYTES=1`) against in the app: realistic, layout, formats and far-cell.xlsx identical.
+- **Excel grid proof 26 of 26** three ways: in the app, with the engine whole, and with the engine by range.
+- **Proof:** both solutions build with 0 warnings; 738 tests pass, 10 skipped; trimmed probe 60 of 60, the same 17 trim notes.
+- **Engine step 2 is complete on Linux, in the bench:** Word, Excel (whole and by range), text, Markdown and HTML are all read in the engine. For Windows: section 70's steps with a Word document, a workbook and a Markdown file open. A Windows-side large workbook check would be welcome (a sheet of 200,000 cells, the design's 100 MB case): it should open through the engine by range.

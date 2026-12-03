@@ -9,7 +9,6 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>ChuvadiReader.Engine</RootNamespace>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <InvariantGlobalization>true</InvariantGlobalization>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- The engine reads in the background: the workstation GC, not concurrent, keeps its idle memory small. -->
     <ServerGarbageCollector>false</ServerGarbageCollector>

@@ -15,6 +15,27 @@ public static class EngineWire
 {
     public const byte Ping = 1, Open = 2, Render = 3, Close = 4, Focus = 5, DropCache = 6, Layers = 7, Thumbnail = 8, Quit = 9;
 
+    /// <summary>Engine step 2 (D-202): a Word document read in the engine; the answer is its <see cref="Documents.WordView"/>.</summary>
+    public const byte LoadWord = 10;
+
+    /// <summary>Engine step 2: an Excel workbook read in the engine; the answer is its <see cref="Documents.WorkbookView"/>,
+    /// or nothing when the model is larger than the request allows (then it is read in the app until cells come by
+    /// range, D-202 B1).</summary>
+    public const byte LoadWorkbook = 11;
+
+    /// <summary>Engine step 2 (D-202, with D-207's addition): text decoded, Markdown rendered and HTML sanitised in the
+    /// engine; the answers are a <see cref="Documents.TextDocument"/> (without its lines: the app splits them),
+    /// a <see cref="Documents.MarkdownRenderResult"/> and a <see cref="Documents.HtmlSanitizeResult"/>.</summary>
+    public const byte LoadText = 12, RenderMarkdown = 13, SanitizeHtml = 14;
+
+    /// <summary>D-202 B1, for a workbook too large to send whole: its rows, Find, a column and its text, asked of the
+    /// workbook the engine keeps open; and letting it go.</summary>
+    public const byte SheetRows = 15, SheetFind = 16, SheetColumn = 17, WorkbookText = 18, CloseWorkbook = 19;
+
+    /// <summary>The first byte of <see cref="LoadWorkbook"/>'s answer: the whole model follows, or the layout only (the
+    /// cells stay in the engine under <see cref="WorkbookLayout.Id"/>).</summary>
+    public const byte WholeModel = (byte)'W', LayoutOnly = (byte)'L';
+
     /// <summary>Testing only: recurse this deep on a thread-pool thread (proves the 16 MB stacks); allocate this
     /// many MB and hold it (proves the heap cap); spin this many ms (proves the time limit).</summary>
     public const byte TestDepth = 60, TestAllocate = 61, TestSpin = 62, TestCrash = 63;
@@ -129,7 +150,29 @@ public sealed record TestRequest(int Amount);
 
 /// <summary>Why a request failed, by kind, so the app can say it as it does today: "password" (with Supplied),
 /// "damaged", "notfound", "io", "memory", "failed".</summary>
-public sealed record ErrorReply(string Kind, string Message, bool Supplied = false);
+public sealed record ErrorReply(string Kind, string Message, bool Supplied = false, string? Reason = null);
+
+/// <summary>Engine step 2: a Word document to read, with the password given and whether the limits are a shared server's.</summary>
+public sealed record WordRequest(string Path, string? Password, bool ServerSide);
+
+/// <summary>Engine step 2: a workbook to read, with the culture Excel shows it in (the app's) and the largest model
+/// to send back.</summary>
+public sealed record WorkbookRequest(string Path, string? Password, string? Culture, long MaxBytes);
+
+public sealed record TextRequest(string Path, int? CodePage, long MaxBytes);
+
+/// <summary>D-202 B1: a workbook kept open in the engine, and its sheets' layout (no cells).</summary>
+public sealed record WorkbookLayout(int Id, Documents.WorkbookView Book);
+
+public sealed record SheetRequest(int Id, int Sheet, int From = 0, int To = 0, string? Query = null);
+
+public sealed record CellList(List<Documents.SheetCell> Cells);
+
+public sealed record HitList(int[] RowCol);
+
+public sealed record TextAnswer(string Text);
+
+public sealed record MarkupRequest(string Text, bool AllowRemoteImages, string? Highlight = null);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(OpenRequest))]
@@ -143,6 +186,20 @@ public sealed record ErrorReply(string Kind, string Message, bool Supplied = fal
 [JsonSerializable(typeof(IdRequest))]
 [JsonSerializable(typeof(TestRequest))]
 [JsonSerializable(typeof(ErrorReply))]
+[JsonSerializable(typeof(WordRequest))]
+[JsonSerializable(typeof(Documents.WordView))]
+[JsonSerializable(typeof(WorkbookRequest))]
+[JsonSerializable(typeof(Documents.WorkbookView))]
+[JsonSerializable(typeof(TextRequest))]
+[JsonSerializable(typeof(WorkbookLayout))]
+[JsonSerializable(typeof(SheetRequest))]
+[JsonSerializable(typeof(CellList))]
+[JsonSerializable(typeof(HitList))]
+[JsonSerializable(typeof(TextAnswer))]
+[JsonSerializable(typeof(MarkupRequest))]
+[JsonSerializable(typeof(Documents.TextDocument))]
+[JsonSerializable(typeof(Documents.MarkdownRenderResult))]
+[JsonSerializable(typeof(Documents.HtmlSanitizeResult))]
 public sealed partial class EngineJson : JsonSerializerContext;
 
 /// <summary>The engine needed a password the app didn't give, or a wrong one (the library's own exception can't be
