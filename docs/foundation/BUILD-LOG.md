@@ -1352,3 +1352,35 @@ From `docs/linux/FINDINGS-PATCH38-FOR-FOUNDATION.md` on platform/linux.
   - `TabsService.OpenAsync` saved the tab list only after the open, so the "opening" mark pointed at a tab the list didn't have. Linux Test's option A: the list is saved once before the open starts. A PDF still opening now comes back held ("Chuvadi closed while opening this file last time…", with Open it anyway), as a viewer file already did.
   - Test: Patch35FixesTests' `A_pdf_still_opening_when_the_app_dies_comes_back_held`, with an open that never finishes. Without the line the list comes back empty; with it the tab is held and not opened.
 - **Proof:** both solutions build with 0 warnings; 784 tests pass, 10 skipped.
+
+### 102. Patch 43, piece 5: D-240, NEW-1's hand-over (2) and AT-46, "opened" against a drop (4) (3 Dec)
+**NEW-1 (D-240 2, option a), shared Hosting:**
+- **Waits:** the running copy waits up to 5 s for its window to take a hand-over (`UiWait`, was 1.0 s), and the new launch up to 6 s for the answer (`AckWait`, was 1.5 s). A busy running copy (a heavy page drawing, a save) still takes the file instead of a second, windowless copy appearing. A frozen copy still never takes it late (5 s < 6 s).
+- **The listener that could stop for good:**
+  - `ServeAsync` reads a hand-over with a 2 s time-out through a linked token. When it ran out, its `OperationCanceledException` reached the loop's `catch (OperationCanceledException) { return; }`, which was meant only for the app closing, and the listener ended. Any error outside the few expected (from delivering to the window, say) ended it too.
+  - From then on every launch waited, got no answer and opened its own window.
+  - Now only the app's own shutdown ends it; anything else is logged and the listener goes on serving. Both the Windows pipe and the Unix socket loop.
+- **One log line per launch:**
+  - `Claim`/`ClaimAsync` take an optional log and write `LaunchLine`: "Chuvadi launch: the running copy (0 files, 2 ms)", "…handed over 2 files to the running copy in 31 ms", or "…the running copy didn't answer in 6 s; opening 1 file in this window".
+  - A first launch writes it off the start-up path.
+  - The listener logs a failed hand-over ("…; still listening") and a socket it can't open.
+  - Windows passes its error log (`App.LogText`). The Linux host passes its own to `ClaimAsync` (`docs/foundation/SINGLE-INSTANCE.md`).
+
+**AT-46 (D-240 4, option a), platform contract and shared Hosting:**
+- **New contract enum `IncomingWay { Dropped, Opened }`** (ChuvadiReader.Platform), passed to `IncomingFiles.Receive(paths, way)`.
+  - `Opened` (Open with, Share, a Finder or file-manager open, a launch with files, a second launch's hand-over) always opens Reader tabs, whatever screen is showing. A .txt is no longer refused with "Only PDF files can be added to the shelf."
+  - `Dropped`, the default, keeps the shelf rule while Arrange shows, so a host that doesn't say behaves as before.
+- **Done here:** the kit marks a second launch's hand-over `Opened`, and Windows marks its launch files `Opened` (a drop on its window stays a drop).
+- **For the other hosts (SINGLE-INSTANCE.md lists each call):**
+  - Android: `DocumentImport` passes `IncomingWay.Opened` (one line);
+  - Linux: its launch files `Opened`, its drops unchanged;
+  - Mac: `MacFileArrivals` `Opened`.
+
+**Tests (SingleInstanceTests +4, 21):**
+- a launch that sends half a hand-over and goes quiet past the 2 s read no longer stops the listener: the next launch is handed over, and the failure is logged. With the old catch it opened its own window;
+- a hand-over that fails in the running copy opens its own window, and the next is still handed over;
+- each launch writes one line;
+- on Arrange, an opened PDF and .txt and another launch's file open as tabs, and a drop goes to the shelf;
+- the frozen-copy test now gives up after 5–6 s.
+
+**Proof:** both solutions build with 0 warnings; 788 tests pass, 10 skipped.
