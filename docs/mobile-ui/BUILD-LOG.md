@@ -1009,3 +1009,4 @@ Evidence:
 - **AT-50** by finger: new `deskmenu.py` — the desk ··· sheet inside the screen (phone full width; tablet a centred
   560 px sheet), all 23 items 44 px rows, on top, once scrolled to; Done closes, the desk keeps its pages. 4 / 4 at
   each of the four sizes; joins the suite.
+- closework.py tidy-up (my list): its clean-up now also deletes a desk it added (when Desk 1 already held pages), so the host is left with one desk; checked at 412×915 with Desk 1 pre-filled: 1 desk, 0 pages after; 13 / 13.

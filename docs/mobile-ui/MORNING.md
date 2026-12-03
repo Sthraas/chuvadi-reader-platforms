@@ -68,5 +68,3 @@ the top bar. You haven't said yes or no to this.
   route to D-214's Excel switch) + **H-34** (feature list, D-214).
 - `proposal/for-pr39/H36-back-closes-a-viewers-find.patch` — **H-36**, to fold into patch 39 (AT-44 for a viewer's Find).
 
-## Still mine, not urgent
-- `closework.py` leaves an empty extra desk behind on the preview host (a test tidy-up only).

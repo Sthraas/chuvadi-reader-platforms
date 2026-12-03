@@ -160,8 +160,15 @@ async def main():
                 item = pg.locator(".desk-menu button", has_text="Delete all pages").first
                 if not await item.count(): break
                 await item.scroll_into_view_if_needed(); await item.tap(); await pg.wait_for_timeout(800)
+            # an extra desk this run added (when Desk 1 already held pages) goes too, so the host keeps one desk
+            for _ in range(4):
+                if await pg.locator(".desk").count() <= 1: break
+                await pg.locator(".desk .desk-more").last.tap(); await pg.wait_for_timeout(500)
+                item = pg.locator(".desk-menu button", has_text="Delete desk").first
+                if not await item.count(): break
+                await item.scroll_into_view_if_needed(); await item.tap(); await pg.wait_for_timeout(800)
             left = await pg.evaluate("document.querySelectorAll('.desk [data-bench-id]').length")
-            print(f"NOTE desk pages left in Arrange after clean-up: {left}")
+            print(f"NOTE after clean-up: {await pg.locator('.desk').count()} desk(s), {left} page(s) on them")
             await mode("Read")
         report("no script errors", not errors, errors[:2])
         await b.close()
