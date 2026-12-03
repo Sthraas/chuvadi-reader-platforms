@@ -1303,3 +1303,12 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
   - phone after: 4 of 4, "These letters can't be saved into the file yet" within 2 s, on top, inside the screen, with the mark kept and ✕ closing it;
   - tablet 4 of 4 before and after.
   - Run here from a local copy with one step added: on this base, adding a text box opens its Text box card over the floating button, so the copy closes the card first, as a person would.
+
+### 99. Patch 43, piece 2: H-36 (AT-44), Back also closes a viewer's Find (3 Dec)
+- Mobile UI's proved diff, taken unchanged: `docs/mobile-ui/proposal/for-pr39/H36-back-closes-a-viewers-find.patch`. It stays in patch 43 rather than going into patch 39, so 39 to 42 stay as Arun is about to open them.
+- With Find open in a Word, Excel, text or web file, Android's Back closes Find and stays on the Reader, as it does for a PDF's Find (D-234, patch 39's lifecycle). The next Back goes Home.
+- **Proof:** Mobile UI's `backorder.py` on the phone preview:
+  - before (patch 42): the Excel Find check FAILs, Back went Home;
+  - after: 5 of 5 (PDF Find, Home next, the ⋮ sheet, Excel Find, no script errors).
+  - The copy run here skips the "View options" step when the phone's ⋮ sheet has no such row for a workbook, as on this base. That step isn't part of H-36.
+- Web UI 56 and Mobile Ui 16 tests pass.

@@ -729,7 +729,7 @@ public partial class Reader
     /// </summary>
     private bool OnBackRequested()
     {
-        if (!_measureOn && _card is null && !_findOpen)
+        if (!_measureOn && _card is null && !_findOpen && !_viewerFindOpen)   // H-36: a viewer's Find bar too
         {
             return false;
         }
@@ -739,6 +739,10 @@ public partial class Reader
             if (_findOpen && !_measureOn && _card is null)
             {
                 CloseFind();   // AT-44: the Find bar is what's on top; the next Back goes Home (D-234)
+            }
+            else if (_viewerFindOpen && !_measureOn && _card is null)
+            {
+                CloseViewerFind();   // H-36: the same for Find in a Word, Excel, text or web file
             }
             else if (_measureOn)
             {
