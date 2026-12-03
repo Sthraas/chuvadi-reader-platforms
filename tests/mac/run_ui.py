@@ -2518,7 +2518,19 @@ def park():
     time.sleep(1.2)
 
 
-def rail_scene(scene):
+def drag_in_earlier_launch():
+    reset_state({"theme": "light"})
+    launch(settle=4)
+    open_doc(f"{FX}/five-pages.pdf", settle=4)
+    _, _, win = main_centre()
+    drive("drag", win[0] + 450, win[1] + 200, win[0] + 570, win[1] + 300)
+    time.sleep(1)
+    quit_app()
+
+
+def rail_scene(scene, predrag=False):
+    if predrag:
+        drag_in_earlier_launch()
     reset_state({"theme": "light"})
     launch(settle=4)
     kind, f, mode = scene
@@ -2530,7 +2542,7 @@ def rail_scene(scene):
 
 
 @case("D-236 every rail item acts on one real click (M-30)")
-def rails():
+def rails(only_passes=None):
     scenes = [("pdf", "five-pages.pdf", None), ("pdf", "five-pages.pdf", "Mark"), ("pdf", "five-pages.pdf", "Arrange"),
               ("pdf", "five-pages.pdf", "Protect"), ("view", "formats.xlsx", None), ("view", "notes.txt", None),
               ("view", "notes.md", None)]
@@ -2540,13 +2552,17 @@ def rails():
     # c and d look for what P26 does that the rails case did not (P26 shows M-30 on 15-Intel 3 of 3, a and b 0 of 100):
     # c presses a key (Escape) just before the pointer moves in, as P26 comes after typing in Find;
     # d reads the AX tree (finds the item) between the move and the click, as P26 does.
+    # e: M-30's trigger on 15-Intel (bisect round 2, run 47008403198): a drag on a PDF page in an earlier launch;
+    # each scene of pass e is preceded by one, so the final check covers it.
     for pas, rest, key_first, ax_between in (("a", 0.5, False, False), ("b", 1.5, False, False),
-                                            ("c", 1.5, True, False), ("d", 1.5, False, True)):
+                                            ("c", 1.5, True, False), ("d", 1.5, False, True), ("e", 1.5, False, False)):
+      if only_passes and pas not in only_passes:
+          continue
       done = set()
       for si0, scene in enumerate(scenes):
         si = f"{pas}{si0}"
         sname = f"{scene[1]}{'/' + scene[2] if scene[2] else ''}"
-        rail_scene(scene)
+        rail_scene(scene, predrag=(pas == "e"))
         t, before, pb, ew = rail_state(f"rails-{si}-start")
         # noise: a second look with nothing done; lines that differ between the two are ignored for this scene
         time.sleep(2)
@@ -2572,7 +2588,7 @@ def rails():
             g = rail_groups(t)
             hit = [it for it in g.get(rail, []) if it[1] == label]
             if not g.get(rail):
-                rail_scene(scene)   # the last item took the rail away (Immersive, another page): start the scene again
+                rail_scene(scene, predrag=(pas == "e"))   # the last item took the rail away (Immersive, another page): start the scene again
                 t, before, pb, ew = rail_state(f"rails-{si}-restart")
                 g = rail_groups(t)
                 hit = [it for it in g.get(rail, []) if it[1] == label]
@@ -2877,6 +2893,9 @@ def main():
         return
     if A.suite == "m30":
         m30_bisect()
+        return
+    if A.suite == "railse":
+        rails(only_passes="e")
         return
     if A.suite == "rclick":
         right_click()
