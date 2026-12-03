@@ -11,7 +11,13 @@ Runs (one each, read before the next — no retries):
 | 3 | 42494662734 | ⌘O found not to open a panel → the Open button; app stdout per launch; diagnostic exception build |
 | 4 | 42517758923 | panel path set through Accessibility (typing into the Go-to field was lossy) → documents open; timing sets skipped |
 
-## platform/mac a7ce881a (patches 39–42, Reader main c3d8452, D-241 to D-244), including Foundation's M-30 fix — testing
+## platform/mac 4a42528a (patch 43, Reader main 38c40fe, D-246; includes 39–42) — testing
+
+platform/mac has been rebased onto main 38c40fe, which brings the NEW-1 hand-over, AT-46, the AT-50 desk menu, H-34/35/36, B-42 and HO33. The Mac chat's build 47211594644 is running.
+The m30 run for a7ce881a was cancelled before it started, and m30 now runs on 4a42528a (47212055410). Then shared, all, p42 and rails run on 4a42528a. The sign-off will be for 4a42528a.
+The rails run on a7ce881a (47201577364) was already going and is allowed to finish. It is the first look at Foundation's M-30 fix. Patch 43 doesn't change the rails' shell.js or shell.css.
+
+### a7ce881a (patches 39–42, Reader main c3d8452, D-241 to D-244), including Foundation's M-30 fix
 
 platform/mac has been rebased onto main c3d8452. Its build, 47201227874, was still running at 21:00 UTC.
 The patches bring M-30 option 2 (6741ddb: the rails open on `pointerover` and get the `open` class, so the first click acts), engine steps 2 and 3, NEW-4, D-226, the AT-40/44 Back fixes, the touch sizes and D-239.
