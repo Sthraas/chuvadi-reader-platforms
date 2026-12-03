@@ -2202,6 +2202,12 @@
         var suggested = NewFileNames.Suggest(active.Path, NewFileNames.Stamped, Prefs.Naming);   // PS13
         var output = await Picker.PickSavePdfAsync(suggested);
         if (string.IsNullOrWhiteSpace(output)) return;
+        if (NewFileNames.RefusedAsSource(Prefs.Naming, active.Path, output!))
+        {
+            Shell.Notify(NewFileNames.ChooseAnother, isError: true);   // D-239 1
+            return;
+        }
+
         await RunStamp(output!, inPlace: false);
     }
 
@@ -3673,6 +3679,12 @@
         if (_js is not null) { try { await _js.InvokeVoidAsync("blurTyping"); } catch { } }
         var output = await Picker.PickSavePdfAsync(suggested);
         if (string.IsNullOrWhiteSpace(output)) return;
+        if (NewFileNames.RefusedAsSource(Prefs.Naming, active.Path, output!))
+        {
+            Shell.Notify(NewFileNames.ChooseAnother, isError: true);   // D-239 1: under "Ask", Save as never lands on the source
+            return;
+        }
+
         if (string.Equals(System.IO.Path.GetFullPath(output!), System.IO.Path.GetFullPath(active.Path), StringComparison.OrdinalIgnoreCase))
         {
             await SaveInPlace();   // the same file chosen: the into-the-source checks apply

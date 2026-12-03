@@ -92,8 +92,12 @@ public sealed class PreferencesService
             : PageStepperStyle.Buttons;
         SplashOnLaunch = IsOn(await _storage.GetAsync(SplashKey, ct).ConfigureAwait(false), fallback: false);
         ShowTamilGreeting = IsOn(await _storage.GetAsync(TamilGreetingKey, ct).ConfigureAwait(false), fallback: true);
-        Naming = string.Equals(await _storage.GetAsync(NamingKey, ct).ConfigureAwait(false), "copy", StringComparison.OrdinalIgnoreCase)
-            ? ChuvadiReader.Core.Documents.NewFileNaming.Copy : ChuvadiReader.Core.Documents.NewFileNaming.ToolWord;
+        Naming = (await _storage.GetAsync(NamingKey, ct).ConfigureAwait(false))?.ToLowerInvariant() switch
+        {
+            "copy" => ChuvadiReader.Core.Documents.NewFileNaming.Copy,
+            "ask" => ChuvadiReader.Core.Documents.NewFileNaming.Ask,
+            _ => ChuvadiReader.Core.Documents.NewFileNaming.ToolWord,
+        };
         IsHydrated = true;
         Changed?.Invoke();
     }
@@ -110,7 +114,12 @@ public sealed class PreferencesService
     public async Task SetNamingAsync(ChuvadiReader.Core.Documents.NewFileNaming naming, CancellationToken ct = default)
     {
         Naming = naming;
-        await _storage.SetAsync(NamingKey, naming == ChuvadiReader.Core.Documents.NewFileNaming.Copy ? "copy" : "tool", ct).ConfigureAwait(false);
+        await _storage.SetAsync(NamingKey, naming switch
+        {
+            ChuvadiReader.Core.Documents.NewFileNaming.Copy => "copy",
+            ChuvadiReader.Core.Documents.NewFileNaming.Ask => "ask",
+            _ => "tool",
+        }, ct).ConfigureAwait(false);
         Changed?.Invoke();
     }
 
