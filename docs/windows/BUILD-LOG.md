@@ -187,6 +187,11 @@ Found by Windows Test on c911526: after the second screen was unplugged, the win
   by the app's window (`ShowDialog(owner)`), so Windows centres them on that window's screen; before a dialog opens
   the window is put back on a connected screen if it needs it. The print dialog takes no owner (it parents itself to
   the active window), so it gets the screen check only.
+- **First run on Arun's laptop (3 Dec, 23:00):** Windows 11 did not leave the window on the gone screen, it
+  *minimised* it (Settings > System > Display > Multiple displays: "Minimize windows when a monitor is
+  disconnected", on by default), so there was nothing to place at that moment and the check skipped it. Now a
+  screen change seen while minimised is remembered, and the window is placed and its page woken when it is brought
+  back. The test script brings it back the way a taskbar click does before checking. The dialog check (NEW-3) passed.
 - `scripts/windows/test-screen-change.ps1`: switches to "PC screen only" and back with `DisplaySwitch.exe` and checks
   the window's place, size and that the page is drawing (sampled colours, a blank window is one flat colour).
 - NEW-1 (a second launch makes a second, windowless copy) is not in this change: single instance exists already

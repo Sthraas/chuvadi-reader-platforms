@@ -464,6 +464,14 @@ public partial class MainWindow : Window
                 SystemParameters.WindowResizeBorderThickness.Right,
                 SystemParameters.WindowResizeBorderThickness.Bottom)
             : new Thickness(0);
+
+        // NEW-2: brought back after Windows minimised it for a screen that went away: now put it on a
+        // connected screen and wake the page.
+        if (WindowState != WindowState.Minimized && _screensChangedWhileMinimized)
+        {
+            _screensChangedWhileMinimized = false;
+            ScheduleScreenCheck();
+        }
     }
 
     // A borderless / custom-chrome window maximizes to the full monitor, covering
@@ -483,6 +491,7 @@ public partial class MainWindow : Window
 
     // ── NEW-2: the screens changed (a monitor unplugged, a resolution or scale change) ─────────────
     private DispatcherTimer? _screenCheck;
+    private bool _screensChangedWhileMinimized;
 
     private IntPtr DisplayHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
@@ -504,6 +513,14 @@ public partial class MainWindow : Window
         _screenCheck ??= new DispatcherTimer(TimeSpan.FromMilliseconds(300), DispatcherPriority.Normal, (_, _) =>
         {
             _screenCheck!.Stop();
+            if (WindowState == WindowState.Minimized)
+            {
+                // Windows 11 minimises a window whose screen was unplugged ("Minimize windows when a monitor
+                // is disconnected", on by default). Nothing to place now: check when it is brought back.
+                _screensChangedWhileMinimized = true;
+                return;
+            }
+
             KeepOnConnectedScreen();
             WakePage();
         }, Dispatcher);

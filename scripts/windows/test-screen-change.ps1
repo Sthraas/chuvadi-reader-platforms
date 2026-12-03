@@ -6,7 +6,8 @@
 #   - the window came back onto the screen that is left, sized for it,
 #   - the page is still drawing (not a blank window),
 #   - a file dialog opens on the app's screen (you look and answer y/n).
-# Then it switches back to "Extend" and checks the window again. Your screen settings end as "Extend".
+# If Windows minimises Chuvadi when the screen goes (Windows 11 does by default), the script brings it back the way a
+# click on its taskbar button does and then checks. Then it switches back to "Extend" and checks the window again. Your screen settings end as "Extend".
 #
 #   .\scripts\windows\test-screen-change.ps1
 #   .\scripts\windows\test-screen-change.ps1 -Exe <path to ChuvadiReader.Windows.exe>
@@ -33,6 +34,8 @@ public static class ScreenProbe
     [DllImport("user32.dll")] public static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
     [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
     [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr hwnd);
+    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hwnd);
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hwnd, int cmd);
     public static int Screens() { return GetSystemMetrics(80); } // SM_CMONITORS
 }
 '@
@@ -83,7 +86,7 @@ function Switch-Display($mode) {
     $want = if ($mode -eq 'internal') { 1 } else { 2 }
     foreach ($arg in $(if ($mode -eq 'internal') { '/internal', '1' } else { '/extend', '3' })) {
         Start-Process DisplaySwitch.exe -ArgumentList $arg
-        for ($i = 0; $i -lt 20; $i++) {
+        for ($i = 0; $i -lt 40; $i++) {
             Start-Sleep -Milliseconds 500
             $n = [ScreenProbe]::Screens()
             if (($want -eq 1 -and $n -eq 1) -or ($want -eq 2 -and $n -ge 2)) { return $true }
@@ -115,9 +118,17 @@ Write-Host '== Switching to "PC screen only" (like unplugging the second screen)
 Check (Switch-Display 'internal') 'Windows is down to one screen'
 Start-Sleep -Seconds 4
 $p.Refresh()
-$after = Get-Place $hwnd
 Check (-not $p.HasExited) 'Chuvadi is still running'
 Check $p.Responding 'Chuvadi is responding'
+if ([ScreenProbe]::IsIconic($hwnd)) {
+    # Windows 11 minimises the windows of a screen that goes away (Settings > System > Display > Multiple displays:
+    # "Minimize windows when a monitor is disconnected", on by default). Bring it back as a person would, by its
+    # taskbar button (the same restore), then check where it came back.
+    Write-Host '  note  Windows minimised Chuvadi when the screen went (its own setting); bringing it back like a click on its taskbar button'
+    [void][ScreenProbe]::ShowWindow($hwnd, 9) # SW_RESTORE
+    Start-Sleep -Seconds 3
+}
+$after = Get-Place $hwnd
 Check ($after.OnScreen -and $after.Share -ge 0.95) ("the window is on the screen that is left ({0:P0} of it)" -f $after.Share)
 Check $after.Maximised 'it is still maximised'
 $fits = [Math]::Abs($after.Rect.Left - $after.Work.Left) -le 16 -and [Math]::Abs($after.Rect.Right - $after.Work.Right) -le 16 -and
