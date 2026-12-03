@@ -2538,7 +2538,8 @@ def rail_scene(scene, predrag=False):
     if mode:
         press(f"{mode} ", contains=True)
         time.sleep(2.5)
-    park()
+    if not predrag:
+        park()   # pass e leaves the pointer where the earlier launch's drag ended, as the bisect's v7 did (no move before the first click's own move)
 
 
 @case("D-236 every rail item acts on one real click (M-30)")
