@@ -11,7 +11,8 @@ Chuvadi has no right-click menu of its own on desktop (the Ui handles `contextme
 - a. Leave it: it is the Mac's standard text menu; Copy and Speech work on selected text.
 - b. Suppress it on the page (the shared Ui would cancel `contextmenu` on desktop; Foundation's change).
 - c. A Chuvadi right-click menu (Rotate page, Snapshot, Bookmark…) — a design change, for the design owner.
-**Lean: a.** It is harmless and platform-native; b removes Copy and Speech for no gain.
+**Lean: a.** It is harmless and platform-native; b removes Copy and Speech for no gain. Mac Test agrees after
+checking seven places (page, left bar, tab strip, rail, status line, Find field, Excel cell) on patch 38.
 
 ## 1. Mac engine memory cap (D-198 / D-202, engine step 4) — raised 18 Nov
 macOS cannot cap one child's memory, and on the Mac the .NET start-up code overwrites a cap set by the parent
@@ -22,12 +23,9 @@ macOS cannot cap one child's memory, and on the Mac the .NET start-up code overw
 - d. A separate engine program with its own start-up code (loses "nothing extra to ship").
 **Lean: c.** Needed before engine step 4 on the Mac.
 
-## 2. How the Mac app reaches people — raised 18 Nov
-- a. Direct download, signed with a Developer ID and notarised.
-- b. Mac App Store (needs the sandbox: opening/saving by path changes, the engine needs the inherit entitlement).
-- c. Both, store later.
-**Lean: a first.** Either way a Developer ID is needed before anyone outside the team gets the app: macOS blocks
-the current ad-hoc signed app on first open.
+## ~~2. How the Mac app reaches people~~ — already decided (coordinator, 6 Nov; README "Decisions")
+Direct download, signed and notarised, not sandboxed; App Store later. Still needed: the Apple Developer account
+(after company registration) — until then the app is ad-hoc signed and macOS blocks it on first open.
 
 ## 3. Window placement — raised 17 Nov
 - a. Keep the Mac's own centring (`-[NSWindow center]`: a little above the middle on a large screen; Mac Test
