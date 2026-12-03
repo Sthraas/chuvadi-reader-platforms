@@ -303,6 +303,19 @@ public partial class MainWindow : Window
 
     private void OnWebProcessFailed(object? sender, CoreWebView2ProcessFailedEventArgs e)
     {
+        // AR59 / BUG-25: what stopped, and how much memory the app held then, goes to the error log every time.
+        try
+        {
+            using var me = System.Diagnostics.Process.GetCurrentProcess();
+            App.LogText($"The page's browser process stopped: {e.ProcessFailedKind}, reason {e.Reason}, exit code {e.ExitCode}" +
+                        $"{(string.IsNullOrEmpty(e.ProcessDescription) ? string.Empty : ", " + e.ProcessDescription)}." +
+                        $" App working set {me.WorkingSet64 / 1048576} MB, private {me.PrivateMemorySize64 / 1048576} MB.");
+        }
+        catch
+        {
+            // logging must never throw
+        }
+
         switch (e.ProcessFailedKind)
         {
             case CoreWebView2ProcessFailedKind.BrowserProcessExited:

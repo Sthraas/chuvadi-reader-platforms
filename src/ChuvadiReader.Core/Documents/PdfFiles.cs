@@ -36,6 +36,15 @@ public static class PdfPasswords
 
     /// <summary>For tests.</summary>
     public static void ForgetAll() => Known.Clear();
+
+    /// <summary>Step 3 (D-202): the passwords given in this run, for a job in a short-lived engine.</summary>
+    internal static Dictionary<string, (string? Open, string? Owner)> Snapshot() => new(Known);
+
+    /// <summary>Step 3: what a job learned (a new file's passwords) comes back here.</summary>
+    internal static void Merge(IEnumerable<KeyValuePair<string, (string? Open, string? Owner)>> learned)
+    {
+        foreach (var (path, pw) in learned) Remember(path, pw.Open, pw.Owner);
+    }
 }
 
 /// <summary>Reading a file another program has open (Excel keeps its workbook open for writing, Word its

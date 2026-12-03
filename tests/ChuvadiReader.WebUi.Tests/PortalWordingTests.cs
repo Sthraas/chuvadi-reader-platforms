@@ -19,7 +19,7 @@ public class PortalWordingTests
 
         public ShellChrome Chrome => new(ChuvadiReader.Platform.WindowButtons.None, false, true, false, 0);
 
-        public PlatformCapabilities Capabilities => new();
+        public PlatformCapabilities Capabilities => new() { ServerSide = kind == PlatformKind.Web };
 
         public IKeyLabels Keys => null!;
     }
@@ -53,6 +53,15 @@ public class PortalWordingTests
         Assert.StartsWith("2 desks in Arrange have changed. ", PlatformText.ArrangeAtSignOut(2));
         Assert.DoesNotContain("next time", PlatformText.ArrangeAtSignOut(2));
     }
+
+    [Theory]   // WT-35: the desktop app's settings are left out only where processing is on a shared server
+    [InlineData(PlatformKind.Web, true)]
+    [InlineData(PlatformKind.Windows, false)]
+    [InlineData(PlatformKind.MacOS, false)]
+    [InlineData(PlatformKind.Linux, false)]
+    [InlineData(PlatformKind.Android, false)]
+    public void Desktop_only_settings_are_left_out_on_the_portal_only(PlatformKind kind, bool hidden) =>
+        Assert.Equal(hidden, PlatformText.HidesDesktopOnlySettings(new Platform(kind)));
 
     [Fact]
     public void Home_on_the_portal_speaks_of_this_session_only()

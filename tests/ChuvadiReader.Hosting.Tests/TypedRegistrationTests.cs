@@ -32,6 +32,8 @@ public sealed class TypedRegistrationTests
         "RecoveryService = RecoveryService",
         "PressService = PressService",
         "IPdfReader = EnginePdfReader",
+        "IViewEngine = EngineViews",
+        "IJobEngine = EngineJobRunner",
         "TabsService = TabsService",
         "PdfToolsService = PdfToolsService",
         "BenchComposer = BenchComposer",

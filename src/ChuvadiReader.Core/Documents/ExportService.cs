@@ -23,6 +23,11 @@ public enum ExportFormat
 /// </summary>
 public sealed class ExportService
 {
+    private readonly ChuvadiReader.Core.Engine.IJobEngine? _jobs;
+
+    /// <param name="jobs">Step 3 (D-202 A2): where the kit has one, pages are drawn and written in a short-lived engine of their own.</param>
+    public ExportService(ChuvadiReader.Core.Engine.IJobEngine? jobs = null) => _jobs = jobs;
+
     /// <summary>Exports pages and returns the number of files written.</summary>
     public Task<int> ExportAsync(
         string pdfPath,
@@ -35,6 +40,8 @@ public sealed class ExportService
         CancellationToken ct = default)
         => Task.Run(() =>
         {
+            if (ChuvadiReader.Core.Engine.EngineJobs.Ask(_jobs, ChuvadiReader.Core.Engine.EngineJobs.Export, new ChuvadiReader.Core.Engine.ExportArgs(pdfPath, outputFolder, format, allPages, currentPageIndex, dpi, baseNameOverride),
+                    ChuvadiReader.Core.Engine.JobJson.Default.ExportArgs, ChuvadiReader.Core.Engine.JobJson.Default.CountAnswer, Path.GetFileName(pdfPath), ct) is { } done) return done.Count;
             using var doc = PdfFiles.Open(pdfPath);
             var pageCount = doc.PageCount;
             if (pageCount == 0)

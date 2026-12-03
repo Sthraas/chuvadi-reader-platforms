@@ -9,7 +9,7 @@
     <div class="sl-page @(WrapLines ? "wrap" : "nowrap") @WidthClass">
         <Virtualize @key="_generation" Items="_items" ItemSize="_itemPx" OverscanCount="40" Context="ln">
             <div class="sl-ln @(_hitLines.Contains(ln.N) ? "hit" : null)" data-ln="@ln.N">
-                <span class="sl-n">@ln.N</span><span class="sl-t">@LineContent(ln.Text)</span>
+                <span class="sl-n">@(ln.More ? null : ln.N)</span><span class="sl-t">@LineContent(ln.Text)</span>
             </div>
         </Virtualize>
     </div>
@@ -19,7 +19,16 @@
     /// <summary>The lines to show (display split only; never written back).</summary>
     [Parameter, EditorRequired] public IReadOnlyList<string> Lines { get; set; } = Array.Empty<string>();
 
-    private readonly record struct LineItem(int N, string Text);
+    /// <summary>One row: line <see cref="N"/>, or (<see cref="More"/>) a further part of a very long line.</summary>
+    private readonly record struct LineItem(int N, string Text, bool More = false);
+
+    /// <summary>CR21 (Windows Test re-test, 2 Dec): a 50 MB file of one line was one row of 50 million characters,
+    /// laid out whole by the page (6.5 GB at 15 s, 12.7 GB at its peak). A line longer than this is shown as rows of
+    /// this many characters, the later ones without a number; the text is all there, exactly as stored, and only the
+    /// rows in view are in the page.</summary>
+    public const int RowChars = 4000;
+
+    private int[] _rowOfLine = Array.Empty<int>();   // line (0-based) → its first row (0-based)
 
     private ElementReference _scroll;
     private LineItem[] _items = Array.Empty<LineItem>();
@@ -39,15 +48,26 @@
         if (linesChanged)
         {
             _source = Lines;
-            _items = new LineItem[Lines.Count];
+            var items = new List<LineItem>(Lines.Count);
+            _rowOfLine = new int[Lines.Count];
             int max = 0;
             for (int i = 0; i < Lines.Count; i++)
             {
-                _items[i] = new LineItem(i + 1, Lines[i]);
-                var len = VisualLength(Lines[i]);
-                if (len > max) max = len;
+                _rowOfLine[i] = items.Count;
+                var line = Lines[i];
+                if (line.Length <= RowChars)
+                {
+                    items.Add(new LineItem(i + 1, line));
+                    var len = VisualLength(line);
+                    if (len > max) max = len;
+                    continue;
+                }
+
+                max = RowChars;
+                foreach (var part in RowsOf(line)) items.Add(new LineItem(i + 1, part, More: items.Count > _rowOfLine[i]));
             }
-            _maxChars = Math.Min(max, 4000);
+            _items = items.ToArray();
+            _maxChars = Math.Min(max, RowChars);
             _generation++;
             _attach = true;
             await ReportCounterAsync(1, Lines.Count, ViewerCounter.Line, force: true);
@@ -75,9 +95,9 @@
         int count = 0;
         if (_query is not null)
         {
-            for (int i = 0; i < _items.Length; i++)
+            for (int i = 0; i < Lines.Count; i++)
             {
-                var t = _items[i].Text;
+                var t = Lines[i];   // whole lines: a match across two rows of a long line still counts
                 int k = t.IndexOf(_query, StringComparison.OrdinalIgnoreCase);
                 if (k < 0) continue;
                 _hitLines.Add(i + 1);
@@ -103,18 +123,33 @@
         if (_scrollToHit)
         {
             _scrollToHit = false;
-            await JsVoidAsync("scrollToLine", _scroll, _firstHit, _itemPx, true);
+            await JsVoidAsync("scrollToLine", _scroll, _firstHit, _itemPx, true, RowOf(_firstHit));
         }
     }
 
     protected override Task HandleScrollAsync(int index) =>
-        ReportCounterAsync(index, _items.Length, ViewerCounter.Line);
+        ReportCounterAsync(index, Lines.Count, ViewerCounter.Line);
 
     public override async Task GoToAsync(int index)
     {
-        var n = Math.Clamp(index, 1, Math.Max(1, _items.Length));
-        await JsVoidAsync("scrollToLine", _scroll, n, _itemPx, false);
-        await ReportCounterAsync(n, _items.Length, ViewerCounter.Line);
+        var n = Math.Clamp(index, 1, Math.Max(1, Lines.Count));
+        await JsVoidAsync("scrollToLine", _scroll, n, _itemPx, false, RowOf(n));
+        await ReportCounterAsync(n, Lines.Count, ViewerCounter.Line);
+    }
+
+    /// <summary>The 1-based row where line <paramref name="line"/> (1-based) starts.</summary>
+    private int RowOf(int line) => line >= 1 && line <= _rowOfLine.Length ? _rowOfLine[line - 1] + 1 : line;
+
+    /// <summary>A long line in parts of <see cref="RowChars"/>, never splitting a character's two halves.</summary>
+    public static IEnumerable<string> RowsOf(string line)
+    {
+        for (int start = 0; start < line.Length;)
+        {
+            int end = Math.Min(line.Length, start + RowChars);
+            if (end < line.Length && char.IsHighSurrogate(line[end - 1])) end--;
+            yield return line[start..end];
+            start = end;
+        }
     }
 
     /// <summary>Accepts "L42" or "42".</summary>

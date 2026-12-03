@@ -37,6 +37,11 @@ public sealed class TextViewService
 
     public TextViewService() : this(DefaultMaxBytes) { }
 
+    private readonly ChuvadiReader.Core.Engine.IViewEngine? _engine;
+
+    /// <param name="engine">Engine step 2 (D-207): where a host has the engine, the file is decoded there.</param>
+    public TextViewService(ChuvadiReader.Core.Engine.IViewEngine? engine) : this(DefaultMaxBytes) => _engine = engine;
+
     public TextViewService(long maxBytes)
     {
         if (maxBytes <= 0) throw new ArgumentOutOfRangeException(nameof(maxBytes));
@@ -53,6 +58,11 @@ public sealed class TextViewService
     /// <see cref="TextDocument.BytesNotFitting"/>.</summary>
     public TextDocument Load(string path, int? codePage)
     {
+        if (_engine?.LoadText(path, codePage, MaxBytes, CancellationToken.None) is { } remote)
+        {
+            return remote with { Lines = SplitLines(remote.Text) };   // engine step 2: decoded there, split here
+        }
+
         if (string.IsNullOrWhiteSpace(path))
             throw new DocumentViewException(ViewErrorReason.Other, "No file was given.");
 

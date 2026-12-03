@@ -25,8 +25,20 @@ public sealed record DocProperties(
 /// from a PDF for the properties panel.</summary>
 public sealed class DocumentPropertiesService
 {
+    private readonly ChuvadiReader.Core.Engine.IViewEngine? _engine;
+
+    /// <param name="engine">Step 3 (D-202): the properties are read in the engine where the host has one.</param>
+    public DocumentPropertiesService(ChuvadiReader.Core.Engine.IViewEngine? engine = null) => _engine = engine;
+
     public async Task<DocProperties> ReadAsync(string path, CancellationToken ct = default)
     {
+        if (_engine is { } engine
+            && await Task.Run(() => ChuvadiReader.Core.Engine.EngineReads.Ask(engine, ChuvadiReader.Core.Engine.EngineReads.Properties, new ChuvadiReader.Core.Engine.PathArgs(path),
+                ChuvadiReader.Core.Engine.ReadJson.Default.PathArgs, ChuvadiReader.Core.Engine.ReadJson.Default.DocProperties, [path], ct), ct).ConfigureAwait(false) is { } remote)
+        {
+            return remote;
+        }
+
         using var doc = await PdfFiles.OpenAsync(path, ct).ConfigureAwait(false);
         var fi = new FileInfo(path);
 
