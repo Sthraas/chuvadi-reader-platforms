@@ -1728,3 +1728,50 @@ of `t_patch38.py`. Outputs are `/home/claude/mk/out/29-bl67-*.txt` and `29-p38pr
 - **Stamp (header and footer) and Bind's two-page-numbers question: not reachable on this build.** D-225 holds
   header and footer (greyed in the Reader and on Arrange's desks, `t_patch36.py d225a`), so no desk can get a footer
   slot showing `{page}`. I'll check both when the hold lifts.
+
+## Linux Test — 3 Dec, build log 70–72 on `platform/linux` eaa1804e (patch 38: files are read in the engine)
+
+Patch 38 merged at fe0e6706 (Reader main 6ca4c94, D-238), plus the Linux host's engine (61d2a524), B-43's host side
+(e923bc2c) and UI-test memory counting (a8fb5037). eaa1804e adds only a doc. The sign-off moves to eaa1804e: see
+`RESULTS.md`.
+
+- **The engine and its crash checks: all pass** (`t_patch38.py`; the table is in `RESULTS.md`).
+  - Killing it while a file opens or a page draws gives the bar or the banner in 0.11–0.23 s.
+  - Try again works, the other tabs keep working, and the second stop gives the "each time" text.
+  - A frozen engine gives "It took too long." at 30.4 s.
+  - The deflate bomb gives "It needed too much memory." with the engine at most 747 MB under its 1 GB cap. The app
+    stays at 278 MB; before the engine it reached 4.85 GB.
+  - The back-off waits 3.9 s after the third death, and the engine dies with the app.
+  - Small wording point: for a memory refusal the engine stays, but the bar still says "This file stopped Chuvadi's
+    reader". Build log 71 calls a memory refusal "not a stop". It's harmless, so I'm only noting it.
+- **B-42: still open, and confirmed with the engine on.** The deep form-field file (k11) takes the app, not the
+  engine, to 4.0–4.9 GB. It died of SIGSEGV in one of three runs, and once in the synthetic-files run, where the app
+  died right after k11 while the engine was untouched. The signature check opens the file in the app's own process.
+- **B-43: fixed on Linux.** From a fresh start, the first Markdown file's link asks "Open example.org/… in your
+  browser?" and nothing opens. Open runs `xdg-open`. The question goes at 15.4 s. A failing `xdg-open` now shows
+  "Couldn't open example.org/…". Word and later Markdown files ask as before. The Markdown view's root (its handler
+  missing on the first file) stays with Foundation, as build log 71 says.
+- **Long scroll with the engine:**
+  - 24 drawn pages are kept and the other 376 are stand-ins, as before.
+  - The app peaks at 504 MB (525 before).
+  - The engine grows steadily from 47 MB to 107 MB across 400 pages, not given back at the top. That's well under its
+    caps, so I'm noting it for Foundation's memory work, not filing it.
+- **Full regression: the same as d42208bc,** apart from timings and dictionary order. That covers the session-end
+  checks, patches 29, 32, 33, 35, 36 and 37, the pager, encoding, pinch, marks, crop, multi, drag, print, D-205, B-37
+  and AT-24 `findfoot`.
+  - One `t_patch35.py userpw` run was cut short by my own 115 s timeout before Save as; the re-run with the usual
+    limit matched.
+  - `t_patch38.py again` needed a fix in my script: a new engine starts only on the next request, so the script now
+    starts one from the other tab first.
+- **HO33's PDF gap and Press:** unchanged. A PDF still opening when the app dies isn't offered at the next start
+  (S4); Press keeps the lock.
+- **CI:** Linux run 46990851134 on a8fb5037 (the app of eaa1804e). The installed-engine step passes. The full UI
+  pass is 127/129 on x64 and ARM64. The fails are 36a (page 400 after fast paging: the engine trims around the old
+  focus page; one-line fix in Linux's `PROPOSAL-engine-keep-near.md`) and 36b (after closing a drawing mid-render,
+  the next file waits 3.1–3.9 s for the engine). Both are shared engine findings with Foundation (Linux's
+  `FINDINGS-PATCH38-FOR-FOUNDATION.md`). Arun's checklist uses this run's package: SHA-256 `6bbb172c9fcab01dab06af7ebad5a8648f0eaac6feeeb39343cb49834b58dc7c`,
+  kept until 2 Mar 2027.
+
+Open: B-31 (library), B-37 (S3 Linux), B-39 (text box), B-41, B-42. B-43 is fixed on Linux, with its shared root
+at Foundation. For Arun: B-42 (I'd take an app-side bounded guard now, plus the library fix, and the check in the
+engine with step 2) and HO33's PDF gap (I'd save the tab list before the open starts).

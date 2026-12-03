@@ -757,9 +757,46 @@ failed on ARM64 only (a timing fault in the Linux chat's UI test step 15, fixed 
 else). The sign-off carries to d42208bc, whose Linux CI run is green on x64 and ARM64, and the checklist below uses
 its package.
 
-## Arun's check — Linux d42208bc (the app of b39de149, patch 37)
+## Sign-off — Linux eaa1804e (3 Dec, build log 70–72, patch 38: files are read in the engine)
 
-**Get the package.** GitHub → `Sthraas/chuvadi-reader-platforms` → Actions → run **Linux** on `d42208bc` ([run 46594450627](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/46594450627), green) → Artifacts → **linux-x64** (ARM machine: `linux-arm64`). Unzip it and use **`deb/chuvadi-reader_1.0.0~preview_amd64.deb`** — the self-contained one (38.1 MB, needs no .NET; artifacts kept until 1 Mar 2027). SHA-256 `b6197738fbc3ea75853407977d0190d74ee156182baeeafff2d9923bf2068388`. (`deb-framework-dependent/` is the smaller variant that pulls in Microsoft's .NET runtime package.) Or with the CLI: `gh run download 46594450627 -R Sthraas/chuvadi-reader-platforms -n linux-x64`.
+Patch 38 merged (fe0e6706 = Reader main 6ca4c94, D-238): PDFs are opened and drawn in a separate engine process. The
+Linux host registers `LinuxParseEngineHost`, which starts each engine from its own thread so the parent-death signal
+can't fire early. e923bc2c also fixes B-43's Linux side. eaa1804e adds only a doc to a8fb5037.
+
+Checked on a `-p:UiTest=true` build of eaa1804e (`/home/claude/uitest30`). Outputs are `/home/claude/mk/out/30-*.txt`.
+- **The engine:**
+  - it's the app's child, with a 1 GB heap cap (`DOTNET_GCHeapHardLimit=40000000`, hex) and 16 MB stacks;
+  - `CHVD_NO_ENGINE=1` reads in the app as before.
+- **Crash checks:** `t_patch38.py` kills, freezes or overloads the engine; all pass:
+
+  | Check | Result |
+  |---|---|
+  | The engine killed while a file opens | The bar in 0.11–0.13 s ("This file stopped Chuvadi's reader. Your marks and changes are kept. The reader stopped while reading it."), with Try again and Close the file. The other tab keeps working; switching back doesn't reopen; Try again draws it in 0.7 s; the next file opens |
+  | The same file stopped again | "This file stops the reader each time. It may be damaged or made to attack the reader." |
+  | The engine killed while a page draws | The banner in 0.23 s; the pages already drawn stay; Try again draws again in 0.4 s |
+  | The engine frozen | "It took too long." at 30.4 s (the limit is 30 s); the other tab works |
+  | The deflate bomb | "It needed too much memory." The engine peaks at 747 MB under its 1 GB cap and stays; the app stays at 278 MB (4.85 GB before the engine) |
+  | Three deaths in a minute | The next engine waits 3.9 s; the app stays usable |
+  | The app killed | Its engine goes at once |
+  | The synthetic files (`mkcrash.py`) | All open or are refused cleanly in the same engine. The exception is k11, the deep form-field tree, which still takes the app to 4.0–4.9 GB and crashed it once in three: **B-42**, the signature check outside the engine |
+  | 400 pages scrolled | 24 drawn pages kept; app at most 504 MB; engine 47 → 107 MB |
+
+- **B-43 on Linux: fixed.** The first Markdown file's link now asks "Open … in your browser?", and nothing opens until
+  Open. A failing opener now says "Couldn't open …". The Markdown view's missing handler, the shared root, is
+  Foundation's.
+- **Full regression:** the same as d42208bc, apart from timings and dictionary order. That covers session end,
+  patches 29, 32, 33, 35, 36 and 37, the pager, encoding, pinch, marks, crop, multi, drag, print, D-205, B-37 and AT-24
+  `findfoot`. Also unchanged: Press keeps the lock, and HO33's PDF gap (S4).
+- **CI:** Linux run 46990851134 on a8fb5037 (the app of eaa1804e). Everything passes except the full UI pass, which is
+  127/129 on both x64 and ARM64. The two fails are 36a (page 400 after fast paging; Foundation's
+  `PROPOSAL-engine-keep-near`) and 36b (after closing a drawing mid-render, the next file waits for the engine).
+  Both are shared engine findings with Foundation, not Linux faults, so the package below is from this run.
+
+**Ready for Arun's check**, with the holds, B-31, B-37, B-39 (text box), B-41 and B-42 known, and with 36a/36b as above.
+
+## Arun's check — Linux eaa1804e (patch 38, files read in the engine)
+
+**Get the package.** GitHub → `Sthraas/chuvadi-reader-platforms` → Actions → run **Linux** on `a8fb5037`, the app of eaa1804e ([run 46990851134](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/46990851134); 127/129 UI, the two known engine items) → Artifacts → **linux-x64** (ARM machine: `linux-arm64`). Unzip it and use **`deb/chuvadi-reader_1.0.0~preview_amd64.deb`** — the self-contained one (38.2 MB, needs no .NET; artifacts kept until 2 Mar 2027). SHA-256 `6bbb172c9fcab01dab06af7ebad5a8648f0eaac6feeeb39343cb49834b58dc7c`. (`deb-framework-dependent/` is the smaller variant that pulls in Microsoft's .NET runtime package.) Or with the CLI: `gh run download 46990851134 -R Sthraas/chuvadi-reader-platforms -n linux-x64`.
 
 **Install** (Ubuntu 24.04 or 26.04, desktop):
 ```
@@ -769,7 +806,7 @@ sudo apt install ./chuvadi-reader_1.0.0~preview_amd64.deb
 ```
 It appears in the app grid as **Chuvadi Reader**; it also installs and loads its AppArmor profile. If the window ever opens blank, run `sudo apparmor_parser -r /etc/apparmor.d/chuvadi-reader` and start it again. To remove: `sudo apt remove chuvadi-reader` (`purge` also removes settings).
 
-**Ten things worth trying first**
+**Eleven things worth trying first**
 1. **Start from the app grid**, cold and again warm — note how long until Home shows (here: about 1.5–2 s on 2 CPUs without a GPU). From the moment the window appears you should see a small progress bar on the theme's background, never a blank window; in the dark theme, no light flash.
 2. **Open a PDF by double-clicking it in Files**, then select **three files** → right-click → Open With → Chuvadi: each becomes its own tab in the one window.
 3. **Drag two files from Files onto the window** — two tabs.
@@ -780,5 +817,17 @@ It appears in the app grid as **Chuvadi Reader**; it also installs and loads its
 8. **Word and Excel files** of your own — text should read exactly as in the file (spaces, spelling, case untouched). The Excel grid now follows the file: column widths, row heights, merged cells, borders and fills, with hidden rows, columns and sheets left out as Excel does (**patch 35, D-214:** the View card's "Show hidden rows, columns and sheets" shows them greyed; patch 36: the title bar's sheet arrows and number box skip hidden sheets; the counter still counts them, B-41). Numbers show in the file's own format; hover or click a cell for the stored value. Two known gaps: a time with no date shows `########` with a wrong stored value (B-31), and built-in short dates show as mm-dd-yy, not your system's format. **New in patch 29:** drag the edge of a column letter or a row number to resize it; this is for viewing only and never changes the file. Also try the sheet arrows and number box in the title bar: they should change the sheet, the same as the sheet tabs at the bottom. **Text files (new in patch 31):** the status bar shows the encoding the file was read as; click it to re-read the file as Automatic, UTF-8, Windows-1252 or UTF-16. This only changes how the file is read and never changes the file. **Patch 33:** a workbook with conditional formatting shows its values and the cells' own colours, but not the rule colours, data bars or icons; above the sheet it says "Conditional colours return with the next update".
 9. **Document ▾ → Show in folder** opens Files with the file selected; **Snapshot → Copy** then paste into another app.
 10. **Settings and gestures**: switch the five themes and the interface size; change GNOME's window-button layout (Tweaks → Window Titlebars) and see the buttons follow; maximise and restore. **Pinch on the trackpad** over a page: the page should zoom about your fingers, both ways, and the bars and tabs should not scale; on Home a pinch should do nothing. Then draw a rectangle in Mark after pinching: it should land under the pointer. I couldn't test a real pinch here.
+
+11. **New in patch 38: files are read in a separate process.**
+    - In System Monitor, **ChuvadiReader.Engine** appears beside Chuvadi Reader about a second after the window opens,
+      and goes when you quit.
+    - PDFs should open and draw as before.
+    - If a file ever stops the reader, its tab shows "This file stopped Chuvadi's reader…" with Try again and Close
+      the file, and the other tabs keep working.
+    - For item 4, note the memory of both processes. Most of the drawing's memory now sits in the engine and is given
+      back on closing.
+    - Known: after closing a tab while a big drawing is still being drawn, the next file can take a few seconds (36b).
+    - Known: a PDF with a very deep form can still use a lot of memory (B-42). Also, a web link in a Markdown or
+      Word file now always asks "Open … in your browser?" before anything opens (B-43).
 
 Anything odd: note the step and what you saw; I reproduce it here and file it in `BUGS.md`.

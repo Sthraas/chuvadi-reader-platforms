@@ -124,6 +124,9 @@ elif PART in ("crash", "again"):
         open_tab(a, A); P("tab A open, pages:", pages_drawn(a))
         rounds = 2 if PART == "again" else 1
         for rnd in range(1, rounds + 1):
+            if rnd > 1:   # no engine until the next request: start one from tab A, then come back to B
+                switch(a, "c-a.pdf"); scroll_desk(a, 300); time.sleep(0.5); scroll_desk(a, -300)
+                e = wait_engine(a, 30); switch(a, "c-b.pdf"); time.sleep(0.5)
             e = wait_engine(a, 30); P(f"ROUND {rnd}: engine pid {e}; SIGSTOP, then open B, then SIGKILL")
             sig(e, signal.SIGSTOP); time.sleep(0.3)
             if rnd == 1: send_open(a, B)
@@ -189,8 +192,9 @@ elif PART == "mem":
                 peak["e"] = max(peak["e"], rss(ep) or 0); peak["a"] = max(peak["a"], rss(app) or 0); time.sleep(0.1)
         th = threading.Thread(target=mon, daemon=True); th.start()
         send_open(a, os.path.join(CR, "k7-flate-bomb.pdf"))
-        dt, ui = wait_for(lambda: stopped(a) or (err_ui(a) if active(a) == "k7-flate-bomb.pdf" else None), 90, 0.5)
-        time.sleep(2); run[0] = False
+        wait_for(lambda: active(a) == "k7-flate-bomb.pdf", 15)
+        dt, ui = wait_for(lambda: active(a) == "k7-flate-bomb.pdf" and (stopped(a) or err_ui(a) or pages_drawn(a) > 0), 90, 0.5)
+        time.sleep(8); run[0] = False
         P(f"after {dt and round(dt,1)} s: bar {stopped(a)} | error UI {err_ui(a)} | pages {pages_drawn(a)}")
         P(f"peak RSS MB: engine {peak['e']}, app {peak['a']} | engine same pid: {engine_pid(a) == e} ({e} -> {engine_pid(a)})")
         switch(a, "m-a.pdf"); P("other tab works: pages", pages_drawn(a))
