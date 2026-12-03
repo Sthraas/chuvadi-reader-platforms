@@ -2158,8 +2158,11 @@ def sv32_print_range_and_owner():
         fields = cdp.js("(() => { " + VIS + " const c = document.querySelector('section.chvd-card, .chvd-card'); if (!c) return null; return [...c.querySelectorAll('input, select, button, label')].filter(vis).map(e => [e.tagName, e.type || '', (e.getAttribute('aria-label') || e.placeholder || e.innerText || e.value || '').trim().slice(0, 40)]); })()")
         typed = None
         if rng:
-            f = cdp.js("(() => { " + VIS + " const c = document.querySelector('section.chvd-card, .chvd-card'); if (!c) return null; const radio = [...c.querySelectorAll('label, button')].filter(vis).find(e => /^(pages|range|custom)/i.test((e.innerText || '').trim())); if (radio) radio.click();"
-                       " const i = [...c.querySelectorAll('input[type=text], input:not([type])')].filter(vis)[0]; if (!i) return null; const r = i.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+            tap("Custom", sel="section.chvd-card button, .chvd-card button")
+            time.sleep(1.2)
+            fields = cdp.js("(() => { " + VIS + " const c = document.querySelector('section.chvd-card, .chvd-card'); if (!c) return null; return [...c.querySelectorAll('input, select, button, label')].filter(vis).map(e => [e.tagName, e.type || '', (e.getAttribute('aria-label') || e.placeholder || e.innerText || e.value || '').trim().slice(0, 40)]); })()")
+            f = cdp.js("(() => { " + VIS + " const c = document.querySelector('section.chvd-card, .chvd-card'); if (!c) return null;"
+                       " const i = [...c.querySelectorAll('input[type=text], input:not([type]), input[inputmode]')].filter(vis)[0]; if (!i) return null; const r = i.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
             if f:
                 tap_xy(f[0], f[1])
                 time.sleep(0.6)
