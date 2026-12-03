@@ -4,8 +4,8 @@
 macOS 14 Sonoma or later (D-195). Project: `src/ChuvadiReader.Mac`.
 
 ## Build (on a Mac)
-Needs the .NET 10 SDK and Xcode (the version the .NET 10 Mac Catalyst workload requires; CI uses the
-newest on the runner).
+Needs the .NET 10 SDK named in the repo `global.json` (10.0.403, with its workload set) and **Xcode 27.1 or later**,
+which that workload set's Mac Catalyst pack requires. Run `dotnet workload update` once in the repo folder.
 ```bash
 dotnet workload install maui-maccatalyst
 dotnet restore src/ChuvadiReader.Mac/ChuvadiReader.Mac.csproj --configfile ci/nuget.config
@@ -98,4 +98,8 @@ Needed for a normal double-click install with no warning:
 - Publisher: Sthraas Intelligence Pvt Ltd. Apple Developer account after company registration — unsigned test
   builds until then. Bundle ID `in.sthraas.chuvadi.reader` is provisional until the final domain (likely
   chuvadi.in) is chosen; nothing is signed with it.
-- CI keeps the workload pin until the runner image has the Xcode the next workload needs.
+- ~~CI keeps the workload pin until the runner image has the Xcode the next workload needs.~~ Superseded by D-195
+  (16 Nov): the Mac builds from the repo `global.json` as pushed on the `xcode-27` runner; minimum macOS 14.
+- D-202 (18 Nov): the parse engine on the Mac is the app's own program started again in engine mode (C1), started in
+  the background (E1); Mac comes at engine step 4. Measurements: `docs/mac/D-198-helper-process-on-mac.md`.
+- Open questions for Arun, with options and lean: `docs/mac/DECISIONS-FOR-ARUN.md`.
