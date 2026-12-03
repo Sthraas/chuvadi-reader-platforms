@@ -1819,3 +1819,13 @@ engine with step 2) and HO33's PDF gap (I'd save the tab list before the open st
   6), so the run has **no x64 package**. Arun's checklist stays on run 46990851134's package, without the B-37 fix,
   until a run builds one.
 - **Open:** B-31 (library), B-39 (text box), B-41, B-42. B-37 is closed. HO33's PDF gap (S4) is still open.
+
+## Linux Test — 3 Dec 05:55 UTC: dcdad459 (docs), checklist package moved
+
+- `platform/linux` dcdad459 adds only `docs/linux/MORNING-NOTE-3DEC.md` to 84e3cbe0, so the c0bff359 sign-off is carried.
+- Linux re-ran CI run 47014428000 (attempt 2). The x64 unit tests passed this time, and the UI pass is the same 127/129
+  (36a, 36b); the print, installed-engine and package-check steps pass. Its `linux-x64` artifact has the self-contained
+  `deb/chuvadi-reader_1.0.0~preview_amd64.deb`: 38,234,352 bytes, SHA-256
+  `1494d5e136729160019f1a2035069f5ba21f358792b9be9e8d0e9c4bb27200be` (hashed by streaming the artifact, kept until
+  3 Mar 2027). Arun's checklist in RESULTS.md now uses it, so his laptop check includes the B-37 fix.
+- No new bugs. Open: B-31, B-39, B-41, B-42, the HO33 PDF gap (S4).
