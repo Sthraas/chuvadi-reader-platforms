@@ -67,7 +67,7 @@ public static class ChuvadiReaderServices
         Core<FlattenService, FlattenService>(services, life);
         Core<RecoveryService, RecoveryService>(services, life);
         Core<PressService, PressService>(services, life);
-        Core<IPdfReader, ChuvadiPdfReader>(services, life);
+        Core<IPdfReader, ChuvadiReader.Hosting.Engine.EnginePdfReader>(services, life);   // D-202: in the engine where the host has one
         Core<TabsService, TabsService>(services, life);
         Core<PdfToolsService, PdfToolsService>(services, life);
         Core<BenchComposer, BenchComposer>(services, life);
@@ -105,6 +105,7 @@ public static class ChuvadiReaderServices
         Seam<IPathLabels, PlainPathLabels>(services, life);
         Seam<IPageImageOwner, LocalPageImageOwner>(services, life);
         Seam<ISessionSources, OwnSessionSources>(services, life);   // WT-34: the portal registers its own
+        Seam<IParseEngineHost, NoParseEngineHost>(services, life);   // D-202: a host with an engine registers its own
 
         // D-158: one page-image store per process, whatever the lifetime of the rest (the portal's endpoint reads it).
         Shared<PageImages>(services);

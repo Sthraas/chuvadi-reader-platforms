@@ -310,6 +310,19 @@
             <SlowOpenNote OnStop="StopOpening" />
         </div>
     }
+    else if (tab.EngineStopped is { } stop && tab.Session is null)
+    {
+        @* D-202: the file stopped Chuvadi's reader while it was being opened. *@
+        <div class="rempty rstopped" role="alert">
+            <Icon Name="warning" Size="40" />
+            <div class="rempty-t">@stop.Text</div>
+            <div class="rempty-sub">@stop.Detail</div>
+            <div class="rempty-acts">
+                <button class="rempty-btn" @onclick="() => Tabs.TryAgainAfterStopAsync(tab.Id)">Try again</button>
+                <button class="rempty-btn" @onclick="StopOpening">Close the file</button>
+            </div>
+        </div>
+    }
     else if (tab.NeedsPassword)
     {
         @* B-07: a password-protected PDF asks for its password, as Word and Excel tabs do. *@
@@ -410,7 +423,17 @@
     else if (tab.Session is not null)
     {
         var session = tab.Session;
-        @if (_renderFailed && !_recoverBannerDismissed)
+        @if (tab.EngineStopped is { } stopped)
+        {
+            @* D-202: a page of this file stopped Chuvadi's reader. The pages already drawn stay; the person's work is kept. *@
+            <div class="rrecover-banner rstopped" role="alert">
+                <span class="rrecover-dot">!</span>
+                <span class="rrecover-msg">@stopped.Text @stopped.Detail</span>
+                <button class="rrecover-btn" @onclick="() => Tabs.TryAgainAfterStopAsync(tab.Id)">Try again</button>
+                <button class="rrecover-btn" @onclick="StopOpening">Close the file</button>
+            </div>
+        }
+        else if (_renderFailed && !_recoverBannerDismissed)
         {
             <div class="rrecover-banner">
                 <span class="rrecover-dot">!</span>
@@ -4132,6 +4155,12 @@
         catch (OperationCanceledException)
         {
             // Its page left the view before it was drawn; it is asked for again if it comes back.
+        }
+        catch (ChuvadiReader.Core.Engine.EngineStoppedException ex)
+        {
+            // D-202: this file stopped the reader; its tab gets the bar. Other tabs are untouched.
+            if (Tabs.Tabs.FirstOrDefault(t => ReferenceEquals(t.Session, session)) is { } stoppedTab)
+                Tabs.EngineStoppedWhileReading(stoppedTab, ex);
         }
         catch
         {

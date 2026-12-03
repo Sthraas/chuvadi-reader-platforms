@@ -4,6 +4,7 @@
     <Project Path="src/ChuvadiReader.Ui/ChuvadiReader.Ui.csproj" />
     <Project Path="src/ChuvadiReader.Windows/ChuvadiReader.Windows.csproj" />
     <Project Path="src/ChuvadiReader.Setup/ChuvadiReader.Setup.csproj" />
+    <Project Path="src/ChuvadiReader.Engine/ChuvadiReader.Engine.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/ChuvadiReader.Tests/ChuvadiReader.Tests.csproj" />
