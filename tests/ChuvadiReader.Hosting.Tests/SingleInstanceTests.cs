@@ -9,6 +9,9 @@ namespace ChuvadiReader.Hosting.Tests;
 
 /// <summary>Single instance (W-A / L-A / F-1). Runs the real mutex/pipe path on Windows runners and the
 /// real lock-file/socket path on Linux and macOS runners, within one process.</summary>
+// Linux finding 6: not beside the engine tests, whose real engines (crash and memory cases included) can push the
+// hand-over's answer past its wait on a 2-core runner. The app's own wait isn't in question: nothing runs beside it at start.
+[Collection("Engine")]
 public sealed class SingleInstanceTests : IDisposable
 {
     private readonly string _app = "Chuvadi.Test." + Guid.NewGuid().ToString("N")[..8];

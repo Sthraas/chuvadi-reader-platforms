@@ -1312,3 +1312,32 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
   - after: 5 of 5 (PDF Find, Home next, the ⋮ sheet, Excel Find, no script errors).
   - The copy run here skips the "View options" step when the phone's ⋮ sheet has no such row for a workbook, as on this base. That step isn't part of H-36.
 - Web UI 56 and Mobile Ui 16 tests pass.
+
+### 100. Patch 43, piece 3: Linux's engine findings (patch 38): 36a, 36b, 36c, and the flaky tests (3 Dec)
+From `docs/linux/FINDINGS-PATCH38-FOR-FOUNDATION.md` on platform/linux.
+- **36a, a jump to the last page after fast paging never drew:**
+  - Linux's exact diff (`PROPOSAL-engine-keep-near.md`), taken unchanged: `EngineSession` keeps the pages near the one just drawn, as the app's own reader does, not near the focus page. After a jump the page script holds back its "page in view" report, so the new page was being dropped as the farthest of 25.
+  - Test (theirs): EngineClientTests' `A_page_drawn_far_from_the_focus_page_is_kept_as_in_the_app`.
+- **36b, closing a heavy drawing mid-draw made the next file wait 9–10 s.** Linux's option A:
+  - a new control frame, `Cancel` (22), that the engine reads on its own thread beside the request it is answering, and never answers, so requests and answers stay in step;
+  - a page's render takes a token per request, and closing an engine session sends Cancel before Close, so the closed document's render stops, as in the app's own reader (D-152);
+  - every write to the engine takes one lock, so the Cancel can go while a render waits for its answer;
+  - a stopped render answers "cancelled" (an `OperationCanceledException` in the app).
+- **36c, the app kept ~100 MB after a drawing closed with the engine on:**
+  - the engine session counts what its pages and thumbnails brought into the app, and its close asks for the same memory relief as the app's own reader on a heavy close;
+  - the one heaviness test both readers use is `ReaderMemory.AfterClose`;
+  - Core's internals are now visible to the Hosting tests (tests only), for the relief's test hooks.
+- **Finding 3:**
+  - the crash test once read the engine's dying line before it arrived. The connection now lets the engine's error stream finish (at most 1 s) when it exits, before deciding why it stopped. This was also a product bug: a memory death could be named "stopped".
+  - The time-out test starts its clock after a Ping, so a slow runner's cold start isn't counted.
+- **Finding 6:** SingleInstanceTests join the engine tests' collection, so they no longer run beside real engines starting, crashing and filling memory on a 2-core runner.
+- **Found here and fixed:** the engine's new reading thread could crash the engine when a Quit arrived. The worker left and disposed the request queue while the reader was completing it. The queue is no longer disposed, and completing it can't throw. One full-suite run in three showed it (an in-process server test); three clean runs after.
+- **Tests: EngineMemoryTests (2), against the real engine:**
+  - a heavy sheet's close asks for the app's relief, and a light file's doesn't;
+  - closing a sheet mid-draw lets the next file draw within 2 s. Without the Cancel it waited 3,260 ms here (the sheet draws in about 4.3 s); with it, under 2 s, the closed sheet's render ends cancelled, and the engine answers in step after it.
+- **Proof:**
+  - both solutions build with 0 warnings; the full suite three times in a row: 782 pass, 10 skipped, none failed or aborted;
+  - trimmed probe 61 of 61, the same 17 trim notes;
+  - desktop off against on 27 of 27 identical; locked mark and new-file lock with the engine on 33 of 33;
+  - an idle preview with the engine on keeps one engine.
+- **Not here:** finding 4 (B-43, an escaped link on Windows) is in the Windows host, for the Windows chat.
