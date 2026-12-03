@@ -123,7 +123,7 @@ public class TextNotHeldTests
     {
         var src = File.ReadAllBytes(TestPdf.BlankPage(300, 200));
         var texts = new Dictionary<int, PageText> { [0] = new(0, new[] { new TextAnno(0.1, 0.1, 0.8, 0.3, "Test தமிழ் 😀", "Helvetica", false, false, 12, "#000000", "left", 0, 1.2) }) };
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => new RedactService().FlattenAsync(src, SaveLock.None,
+        var ex = await Assert.ThrowsAsync<TextNotHeldException>(() => new RedactService().FlattenAsync(src, SaveLock.None,
             new Dictionary<int, PageRedaction>(), "#000000", texts, new Dictionary<int, PageImage>(), new Dictionary<int, PageShape>()));
         Assert.Contains("😀", ex.Message);
     }
@@ -133,7 +133,7 @@ public class TextNotHeldTests
     {
         var src = File.ReadAllBytes(TestPdf.BlankPage(300, 200));
         var st = new StampService();
-        Assert.Throws<InvalidOperationException>(() => st.ApplyWatermark(src, new DeskWatermark { Text = "DRAFT வரைவு" }, new[] { 0 }));
+        Assert.Throws<TextNotHeldException>(() => st.ApplyWatermark(src, new DeskWatermark { Text = "DRAFT வரைவு" }, new[] { 0 }));
         Assert.NotEqual(src, st.ApplyWatermark(src, new DeskWatermark { Text = "BROUILLON é" }, new[] { 0 }));
     }
 }

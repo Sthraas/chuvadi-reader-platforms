@@ -49,6 +49,19 @@ public partial class Reader
     private string? _certSummary;
     private bool _certBusy;
 
+    // D-228: the visible signature box (offered once LibraryHolds.VisibleSignatureHeld is lifted, with Pdf 3.35.1)
+    private bool _certBoxOn = true;
+    private int _certBoxPage = -1;
+    private NormBox _certBox = SignatureBox.DefaultSpot;
+    private bool _certShowReason;
+    private bool _certShowPlace;
+    private byte[]? _certPicture;            // chosen each time, held only while the card is open, never written anywhere
+    private string? _certPictureName;
+    private IReadOnlyList<string> _certCovers = Array.Empty<string>();
+    private (double X, double Y, NormBox From, bool Resize)? _certDrag;
+    private string? _certNameFor;
+    private string? _certName;
+
     // View-only viewers
     private ViewerBase? _viewer;
     private IReadOnlyList<ViewerOutlineEntry> _viewerOutline = Array.Empty<ViewerOutlineEntry>();
@@ -498,7 +511,7 @@ public partial class Reader
 
         if (tab.Format.IsViewOnly())
         {
-            yield return new("v.find", "Find in this file", "Read", "find-in-page", null, () => { OpenViewerFind(); return Task.CompletedTask; });
+            yield return new("v.find", "Find in this file", "Read", "find-in-page", null, OpenViewerFind);
             yield return new("v.copy", "Copy all text", "Read", "copy", null, CopyAllViewerText);
             yield return new("v.outline", "Outline", "Read", "outline", null, () => { TogglePagesDrawer(); return Task.CompletedTask; }, _viewerOutline.Count == 0 ? "No headings in this file" : null);
             yield return new("v.view", "View options", "View", "sliders", null, () => { ToggleCard("view"); return Task.CompletedTask; });
@@ -664,7 +677,16 @@ public partial class Reader
             CloseStampPreview();
         }
 
+        if (_card == "cert" && card != "cert")
+        {
+            ForgetCertBox();
+        }
+
         _card = card;
+        if (card == "cert")
+        {
+            _ = StartCertBox();
+        }
     }
 
     private void ToggleCard(string card)
@@ -686,6 +708,11 @@ public partial class Reader
             CloseStampPreview();
         }
 
+        if (_card == "cert")
+        {
+            ForgetCertBox();
+        }
+
         _card = null;
     }
 
@@ -696,14 +723,18 @@ public partial class Reader
     /// </summary>
     private bool OnBackRequested()
     {
-        if (!_measureOn && _card is null)
+        if (!_measureOn && _card is null && !_findOpen)
         {
             return false;
         }
 
         _ = InvokeAsync(() =>
         {
-            if (_measureOn)
+            if (_findOpen && !_measureOn && _card is null)
+            {
+                CloseFind();   // AT-44: the Find bar is what's on top; the next Back goes Home (D-234)
+            }
+            else if (_measureOn)
             {
                 CloseMeasure();
             }
@@ -866,9 +897,10 @@ public partial class Reader
             return;
         }
 
+        CertificateSummary who;
         try
         {
-            var who = CertSign.InspectPfx(_certPath, _certPwd);
+            who = CertSign.InspectPfx(_certPath, _certPwd);
             _certSummary = $"{who.SubjectName} · issued by {who.IssuerName}";
         }
         catch (Exception ex)
@@ -877,9 +909,21 @@ public partial class Reader
             return;
         }
 
-        var output = await Picker.PickSavePdfAsync(System.IO.Path.GetFileNameWithoutExtension(source) + " (signed).pdf");
+        // PR19 (D-236): an expired certificate (or one not valid yet) is said first; the person may sign anyway.
+        if (who.ValidityQuestion() is { } validity && await Shell.AskChoiceAsync(validity) != 0)
+        {
+            return;
+        }
+
+        var output = await Picker.PickSavePdfAsync(NewFileNames.Suggest(source, NewFileNames.Signed, Prefs.Naming)   /* PS13 */);
         if (string.IsNullOrEmpty(output))
         {
+            return;
+        }
+
+        if (NewFileNames.RefusedAsSource(Prefs.Naming, source, output))
+        {
+            Shell.Notify(NewFileNames.ChooseAnother, isError: true);   // D-239 1: never onto the file being signed
             return;
         }
 
@@ -891,8 +935,10 @@ public partial class Reader
             {
                 Reason = string.IsNullOrWhiteSpace(_certReason) ? null : _certReason,
                 Location = string.IsNullOrWhiteSpace(_certLocation) ? null : _certLocation,
+                Box = CertBoxShown ? new SignatureBox(_certBoxPage, _certBox, RotationFor(_certBoxPage), _certShowReason, _certShowPlace, _certPicture) : null,
             });
             _certPwd = string.Empty;
+            ForgetCertBox();
             await OnProtectedSaved(output);
         }
         catch (Exception ex)
@@ -904,6 +950,130 @@ public partial class Reader
             _certBusy = false;
             StateHasChanged();
         }
+    }
+
+    // ── D-228: the visible signature box ────────────────────────────────
+    /// <summary>The box is offered: Protect is back (Pdf 3.35.1) and this host signs at all.</summary>
+    private bool CertBoxOffered =>
+        !LibraryHolds.VisibleSignatureHeld && ChuvadiReader.Ui.Components.Platform.PlatformText.CertificateSigningOff(Platform) is null;
+
+    /// <summary>The box is on the page now (offered, not turned off, and its page known).</summary>
+    private bool CertBoxShown => CertBoxOffered && _certBoxOn && _certBoxPage >= 0;
+
+    /// <summary>D-228 (1): a new box starts at the bottom-right of the last page, and the Reader goes there so it is seen.</summary>
+    private async Task StartCertBox()
+    {
+        if (!CertBoxOffered || Doc is not { } d) return;
+        _certBoxPage = Math.Max(0, d.PageCount - 1);
+        _certBox = SignatureBox.DefaultSpot;
+        _certDrag = null;
+        CheckCertCovers();
+        if (_certBoxOn)
+        {
+            await GoTo(_certBoxPage + 1, 0.5);   // 1-based; the page's lower half in view, where the box is
+        }
+
+        StateHasChanged();
+    }
+
+    /// <summary>D-228 (3): the picture is never kept: it goes when the card closes or the signed copy is saved.</summary>
+    private void ForgetCertBox()
+    {
+        _certPicture = null;
+        _certPictureName = null;
+        _certDrag = null;
+        _certCovers = Array.Empty<string>();
+    }
+
+    /// <summary>D-228 (4): "Don't show a box on the page" is one click, and so is bringing it back.</summary>
+    private async Task SetCertBox(bool on)
+    {
+        _certBoxOn = on;
+        if (on)
+        {
+            await StartCertBox();
+        }
+        else
+        {
+            _certCovers = Array.Empty<string>();
+        }
+    }
+
+    /// <summary>D-228 (5): earlier signatures whose boxes this one would cover; said in the card, never blocking.</summary>
+    private void CheckCertCovers()
+    {
+        _certCovers = CertBoxShown && Tab?.Path is { } path
+            ? CertSign.CoveredBy(path, new SignatureBox(_certBoxPage, _certBox, RotationFor(_certBoxPage)))
+            : Array.Empty<string>();
+    }
+
+    private async Task PickCertPicture()
+    {
+        IReadOnlyList<string> paths;
+        try { paths = await Picker.PickImagesAsync(); }
+        catch (Exception ex) { Shell.Notify("Couldn't choose a picture: " + ex.Message, isError: true); return; }
+        if (paths.Count == 0) return;
+        byte[] bytes;
+        try { bytes = await System.IO.File.ReadAllBytesAsync(paths[0]); }
+        catch (Exception ex) { Shell.Notify("Couldn't read the picture: " + ex.Message, isError: true); return; }
+        if (!SignatureBox.IsJpegOrPng(bytes))
+        {
+            Shell.Notify("Choose a JPEG or PNG picture for the signature.", isError: true);
+            return;
+        }
+
+        _certPicture = bytes;
+        _certPictureName = System.IO.Path.GetFileName(paths[0]);
+    }
+
+    private void RemoveCertPicture()
+    {
+        _certPicture = null;
+        _certPictureName = null;
+    }
+
+    /// <summary>What the box will say, shown in the box while it is placed (the name is the certificate's once one is chosen).</summary>
+    private string CertBoxPreviewText()
+    {
+        string key = (_certPath ?? "") + "\n" + _certPwd;
+        if (key != _certNameFor)
+        {
+            _certNameFor = key;
+            _certName = null;
+            if (_certPath is not null && !string.IsNullOrEmpty(_certPwd))
+            {
+                try { _certName = CertSign.InspectPfx(_certPath, _certPwd).SubjectName; } catch (Exception) { }   // a wrong password: the placeholder stays
+            }
+        }
+
+        return SignatureBox.Text(_certName ?? "(name from the certificate)", DateTimeOffset.Now, _certReason, _certLocation, _certShowReason, _certShowPlace);
+    }
+
+    private string? CertPictureData => _certPicture is null ? null
+        : "data:" + (_certPicture[0] == 0xFF ? "image/jpeg" : "image/png") + ";base64," + Convert.ToBase64String(_certPicture);
+
+    private async Task CertBoxDown(PointerEventArgs e, bool resize)
+    {
+        if (!await CacheLayerRect(_certBoxPage)) return;
+        double x = (e.ClientX - _mkRect.L) / _mkRect.W, y = (e.ClientY - _mkRect.T) / _mkRect.H;
+        _certDrag = (x, y, _certBox, resize);
+    }
+
+    private void CertBoxMove(PointerEventArgs e)
+    {
+        if (_certDrag is not { } d) return;
+        double dx = (e.ClientX - _mkRect.L) / _mkRect.W - d.X, dy = (e.ClientY - _mkRect.T) / _mkRect.H - d.Y;
+        _certBox = SignatureBox.Clamp(d.Resize
+            ? d.From with { W = d.From.W + dx, H = d.From.H + dy }
+            : d.From with { X = d.From.X + dx, Y = d.From.Y + dy });
+    }
+
+    private void CertBoxUp(PointerEventArgs e)
+    {
+        if (_certDrag is null) return;
+        CertBoxMove(e);
+        _certDrag = null;
+        CheckCertCovers();
     }
 
     // ── Protect → redaction workspace ────────────────────────────────────
@@ -1319,10 +1489,33 @@ public partial class Reader
         }
     }
 
-    private void OpenViewerFind()
+    private async Task OpenViewerFind()
     {
+        // RD39 (D-236): words selected on the page fill Find and are looked for at once.
+        if (await SelectionForFind() is { } sel)
+        {
+            _viewerFindInput = sel;
+            _viewerFind = sel;
+        }
+
         _viewerFindOpen = true;
         _focusViewerFind = true;
+    }
+
+    /// <summary>RD39 (D-236): the words selected on the page, read before Find takes the focus (the selection goes when
+    /// the box is focused). One line of up to 200 characters; null when nothing (or too much) is selected.</summary>
+    private async Task<string?> SelectionForFind()
+    {
+        if (_js is null) return null;
+        try
+        {
+            var s = (await _js.InvokeAsync<string?>("selectedText"))?.Trim();
+            return string.IsNullOrEmpty(s) || s.Length > 200 || s.Contains('\n') || s.Contains('\r') ? null : s;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private void CloseViewerFind()
@@ -1378,7 +1571,7 @@ public partial class Reader
     {
         if (Tab is { } t && t.Format.IsViewOnly())
         {
-            OpenViewerFind();
+            await OpenViewerFind();
             StateHasChanged();
             return;
         }

@@ -128,10 +128,10 @@ html[data-shell="tablet"] .srail-view .rb { width: 48px; height: 46px; padding: 
 html[data-shell="tablet"] .srail-view .rb svg { width: 20px; height: 20px; }
 html[data-shell="tablet"] .rb-l,
 html[data-shell="tablet"] .rb-k { display: none; }
-html[data-shell="tablet"] .srail:hover { width: var(--sh-tools); box-shadow: none; z-index: 20; }
-html[data-shell="tablet"] .srail-view:hover { width: var(--sh-view); }
-html[data-shell="tablet"] .srail:hover .srail-h { text-align: center; padding-left: 0; }
-html[data-shell="tablet"] .srail:hover .rtext { justify-content: center; padding-left: 0; }
+html[data-shell="tablet"] .srail:hover, html[data-shell="tablet"] .srail.open { width: var(--sh-tools); box-shadow: none; z-index: 20; }
+html[data-shell="tablet"] .srail-view:hover, html[data-shell="tablet"] .srail-view.open { width: var(--sh-view); }
+html[data-shell="tablet"] .srail:hover .srail-h, html[data-shell="tablet"] .srail.open .srail-h { text-align: center; padding-left: 0; }
+html[data-shell="tablet"] .srail:hover .rtext, html[data-shell="tablet"] .srail.open .rtext { justify-content: center; padding-left: 0; }
 
 /* Messages sit above the gesture bar, not above a status bar that isn't there. */
 html[data-shell="tablet"] .msgs { bottom: calc(14px + env(safe-area-inset-bottom)); }
@@ -560,3 +560,14 @@ body.chvd-immersive .ph-fab { display: none !important; }
     .ph-sheet, .ph-scrim, html[data-shell="phone"] .mdrawer, html[data-shell="phone"] .bench-shelf { animation: none; }
 }
 /* Settings › Accessibility › Reduce motion is handled for everything by prefs.css. */
+
+/* AT-47: Arrange's shelf tools ("Collapse all", "Interleave") are finger-sized on the tablet (and the phone). */
+html[data-shell="tablet"] .shelf-tool, html[data-shell="phone"] .shelf-tool { min-height: 44px; }
+
+/* AT-48: Arrange's cards (Press, and Numbering, Export and Scatter, which share their parts) meet the phone's 44 px
+   rule as the other cards do (AT-25): the close button, the segment choices, the foot's buttons, and "change…" for
+   the folder gets a 44 px hit area. */
+html[data-shell="phone"] .modal .modal-h button { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+html[data-shell="phone"] .modal .seg button { min-height: 44px; }
+html[data-shell="phone"] .modal .modal-foot button { min-height: 44px; }
+html[data-shell="phone"] .modal .folder-row .link { min-height: 44px; padding: 0 8px; display: inline-flex; align-items: center; }

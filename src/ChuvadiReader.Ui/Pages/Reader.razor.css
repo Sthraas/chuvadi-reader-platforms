@@ -868,3 +868,29 @@ details.rempty-sub summary { cursor: pointer; }
 /* F-3 (D-195): the Find bar steps aside to the bottom while the current match would be under it and the view
    cannot scroll clear (page at a time, or the very top of a file). reader.js sets and clears the class. */
 .rfind.aside { top: auto; bottom: 14px; }
+
+/* D-228: the visible signature box while it is placed (before signing). The layer takes pointer moves only during a
+   drag, so the page underneath still scrolls and selects as usual. */
+.sb-layer { pointer-events: none; cursor: default; z-index: 6; container-type: inline-size; }
+.sb-layer.dragging { pointer-events: auto; cursor: grabbing; }
+.sb-box {
+    position: absolute; pointer-events: auto; cursor: grab; touch-action: none;
+    display: flex; align-items: center; gap: 4%; box-sizing: border-box; padding: 0.6% 1.2%;
+    border: 1px solid #000; background: rgba(255, 255, 255, 0.25);
+    outline: 2px dashed var(--chvd-marigold); outline-offset: 2px;
+    /* about the library's own size: 9 pt text on an A4-wide page (100cqw is the page's width) */
+    color: #000; font: 400 calc(100cqw * 9 / 595) / 1.2 Helvetica, Arial, sans-serif;
+    overflow: hidden; user-select: none;
+}
+.sb-box.covers { outline-color: var(--chvd-warn); }
+.sb-box.pic .sb-pic { flex: 0 0 30%; max-width: 30%; max-height: 100%; object-fit: contain; }
+.sb-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-resize {
+    position: absolute; right: -5px; bottom: -5px; width: 12px; height: 12px; cursor: nwse-resize;
+    background: var(--chvd-marigold); border: 1px solid var(--chvd-ink); border-radius: 2px;
+}
+.sb-warn { color: var(--chvd-warn); }
+.fc-link {
+    align-self: flex-start; background: none; border: 0; padding: 2px 0; cursor: pointer;
+    color: var(--chvd-ink); text-decoration: underline; text-underline-offset: 2px; font-size: 11.5px;
+}

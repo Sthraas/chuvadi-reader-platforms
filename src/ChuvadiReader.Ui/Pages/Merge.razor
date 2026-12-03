@@ -158,7 +158,7 @@
             await Tools.MergeAsync(_entries.Select(e => e.Path).ToList(), outPath);
             await WriteBack.DeliverOrThrowAsync(outPath);
             _resultPath = outPath;
-            _status = $"Merged {_entries.Count} documents into {System.IO.Path.GetFileName(outPath)}.";
+            _status = $"Saved → {System.IO.Path.GetFileName(outPath)} · {_entries.Count} documents merged";   // D-232
         }
         catch (Exception ex)
         {
