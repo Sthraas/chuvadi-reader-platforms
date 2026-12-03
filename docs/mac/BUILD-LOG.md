@@ -792,3 +792,7 @@ xcode-27 check could not download the built app (ENOTFOUND on the runner), so no
   taken. Esc closes it and the app answers on all four runners. Decision item 0 in `DECISIONS-FOR-ARUN.md`.
 - Runs 46989860744 (all four) and 46994242793 (macos-26, macos-15-intel), code a76ebbc / 233b5cb: **0 failed**. The
   new page report reads e.g. `desk=698x608 pages=5 drawn=3 loading=2`.
+- **M-25 phase** (new): fresh launch, ⌘K, Esc, ⌘O, then a second ⌘O. Run 46997937677 (code 94ff48e): both presses
+  opened the panel on all four runners, Intel included; **0 failed on all four**. Not reproduced here; it stays
+  Mac Test's intermittent full-suite sighting (Intel VM only). The phase now answers "does a second press work"
+  the next time it shows.
