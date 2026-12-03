@@ -53,7 +53,7 @@ public partial class Reader
         try
         {
             var pw = _lockPw!;
-            var err = await Task.Run(() => need == LockNeed.OwnerPassword ? TabSave.GiveOwnerPassword(tab, pw) : TabSave.GiveOpenPassword(tab, pw));
+            var err = await Task.Run(() => need == LockNeed.OwnerPassword ? TabSave.GiveOwnerPassword(tab, pw, ViewEngine, Jobs) : TabSave.GiveOpenPassword(tab, pw, ViewEngine, Jobs));   // D-239 2: in the engine
             if (err is not null)
             {
                 _lockErr = err;
@@ -95,7 +95,7 @@ public partial class Reader
         if (Tab is not { } tab || tab.Path is null) return;
         try
         {
-            if (await Task.Run(() => TabSave.NeedsOwnerToChange(tab)))
+            if (await Task.Run(() => TabSave.NeedsOwnerToChange(tab, ViewEngine, Jobs)))
             {
                 LeaveMark();
                 AskLock(LockNeed.OwnerPassword, SourceLock.OwnerNeededToChange, () =>

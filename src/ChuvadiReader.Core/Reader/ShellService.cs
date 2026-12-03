@@ -51,6 +51,11 @@ public sealed record ShellMessage(
 /// </summary>
 public sealed class ShellService
 {
+    private readonly ChuvadiReader.Core.Engine.IViewEngine? _viewEngine;
+
+    /// <param name="viewEngine">Step 3 (D-202): what a page operation leaves out is read in the engine where the host has one.</param>
+    public ShellService(ChuvadiReader.Core.Engine.IViewEngine? viewEngine = null) => _viewEngine = viewEngine;
+
     private readonly Dictionary<string, DocMode> _tabModes = new();
     private readonly Dictionary<object, IReadOnlyList<ShellCommand>> _commands = new();
     private readonly List<ShellMessage> _messages = new();
@@ -153,9 +158,10 @@ public sealed class ShellService
     private readonly HashSet<string> _pageOpsAccepted = new(StringComparer.Ordinal);
 
     /// <summary>D-198, until Pdf 3.35.1: call before every page operation (Merge, Split and extract, anything
-    /// Arrange writes) with the files it takes pages from. Every file is asked about, naming what the result
-    /// will not have and whether it has layers; a file the person agreed to is not asked about again while the
-    /// app runs. True means go on.</summary>
+    /// Arrange writes) with the files it takes pages from. AT-45 (D-239): the question is asked only when at least
+    /// one file would lose something; it then names what each file will not have and whether it has layers.
+    /// Otherwise the operation goes straight on. A file the person agreed to (or that loses nothing) is not asked
+    /// about again while the app runs. True means go on.</summary>
     public async Task<bool> ConfirmPageOperationAsync(IEnumerable<string?> paths)
     {
         var all = paths.Where(p => !string.IsNullOrEmpty(p)).Select(p => p!).Distinct(StringComparer.Ordinal).ToList();
@@ -167,8 +173,8 @@ public sealed class ShellService
         lock (_pageOpsAccepted) list.RemoveAll(_pageOpsAccepted.Contains);
         if (list.Count > 0 && PageOperationAskHandler is { } handler)
         {
-            var files = await Task.Run(() => list.Select(ChuvadiReader.Core.Documents.PageOperationCheck.Inspect).ToList()).ConfigureAwait(false);
-            if (!await handler(files).ConfigureAwait(false)) return false;
+            var files = await Task.Run(() => list.Select(p => ChuvadiReader.Core.Documents.PageOperationCheck.Inspect(p, _viewEngine)).ToList()).ConfigureAwait(false);
+            if (files.Any(f => f.LosesSomething) && !await handler(files).ConfigureAwait(false)) return false;   // AT-45
             lock (_pageOpsAccepted) foreach (var path in list) _pageOpsAccepted.Add(path);
         }
 

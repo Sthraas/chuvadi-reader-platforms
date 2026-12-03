@@ -4,7 +4,8 @@ using ChuvadiReader.Core.Reader;
 
 namespace ChuvadiReader.Tests;
 
-/// <summary>D-198, until Pdf 3.35.1: every page operation asks first, naming what each file will lose.</summary>
+/// <summary>D-198, until Pdf 3.35.1: a page operation asks first, naming what each file will lose; AT-45 (D-239): only
+/// when at least one file would lose something.</summary>
 public class PageOperationAskTests
 {
     [Fact]
@@ -46,41 +47,44 @@ public class PageOperationAskTests
     }
 
     [Fact]
-    public async Task Every_file_is_asked_about_until_agreed()
+    public async Task Asked_only_when_a_file_would_lose_something_and_until_agreed()
     {
         string layered = LayersMeasureSignatureTests.LayeredPdf();
-        string plain = TestPdf.BlankPage();
+        string plain = TestPdf.BlankPage(), plain2 = TestPdf.BlankPage(), plain3 = TestPdf.BlankPage();
         try
         {
             var shell = new ShellService();
-            Assert.True(await shell.ConfirmPageOperationAsync([plain]));             // nobody to ask: never blocks
+            Assert.True(await shell.ConfirmPageOperationAsync([plain3]));            // nobody to ask: never blocks
 
             var asked = new List<IReadOnlyList<PageOperationFile>>();
             bool answer = false;
             shell.PageOperationAskHandler = files => { asked.Add(files); return Task.FromResult(answer); };
 
             Assert.True(await shell.ConfirmPageOperationAsync([null, ""]));          // no file: no question
+            Assert.True(await shell.ConfirmPageOperationAsync([plain, plain2]));     // AT-45: nothing would be lost, so straight on
             Assert.Empty(asked);
 
-            Assert.False(await shell.ConfirmPageOperationAsync([plain, layered, layered])); // Cancel
+            Assert.False(await shell.ConfirmPageOperationAsync([plain3, layered, layered])); // something would be lost: asked; Cancel
             var first = Assert.Single(asked);
-            Assert.Equal([Path.GetFileName(plain), Path.GetFileName(layered)], first.Select(f => f.FileName));
+            Assert.Equal([Path.GetFileName(plain3), Path.GetFileName(layered)], first.Select(f => f.FileName));   // every file named
             Assert.Equal([false, true], first.Select(f => f.HasLayers));
 
-            Assert.False(await shell.ConfirmPageOperationAsync([plain]));            // a Cancel is not remembered
+            Assert.False(await shell.ConfirmPageOperationAsync([layered]));          // a Cancel is not remembered
             Assert.Equal(2, asked.Count);
 
             answer = true;
-            Assert.True(await shell.ConfirmPageOperationAsync([plain]));             // Continue
-            Assert.True(await shell.ConfirmPageOperationAsync([plain]));             // agreed: not asked again
+            Assert.True(await shell.ConfirmPageOperationAsync([layered]));           // Continue
+            Assert.True(await shell.ConfirmPageOperationAsync([layered]));           // agreed: not asked again
             Assert.Equal(3, asked.Count);
-            Assert.True(await shell.ConfirmPageOperationAsync([plain, layered]));    // only the new file is asked about
-            Assert.Equal([Path.GetFileName(layered)], asked[3].Select(f => f.FileName));
+            Assert.True(await shell.ConfirmPageOperationAsync([plain, layered]));    // nothing new would be lost: not asked
+            Assert.Equal(3, asked.Count);
         }
         finally
         {
             File.Delete(layered);
             File.Delete(plain);
+            File.Delete(plain2);
+            File.Delete(plain3);
         }
     }
 }

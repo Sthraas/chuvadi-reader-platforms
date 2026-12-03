@@ -236,7 +236,8 @@ public class NewFileLockTests : IDisposable
         shell.PasswordAskHandler = q => { asked.Add(q); return Task.FromResult(answers.Dequeue()); };
         shell.PageOperationAskHandler = _ => { pageOpAsked = true; return Task.FromResult(true); };
 
-        Assert.True(await shell.ConfirmPageOperationAsync([path]));
+        var layered = LayersMeasureSignatureTests.LayeredPdf();   // AT-45: a file that loses something, so D-198 asks
+        Assert.True(await shell.ConfirmPageOperationAsync([path, layered]));
         Assert.Equal(2, asked.Count);
         Assert.Equal(NewFileLock.AssembleNeedsOwnerText(Path.GetFileName(path)), asked[0].Text);
         Assert.Null(asked[0].Error);

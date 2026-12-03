@@ -81,6 +81,11 @@ public sealed record PageShape(int ViewRotation, IReadOnlyList<ShapeAnno> Items)
 /// </summary>
 public sealed class RedactService
 {
+    private readonly ChuvadiReader.Core.Engine.IJobEngine? _jobs;
+
+    /// <param name="jobs">Step 3 (D-202 A2): where the kit has one, the redacted copy is written in a short-lived engine of its own.</param>
+    public RedactService(ChuvadiReader.Core.Engine.IJobEngine? jobs = null) => _jobs = jobs;
+
     /// <summary>Redaction-only convenience wrapper.</summary>
     public Task RedactToFileAsync(
         string sourcePath,
@@ -128,6 +133,13 @@ public sealed class RedactService
             throw new InvalidOperationException("Nothing to save — no redactions, shapes, images or text.");
         }
 
+        if (_jobs is not null && await Task.Run(() => ChuvadiReader.Core.Engine.EngineJobs.Ask(_jobs, ChuvadiReader.Core.Engine.EngineJobs.Mark,
+                MarkJob(null, sourcePath, outputPath, redactions, overlayHex, texts, images, shapes),
+                ChuvadiReader.Core.Engine.JobJson.Default.MarkArgs, ChuvadiReader.Core.Engine.JobJson.Default.NoAnswer, System.IO.Path.GetFileName(sourcePath), ct), ct).ConfigureAwait(false) is not null)
+        {
+            return;   // flattened in a job's engine
+        }
+
         await Task.Run(() =>
         {
             var current = Flatten(File.ReadAllBytes(sourcePath), redactions, overlayHex, texts, images, shapes);
@@ -156,12 +168,25 @@ public sealed class RedactService
 
         return Task.Run(() =>
         {
+            if (ChuvadiReader.Core.Engine.EngineJobs.AskWithData(_jobs, ChuvadiReader.Core.Engine.EngineJobs.Mark,
+                    MarkJob(ChuvadiReader.Core.Engine.LockWire.From(saveLock), null, null, redactions, overlayHex, texts, images, shapes),
+                    ChuvadiReader.Core.Engine.JobJson.Default.MarkArgs, ChuvadiReader.Core.Engine.JobJson.Default.NoAnswer, null, ct, source) is { } flattened)
+            {
+                return flattened.Data;   // Mark's save, in a job's engine, with the same lock
+            }
+
             var plain = SourceLock.Plain(source, saveLock.OpenPassword);
             ct.ThrowIfCancellationRequested();
             var done = SourceLock.KeepInfo(plain, Flatten(plain, redactions, overlayHex, texts, images, shapes));   // BUG-03
             return SourceLock.Lock(done, saveLock);
         }, ct);
     }
+
+    private static ChuvadiReader.Core.Engine.MarkArgs MarkJob(ChuvadiReader.Core.Engine.LockWire? held, string? source, string? output,
+        IReadOnlyDictionary<int, PageRedaction> redactions, string overlayHex, IReadOnlyDictionary<int, PageText> texts,
+        IReadOnlyDictionary<int, PageImage> images, IReadOnlyDictionary<int, PageShape> shapes) =>
+        new(held, source, output, redactions.ToDictionary(kv => kv.Key, kv => kv.Value), overlayHex, texts.ToDictionary(kv => kv.Key, kv => kv.Value),
+            images.ToDictionary(kv => kv.Key, kv => kv.Value), shapes.ToDictionary(kv => kv.Key, kv => kv.Value));
 
     private byte[] Flatten(
         byte[] current,
@@ -484,6 +509,12 @@ public sealed class RedactService
     {
         try
         {
+            if (ChuvadiReader.Core.Engine.EngineJobs.Ask(_jobs, ChuvadiReader.Core.Engine.EngineJobs.Tagged, new ChuvadiReader.Core.Engine.PathJobArgs(sourcePath),
+                    ChuvadiReader.Core.Engine.JobJson.Default.PathJobArgs, ChuvadiReader.Core.Engine.JobJson.Default.YesNo, System.IO.Path.GetFileName(sourcePath)) is { } asked)
+            {
+                return asked.Yes;   // read in a job's engine
+            }
+
             using var doc = PdfFiles.Open(sourcePath);
             var catalog = doc.Catalog;
             return catalog is not null
@@ -529,6 +560,13 @@ public sealed class RedactService
     {
         var results = new List<RedactSearchMatch>();
         if (string.IsNullOrEmpty(query)) return results;
+        if (_jobs is not null && await Task.Run(() => ChuvadiReader.Core.Engine.EngineJobs.Ask(_jobs, ChuvadiReader.Core.Engine.EngineJobs.RedactSearch,
+                new ChuvadiReader.Core.Engine.TextSearchArgs(sourcePath, query, caseSensitive, wholeWord, pageStart, pageEnd, 0),
+                ChuvadiReader.Core.Engine.JobJson.Default.TextSearchArgs, ChuvadiReader.Core.Engine.JobJson.Default.ListRedactSearchMatch, System.IO.Path.GetFileName(sourcePath), ct), ct).ConfigureAwait(false) is { } found)
+        {
+            return found;   // searched in a job's engine, so viewing never waits behind it
+        }
+
 
         using var doc = PdfFiles.Open(sourcePath);
         var opts = new SearchOptions
@@ -639,6 +677,15 @@ public sealed class RedactService
         bool hasPatterns = patterns.Count > 0;
         if (!hasBoxes && !hasPatterns)
             throw new InvalidOperationException("Nothing to redact — no boxes and no patterns.");
+
+        if (_jobs is not null && patterns.All(p => p.Validator is null) && await Task.Run(() => ChuvadiReader.Core.Engine.EngineJobs.Ask(_jobs, ChuvadiReader.Core.Engine.EngineJobs.Redact,
+                new ChuvadiReader.Core.Engine.RedactArgs(sourcePath, outputPath, boxesByPage.ToDictionary(kv => kv.Key, kv => kv.Value.ToList()),
+                    [.. patterns.Select(p => new ChuvadiReader.Core.Engine.PatternWire(p.Regex.ToString(), (int)p.Regex.Options, p.Regex.MatchTimeout.Ticks, p.PageIndices is { } pages ? [.. pages] : null))],
+                    glyphOnly, overlayHex, padding),
+                ChuvadiReader.Core.Engine.JobJson.Default.RedactArgs, ChuvadiReader.Core.Engine.JobJson.Default.NoAnswer, System.IO.Path.GetFileName(sourcePath), ct), ct).ConfigureAwait(false) is not null)
+        {
+            return;   // redacted in a job's engine (a pattern with a validator is applied in the app)
+        }
 
         await Task.Run(() =>
         {

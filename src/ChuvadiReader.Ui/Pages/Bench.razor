@@ -40,13 +40,18 @@
 
     @if (_status is not null)
     {
-        <div class="bench-status @(_error ? "err" : "ok")">
+        <div class="bench-status @(_error ? "err" : "ok") @(_statusNote is not null && !_error ? "has-note" : null)">
             @_status
             @if (_resultPath is not null && !_error)
             {
                 <button class="bench-status-open" @onclick="OpenResult">Open</button>
             }
             <button class="bench-status-x" @onclick="() => _status = null" aria-label="Dismiss"><Icon Name="x" Size="13" /></button>
+            @if (_statusNote is not null && !_error)
+            {
+                @* B-39 (D-210): on its own line, in body type *@
+                <div class="bench-savenote">@_statusNote</div>
+            }
         </div>
     }
 
@@ -1113,7 +1118,7 @@
                                 string? svgA = null;
                                 if (!cp.A.IsBlank && !cp.A.IsImage)
                                 {
-                                    BenchSvc.TryGetThumb(cp.A, out svgA);
+                                    BenchSvc.TryGetThumb(cp.A, large: true, out svgA);
                                 }
                             }
                             <div class="cmp-page" style="@PageAspectStyle(svgA);transform:rotate(@(cp.A.Rotation)deg)">
@@ -1139,7 +1144,7 @@
                                 string? svgB = null;
                                 if (!cp.B.IsBlank && !cp.B.IsImage)
                                 {
-                                    BenchSvc.TryGetThumb(cp.B, out svgB);
+                                    BenchSvc.TryGetThumb(cp.B, large: true, out svgB);
                                 }
                             }
                             <div class="cmp-page" style="@PageAspectStyle(svgB);transform:rotate(@(cp.B.Rotation)deg)">
@@ -1312,6 +1317,11 @@
                 await BenchSvc.AddSourceAsync(p, System.IO.Path.GetFileName(p));
                 added++;
             }
+            catch (BenchService.NeedsPasswordException ex)
+            {
+                _error = true;
+                _status = ex.Message;   // D-207: cancelled at the password card
+            }
             catch (Exception ex)
             {
                 _error = true;
@@ -1438,7 +1448,18 @@
         {
             foreach (var path in paths)
             {
-                await BenchSvc.AddSourceAsync(path, System.IO.Path.GetFileName(path));
+                try
+                {
+                    await BenchSvc.AddSourceAsync(path, System.IO.Path.GetFileName(path));
+                }
+                catch (BenchService.NeedsPasswordException ex)
+                {
+                    _status = ex.Message; _error = true;   // D-207: cancelled at the password card; the others still go on
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _status = $"Couldn't add {System.IO.Path.GetFileName(path)}: {ex.Message}"; _error = true;
+                }
             }
         }
         finally
@@ -1795,9 +1816,9 @@
 
         foreach (var page in new[] { p.A, p.B })
         {
-            if (!page.IsBlank && !page.IsImage && !BenchSvc.TryGetThumb(page, out _))
+            if (!page.IsBlank && !page.IsImage && !BenchSvc.TryGetThumb(page, large: true, out _))
             {
-                await BenchSvc.RenderThumbAsync(page);
+                await BenchSvc.RenderThumbAsync(page, large: true);   // D-226
             }
         }
 
@@ -1921,9 +1942,25 @@
         var page = BenchSvc.Desks.SelectMany(d => d.Pages).FirstOrDefault(p => p.Id == pageId);
         if (page is null || page.IsBlank) return;
         _cropPageId = pageId;
-        _cropThumb = BenchSvc.TryGetThumb(page, out var svg) ? FitCropSvg(svg) : null;
+        _cropThumb = BenchSvc.TryGetThumb(page, large: true, out var svg) ? FitCropSvg(svg) : null;
         _cropDrawing = false; _cropHasSel = false;
         _selX = _selY = _selW = _selH = 0; _cropOvW = _cropOvH = 0;
+        if (_cropThumb is null && !page.IsImage) _ = DrawCropThumbAsync(page);   // D-226: drawn now, at Crop's size
+    }
+
+    private async Task DrawCropThumbAsync(BenchPage page)
+    {
+        try
+        {
+            var svg = await BenchSvc.RenderThumbAsync(page, large: true);
+            if (_cropPageId != page.Id) return;   // closed or another page meanwhile
+            _cropThumb = FitCropSvg(svg);
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The crop box still works on an empty page; the page shows when it can be drawn.
+        }
     }
 
     // The library emits the page SVG at natural size with units (e.g. width="612pt").
@@ -2252,7 +2289,7 @@
         {
             var n = await BenchSvc.CombineAllAsync(path!);
             if (n > 0) await WriteBack.DeliverOrThrowAsync(path);
-            _status = n == 0 ? "Nothing to combine." : $"Combined {n} desk{(n == 1 ? "" : "s")} → {System.IO.Path.GetFileName(path)}";
+            _status = n == 0 ? "Nothing to combine." : $"Saved → {System.IO.Path.GetFileName(path)} · {n} desk{(n == 1 ? "" : "s")} combined";   // D-232
             _resultPath = n == 0 ? null : path;
         }
         catch (Exception ex) { _status = ex.Message; _error = true; }
@@ -2261,18 +2298,21 @@
 
     private async Task RunSave(Func<Task> action, string path, string verb, string? busyLabel = null)
     {
-        _busy = true; _busyLabel = busyLabel ?? "Working…"; _status = null; _error = false; StateHasChanged();
+        _busy = true; _busyLabel = busyLabel ?? "Working…"; _status = null; _statusNote = null; _error = false; StateHasChanged();
         await Task.Yield();
         try
         {
             await action();
             await WriteBack.DeliverOrThrowAsync(path);
-            _status = $"{verb} → {System.IO.Path.GetFileName(path)}";
+            _status = $"Saved → {System.IO.Path.GetFileName(path)}";   // D-232: every save says where it went
+            _statusNote = verb == "Bound" ? BenchSvc.LastWriteNote : null;
             _resultPath = path;
         }
         catch (Exception ex) { _status = ex.Message; _error = true; }
         finally { _busy = false; _busyLabel = null; StateHasChanged(); }
     }
+
+    private string? _statusNote;   // B-39
 
     private void OpenResult()
     {
@@ -2862,7 +2902,7 @@
 
                 await WriteBack.DeliverOrThrowAsync(path);
                 _expDesk = null;
-                _status = $"Exported PDF: {System.IO.Path.GetFileName(path)}";
+                _status = $"Saved → {System.IO.Path.GetFileName(path)}";   // D-232
                 _error = false; _resultPath = path;
             }
             catch (Exception ex) { _status = ex.Message; _error = true; }
@@ -2876,7 +2916,7 @@
             var n = await BenchSvc.ExportDeskAsync(deskId, _expFolder, _expFormat, _expDpi, _expSelectedOnly);
             if (n > 0) await WriteBack.DeliverOrThrowAsync(_expFolder);
             _expDesk = null;
-            _status = $"Exported {n} image{(n == 1 ? "" : "s")} into {PathLabels.Describe(_expFolder)}";
+            _status = $"Saved {n} image{(n == 1 ? "" : "s")} → {PathLabels.Describe(_expFolder)}";   // D-232
             _error = false; _resultPath = null;
         }
         catch (Exception ex) { _status = ex.Message; _error = true; }
@@ -3028,6 +3068,7 @@
             }
         }
         catch (JSException) { }
+        catch (JSDisconnectedException) { }   // the page's connection is already gone (closed, reloaded)
         catch (InvalidOperationException) { }
         _ref?.Dispose();
     }

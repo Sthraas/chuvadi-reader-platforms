@@ -713,6 +713,23 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
 - **For Web (needed before the portal is fixed):** register `ISessionSources` with `TrustsPaths => false` and `PersonsFiles()` listing the person's own upload folder for this session, newest first. Nothing changes on desktop or Android.
 - **Engine step 1 moves:** it was due 2 Dec. Patch 37 came first at Arun's word, so step 1 is now due 4 Dec. Its Windows host part will be pushed as soon as it is built, for the Windows chat and Arun to prove.
 
+### 68. Ready for the patch after engine step 1: AT-39 and D-228 (1 Dec; not in patch 37)
+- **AT-39 (S2, Android Test round 20): Bind with a Tamil Bates prefix wrote the file with no page numbers and said nothing.**
+  - **Cause:** Arrange's numbering (and its footer) wrapped the writer in `catch { return bytes; }`, so the D-210 refusal was swallowed.
+  - **Fix:** the refusal is now a `TextNotHeldException` (still an InvalidOperationException), and those catches let it through. Bind says the sentence and writes nothing.
+  - **Also:** the AT-33 check before the picker already catches it on desktop; this covers every Bind path.
+  - **Test:** NumbersNotHeldTests.
+- **D-228 (platform/windows b6fab2a):** the visible signature box, taken as the Windows chat wrote it (Core `SignatureBox`, the signing service, the Reader's card and box), held behind `LibraryHolds.VisibleSignatureHeld` (true).
+  - **Added here:** the box's text goes through the D-210 check, so a signer name or reason the standard fonts can't hold is refused, not garbled. A reason that isn't shown in the box isn't drawn, so it isn't refused.
+  - **Tests:** SignatureBoxTests (10, one new).
+  - **Proof:** signature-box-place.js on the Linux preview with `CHVD_SIGBOX=1` and a made-up certificate signs the copy with the box on page 2's "Signed:" line, with no page errors.
+- **Proof on this tree:** 677 tests pass, 10 skipped, 0 warnings.
+- **Browser proofs, all passing:** library-holds 14, close-guard 24, Arrange close 25, locked-mark 12, new-file-lock 23, close-guard-work 7.
+- **Still to do for that patch:**
+  - **AT-37:** not reproduced on Foundation's code in the tablet layout with touch (6 of 6 back on page 3). It first appeared with Mobile UI 6e1d634.
+  - **AT-40:** needs a decision on Back, and the Android host's part.
+  - **D-226:** raster thumbnails.
+
 ### 69. Engine step 1 (D-202, D-219), piece 1: the contract, the wire and the engine program (1 Dec)
 - **Contract (Platform):**
   - `IParseEngineHost` (`HasEngine`, `StartAsync(EngineStart)`), `EngineStart(HeapLimitBytes, HardLimitBytes, Purpose)` and `IEngineProcess` (Input, Output, Errors, Exited, Kill).
@@ -833,3 +850,446 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
   - **For Windows:** the real number is time to first window, with and without `CHVD_NO_ENGINE=1` (section 70, step 4).
 - **Proof:** both solutions build with 0 warnings. 693 tests pass, 10 skipped. Trimmed probe 59 of 59 services, the same 17 trim notes.
 - **Step 1 is complete on Linux, in the bench.** The Windows proof is section 70's five steps plus section 71's bar. **Linux's host** needs the same two lines as Windows: register `ProcessParseEngineHost`, and reference the engine project.
+
+### 73. Next patch, piece 1: engine fixes from the Windows proof (2 Dec)
+- **(a) The replacement engine starts at once.** When an engine dies (a crash, or a request past its time), the next engine starts in the background straight away instead of on the next request. Windows measured crash to the next file's first page at 2.4–2.7 s, of which about 1.3–1.9 s was the fresh engine's start; that now happens while the person reads the bar. The back-off still applies: after 3 deaths in a minute the replacement waits its 5, 20 or 60 s. If the app closes while it starts, the new engine is ended.
+- **(b) ReadyToRun measured by Windows** (platform/windows c9115268): a fresh engine opens F01 and draws page 1 in 1,331–1,346 ms ReadyToRun against 1,880–1,903 ms plain; crash to next file 1,525–2,087 ms ReadyToRun before (a). Nothing to change on our side: the shipped installers are ReadyToRun and the engine beside the app is compiled ahead with it.
+- **(c) No blank page under the bar.** A file that stops the reader before any of its pages is drawn now shows only the bar (the reason, Try again, Close the file): no blank "page 1, 1 of 1" and no pager. A file that stops it later keeps its drawn pages under the banner, as before.
+- **Tests:** EngineClientTests 9 (new: after a crash the replacement is running without any request, and the next request uses it), three runs in a row clean.
+- **For Windows:** crash to next file should now be about the crash-noticed time (0.5 s) plus a warm engine's open, when the next file is asked for more than about 1.3 s after the crash.
+
+### 74. Next patch, piece 2: CR21, closing a tab stops its work (3 Dec)
+- **What still ran after a tab closed, and now stops:**
+  - **Pages waiting in the engine.** A tab's pages queued behind another request were still sent and drawn after the tab closed, one by one (each up to 30 s), and a closed tab could even open its file again on a new engine. Now the session has its own "closing" signal: its waiting requests are dropped without being sent, a closed session draws nothing and opens nothing, and only its close message goes out.
+  - **Find.** A search ran over the whole file with nothing to stop it (and on the window's thread). Now it runs off the window's thread and stops when Find closes, the query is cleared, a newer search starts, the tab changes or closes, or the Reader goes away; a stopped search's results are dropped.
+- **Already stopping, checked:** the app's own page drawing (the session's close cancels the page being drawn and drops the queue), the Excel and Word viewers' loads (cancelled when the viewer goes), and a file still opening (cancelled on close, B-24).
+- **Not changed:** a page already being drawn in the engine finishes (at most its 30 s limit); ending the engine for it would restart every other tab's file. Arrange's shelf thumbnails are D-226 (next piece).
+- **CR21's own steps aren't in hand yet** (the package comes from Arun). When they come, I'll run them against this build and say which of the 12.7 GB these account for.
+- **Tests:** EngineClientTests 10 (new: with the engine busy, a tab asks for 8 pages and closes; all 8 are cancelled, none is sent, and a later draw on the closed tab sends nothing), three runs clean. 695 pass, 10 skipped; both solutions 0 warnings.
+
+### 75. Next patch, piece 3: B-39 Bind and BUG-19, the shelf and a locked file (D-207) (3 Dec)
+- **B-39, found and fixed: Bind from one locked file failed with "This PDF is encrypted and needs a password to open."**
+  - **Cause:** with a single source file, Arrange's composer took the file's own bytes, which were still encrypted, instead of the document already opened with the password. Every later step then opened those bytes without it: page by page (a page placed twice or out of order), crop, page size and margins. With two or more sources it merged them, which decrypts, so the bug showed only with one locked file.
+  - **Fix:** a locked single source is written out from the opened document, as several sources always were. Bind then puts the source's lock back on the result (D-223, unchanged).
+  - **The note (D-210):** when the permissions password isn't known, Bind's line says "Bound → name" with, on its own line in body type, "The copy opens with the same password and keeps the same permissions; its permissions password is new, and no one holds it."
+- **BUG-19: the shelf never asked.** A tab restored at start and not yet visited had no password noted, so Arrange's shelf failed on it with the library's "encrypted" text.
+  - **Now:**
+    - the tab's password goes with its file to the shelf;
+    - when none is known, the shelf asks with the same password card as the other tools ("<name> is locked with a password. Enter it to put its pages on the shelf.");
+    - after a wrong password it asks again, with "That password doesn't open this file.";
+    - the password given is noted for every tool.
+  - **Cancel** leaves the file off: "<name> wasn't added: it needs its password." When Arrange fills the shelf from the tabs, a file the person cancelled isn't asked about again in this run. Add file asks again.
+  - **The same question** is used when a kept Arrange session is opened.
+  - **Fixed on the way:** an error while adding files from the picker wasn't caught; each file is now said and the others still go on.
+- **Tests: ShelfPasswordTests (5).**
+  - Unlocked in its tab, then Bind with the page-by-page way, for three locks:
+    - all permissions;
+    - no changing contents;
+    - print only, which forbids assembling, so D-225 (2) asks for the permissions password.
+  - The bound file opens with the open password, and the note is set.
+  - A wrong password is asked again, then the right one is noted for every tool.
+  - Cancel, or no one to ask, gives the plain reason.
+- **Proof:**
+  - both solutions build with 0 warnings;
+  - 700 tests pass, 10 skipped;
+  - new-file lock 22 of 22, Arrange close 25 of 25, locked mark (B-38/B-39) 11 of 11.
+
+### 76. Next patch, piece 4: D-226 thumbnails as pictures; AR59 a failing page no longer kills the interface and is logged; CR21 very long lines (3 Dec)
+- **D-226 (BUG-25): Arrange's thumbnails are small pictures.**
+  - **What they are:** drawn with Chuvadi's own rasteriser, at most 300 px on the longest side for the shelf and desks (sharp at twice the largest shelf size), and 1,200 px for Crop and Compare. Each is one PNG in a raster page's SVG shell: the shown box, turned as the page is, with no live text.
+  - **How they're drawn:** sessions have `RenderThumbnailAsync` / `TryGetThumbnail`, kept apart from the full pages and let go with the document. The engine has a thumbnail request, so with the engine on a hostile file on the shelf stops only the engine; its thumbnail is byte-for-byte the app's own (test).
+  - **Crop** now draws its large picture when it opens; before, it only showed a page already in the cache.
+  - **Measured in the preview** (three text-dense files, 120 shelf pages, `tools/PixelProof/arrange-memory.js`):
+
+    | | Before (SVG thumbnails) | After (300 px pictures) |
+    |---|---|---|
+    | Shelf pages drawn | 72 of 120 after 78 s | 120 of 120 in 48 s |
+    | DOM nodes | 33,236 | 11,011 |
+    | Live text nodes | 5,544 | 0 |
+    | HTML | 12.96 MB | 0.54 MB |
+    | App memory | 301 MB | 314 MB (it holds the PNGs) |
+
+    The real WebView2 numbers are for Windows' `webview2-memory.ps1`.
+  - **Fixed on the way:** Arrange's thumbnail sizing rules used `:deep(svg)`, which is Vue's syntax; Blazor's is `::deep`. All four (shelf, desk, Crop, Compare) had been dead CSS since June. Desk pages were drawn at their natural size inside the card, which is why they showed a blurred corner of the page.
+- **AR59 (Critical): an error inside a page killed the whole interface, and nothing was logged.**
+  - **What happened:** an unhandled error in a click handler (on Arrange, the picker's file failing with "encrypted") stopped Blazor's renderer. That gave the red strip, the clock frozen, nothing answering, and "Opening file…" left on.
+  - **Now:** the page sits in an error boundary. Only the page is replaced, by "Something went wrong on this page. Your open files and unsaved changes are kept. The error was written to Chuvadi's error log." with **Go back to Home**. The side bar, tabs and files stay. Going to any other page also leaves the failed one behind.
+  - Proof `page-fails.js` (the preview's picker made to fail with `CHVD_PICK_FAILS=1`): 6 of 6.
+  - **The error log** gets the framework's errors through `ErrorLogProvider` (host kit): every Error, and every Warning that carries an exception, since the boundary reports what it caught as a warning. Windows adds it, and also logs every time the page's browser process stops: its kind, reason, exit code, and the app's memory at that moment. Linux can add the same provider.
+  - **The picker fix itself** (each file's error said, the others go on) is in piece 3.
+  - **Also fixed:** Arrange's teardown threw when its page connection was already gone. That was harmless, but noise in the log.
+  - **For Windows:** a page that hangs (rather than fails) still shows the BUG-21 panel's "Keep waiting" case through WebView2's unresponsive signal, unchanged.
+- **CR21: a very long line.**
+  - **Before:** a line was one row, so a file of one long line was one row of millions of characters, laid out whole by the page.
+  - **Now:** a line longer than 4,000 characters is shown as rows of 4,000, the later ones without a line number. The text is all there, exactly as stored, never splitting a character's two halves. Find counts on whole lines, and Go to line jumps to the line's first row.
+  - **Measured** (one-line 19 MB text file, `long-line.js`): before, the renderer took 2,001 MB and showed it after 7.2 s as one row of 19 million characters. After: 160 MB, shown in 1 s, 82 rows in the page.
+  - The text viewer refuses files over 20 MB, so CR21's 50 MB string isn't a plain text file. **Asked:** which file type it was, so I can check its path the same way.
+- **Tests:**
+  - ThumbnailTests (3);
+  - EngineClient (+1: the engine's thumbnail is the app's own);
+  - ErrorLogTests (2);
+  - LongLineRowsTests (2).
+- **Proof:**
+  - both solutions build with 0 warnings;
+  - 708 tests pass, 10 skipped;
+  - trimmed probe 59 of 59, the same 17 trim notes;
+  - against the build before this piece: 25 of 27 desktop screens identical. Home at 1x is the clock; Library at 1x is a one-pixel column of edge smoothing on the Search button (identical at 1.25x and 1.5x, and the page isn't touched).
+  - new-file lock 22 of 22, Arrange close 25 of 25, library holds 13 of 13.
+
+### 77. Next patch, piece 5: NEW-4 keys in a text box; VW19 dates in the value bar (3 Dec)
+- **NEW-4: Ctrl+Shift+S was swallowed while a text box had focus, and Escape didn't let go of it.**
+  - **Cause:** the shell's key handler stepped aside for anything typed in a field (except Ctrl K).
+  - **Now:** Save, Save as, Open and Print (Ctrl S, Ctrl Shift S, Ctrl O, Ctrl P) reach the app from a text box too. The field's value is handed over first, so a field bound on "change" doesn't keep what was typed.
+  - **Escape** in a Mark text box lets go of it: the box and its text stay, and the page's keys work again.
+  - **Proof** `textbox-keys.js`: the build before this piece fails 2 of 5 (Escape keeps the box; Ctrl+Shift+S does nothing). After, 5 of 5, and the save says "Saved → saved-discharge-summary-edited.pdf".
+- **VW19: a date cell showed 46034 in the value bar.**
+  - **What it was:** the grid already showed dates by their format (8 date formats checked). The value bar showed the stored value (D-161), and for a date that is Excel's serial number.
+  - **Now:** a date or time cell's bar, and its hover tip, show the date as its own number format writes it, e.g. "12/01/2026" for dd/mm/yyyy and "Monday, January 12, 2026" for dddd, mmmm d, yyyy. The library says which cells are dates (`FormattedValue.IsDateTime`).
+  - **Unchanged:** every other cell shows its stored value as before. The stored value itself is untouched, so Find and copy still have the number (D-161's corpus test is unchanged).
+  - **Proof** `date-value-bar.js`: before, A3 and A8 show 46034; after, both show the date, and a text cell shows as stored. Excel grid proof 23 of 23.
+- **Tests:** OfficeViewTests +2 (every corpus date has the date in its bar and keeps its stored number; nothing else gets bar text). Both solutions 0 warnings; 710 tests pass, 10 skipped.
+
+### 78. Next patch, piece 6: AT-40 and AT-44 Back; B-41 sheet counter; B-39 on Linux; D-232 "Saved → <file>" (3 Dec)
+- **AT-40 (D-234) and AT-44 (D-236): Back.**
+  - **The contract:** `IAppLifecycle` has `HomeRequested`, raised by a host after `BackRequested` when nothing on screen took the Back. It's a default member, so hosts that don't raise it need no change. Android's host (P-12) already declares and raises it.
+  - **The layout answers it:** from any page Back goes Home, and a Settings section (`settings?section=…`) goes back to the list. On Home it answers false, so the host leaves, asking first about unsaved work.
+  - **AT-44:** the Reader's Back closes the Find bar first (as it already closed a card or measure; sheets are the phone shell's). The next Back goes Home.
+  - **The preview** raises Back the way Android does (`POST /__preview/back`).
+  - **Proof** `back-home.js`, phone layout, 6 of 6: Find open, then Back closes it and stays; Back goes Home; Back on Home answers leave; a Settings section goes back to the list; the list goes Home.
+- **B-41 (D-234): the sheet counter counts the sheets on show.** With hidden sheets off, the title bar's counter, its number box and arrows count only the sheets on show ("1 / 2", not "3 / 7"), and the status says "2 sheets". With the switch on, every sheet counts. Typing a number past the last shown sheet goes to the last shown sheet. Excel grid proof 26 of 26, with three new B-41 checks: 2 with the switch off, 4 with it on, 2 again.
+- **B-39 on Linux (Linux Test 129ca1c, A and B):**
+  - **(A)** before Save as's file dialog, a Mark text box being typed in lets go of the focus;
+  - **(B)** the same box getting its focus back is no longer a new pick, so it doesn't clear the save's result and note. Picking another box still does.
+  - Windows already kept the note (re-test). The preview can't show the GTK dialog's focus return; locked mark (B-38/B-39) is 11 of 11 and NEW-4's text box proof 5 of 5.
+- **D-232: every save says "Saved → <file>".** Anything more goes after a dot:
+  - **Arrange:** Bind, Lift and the desk's PDF export say "Saved → name"; Combine says "Saved → name · 2 desks combined"; images say "Saved 3 images → folder".
+  - **Merge:** "Saved → name · 3 documents merged".
+  - **Split:** "Saved → name · pages 2–5", or "Saved 4 files → folder".
+  - **Reader:** the snapshot, bookmarks ("· 5 bookmark(s)"), marks saved into the file, and Export images ("Saved 3 files → folder").
+  - **The password card:** "· a protected copy" or "· a copy without a password".
+  - **Library's Press:** "Saved 2 pressed files · 1.2 MB to 300 KB (75% smaller)".
+  - Mark, Stamp, Protect and signing already said "Saved → name".
+  - The new-file-lock and library-holds proofs read the new wording (22 of 22, 13 of 13).
+- **Proof:** both solutions build with 0 warnings; 710 tests pass, 10 skipped; close-guard 24 of 24.
+- **For the Android chat:** with this, P-12's `HomeRequested` is answered by the shared Ui. For the test chats: the save messages now all start "Saved →".
+
+### 79. Next patch, piece 7: M-30 option 2, the rail opens on the pointer (D-236) (3 Dec)
+- **M-30 option 2: the rail opens on the pointer.**
+  - **How:** the side rails (Tools and View) open when the pointer comes onto them, whether mouse, pen or touch, through one listener in the shell that sets `.open` on the rail. They close when the pointer leaves.
+  - **CSS:** every `.srail:hover` / `.srail-view:hover` rule has an `.open` twin, including the tablet layout's rules that keep its rails narrow. So a Mac that doesn't report `:hover` until a first click (the macOS 15 Intel VM) still opens the rail before the click, and the first click on an item acts.
+  - **Not adopted:** the Info.plist key `UIApplicationSupportsIndirectInputEvents`.
+- **Proof** `rail-pointer.js`, 5 of 5:
+  - the View rail starts closed (54 px);
+  - the pointer coming onto it opens it (210 px);
+  - the first click on Zoom in acts (70% → 95%);
+  - leaving closes it;
+  - a touch tap acts at once (95% → 120%).
+- **Pixels:** against the build before pieces 4–7, 25 of 27 desktop screens are identical. Home at 1x is the clock. Library at 1x is the same one-pixel column at the search box's rounded edge seen in section 76; the Search button's position and size are identical to the fraction of a pixel in both builds, so it's edge smoothing caught mid-transition.
+- **For Mac Test (and the other test chats):** check the rail on macOS 26, 15 and 15-Intel. Move onto the rail and it opens; the first click on any item acts.
+
+### 80. Next patch, piece 8: PS13 "Name new files"; PR19 an expired certificate; RD39 Find takes the selection (D-236) (3 Dec)
+- **PS13: "Name new files" works** (Settings › Saving & files; it was greyed "Coming soon").
+  - **How:** one place, `NewFileNames`, makes every new file's name, so the setting governs every ending the Reader adds: Mark's -edited, Stamp's -stamped, Protect's -redacted, Press's -pressed and signing's " (signed)".
+  - **-marked (the default):** each tool adds its own word, as before.
+  - **(copy):** every new file is "name (copy).pdf".
+  - **Kept exactly:** the source's own name, spaces and all; only the ending is added.
+  - **Stored** under `saving.name-new-files`; the hint under the row says what the choice does.
+  - **Asked, not built: "Ask".** If the save dialog suggests the file's own name, Save would land on the source, and not every tool can safely write into its own source (signing reads and writes it). Arun's answer decides what Ask does; until then the row offers -marked and (copy).
+- **PR19: an expired certificate.**
+  - **What's asked:** signing with a certificate that has expired, or isn't valid yet, asks first with the existing choice card. It says "This certificate has expired" and "It expired on 3 December 2026. A signature made with it will show as not valid to anyone who checks it, here and in other PDF readers.", with **Sign anyway** and **Cancel**.
+  - **A valid certificate** asks nothing.
+  - **Sign anyway signs:** the signed copy's own check is about its integrity, which an expired certificate doesn't affect.
+  - **Tests:** an expired made-up certificate, one not valid yet, and a valid one.
+- **RD39: Find takes the selection.**
+  - **Cause:** the prefill was there, but it read the selection when the Find box got focus, and by then the focus had taken the selection away.
+  - **Now:** the words selected on the page are read before Find opens, by Ctrl+F, the rail's Find or the command. For a PDF they replace the query and are looked for at once; Word, Excel, text and HTML viewers get the same. One line of up to 200 characters; nothing selected leaves the box as it was.
+  - **Proof** `find-prefill.js`: before, the box stays empty; after, "Discharge" fills it and is found (1/1). Find proofs (AT-24) 4 of 4.
+- **Fixed on the way:** CR21's engine test could, under load, let a page in before the "busy" request reached the engine. The test now waits until it has (five full runs clean).
+- **Tests:**
+  - NewFileNamesTests (8: each tool's word, (copy), the choice kept, Press following it);
+  - ExpiredCertificateTests (2).
+- **Proof:** both solutions build with 0 warnings; 720 tests pass, 10 skipped.
+
+### 81. Engine step 2, piece 1: Word read in the engine (D-202) (3 Dec)
+- **Word documents are read in the engine.**
+  - **The seam:** Core has `IViewEngine` (`Core.Engine`). `DocxViewService` uses it when it's there and reads in the app as before when it isn't, or when it answers null.
+  - **The host kit's `EngineViews`** sends the document to the same viewing engine as the PDFs (D-202 A2), with the app's own limits, local or shared server (D-136/D-137). The engine reads it with the same `DocxViewService` and sends the `WordView` model back as JSON, each block carrying its kind.
+  - **Where it applies:** Windows and Linux, with their engine host. With no engine (Android, Mac and the portal until their steps, or `CHVD_NO_ENGINE=1`), nothing changes.
+- **Errors read as before:** a refusal or a password question crosses as the same `DocumentViewException` reason and words. A file that stops the engine shows the D-202 words in the viewer ("This file stopped Chuvadi's reader…"), and with a password given it isn't taken for a wrong password.
+- **The registration list** gains one entry, `IViewEngine = EngineViews`, so the trimmed probe has 60 of 60 services.
+- **Tests: EngineWordTests (4), against the real engine.**
+  - `discharge.docx` and `landscape.docx` give a model identical to the app's own, compared as JSON.
+  - A document nested 300 deep is refused with the same reason and words.
+  - A file that isn't a Word document fails the same way.
+  - With no engine, nothing goes to one.
+- **Pixels:** the preview with the engine off and on (`doc-identical.js`): `landscape.docx` identical; `discharge.docx` identical in the document, with 51 pixels one shade in 255 apart at the tabs' rounded corners.
+- **Proof:** both solutions build with 0 warnings; 724 tests pass, 10 skipped; trimmed probe 60 of 60, the same 17 trim notes.
+- **Next in step 2:** Excel by range (D-202 B1): the sheet's layout once, then the cells for the part on screen. Then text, Markdown and HTML (D-207's addition to D-202).
+
+### 82. Engine step 2, piece 2: Excel read in the engine, in the app's culture (D-202) (3 Dec)
+- **Excel workbooks are read in the engine.**
+  - **The path:** `XlsxViewService` uses `IViewEngine.LoadWorkbook`. The engine reads the workbook with the same service and limits, in the culture the app shows it in (sent with the request, as Excel takes it from the system), and sends the `WorkbookView` back.
+  - **Normal workbooks** cross whole: 1–3 ms (design section 7).
+  - **A model over 32 MB** isn't sent whole: the engine says so and the app reads it itself, as today. Nothing that opens today stops opening.
+  - **Next piece:** the viewer asks for cells by range (D-202 B1), and that fallback goes.
+- **Found and fixed: the engine was culture-blind.**
+  - **Cause:** piece 1 had set `InvariantGlobalization`, which is fine for PDFs but would have shown Excel's numbers and dates in invariant formatting, not the person's.
+  - **The engine now has cultures.** Measured: the engine's start to its first answer is the same (median about 32 ms either way); its idle memory 28 → 32 MB.
+- **The Excel viewer**, like Word's, says a stop as a stop and doesn't take it for a wrong password.
+- **Tests: EngineExcelTests (8), against the real engine.**
+  - Six fixtures in en-IN, de-DE and en-US give a model identical to the app's own, compared as JSON: values, formats, layout, realistic, dates1904 and the far cell at XFD1048576.
+  - A model over the size asked for comes back empty.
+  - A file that isn't a workbook fails the same way.
+- **Pixels, engine off and on** (`doc-identical.js`): realistic.xlsx, layout.xlsx and formats.xlsx identical.
+- **Proofs with the engine on:** Excel grid 26 of 26.
+- **Proof:** both solutions build with 0 warnings; 732 tests pass, 10 skipped.
+- **For Windows:** step 2 needs nothing new from the host. Re-run section 70's steps with a Word document and a workbook open as well: the engine's process should be the one reading them, with the same screens.
+
+### 83. Engine step 2, piece 3: text, Markdown and HTML in the engine (D-202 with D-207's addition) (3 Dec)
+- **Text, Markdown and HTML files are handled in the engine.**
+  - **Text:** the file is decoded there (its size limit, BOM, strict UTF-8, then Windows-1252, and the binary check). The text comes back once and the app splits its lines, so a large file doesn't cross twice.
+  - **Markdown:** rendered there.
+  - **HTML:** sanitised there, including the Find highlights' pass.
+  - **How:** each goes through `IViewEngine` (`LoadText`, `RenderMarkdown`, `SanitizeHtml`; default members, so other hosts need nothing). `TextViewService` takes the engine when the kit has one, and the Markdown and HTML viewers ask it before doing the work themselves.
+- **Tests: EngineTextTests (2), against the real engine.**
+  - Text in UTF-8 (Tamil included), with a BOM, in Windows-1252 and in UTF-16 reads exactly as in the app, lines and all; a binary file is refused the same way.
+  - Markdown (with a script, a link and a remote image) and HTML (a script, `onload`, a `javascript:` link, an iframe, a remote image, with and without a Find highlight) give results identical to the app's own.
+- **Pixels, engine off and on:**
+  - all desktop screens identical except Home's clock and the usual Library pixel column;
+  - the 19 MB one-line text file identical except a faint edge on the encoding chip (10 px).
+- **Proof:** both solutions build with 0 warnings; 734 tests pass, 10 skipped; trimmed probe 60 of 60, the same 17 trim notes.
+- **Left in step 2:** Excel's cells by range (D-202 B1), so a workbook whose model is over 32 MB is read in the engine too.
+
+### 84. Engine step 2, piece 4: Excel's cells by range (D-202 B1); step 2 complete (3 Dec)
+- **B1: a workbook too large to send whole stays in the engine.**
+  - **What crosses:** when a workbook's model is over 32 MB, the engine keeps it open and sends the sheets' layout only (sizes, merges, frozen panes, hidden rows and columns, how many cells and how far they reach).
+  - **By range:** the viewer asks for the rows it shows, 128 at a time; the kit's `EngineWorkbook` asks the engine 256 rows at a time and keeps the latest 64 blocks per sheet.
+  - **Answered in the engine:** Find (D-171's match, now `SheetCell.Matches`, the same in both places), a column for a double-press fit, and "Copy all text".
+  - **After an engine restart** the workbook is opened there again by itself. Closing the tab lets the engine's copy go.
+  - **Normal workbooks** still cross whole (1–3 ms). **Nothing is read in the app any more on Windows and Linux**: the in-app read is only for hosts without the engine.
+- **The viewer reads a sheet through it, whichever side the cells are on:**
+  - `CellsInRows` for the rows drawn and a row fit;
+  - `FindCells` for Find;
+  - `CellsInColumn` for a column fit;
+  - `WorkbookView.ToText` for "Copy all text".
+
+  The grid's size comes from the sheet's extent, not from walking every cell, and the whole-sheet index is gone, so a cell is looked up in its row.
+- **Found and fixed on the way: "Copy all text" on a workbook with a far cell ran out of memory, in the app.**
+  - **Cause:** with a cell at XFD1048576 it built a grid of a million rows by 16,384 columns of tabs.
+  - **Now:** each row stops at its own last cell, and an empty row is a line break. Every value is carried as stored, in its column.
+- **Tests:**
+  - EngineExcelTests +3: for realistic, layout and far-cell.xlsx kept in the engine, every row, Find for four queries, column 1 and the workbook's text are exactly the app's own; after a crash the workbook reopens by itself;
+  - OfficeViewTests +1: copy all on far-cell finishes and keeps every value in its column.
+- **Pixels, every workbook by range** (the preview's `CHVD_PREVIEW_WHOLE_MODEL_BYTES=1`) against in the app: realistic, layout, formats and far-cell.xlsx identical.
+- **Excel grid proof 26 of 26** three ways: in the app, with the engine whole, and with the engine by range.
+- **Proof:** both solutions build with 0 warnings; 738 tests pass, 10 skipped; trimmed probe 60 of 60, the same 17 trim notes.
+- **Engine step 2 is complete on Linux, in the bench:** Word, Excel (whole and by range), text, Markdown and HTML are all read in the engine. For Windows: section 70's steps with a Word document, a workbook and a Markdown file open. A Windows-side large workbook check would be welcome (a sheet of 200,000 cells, the design's 100 MB case): it should open through the engine by range.
+
+### 85. Engine step 3, piece 1: the small readers in the engine (D-202) (3 Dec)
+- **The small readers run in the viewing engine:**
+  - document properties;
+  - the outline (a tab's bookmarks, and an Arrange source's);
+  - the signatures check (with the default options; anything else is checked in the app);
+  - what a page operation leaves out (the card before Bind, Merge and Split);
+  - folder search (each file);
+  - the Library's page count for each file.
+- **How:** one generic request, `RunReader`, names the reader and carries its arguments as JSON with the passwords already given for its files in this run, so a locked file the person unlocked is read there too. The engine runs the same Core code and sends the answer back (`EngineReads`, `ReadJson`). Each service takes the engine where the kit has one and runs itself where there is none (other hosts, or `CHVD_NO_ENGINE=1`).
+- **Tests: EngineReadTests (6), against the real engine.**
+  - rich.pdf (bookmarks, labels, language), layered.pdf, the signed F08 and inherited-cropbox.pdf: properties, outline, signatures and the page-operation check identical to the app's own.
+  - Folder search and the page count identical.
+  - A locked file read with the password given in the app.
+- **Proofs with the engine on:** library holds 13 of 13 (the page-operation card), new-file lock 22 of 22.
+- **Proof:** both solutions build with 0 warnings; 744 tests pass, 10 skipped.
+- **Next in step 3:** the writing jobs (Arrange's Bind, Combine, Lift and Scatter, Merge, Split, Stamp, Flatten, Press, Password, Sign, Redact, Export) in a short-lived engine per job (D-202 A2).
+  - **Design point:** a job needs the app's in-memory state: the passwords given, the lock chosen for a set of files (D-223) and the files made here. A job also adds to it.
+  - **Plan:** each job carries a snapshot in and brings back what it added. The library's `EncryptionOptions` inside a lock is sent as its parts (passwords, permissions, algorithm) and rebuilt.
+
+### 86. Engine step 3, piece 2: Press, Flatten, Merge, Extract and Split in a short-lived engine per job (D-202 A2) (3 Dec)
+- **Each writing job gets an engine of its own:**
+  - `EngineJobRunner` starts it with the viewing engine's limits and ends it when the job is done, so a hostile file stops only its job's engine, and viewing never waits behind a job.
+  - One request, `RunJob`, names the job and carries its arguments as JSON. The engine runs the same Core code. With no engine (other hosts, or `CHVD_NO_ENGINE=1`) the job runs in the app, as before.
+- **So far:** Press (Make smaller), Flatten, and Merge, Extract and Split (Tools).
+- **The app's state goes with the job and comes back (`JobState`):**
+  - the passwords given (BUG-19), the lock chosen for a set of files and the files made here (D-223);
+  - what the job adds (a working copy's passwords, say) is merged back.
+  - A lock crosses as its parts (`LockWire`): the passwords, the algorithm, metadata, and the permissions as the actions they grant. They are read back from the /P mask with the library's own `PermissionMask`, so the engine's `WithPermissions` writes the same mask.
+- **Refusals cross as themselves:** a job the file's permissions forbid is the same exception, with the same message, as in the app.
+- **Tests: EngineJobTests (7), against the real engine:**
+  - Press and Flatten write a file byte for byte the app's own;
+  - Merge with a locked file keeps the lock as in the app;
+  - Split and Extract write the same pages;
+  - a refused Extract is the same exception;
+  - a lock and the app's state cross and come back the same.
+- **Proofs with the engine on:** new-file lock 22 of 22; desktop 27 of 27 identical with the engine off and on.
+- **Proof:** both solutions build with 0 warnings; 751 tests pass, 10 skipped; trimmed probe 61 of 61 (the job engine added), the same 17 trim notes.
+- **Next in step 3:** Arrange's Bind, Combine, Lift and Scatter; Stamp; Password; Sign; Redact; Export, each as a job the same way.
+
+### 87. Engine step 3, piece 3: Arrange's Bind, Lift, Combine, N-up and Booklet in a job's engine (D-202 A2) (3 Dec)
+- **Arrange's composer runs each composition in a short-lived engine of its own:**
+  - composing a desk's pages (Bind, Lift, Bind all, and each desk of Combine);
+  - writing pages straight to a file (one page out, the working copy);
+  - merging the bound desks into one file (Combine);
+  - N-up and Booklet.
+  The watermark, header and footer, numbering and bookmarks are then laid on the composed bytes in the app, as before. They work on the app's own composed file; a source's bookmarks are already read in the engine (section 85).
+- **The composed bytes come back over the wire, not through a file:**
+  - Compose in the app never writes a locked source's pages to disk (only blanks and pictures go to scratch), and the job keeps it so.
+  - A job's reply is now `[head length][the reply as JSON][the job's bytes]`, as a drawn page is sent.
+  - The viewing engine's frames stay at 256 MB at most. A job's engine may send up to the largest array .NET allows, so any desk the app could bind in memory itself binds in a job too.
+- **Platform contract kept:** a job's engine now starts with Purpose `"tool"`, the contract's name for it (it said `"job"`).
+- **Tests: EngineJobTests +3 (10), against the real engine:**
+  - a desk with a turned page, a coloured blank, a cropped page and margins, made A4, composes to bytes identical to the app's own;
+  - a locked source's pages are written locked, opening only with its password, in the app and in the job;
+  - Combine, N-up and Booklet write files byte for byte the app's own.
+- **Proofs with the engine on:** new-file lock 22 of 22, library holds, close-guard Arrange and Arrange comes back: 60 checks, 0 failures. Two engines run at once during a Bind: the viewing engine and the job's.
+- **Proof:** both solutions build with 0 warnings; 754 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes.
+- **Next in step 3:** Stamp, Password, Sign, Redact and Export as jobs.
+
+### 88. Engine step 3, piece 4: Password, Export, Sign and Redact in a job's engine (D-202 A2) (3 Dec)
+- **Now in a short-lived engine per job:**
+  - setting a password and removing it;
+  - exporting pages as pictures;
+  - signing with a certificate file (the .pfx is opened there too);
+  - redaction, boxes and patterns in one pass.
+- **How they cross:**
+  - a signature's time zone in its serialized form, so the local zone and a custom one arrive the same;
+  - a redaction pattern as its regex, options, time-out and pages. A pattern with a validator (none today: the Redact page's patterns have none) is applied in the app.
+- **Failures in a job's engine are now the exceptions the tool throws in the app**, so the Ui says them as before:
+  - a wrong or missing password is the library's own `PdfPasswordRequiredException`. Before this, Merge (piece 2) said "The password is wrong." where the app says "One of the files is locked with a password…";
+  - a tool's own sentence (`InvalidOperationException`) stays one;
+  - any other failure stays not one, so Merge says "Merge failed: …" as in the app.
+  The viewing engine's mapping is unchanged.
+- **Job counting:** a refused or failed job counts as run in its engine.
+- **Tests: EngineJobTests +5 (15), against the real engine:**
+  - a password set with print and copy off grants the same actions;
+  - a removed password writes the app's own bytes;
+  - a refused removal is the same exception and message, and a wrong password is the library's exception, in both;
+  - a wrong password in Merge is the library's exception;
+  - Export's pictures are byte for byte the app's;
+  - Redact with a box and a pattern writes the app's own file;
+  - a signature with a box, reason, place and a custom time zone verifies with the same signer, and a wrong .pfx password says the same.
+- **Proofs with the engine on:**
+  - signature box: place, then cover over the engine-signed copy, the same as before;
+  - locked mark 11 of 11.
+  Two engines run at once while signing.
+- **Proof:** both solutions build with 0 warnings; 759 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes.
+- **Next in step 3:** Stamp (its source is the tab's bytes in memory, so the job takes bytes in as well as out).
+
+### 89. Engine step 3, piece 5: Stamp in a job's engine; a job's request carries bytes (D-202 A2) (3 Dec)
+- **A tab's Stamp (watermark, and header and footer when the library's hold lifts, D-225) is laid in a short-lived engine of its own:**
+  - its source is the tab's bytes in memory, read through its lock (D-207). They go with the request, and the stamped bytes come back locked the same way;
+  - nothing is written to disk on the way, as in the app.
+- **A job's request now carries bytes as its reply does:** `[head length][the request as JSON][the bytes]`.
+  - The engine accepts a `RunJob` frame up to the largest array .NET allows, and every other frame still at 256 MB at most.
+  - `IJobEngine.RunJob` takes the bytes (Core and Hosting both changed; no other host implements it).
+- **The app's culture goes with a stamp**, so a header's date reads as it does in the app.
+- **Tests: EngineJobTests +1 (16):** a locked tab's watermark laid in the engine gives the same text as the app's, and the result opens only with the tab's password. (The footer waits for the library in both.)
+- **Proofs with the engine on:** new-file lock, library holds, close-guard Arrange, Arrange comes back and locked mark: 71 checks, 0 failures.
+- **Proof:** both solutions build with 0 warnings; 760 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes.
+
+### 90. Engine step 3, piece 6: Recovery and the bookmark editor's save in a job's engine (D-202 A2) (3 Dec)
+- **Recovery** ("Try to repair (new copy)", "Try recovery") repairs a damaged file in a short-lived engine of its own. That is where a damaged file most needs to be kept away from the app. The result card, and the refusal "This file couldn't be repaired. Nothing was saved.", are as before.
+- **The bookmark editor's save** writes the tab's bookmarks into its source (its bytes in memory, through its lock, D-207) in a job's engine. The new `OutlineService.WriteThrough` holds the read-write-lock steps the Reader page did itself.
+  - **Shared Ui:** Reader.razor now calls it (one line) and injects the job engine (for the coordinator: no change to what anyone sees).
+- **Measure stays as it is:** it only reads, through the page's session, which is already the engine's.
+- **Tests: EngineJobTests +2 (18), against the real engine:**
+  - a file with its trailer cut off is repaired to the app's own bytes and result, and a hopeless file is refused with the same message;
+  - bookmarks written through a locked tab's lock give the app's own outline, and the file still opens only with its password.
+- **Proofs with the engine on:**
+  - locked mark 11 of 11;
+  - desktop off against on: 25 of 27 identical. Home differs by 31 sub-pixels in the animated library chart, and Library by a 2-pixel sliver at the search box's edge. The same content is seen side by side; the home one has come and gone since section 84.
+- **Proof:** both solutions build with 0 warnings; 762 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes.
+
+### 91. Engine step 3, piece 7: Mark's save and Protect's save in a job's engine (D-202 A2) (3 Dec)
+- **Found while taking stock of what still opens a file in the app:** Mark's save (Save and Save as from Mark) and Protect's save flatten what was drawn into the source through `RedactService.FlattenAsync` / `FlattenToFileAsync`. Those are the most used saves, and they now run in a short-lived engine per save:
+  - **Mark:** the tab's bytes go with the request and come back flattened, with the same lock (D-207). Nothing is written to disk on the way.
+  - **Protect:** the source is read and the file written there.
+- **What crosses:** each page's redaction boxes, text boxes, pictures (their bytes) and shapes. A freehand line's points are value tuples, so the job's JSON now includes fields.
+- **"Nothing to save — …"** is still said in the app before any job starts.
+- **Tests: EngineJobTests +1 (19):** a locked tab with a redaction, a text box, a picture, a rectangle and a freehand line flattens in the engine to the app's own document (compared opened with its password). It still opens only with that password. The same drawing into a plain file writes the app's own bytes, and the refusal is the same.
+- **Proofs with the engine on:** locked mark (its Save as is Mark's save) 11 of 11, new-file lock 22 of 22. Two engines run at once while saving.
+- **Proof:** both solutions build with 0 warnings; 763 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes.
+- **Still read in the app (next piece):**
+  - the Redact page's text search and "is this file tagged" check;
+  - Arrange's search in a source;
+  - a tab's save reading its source's lock (`TabSave`: which password, may it change).
+
+### 92. Engine step 3, piece 8: Redact's search, the tagged check and Arrange's search in a job's engine (D-202 A2) (3 Dec)
+- **These readers run in a job's engine, not the viewing engine:**
+  - the Redact page's text search;
+  - its "is this file tagged" check;
+  - Arrange's search in a source.
+  A search can take a while on a long file. The viewing engine answers one request at a time, so a search there would hold up the pages being drawn; in a job's own engine it doesn't. A file that can't be read is still "not tagged", as in the app.
+- `BenchService` takes the job engine (an optional last constructor argument; the kit's registration fills it).
+- **Tests: EngineJobTests +2 (21):**
+  - Redact's search for three queries (plain, case and whole word, nothing found) gives the app's own matches, boxes and snippets;
+  - the tagged check agrees;
+  - Arrange's source search gives the app's pages.
+- **Proofs with the engine on:** library holds, close-guard Arrange and Arrange comes back: 38 checks, 0 failures.
+- **Proof:** both solutions build with 0 warnings; 765 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes.
+  - `SingleInstanceTests.Second_launch_hands_its_files_to_the_running_copy` failed once under the full suite's load ("Standalone" where "HandedOver" was expected). It passed 17 of 17 three times on its own right after. Noted as a timing flake to watch; this piece doesn't touch it.
+- **One thing still read in the app, for Arun's decision:** before a tab's save, `TabSave` opens the tab's source bytes to read its lock (which password opened it, whether it may change, the lock to keep). That parses the file's trailer and encryption dictionary, not its pages. Options:
+  - **(a) Leave it in the app.** Small, and it reads only the lock. But a hostile cross-reference table is still parsed in the app.
+  - **(b) Ask the viewing engine, which already has the tab's file open**, for its lock. No bytes cross, and nothing is parsed twice. Needs one new viewing request and a change to how the save plans its lock.
+  - **(c) Plan the lock inside each save job** (the bytes already go there). The Ui keeps calling as now, and the lock questions come back as the same exceptions. But the password checks ("is this the owner password") still need (a) or (b).
+  - **Lean: (b).** It removes the last parse of a tab's file in the app with the least moved, and the questions stay where they are.
+
+### 93. Patch 42, piece 1: WT-35, the portal's Settings hide the desktop-only items (D-239 4) (3 Dec)
+- Web UI's proved diff, taken into the shared Ui unchanged: `docs/web-ui/proposal/web-ui-wt35-portal-hides-desktop-settings.patch` on platform/web-ui (9c3de784), 6 files.
+- Where processing is on a shared server (`Capabilities.ServerSide`: the portal), Settings leave out what belongs to the desktop app: kiosk, local sign-in and roles, the audit trail, crash drafts, and a diagnostics file on the Desktop. A new `PlatformText.HidesDesktopOnlySettings` decides it. Desktop and Android are unchanged.
+- Tests: Web UI's PortalWordingTests +5 (56).
+- Proof: both solutions build with 0 warnings; Web UI 56, Mobile Ui 16, Core's Settings and Platform tests pass.
+
+### 94. Patch 42, piece 2: AT-47 and AT-48, Arrange's touch targets (3 Dec)
+- **AT-47:** the shelf tools ("Collapse all", "Interleave") are `min-height: 44px` in the tablet shell (and the phone's).
+- **AT-48:** Arrange's cards meet the phone's 44 px rule, as the other cards do (AT-25): the close button, Light / Balanced / Strong, the foot's buttons, and "change…" for the folder with a 44 px hit area. That is the Press card, and Numbering, Export and Scatter, which share its parts.
+- All in `mobile.css`, scoped to the tablet and phone shells; desktop is unchanged.
+- **New proof `tools/PixelProof/touch-targets.js`:**
+  - **tablet landscape** measures every shelf tool;
+  - **phone** opens the Shelf with a tap, opens a file's Press card and measures its controls.
+  - Before: tablet 0 of 2 (18 px in the preview, 43 on the device), phone 0 of 6. These are AT-48's own numbers: Close 26, the strengths 29, "change…" 14, Press → 34.
+  - After: tablet 2 of 2 and phone 6 of 6 at 44 px. The card still fits the phone (412 × 915).
+
+### 95. Patch 42, piece 3: AT-45, the D-198 question only when a file would lose something (D-239 5) (3 Dec)
+- `ShellService.ConfirmPageOperationAsync` (Merge, Split and extract, and everything Arrange writes) asks D-198's question only when at least one file would lose something: a thing in its lost list (bookmarks, form fields, links to places in the file, page labels, language, tags), or layers whose hidden ones may show (`PageOperationFile.LosesSomething`).
+  - Otherwise the operation goes straight to the save picker, after the lock questions as before (WT-32, D-225 (2), D-223).
+  - When the question is asked it still names every file, so a plain file beside a layered one says "none of what is left out" as before.
+  - A file that went through without a question is not inspected again while the app runs.
+- **Tests:**
+  - PageOperationAskTests: two plain files go straight on, a plain and a layered file are asked about together, and Cancel and Continue behave as before;
+  - NewFileLockTests: the lock still comes before the question, now with a file that loses something.
+- **Proofs:**
+  - library holds reworked: a plain file binds with no question, and rich.pdf is asked about first, with the keyboard, Esc, Continue and once-only checks. 13 of 13;
+  - new-file lock, close-guard Arrange, Arrange comes back and locked mark: 58 of 58.
+
+### 96. Patch 42, piece 4: PS13 "Ask" in "Name new files" (D-239 1) (3 Dec)
+- **Settings › Saving & files › Name new files** now offers -marked, (copy) and Ask. Ask is saved as "ask"; the hint reads "The save dialog offers the file's own name for you to change".
+- **Under Ask:**
+  - every save dialog suggests the file's own name: Mark's Save as, Stamp, Sign with a certificate, and Redact (still held, D-198);
+  - choosing the source itself is refused with "Choose another name" (a notice in the Reader, the page's status in Redact), and nothing is written. The comparison is on the full path, ignoring case on Windows and macOS.
+  - Press has no dialog, so it keeps its word (-pressed): there is nobody to ask.
+- **Under -marked and (copy) nothing changes.** Mark's Save as onto the file itself still saves into the source with its checks, as before.
+- `NewFileNames`: `Ask`, `ChooseAnother`, `RefusedAsSource`, `WithoutDialog`.
+- **Preview only:** `CHVD_PICK_SAVE_DIR` makes the save picker answer with the suggested name in that folder, as pressing Save on the suggestion does.
+- **Tests:** NewFileNamesTests +1 (9): Ask's suggestion, the refusal (and not under -marked), the choice kept, and Press's word under Ask.
+- **New proof `tools/PixelProof/ps13-ask.js`** (desktop): 7 of 7.
+  - The setting offers three choices.
+  - Under Ask, Mark's Save as on the suggestion is refused with "Choose another name", and the file is byte for byte unchanged.
+  - Back on -marked, the same Save as writes letter-edited.pdf.
+
+### 97. Patch 42, piece 5: a tab's lock is read in the viewing engine before a save (D-239 2) (3 Dec)
+- **Arun's lean (b), as decided:** before a tab's save, the app no longer opens the tab's file to read its lock.
+  - The viewing engine reads it from the tab's path and answers with the facts (`LockFacts`): locked, opens without a password, algorithm, permissions, what the reading password allows, metadata, which password it was read with, and the kind of each password asked about.
+  - SourceLock's decisions are now plain logic over those facts (`SourceLock.Plan(LockFacts, …)`, `ChangesForbidden(LockFacts)`), the same code the app ran before, so every answer is the app's own.
+- **Covered:**
+  - the plan before every save: Mark, Stamp, the bookmark save, Save, Save as;
+  - "may it change" before Mark;
+  - the checks on a permissions password or an open password given for a tab.
+- **No bytes cross to the viewing engine:** the request carries the path and the passwords, as piece 1's readers do.
+- **A file changed on disk since it was opened** (its stamp differs) is read from the tab's own copy in a job's engine instead, so Save as after an outside change still plans the lock of what was opened, without parsing in the app.
+- With no engine (other hosts), it is read in the app as before.
+- **Tests: EngineLockTests (8), against the real engine:**
+  - six lock cases plan the same lock in the app and through the engine, including the two questions (the open password, the permissions password), and the engine was asked;
+  - "may it change" and both password checks give the app's answers;
+  - a file changed on disk is read in a job's engine from the tab's copy, not the viewing engine, with the same plan.
+- **Proofs with the engine on:** locked mark 11 of 11, new-file lock 22 of 22, PS13 7 of 7, library holds 13 of 13, close-guard Arrange and Arrange comes back 25 of 25. Desktop off against on: 25 of 27 identical; Home's clock differs between runs.
+- **Proof:** both solutions build with 0 warnings; 779 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes.

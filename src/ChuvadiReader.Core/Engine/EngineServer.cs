@@ -16,6 +16,7 @@ public sealed partial class EngineServer
     private readonly PageImages _images = new();
     private readonly ChuvadiPdfReader _reader;
     private readonly Dictionary<int, IPdfSession> _sessions = new();
+    private readonly Dictionary<int, Documents.WorkbookView> _books = new();   // D-202 B1: too large to send whole
     private readonly bool _tests;
     private readonly List<byte[]> _held = new();
     private int _nextId;
@@ -31,7 +32,7 @@ public sealed partial class EngineServer
     /// <summary>Answers requests from <paramref name="input"/> until it ends or a Quit arrives.</summary>
     public void Serve(Stream input, Stream output)
     {
-        while (EngineWire.Read(input) is { } frame)
+        while (EngineWire.Read(input, code => code == EngineWire.RunJob ? EngineWire.MaxJobFrame : EngineWire.MaxFrame) is { } frame)
         {
             if (frame.Code == EngineWire.Quit) break;
             byte status;
@@ -75,10 +76,76 @@ public sealed partial class EngineServer
                     LayersOf(session), session.CanToggleLayers, session.RenderGeneration));
             }
 
-            case EngineWire.Render:
+            case EngineWire.LoadWord:
             {
-                var r = EngineWire.Read<PageRequest>(payload);
-                var svg = Session(r.Id).RenderPageSvgAsync(r.Page).GetAwaiter().GetResult();
+                // Engine step 2: read here with the app's own reader and limits; the model goes back as JSON.
+                var r = EngineWire.Read<WordRequest>(payload);
+                var view = Documents.DocxViewService.ReadHere(r.Path, r.Password, r.ServerSide, CancellationToken.None);
+                return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(view, EngineJson.Default.WordView);
+            }
+
+            case EngineWire.LoadWorkbook:
+            {
+                var r = EngineWire.Read<WorkbookRequest>(payload);
+                var service = new Documents.XlsxViewService
+                {
+                    Culture = r.Culture is null ? null : System.Globalization.CultureInfo.GetCultureInfo(r.Culture),
+                };
+                var loaded = service.Load(r.Path, r.Password);
+                var whole = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(loaded, EngineJson.Default.WorkbookView);
+                if (whole.Length <= r.MaxBytes) return [EngineWire.WholeModel, .. whole];
+
+                // D-202 B1: too large to send whole. The workbook stays here; its layout goes, and the app asks for the
+                // rows it shows.
+                var id = ++_nextId;
+                _books[id] = loaded;
+                var layout = loaded with
+                {
+                    Sheets = loaded.Sheets.Select(s => s with { Cells = [], CellCount = s.CellCount, CellLastRow = s.CellLastRow, CellLastCol = s.CellLastCol }).ToList(),
+                };
+                return [EngineWire.LayoutOnly, .. System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new WorkbookLayout(id, layout), EngineJson.Default.WorkbookLayout)];
+            }
+
+            case EngineWire.LoadText:
+            {
+                var r = EngineWire.Read<TextRequest>(payload);
+                var doc = new Documents.TextViewService(r.MaxBytes).Load(r.Path, r.CodePage);
+                return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(doc with { Lines = [] }, EngineJson.Default.TextDocument);   // the app splits the lines
+            }
+
+            case EngineWire.RenderMarkdown:
+            {
+                var r = EngineWire.Read<MarkupRequest>(payload);
+                return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(Documents.MarkdownRenderer.Render(r.Text, r.AllowRemoteImages), EngineJson.Default.MarkdownRenderResult);
+            }
+
+            case EngineWire.SanitizeHtml:
+            {
+                var r = EngineWire.Read<MarkupRequest>(payload);
+                return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(Documents.HtmlSanitizer.Sanitize(r.Text, r.AllowRemoteImages, r.Highlight), EngineJson.Default.HtmlSanitizeResult);
+            }
+
+            case EngineWire.RunJob:
+                return EngineJobs.Run(payload);
+
+            case EngineWire.RunReader:
+                return EngineReads.Run(System.Text.Json.JsonSerializer.Deserialize(payload, ReadJson.Default.ReadRequest)!);
+
+            case EngineWire.Render:
+            case EngineWire.Thumbnail:
+            {
+                string svg;
+                if (op == EngineWire.Thumbnail)
+                {
+                    var t = EngineWire.Read<ThumbnailRequest>(payload);
+                    svg = Session(t.Id).RenderThumbnailAsync(t.Page, t.MaxPixels).GetAwaiter().GetResult();   // D-226
+                }
+                else
+                {
+                    var r = EngineWire.Read<PageRequest>(payload);
+                    svg = Session(r.Id).RenderPageSvgAsync(r.Page).GetAwaiter().GetResult();
+                }
+
                 var parts = new List<ImagePart>();
                 var bytes = new List<byte[]>();
                 foreach (var token in ImageTokens(svg))
@@ -112,6 +179,36 @@ public sealed partial class EngineServer
                 return Json(new LayersReply(LayersOf(s), s.RenderGeneration));
             }
 
+            case EngineWire.SheetRows:
+            {
+                var r = EngineWire.Read<SheetRequest>(payload);
+                var cells = Book(r.Id).Sheets[r.Sheet].CellsInRows(r.From, r.To);
+                return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new CellList([.. cells]), EngineJson.Default.CellList);
+            }
+
+            case EngineWire.SheetFind:
+            {
+                var r = EngineWire.Read<SheetRequest>(payload);
+                var hits = Book(r.Id).Sheets[r.Sheet].FindCells(r.Query ?? string.Empty);
+                var flat = new int[hits.Count * 2];
+                for (var i = 0; i < hits.Count; i++) (flat[2 * i], flat[2 * i + 1]) = hits[i];
+                return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new HitList(flat), EngineJson.Default.HitList);
+            }
+
+            case EngineWire.SheetColumn:
+            {
+                var r = EngineWire.Read<SheetRequest>(payload);
+                var cells = Book(r.Id).Sheets[r.Sheet].Cells.Where(c => c.Col == r.From).Take(Math.Max(1, r.To));
+                return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new CellList([.. cells]), EngineJson.Default.CellList);
+            }
+
+            case EngineWire.WorkbookText:
+                return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new TextAnswer(Book(EngineWire.Read<IdRequest>(payload).Id).ToText()), EngineJson.Default.TextAnswer);
+
+            case EngineWire.CloseWorkbook:
+                _books.Remove(EngineWire.Read<IdRequest>(payload).Id);
+                return [];
+
             case EngineWire.Close:
             {
                 var id = EngineWire.Read<IdRequest>(payload).Id;
@@ -142,13 +239,25 @@ public sealed partial class EngineServer
         ImageAddress().Matches(svg).Select(m => m.Groups[1].Value).Distinct(StringComparer.Ordinal);
 
     /// <summary>How a failure is told to the app, so it says it as it does today.</summary>
+    private Documents.WorkbookView Book(int id) =>
+        _books.TryGetValue(id, out var b) ? b : throw new InvalidOperationException("That workbook isn't open in the engine.");
+
     public static ErrorReply Describe(Exception ex) => ex switch
     {
         Chuvadi.Pdf.Primitives.PdfPasswordRequiredException p => new("password", ex.Message, p.PasswordSupplied),
+        Documents.DocumentViewException v => new("view", ex.Message, Reason: v.Reason.ToString()),   // step 2: as the viewer knows it
+        // Step 3: the tools' own refusals come back as the same exceptions, so the Ui says them as before.
+        Documents.LockNeedsPasswordException l => new("lock", ex.Message, Reason: l.Need.ToString()),
+        Documents.AssembleNeedsOwnerException a => new("assemble", ex.Message, Reason: a.FileName),
+        Documents.TextNotHeldException => new("textnotheld", ex.Message),
+        Documents.PasswordRemovalRefusedException => new("passwordremoval", ex.Message),
+        Documents.LockChoiceNeededException => new("lockchoice", ex.Message),
+        Reader.SourceChangedException sc => new("sourcechanged", ex.Message, Reason: sc.Missing ? "missing" : "changed"),
         Chuvadi.Pdf.Primitives.PdfParseException or Chuvadi.Pdf.Primitives.PdfCorruptionException => new("damaged", ex.Message),
         FileNotFoundException or DirectoryNotFoundException => new("notfound", ex.Message),
         IOException or UnauthorizedAccessException => new("io", ex.Message),
         OutOfMemoryException or InsufficientExecutionStackException => new("memory", ex.Message),
+        InvalidOperationException => new("invalid", ex.Message),   // step 3: a tool's sentence, said as it is
         _ => new("failed", ex.Message),
     };
 
