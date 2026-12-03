@@ -796,3 +796,10 @@ xcode-27 check could not download the built app (ENOTFOUND on the runner), so no
   opened the panel on all four runners, Intel included; **0 failed on all four**. Not reproduced here; it stays
   Mac Test's intermittent full-suite sighting (Intel VM only). The phase now answers "does a second press work"
   the next time it shows.
+
+### 2026-12-04 — patches 39 to 42
+Rebased onto `platform/foundation-pr42` bd89b7c — the same source tree as Reader main c3d8452 (PRs #33–#36, D-241 to
+D-244; `git diff` of src, tests and global.json is empty). No Mac code needed changing. Engine steps 2 and 3 move
+every file tool into an engine where the host has one; the Mac registers none, so `EngineJobRunner` returns null and
+each tool runs in the app as before, as PDF reading already did. Run 47201227874 (code a7ce881), as pushed, built on
+`xcode-27`: **0 failed on macos-26, macos-15, macos-15-intel and xcode-27**; zip handed out.
