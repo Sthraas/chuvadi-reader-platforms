@@ -11,6 +11,19 @@ Runs (one each, read before the next — no retries):
 | 3 | 42494662734 | ⌘O found not to open a panel → the Open button; app stdout per launch; diagnostic exception build |
 | 4 | 42517758923 | panel path set through Accessibility (typing into the Go-to field was lossy) → documents open; timing sets skipped |
 
+## platform/mac a7ce881a (patches 39–42, Reader main c3d8452, D-241 to D-244), including Foundation's M-30 fix — testing
+
+platform/mac has been rebased onto main c3d8452. Its build, 47201227874, was still running at 21:00 UTC.
+The patches bring M-30 option 2 (6741ddb: the rails open on `pointerover` and get the `open` class, so the first click acts), engine steps 2 and 3, NEW-4, D-226, the AT-40/44 Back fixes, the touch sizes and D-239.
+
+Plan, one run pending at a time:
+1. **rails** (47201577364): passes a to e, P29, and P26, which must now act on the first click on 15-Intel.
+2. **m30** (47201688182): v7 and v9 must act on the first click on 15-Intel.
+3. **shared**, then **all**.
+4. **p42** (f4ed8354): NEW-4 (⌘O and ⌘P from the Find field), a p36 re-run (B-39 changed), and right-click.
+
+The sign-off follows if everything passes on all three runners.
+
 ## For Arun (morning, 3 Dec) — decisions and status from the Mac Test chat overnight
 
 1. **Sign-off wording for Intel (needs a yes or no).** With no Intel Mac (D-236), M-25, M-29 and M-30 can only be checked on GitHub's macOS 15 Intel VM.
