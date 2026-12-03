@@ -2553,9 +2553,10 @@ def rails(only_passes=None):
     # c presses a key (Escape) just before the pointer moves in, as P26 comes after typing in Find;
     # d reads the AX tree (finds the item) between the move and the click, as P26 does.
     # e: M-30's trigger on 15-Intel (bisect round 2, run 47008403198): a drag on a PDF page in an earlier launch;
-    # each scene of pass e is preceded by one, so the final check covers it.
+    # each scene of pass e is preceded by one, so the final check covers it. With a rest and an AX read only (railse
+    # 47013640276) it did not miss; the bisect's v7 also read the AX tree between move and click, as P26 does, so e does too.
     for pas, rest, key_first, ax_between in (("a", 0.5, False, False), ("b", 1.5, False, False),
-                                            ("c", 1.5, True, False), ("d", 1.5, False, True), ("e", 1.5, False, False)):
+                                            ("c", 1.5, True, False), ("d", 1.5, False, True), ("e", 1.5, False, True)):
       if only_passes and pas not in only_passes:
           continue
       done = set()
