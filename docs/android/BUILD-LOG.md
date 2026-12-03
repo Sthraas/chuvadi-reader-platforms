@@ -1280,3 +1280,9 @@ Reader before going to Arrange. No app change.
 - Phone API 35, WebView gate: System UI's own ANR dialog came up four times on that emulator and swallowed the tap on
   "Update Android System WebView". Fix: up to three tries, each clearing the dialog, finding the button again and
   waiting up to 10 s for another app in front.
+
+**Run 96** ([47221052371](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/47221052371)): API 35
+green on both (the WebView gate fix held, 4/4); versionCode 96 on all four. On both API 36 devices the AT-46 .txt
+passed; the PDF step stayed in the Reader because the one tap on Arrange, straight after the Open with that brought
+the Reader forward, didn't take. Test fix: `go_arrange` now tries up to three times and logs whether it found the
+button.

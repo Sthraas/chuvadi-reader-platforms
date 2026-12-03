@@ -1327,11 +1327,19 @@ check("leaving split screen returns to the full window (same process)",
 # IncomingWay.Opened, so both open as documents in the Reader. Last, so the new tabs change no earlier check. The tab
 # count is read in the Reader (the phone's Arrange shows no tab strip), then Arrange is opened and the file sent.
 def go_arrange():
-    xml = dump()
-    c = node_center(xml, r'(text|content-desc)="Arrange( \d+)?"')
-    if c:
-        adb("shell", "input", "tap", str(c[0]), str(c[1]))
-    return wait_for(lambda s: (s.get("route") or "").startswith("/bench"), 20, "Arrange")
+    """Arrange via its button. Run 96: straight after an Open with brought the Reader forward, the one tap didn't take
+    on either API 36 device; so up to three tries, each finding the button again."""
+    st = {}
+    for attempt in range(3):
+        time.sleep(2)
+        c = node_center(dump(), r'(text|content-desc)="Arrange( \d+)?"')
+        print(f"go_arrange try {attempt + 1}: button {'at ' + str(c) if c else 'not found'}")
+        if c:
+            adb("shell", "input", "tap", str(c[0]), str(c[1]))
+        st = wait_for(lambda s: (s.get("route") or "").startswith("/bench"), 8, "Arrange")
+        if (st.get("route") or "").startswith("/bench"):
+            break
+    return st
 
 
 AT46_PDF, AT46_TXT = "chuvadi-at46.pdf", "chuvadi-at46.txt"
