@@ -1293,3 +1293,13 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
   - a file changed on disk is read in a job's engine from the tab's copy, not the viewing engine, with the same plan.
 - **Proofs with the engine on:** locked mark 11 of 11, new-file lock 22 of 22, PS13 7 of 7, library holds 13 of 13, close-guard Arrange and Arrange comes back 25 of 25. Desktop off against on: 25 of 27 identical; Home's clock differs between runs.
 - **Proof:** both solutions build with 0 warnings; 779 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes.
+
+### 98. Patch 43, piece 1: H-35 (AT-42) and H-34, every Reader command redraws the Reader (3 Dec)
+- Mobile UI's proved diff, taken into the shared Ui unchanged: `docs/mobile-ui/proposal/mobile-ui-hooks-19.patch` on platform/mobile-ui (94c48628).
+- **H-35:** the Reader's commands also run from outside the Reader: the phone's ⋮ sheet and floating button, a shortcut through the shell, a native menu bar. Nothing redrew the Reader after those, so what a command changed waited for the next redraw. On the phone, Save as new PDF with letters the file can't hold yet (D-217) was refused without a word (AT-42). Each document-menu item and registered command now redraws the Reader after it runs. This replaces H-33.
+- **H-34:** FEATURES.md, the viewers' section (hidden rows, columns and sheets stay hidden in Excel, as shipped).
+- **Proof:** Mobile UI's `markrefuse.py` run here on the preview, a fresh preview each:
+  - phone before (patch 42): FAIL, the floating Save as says nothing;
+  - phone after: 4 of 4, "These letters can't be saved into the file yet" within 2 s, on top, inside the screen, with the mark kept and ✕ closing it;
+  - tablet 4 of 4 before and after.
+  - Run here from a local copy with one step added: on this base, adding a text box opens its Text box card over the floating button, so the copy closes the card first, as a person would.

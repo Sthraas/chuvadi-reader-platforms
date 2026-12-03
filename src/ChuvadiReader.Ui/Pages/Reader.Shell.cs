@@ -432,9 +432,15 @@ public partial class Reader
             Shell.SetActivity(tab.IsLoading ? $"Opening {tab.FileName}…" : null);
         }
 
-        Shell.SetDocumentMenu(DocumentMenuItems(tab).ToList());
-        Shell.RegisterCommands(this, ReaderCommands(tab).ToList());
+        // H-35: these run from outside the Reader too (the phone's ⋮ sheet and floating button, a shortcut through the
+        // shell, a native menu bar), where nothing redraws the Reader by itself: what a command changes (a card, a
+        // refusal on the Marks card, "Saved → …") would wait for the next redraw. So each redraws after it runs.
+        Shell.SetDocumentMenu(DocumentMenuItems(tab).Select(Redrawing).ToList());
+        Shell.RegisterCommands(this, ReaderCommands(tab).Select(Redrawing).ToList());
     }
+
+    /// <summary>H-35: the command, then a redraw of the Reader.</summary>
+    private ShellCommand Redrawing(ShellCommand c) => c with { Run = async () => { await c.Run(); await InvokeAsync(StateHasChanged); } };
 
     private async Task CounterGoAsync(int target)
     {
