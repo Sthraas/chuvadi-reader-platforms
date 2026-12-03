@@ -685,5 +685,8 @@ Arun asked that all chats use Opus 5.5: the coordinator switched all twelve chat
 ## D-243 — Patch 41 merged
 4 Dec 2026, 01:56 IST. On Arun's word "merge", PR #35 (patch 41, engine step 3: every tool that reads or writes a file runs in an engine, each writing job in a short-lived engine of its own) was merged into Reader main, head 6d18bce. All five checks passed. Patch 42 is next.
 
+## D-244 — Patch 42 merged
+4 Dec 2026, 02:21 IST. On Arun's word "merge", PR #36 (patch 42: D-239 PS13 Ask, the save's lock read in the engine, WT-35, AT-45; AT-47/AT-48 touch targets) was merged into Reader main, head bd89b7c. All five checks passed (Mac jobs re-run once after GitHub cancelled them for want of a runner). Patch 43 is next.
+
 ## Blocker for Arun
 - GitHub Actions on Sthraas stopped ~20:10 UTC 6 Nov: "recent account payments have failed or your spending limit needs to be increased". Options: pay/raise limit, make the working repo public (free minutes), or move. **Update 04:46 IST:** Arun made it public; coordinator asked him to revert to private (library DLLs in ci/packages) and cut minutes (D-90).
