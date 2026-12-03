@@ -2140,6 +2140,73 @@ def sv31_open_with_on_arrange():
     cdp.js("Blazor.navigateTo('/')")
 
 
+def sv32_print_range_and_owner():
+    """F-11 rest: a page range, and a file with only an owner password that allows printing (D-102)."""
+    out = {}
+    for case_id, fx, nm, rng in (("SV-32a", "doc-12p.pdf", "sv-print-range.pdf", "2-3"), ("SV-32b", "enc-nochange.pdf", "sv-print-owner.pdf", None)):
+        fresh_app()
+        push(fx, nm)
+        if not pick_open(nm)["opened"]:
+            R.check(f"{case_id} file opened through the picker", False, None)
+            continue
+        if phone():
+            tap("More", sel=".ph-ib")
+            tap("Print", sel=".ph-sheet *")
+        else:
+            tap("Print (Ctrl P)", "Print", sel=".rb, .lb-btn")
+        time.sleep(2)
+        fields = cdp.js("(() => { " + VIS + " const c = document.querySelector('section.chvd-card, .chvd-card'); if (!c) return null; return [...c.querySelectorAll('input, select, button, label')].filter(vis).map(e => [e.tagName, e.type || '', (e.getAttribute('aria-label') || e.placeholder || e.innerText || e.value || '').trim().slice(0, 40)]); })()")
+        typed = None
+        if rng:
+            f = cdp.js("(() => { " + VIS + " const c = document.querySelector('section.chvd-card, .chvd-card'); if (!c) return null; const radio = [...c.querySelectorAll('label, button')].filter(vis).find(e => /^(pages|range|custom)/i.test((e.innerText || '').trim())); if (radio) radio.click();"
+                       " const i = [...c.querySelectorAll('input[type=text], input:not([type])')].filter(vis)[0]; if (!i) return null; const r = i.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+            if f:
+                tap_xy(f[0], f[1])
+                time.sleep(0.6)
+                set_text(rng)
+                keyboard_away()
+                typed = rng
+        shot(case_id.lower() + "-card")
+        btn = find("Print", sel="section.chvd-card .footer button") or find("Print", sel=".chvd-card button")
+        mark_time()
+        if btn and not btn.get("disabled"):
+            tap_xy(btn["x"], btn["y"])
+        time.sleep(5)
+        for _ in range(3):
+            xml = ui_dump()
+            if "Select a printer" in xml:
+                ui_tap_text("Select a printer")
+                time.sleep(1.5)
+                ui_tap_text("Save as PDF")
+                time.sleep(2)
+            else:
+                break
+        xml = ui_dump()
+        m = re.search(r'resource-id="com.android.printspooler:id/print_button"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
+        if m:
+            x1, y1, x2, y2 = map(int, m.groups())
+            sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
+        time.sleep(4)
+        picker = save_picker()
+        time.sleep(3)
+        files = new_pdfs()
+        vec = None
+        if files:
+            rd, pages = read(files[-1], case_id.lower() + "-printed.pdf")
+            if rd:
+                heads = [t.strip().splitlines()[0][:40] if t.strip() else "" for t in pages]
+                vec = {"pages": len(pages), "heads": heads[:4], "text_chars": sum(len(t) for t in pages), "images": sum(len(p.images) for p in rd.pages)}
+        out[case_id] = {"card": fields, "range_typed": typed, "button": btn, "spooler": bool(m), "picker": picker, "files": files, "pdf": vec, "says": says()}
+        if rng:
+            R.check("SV-32a print a page range (2-3): the printed file has exactly those pages, as text",
+                    "n/a (no range field on the print card)" if not typed else bool(vec and vec["pages"] == 2 and "page 2" in (vec["heads"] or [""])[0] and vec["images"] == 0), out[case_id])
+        else:
+            R.check("SV-32b D-102 a file with only an owner password that allows printing prints without asking, as text",
+                    bool(vec and vec["pages"] == 12 and vec["text_chars"] > 1000 and vec["images"] == 0), out[case_id])
+        if in_picker():
+            sh("input keyevent KEYCODE_BACK")
+
+
 def r18_reset():
     """After the round 18 cases: a fresh app, so the regression runs with one tab at a time as in earlier rounds."""
     sh(f"pm clear {PKG}")
@@ -2219,7 +2286,7 @@ if R18:
     # Round 18 (patch 35): the new checks first, so they are covered whatever happens later in the run.
     CASES = [("SV-17", sv17_d205), ("SV-21", sv21_locked), ("SV-19", sv19_tamil_mark), ("SV-22", sv22_moved_or_changed), ("SV-18", sv18_back_cancel)] + ([("SV-23", sv23_b38_mark_password), ("SV-24", sv24_d225_assemble), ("SV-25", sv25_wt32), ("SV-26", sv26_d225_headers), ("SV-27", sv27_b40_hidden_sheet), ("SV-28", sv28_d227_open_session)] if R21 else []) + [("R18-reset", r18_reset)] + CASES + [("SV-20", sv20_desk_numbers), ("SV-20c", lambda: sv20_desk_numbers("Pg ", control=True))]
 if COVER:
-    CASES = [("SV-29", sv29_merge), ("SV-30", sv30_desk_first_look), ("SV-31", sv31_open_with_on_arrange)] + CASES
+    CASES = [("SV-29", sv29_merge), ("SV-30", sv30_desk_first_look), ("SV-31", sv31_open_with_on_arrange), ("SV-32", sv32_print_range_and_owner)] + CASES
 if only:
     CASES = [c for c in CASES if c[0] in only]
 health("start")
