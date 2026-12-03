@@ -1275,3 +1275,21 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
   - The setting offers three choices.
   - Under Ask, Mark's Save as on the suggestion is refused with "Choose another name", and the file is byte for byte unchanged.
   - Back on -marked, the same Save as writes letter-edited.pdf.
+
+### 97. Patch 42, piece 5: a tab's lock is read in the viewing engine before a save (D-239 2) (3 Dec)
+- **Arun's lean (b), as decided:** before a tab's save, the app no longer opens the tab's file to read its lock.
+  - The viewing engine reads it from the tab's path and answers with the facts (`LockFacts`): locked, opens without a password, algorithm, permissions, what the reading password allows, metadata, which password it was read with, and the kind of each password asked about.
+  - SourceLock's decisions are now plain logic over those facts (`SourceLock.Plan(LockFacts, …)`, `ChangesForbidden(LockFacts)`), the same code the app ran before, so every answer is the app's own.
+- **Covered:**
+  - the plan before every save: Mark, Stamp, the bookmark save, Save, Save as;
+  - "may it change" before Mark;
+  - the checks on a permissions password or an open password given for a tab.
+- **No bytes cross to the viewing engine:** the request carries the path and the passwords, as piece 1's readers do.
+- **A file changed on disk since it was opened** (its stamp differs) is read from the tab's own copy in a job's engine instead, so Save as after an outside change still plans the lock of what was opened, without parsing in the app.
+- With no engine (other hosts), it is read in the app as before.
+- **Tests: EngineLockTests (8), against the real engine:**
+  - six lock cases plan the same lock in the app and through the engine, including the two questions (the open password, the permissions password), and the engine was asked;
+  - "may it change" and both password checks give the app's answers;
+  - a file changed on disk is read in a job's engine from the tab's copy, not the viewing engine, with the same plan.
+- **Proofs with the engine on:** locked mark 11 of 11, new-file lock 22 of 22, PS13 7 of 7, library holds 13 of 13, close-guard Arrange and Arrange comes back 25 of 25. Desktop off against on: 25 of 27 identical; Home's clock differs between runs.
+- **Proof:** both solutions build with 0 warnings; 779 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes.
