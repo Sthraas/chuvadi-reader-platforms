@@ -515,3 +515,16 @@ Sign-off unchanged (4219487e). Decisions for Arun: `DECISIONS-FOR-ARUN.md` (WT-3
 | **WT-33** (Low) | still open: 20 tries no gap — Chromium 19, Firefox 18, WebKit 18 |
 
 **Sign-off:** moved to **1492a5b1**. Open: WT-28, WT-29, WT-33 (Low); WT-35, WT-36, WT-37 (Medium, older than the sign-off; decision 3 in DECISIONS-FOR-ARUN.md, my lean: not blocking).
+
+## 3 Dec 2026 — `platform/web` @ **1c00a328** (W-2, D-202: a person whose worker dies is told and can start again; WT-28; Web step 53) — **signed off**
+**Build from clean** (`/tmp/pub26`): 0 warnings; Web **234/234** (16 new `WorkerLostTests`); `check-package.sh` PASS. Library unchanged from 1492a5b1.
+
+| Claim / area | Result |
+|---|---|
+| **WT-28** | ✅ **fixed** — `cleanup_race.py` (reload with no wait after the kill; now follows the new page): 5/5 × Chromium, Firefox, WebKit, every round "Your documents were closed" → Start again → upload → reads on; never "Your session stopped"; no antiforgery or other failures in the gateway log |
+| **W-2: told, and can start again** | ✅ Web's `worker_lost.py` 9/9 × 3; `worker_crash.py` 12/12 × 3 (and in run-a); new `w2_timing_probe.py`: waits of 0 to 6 s after the kill — the person is always told (from 0.7 s the page goes to it by itself, as Blazor's reconnect reloads); new `w2_words_probe.py` × 3: the page's words are true — the uploads are gone, Start again gives a working portal |
+| **W-2: deliberate stops say nothing** | ✅ new `w2_quiet_probe.py` × 3: after Sign out and sign-in, and after an idle session ends, no "Your documents were closed" |
+| **Regression** | ✅ the full queue (Web's suites × 3, mine × 3, patch 36/37 checks × 3, M-27 × 4 — worst 0.9 px, 0.4 %; large Excel 2.6 s / 4.4 s; `sec_browser.py` 20/20; clean-up race 5/5 × 3) and run-a (first visit 12/12 × 6, early drop 5/5 × 4, worker crash 12/12 × 3). Known: `arrange_signout` 15/16 (Web's `sample.pdf` name), WebKit print checks can't run headless, WT-33 (Firefox: Ctrl K 18/20, and a Ctrl B bookmark named "uReslts") |
+| Note | the clean-up race with a 1.5 s wait now reports "told 0 of 5": the page had already gone to "Your documents were closed" on its own before the probe's reload, so the reload lands past it — not a miss (`w2_timing_probe.py`) |
+
+**Sign-off:** moved to **1c00a328**. Open: WT-29, WT-33 (Low); WT-35, WT-36, WT-37 (Medium, decision 3).
