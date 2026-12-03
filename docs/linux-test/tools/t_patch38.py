@@ -75,7 +75,7 @@ def open_tab(a, path, t=30):
     a.wait(lambda: active(a) == n, t, n)
     a.wait(lambda: pages_drawn(a) > 0, t, "pages"); time.sleep(1)
 def switch(a, name):
-    r = a.js(f"var t=[...document.querySelectorAll('.rtab')].find(t=>t.innerText.includes({json.dumps(name)})); if(!t) return null; var q=t.getBoundingClientRect(); return [q.left+q.width/2, q.top+q.height/2]")
+    r = a.js(f"var t=[...document.querySelectorAll('.rtab')].find(t=>t.innerText.includes({json.dumps(name)})); if(!t) return null; t.scrollIntoView({{block:'nearest',inline:'nearest'}}); var q=t.getBoundingClientRect(); return [q.left+q.width/2, q.top+q.height/2]")
     if r: a.xdo("mousemove", str(int(r[0])), str(int(r[1]))); time.sleep(0.15); a.xdo("click", "1"); time.sleep(1.2)
     return r is not None
 def click_text(a, sel, text):

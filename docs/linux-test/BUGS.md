@@ -1882,3 +1882,61 @@ again (checked: it opens). Nothing is lost and the app and other tabs are fine, 
 
 Open after this: B-31, B-44; B-42 and the HO33 PDF gap come with patch 43; Linux's own page-process finding (the
 window freezes when WebKit's page process stops) has their options and lean.
+
+## Linux Test — 4 Dec, 08950d89 (build log 76: patch 43, Reader main 38c40fe): full regression and sign-off
+
+Full regression on a `-p:UiTest=true` build of 08950d89 (`/home/claude/uitest32`, outputs `/home/claude/mk/out/32-*.txt`):
+the same as c0bff359 apart from timings and order, except the intended changes (D-232, AT-45, B-39 and B-41 fixed)
+and the items below. Sign-off and Arun's checklist moved to 08950d89 in RESULTS.md.
+
+**Closed:** B-39, B-41 (patch 39); **B-42** (patch 43: app 275–277 MB in 3 of 3, signature check in the engine, which
+peaks at about 1,080 MB); **HO33's PDF gap** (patch 43: the PDF still opening comes back held, "Open it anyway").
+**Still open:** B-31, B-44 (unchanged on patch 43).
+
+**Behaviour change, not a bug: the engine blames only the file it was reading (CR21).** In `t_patch38.py crash` the
+engine is frozen, B is opened, and the engine is killed; on patch 38 B got the bar, now B opens quietly on the new
+engine. B's request was still waiting its turn behind A's work (`EnginePdfReader.EnsureOpenAsync`: "Every other file
+opens again quietly on the new engine"), so B wasn't the file being read. Killing the new engine again while B's own
+request runs brings the bar at once, with Try again and Close the file. My check will be changed to do that.
+
+**t_final's B-25 lines changed because of B-45, not B-25.** Run alone, the damaged .xlsx shows "This file couldn't be
+read as an Excel workbook." in 0.5 s; in t_final it comes right after the stalled-file checks and waited behind them.
+
+### B-45 (S3, shared host kit → Foundation): one stuck Word, Excel or text read holds up every file for 30 s
+
+**What.** Since patch 40, Word, Excel and text files are read in the same engine as PDFs, one request at a time. When
+one file never delivers (the `/tmp/chvd-stall` pipes; in real life a hung network share or a dying USB drive), its
+read holds the engine until the 30 s limit. Meanwhile:
+- a PDF opened 2–3 s later shows its pages after 27.6–28.6 s (0.6 s normally);
+- a damaged .docx waits 26.7 s for its "couldn't be read" message (0.5 s alone);
+- closing the stuck tab doesn't help: the PDF still waits 27.6 s.
+
+Before patch 40 a stuck Word file stalled only its own tab. Nothing is lost and the app stays up, so S3.
+
+- **A. On Close or Cancel of a tab whose request is still running, end that engine and start a new one** (as the 30 s
+  limit does, about 0.4 s). For: frees everything at once; covers parsing hangs too. Against: the other tabs' state in
+  that engine reopens quietly (the CR21 path already does this); it does nothing for a stall nobody closes.
+- **B. Read the file's bytes in the app, with a cancel, and send them to the engine to parse.** For: a stuck disk
+  never reaches the engine; the engine stays the guard against hostile content, where it matters. Against: the bytes
+  cross the pipe (fine for Word and Excel; large text files need a size limit), and it's a change in the shared seam.
+- **C. A shorter limit for reads that have produced no bytes yet** (say 10 s). For: small change. Against: still
+  blocks for that long, and a slow but healthy share could be cut off.
+
+**Lean: A now (closing the stuck tab should always free the app), B later as the real fix.**
+
+### B-46 (S4, shared host kit → Foundation): Press can fail with "One or more errors occurred. (Broken pipe)"
+
+**What.** `t_patch38.py job`: Press on big.pdf, its job engine killed mid-job. 5 runs of 7 end with "Press failed: The
+reader stopped while reading it."; 2 of 7 with "Press failed: One or more errors occurred. (Broken pipe)". In
+`EngineConnection.SendAsync`, when the engine dies while the app is still writing the request (Press sends the whole
+file, so that window is wide), the write task fails first and `exchange.Result` rethrows its AggregateException,
+which reaches the card. The line predates patch 43; it's a race, so earlier single runs passed. The same can happen
+to any request in principle; Windows has the same code.
+
+- **A. Treat a faulted exchange like an engine death:** test `exchange.IsCompletedSuccessfully` before `.Result`, and
+  otherwise end the engine and throw `EngineStoppedException("stopped")`. For: a few lines; the right message and the
+  usual back-off. Against: none I can see.
+- **B. Catch IOException around the write only.** For: smaller. Against: misses a read that fails the same way.
+- **C. Leave it.** Against: a raw system message on screen.
+
+**Lean: A.**
