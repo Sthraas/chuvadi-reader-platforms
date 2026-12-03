@@ -982,10 +982,22 @@ public sealed class ChuvadiPdfSession : IPdfSession
 
         _document.Dispose();
         _document = null;
-        if (_closedCacheChars * sizeof(char) >= MemoryRelief.HeavyBytes
-            || Interlocked.Read(ref _renderAllocatedBytes) >= MemoryRelief.HeavyDrawingBytes)
+        ReaderMemory.AfterClose(_closedCacheChars * sizeof(char), Interlocked.Read(ref _renderAllocatedBytes));   // after the close, so the document and its pages can go
+    }
+}
+
+/// <summary>Linux 36c: the one test of a heavy close, for every reader (the app's own and the engine's session), so the
+/// app gives memory back after a heavy document closes whichever reader drew it.</summary>
+public static class ReaderMemory
+{
+    /// <summary>Asks for the memory relief when the closed document was heavy: <paramref name="heldBytes"/> its pages
+    /// kept (or, for the engine's session, everything its pages brought into the app), <paramref name="drawingBytes"/>
+    /// what drawing it allocated here.</summary>
+    public static void AfterClose(long heldBytes, long drawingBytes)
+    {
+        if (heldBytes >= MemoryRelief.HeavyBytes || drawingBytes >= MemoryRelief.HeavyDrawingBytes)
         {
-            MemoryRelief.Request(); // after the close, so the document and its pages can go
+            MemoryRelief.Request();
         }
     }
 }

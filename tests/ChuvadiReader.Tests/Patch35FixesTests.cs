@@ -55,6 +55,36 @@ public class Patch35FixesTests
     }
 
     [Fact]
+    public async Task A_pdf_still_opening_when_the_app_dies_comes_back_held()
+    {
+        // HO33 (Linux Test): the open never finishes (the app dies during it); the tab was saved before it started.
+        var storage = new MemoryStorage();
+        var path = TestPdf.TextPage("Still opening");
+        var first = new TabsService(new NeverOpens(), storage);
+        using var stop = new CancellationTokenSource();
+        var opening = first.OpenAsync(path, "opening.pdf", DocumentFormat.Pdf, stop.Token);
+        await Task.Delay(300);
+        Assert.False(opening.IsCompleted);   // the app "dies" here: nothing after the open runs
+
+        var next = new TabsService(new ChuvadiPdfReader(), storage);
+        await next.RestoreAsync();
+        var held = Assert.Single(next.Tabs);
+        Assert.Equal(path, held.Path);
+        Assert.True(held.HeldAfterCrash);
+        Assert.Null(held.Session);
+        stop.Cancel();
+    }
+
+    private sealed class NeverOpens : IPdfReader
+    {
+        public async Task<IPdfSession> OpenAsync(string path, string fileName, string? password = null, CancellationToken cancellationToken = default, bool transparentBackground = false)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
+            throw new InvalidOperationException("never");
+        }
+    }
+
+    [Fact]
     public async Task A_failed_repair_writes_nothing()
     {
         var folder = Path.Combine(Path.GetTempPath(), "chvd-rec-" + Guid.NewGuid().ToString("N"));
