@@ -73,6 +73,22 @@ copies would find nothing. Not a Phase 1 blocker for short tests; it matters for
 keeps it working. About half a day in the host, plus a device check (open, save, close, restart: the cache shrinks;
 Recent still opens).
 
+## 6. B-42 stays open on Android until the library fix or Android's engine step (patch 43 note, 3 Dec)
+
+**What.** A crafted PDF with a very deep form-field tree makes the library's signature check grow with the depth. On
+Linux, 10,000 levels took 576 MB and 100,000 levels took the app to 4–5 GB. Since patch 41, desktop and Linux run that
+check in the engine, so it can't hurt the app. Android has no engine yet (that comes at D-202 step 4), so on Android it
+runs in the app's own process, and a phone has far less memory. Foundation has sent it to the library chat as an ask
+(bound the field-tree walk in `SignatureReader`); an app-side guard would be a workaround (D-161).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Wait for the library's fix; Android Test measures k11 on the phone and tablet emulators meanwhile, so the size of the risk is known** | No workaround; one fix for every host without an engine (Android, Mac, the portal) | Exposed until the library ships it |
+| (b) Bring Android's engine step (D-202 step 4) forward | Contains this and every other crafted-file crash on Android | Several days of work; the engine costs 0.2–0.7 s on the first open and about 46 MB (measured 18 Nov) |
+
+**Lean: (a)** now, with (b) kept to plan. I've no evidence yet of how a phone behaves; Android Test's k11 run would
+settle it.
+
 ## Information only (no decision needed)
 - **GitHub's runners moved to Ubuntu 26.04** (the handover's watch item). CI is green on it; I'm keeping
   `ubuntu-latest` and will pin `ubuntu-24.04` only if something breaks.

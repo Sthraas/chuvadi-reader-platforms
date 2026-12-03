@@ -1184,3 +1184,12 @@ Step 68, result: run 43899989183 (head 60171388; Foundation 4b704c8d3d32c9c21c5c
 - **Patch 42 conflicts with Mobile UI 94c4862 in `mobile.css`.** That's expected (patch 42 carries AT-47, AT-48 and
   AT-50); Mobile UI's to merge when it lands. If it hasn't, the build takes the newest Mobile UI that merges cleanly.
 - **Android Test R24m:** F-14b passes on the phone (both APIs); function suite 21 of 21. Nothing for the Android build.
+
+## Check-in, 3 Dec 23:42 IST
+- **Patch 39 not merged yet** (Reader main 6ca4c94). Foundation added `platform/foundation-pr43` 8a2422f, on top of
+  pr42: hooks-19, Back also closes a viewer's Find (AT-44), Linux's engine findings, B-42 and HO33. Nothing in the
+  Android host, global.json or the Platform contracts.
+- **B-42**, a crafted deep form-field tree that makes the library's signature check grow without bound: contained by
+  the engine on desktop and Linux, still open on hosts without one, Android included. Foundation sent it to the
+  library chat as an ask. Logged for Arun (FOR-ARUN-MORNING.md, item 6); lean: wait for the library, with Android
+  Test measuring k11 on the emulators.
