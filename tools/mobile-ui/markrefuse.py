@@ -2,7 +2,7 @@
 # TESTING ONLY. AT-42 on touch sizes: a mark's text the file can't hold yet (Tamil, emoji; D-217 / AT-33) is refused
 # before the picker, and the person is told — on every shell, whether the save was asked from inside the Reader
 # (the tablet's rail) or from outside it (the phone's floating Save as new PDF). The phone needs H-35
-# (proposal/mobile-ui-hooks-19.patch): without it the Reader isn't redrawn and the refusal waits unseen.
+# (proposal/mobile-ui-hooks-20.patch): without it the Reader isn't redrawn and the refusal waits unseen.
 #   * a text mark "சுவடி 😀", then Save as new PDF (phone: the floating button; tablet: the Mark rail's button)
 #   * within 2 s the Marks card says "These letters can't be saved into the file yet", on top, inside the screen
 #   * the mark is still there (nothing lost); the card's ✕ closes it

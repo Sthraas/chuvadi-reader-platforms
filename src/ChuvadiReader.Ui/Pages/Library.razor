@@ -422,7 +422,7 @@
             }
 
             var pct = before > 0 ? 100.0 * (before - after) / before : 0;
-            _pressStatus = $"Pressed {n} file{(n == 1 ? "" : "s")}: {Size(before)} → {Size(after)} ({pct:0.#}% smaller)";
+            _pressStatus = $"Saved {n} pressed file{(n == 1 ? "" : "s")} · {Size(before)} to {Size(after)} ({pct:0.#}% smaller)";   // D-232
         }
         catch (Exception ex)
         {

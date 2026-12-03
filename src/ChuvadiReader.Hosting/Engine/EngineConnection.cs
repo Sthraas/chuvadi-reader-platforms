@@ -35,6 +35,9 @@ public sealed class EngineConnection : IDisposable
 
     public bool IsRunning => _process is { Exited.IsCompleted: false };
 
+    /// <summary>How many requests were sent to an engine (CR21's proof reads it).</summary>
+    public int Requests { get; private set; }
+
     /// <summary>How many engines have stopped while a request was running (the crash proofs read it).</summary>
     public int Stops { get; private set; }
 
@@ -42,11 +45,26 @@ public sealed class EngineConnection : IDisposable
     public string? LastDyingLine { get; private set; }
 
     /// <summary>E1 (D-202): the engine starts about a second after the first screen, in the background.</summary>
-    public void WarmUpSoon() => _ = Task.Run(async () =>
+    public void WarmUpSoon() => StartInBackground(TimeSpan.FromSeconds(1));
+
+    /// <summary>Starts an engine in the background after <paramref name="delay"/>, unless one is running. After a death
+    /// the replacement starts at once (Windows proof, 2 Dec: a fresh engine takes about 1.3 s even ReadyToRun, which
+    /// came off the person's wait for the next file). The back-off rest still applies.</summary>
+    private void StartInBackground(TimeSpan delay) => _ = Task.Run(async () =>
     {
-        await Task.Delay(1000).ConfigureAwait(false);
+        if (delay > TimeSpan.Zero) await Task.Delay(delay).ConfigureAwait(false);
         await _gate.WaitAsync().ConfigureAwait(false);
-        try { await EnsureStartedAsync(CancellationToken.None).ConfigureAwait(false); }
+        if (_disposed)
+        {
+            _gate.Release();
+            return;
+        }
+
+        try
+        {
+            await EnsureStartedAsync(CancellationToken.None).ConfigureAwait(false);
+            if (_disposed) EndProcess();   // the app closed while it started
+        }
         catch { /* the first request starts it, and says what's wrong */ }
         finally { _gate.Release(); }
     });
@@ -65,19 +83,22 @@ public sealed class EngineConnection : IDisposable
         try
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
+            ct.ThrowIfCancellationRequested();   // CR21: its tab closed while it waited for its turn
             var process = await EnsureStartedAsync(ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            Requests++;
             var dying = _dying!.Task;
             var exchange = Task.Run(() =>
             {
                 EngineWire.Write(process.Input, op, payload);
-                return EngineWire.Read(process.Output);
+                return EngineWire.Read(process.Output, _limits.Purpose == "view" ? EngineWire.MaxFrame : EngineWire.MaxJobFrame);
             }, CancellationToken.None);
 
             var first = await Task.WhenAny(exchange, dying, Task.Delay(limit, CancellationToken.None)).ConfigureAwait(false);
             if (first == exchange && exchange.Result is { } answer)
             {
                 if (answer.Code == EngineWire.Ok) return answer.Payload;
-                throw ToException(EngineWire.Read<ErrorReply>(answer.Payload), fileName);
+                throw ToException(EngineWire.Read<ErrorReply>(answer.Payload), fileName, _limits.Purpose == "view");
             }
 
             // Past its time, dying, or gone: end it now; the next request starts another.
@@ -93,6 +114,7 @@ public sealed class EngineConnection : IDisposable
                 lock (_stopsByFile) _stopsByFile[path] = times = _stopsByFile.GetValueOrDefault(path) + 1;
             }
 
+            StartInBackground(TimeSpan.Zero);   // the replacement, ready for the next file (it waits for this turn to end)
             throw new EngineStoppedException(reason, fileName, times);
         }
         finally
@@ -195,13 +217,30 @@ public sealed class EngineConnection : IDisposable
         process.Dispose();
     }
 
-    private static Exception ToException(ErrorReply e, string? fileName) => e.Kind switch
+    /// <param name="e">The engine's description of the failure.</param>
+    /// <param name="fileName">The file it was working on.</param>
+    /// <param name="viewing">The viewing engine. A writing job's engine answers with the exceptions the tool throws in the
+    /// app, so the Ui tells them as before: the library's own password exception, and a general failure that is not an
+    /// <see cref="InvalidOperationException"/> stays one that isn't.</param>
+    private static Exception ToException(ErrorReply e, string? fileName, bool viewing) => e.Kind switch
     {
+        "password" when !viewing => new Chuvadi.Pdf.Primitives.PdfPasswordRequiredException(e.Supplied),
+        "failed" when !viewing => new Exception(e.Message),
+        "invalid" => new InvalidOperationException(e.Message),
         "password" => new PasswordNeededException(e.Supplied),
         "damaged" => new Chuvadi.Pdf.Primitives.PdfCorruptionException(e.Message),
         "notfound" => new FileNotFoundException(e.Message, fileName),
         "io" => new IOException(e.Message),
         "memory" => new EngineStoppedException("memory", fileName),
+        "lock" => new ChuvadiReader.Core.Documents.LockNeedsPasswordException(
+            Enum.TryParse<ChuvadiReader.Core.Documents.LockNeed>(e.Reason, out var need) ? need : ChuvadiReader.Core.Documents.LockNeed.OwnerPassword, e.Message),
+        "assemble" => new ChuvadiReader.Core.Documents.AssembleNeedsOwnerException(e.Reason ?? fileName ?? string.Empty),
+        "textnotheld" => new ChuvadiReader.Core.Documents.TextNotHeldException(e.Message),
+        "passwordremoval" => new ChuvadiReader.Core.Documents.PasswordRemovalRefusedException(e.Message),
+        "lockchoice" => new InvalidOperationException(e.Message),
+        "sourcechanged" => new ChuvadiReader.Core.Reader.SourceChangedException(e.Reason == "missing", e.Message),
+        "view" => new ChuvadiReader.Core.Documents.DocumentViewException(
+            Enum.TryParse<ChuvadiReader.Core.Documents.ViewErrorReason>(e.Reason, out var why) ? why : ChuvadiReader.Core.Documents.ViewErrorReason.Other, e.Message),
         _ => new InvalidOperationException(e.Message),
     };
 

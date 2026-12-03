@@ -83,6 +83,7 @@ public partial class App : Application
 
             // Every Core service, registered once for all hosts (ChuvadiReader.Hosting).
             services.AddChuvadiReader(AppStateLifetime.Process);
+            services.AddLogging(b => Microsoft.Extensions.Logging.LoggingBuilderExtensions.AddProvider(b, new ChuvadiReader.Hosting.ErrorLogProvider(LogText)));   // AR59: a page component's error reaches the error log too
 
             // Windows implementations of the platform seams.
             services.AddSingleton<IAppStorage>(storage);
@@ -243,7 +244,10 @@ public partial class App : Application
     private static bool _started;
 
     /// <summary>Adds the error to the log (kept to about 1 MB; the newest entries are at the end).</summary>
-    private static void Log(Exception ex)
+    private static void Log(Exception ex) => LogText(ex.ToString());
+
+    /// <summary>Adds a line to the error log (AR59: also the page's own errors and its browser process stopping).</summary>
+    internal static void LogText(string text)
     {
         try
         {
@@ -253,7 +257,7 @@ public partial class App : Application
                 File.Delete(LogPath);
             }
 
-            File.AppendAllText(LogPath, DateTimeOffset.Now + Environment.NewLine + ex + Environment.NewLine + Environment.NewLine);
+            File.AppendAllText(LogPath, DateTimeOffset.Now + Environment.NewLine + text + Environment.NewLine + Environment.NewLine);
         }
         catch
         {

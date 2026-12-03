@@ -18,7 +18,15 @@ public sealed class RecoveryService
 {
     private readonly SaveFolderService _saveFolders;
 
-    public RecoveryService(SaveFolderService saveFolders) => _saveFolders = saveFolders;
+    private readonly ChuvadiReader.Core.Engine.IJobEngine? _jobs;
+
+    /// <param name="saveFolders">Where Recovered is.</param>
+    /// <param name="jobs">Step 3 (D-202 A2): where the kit has one, a damaged file is repaired in a short-lived engine of its own.</param>
+    public RecoveryService(SaveFolderService saveFolders, ChuvadiReader.Core.Engine.IJobEngine? jobs = null)
+    {
+        _saveFolders = saveFolders;
+        _jobs = jobs;
+    }
 
     public string DefaultFolder => _saveFolders.SubFolder("Recovered");
 
@@ -29,6 +37,12 @@ public sealed class RecoveryService
         {
             ct.ThrowIfCancellationRequested();
             var folder = string.IsNullOrEmpty(outputFolder) ? DefaultFolder : outputFolder;
+            if (ChuvadiReader.Core.Engine.EngineJobs.Ask(_jobs, ChuvadiReader.Core.Engine.EngineJobs.Recover, new ChuvadiReader.Core.Engine.RecoverArgs(sourcePath, folder),
+                    ChuvadiReader.Core.Engine.JobJson.Default.RecoverArgs, ChuvadiReader.Core.Engine.JobJson.Default.RecoveryResult, Path.GetFileName(sourcePath), ct) is { } done)
+            {
+                return done;   // repaired in a job's engine
+            }
+
             var outPath = ExportService.UniquePath(
                 folder, Path.GetFileNameWithoutExtension(sourcePath) + " (recovered)", "pdf");
 

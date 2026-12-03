@@ -2,6 +2,17 @@
 @inject ChuvadiReader.Platform.IPlatformInfo Platform
 
 @* Sangam sign-in, roles and the audit trail are not built yet: every row is visible and greyed out. *@
+@if (DesktopOnlyHidden)
+{
+    @* WT-35 (portal): only the Sangam account. Local sign-in, roles and the audit trail belong to the desktop app. *@
+    <SettingsSection Title="Account" Sub="You are signed in with Sangam.">
+        <SettingsCard Title="Signed in">
+            <ChuvadiReader.Ui.Components.Platform.Portal.PortalAccountRows />
+        </SettingsCard>
+    </SettingsSection>
+}
+else
+{
 <SettingsSection Title="@SectionTitle" Sub="Who is using Chuvadi, and what they may do.">
     <SettingsCard Title="Signed in" IsNew="true">
         @if (Platform.Chrome.AccountMenu)
@@ -43,9 +54,12 @@
         <SettingRow Label="Export" Hint="CSV for the records department" Soon="true"><RowButton>Export…</RowButton></SettingRow>
     </SettingsCard>
 </SettingsSection>
+}
 
 @code {
     private const string SectionTitle = "Account & roles";
+
+    private bool DesktopOnlyHidden => ChuvadiReader.Ui.Components.Platform.PlatformText.HidesDesktopOnlySettings(Platform);
 
     private static readonly IReadOnlyList<SegOption> MethodOptions = SegOption.Of("Hospital ID", "PIN", "Smart card");
     private static readonly IReadOnlyList<SegOption> IdleOptions = SegOption.Of("5 min", "15 min", "Never");

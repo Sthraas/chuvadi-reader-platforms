@@ -42,3 +42,27 @@ index c1d81c48..e3b73856 100644
 +open tab and starts off each time a workbook is opened. Where to find it: on a computer
 +and on a tablet with the View rail open, a button on the View rail; on a tablet with the
 +rail folded, the rail's View button › View card; on a phone, ⋮ › View options. (D-214)
+diff --git a/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs b/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs
+index 784b9788..12f9f23c 100644
+--- a/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs
++++ b/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs
+@@ -723,7 +723,7 @@ public partial class Reader
+     /// </summary>
+     private bool OnBackRequested()
+     {
+-        if (!_measureOn && _card is null && !_findOpen)
++        if (!_measureOn && _card is null && !_findOpen && !_viewerFindOpen)   // H-36: a viewer's Find bar too
+         {
+             return false;
+         }
+@@ -734,6 +734,10 @@ public partial class Reader
+             {
+                 CloseFind();   // AT-44: the Find bar is what's on top; the next Back goes Home (D-234)
+             }
++            else if (_viewerFindOpen && !_measureOn && _card is null)
++            {
++                CloseViewerFind();   // H-36: the same for Find in a Word, Excel, text or web file
++            }
+             else if (_measureOn)
+             {
+                 CloseMeasure();

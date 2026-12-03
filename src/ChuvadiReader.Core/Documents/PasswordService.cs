@@ -57,6 +57,11 @@ public sealed record PasswordStrength(int Score, string Label);
 /// </summary>
 public sealed class PasswordService
 {
+    private readonly ChuvadiReader.Core.Engine.IJobEngine? _jobs;
+
+    /// <param name="jobs">Step 3 (D-202 A2): where the kit has one, the copy is written in a short-lived engine of its own.</param>
+    public PasswordService(ChuvadiReader.Core.Engine.IJobEngine? jobs = null) => _jobs = jobs;
+
     /// <summary>Shown when removal is refused: the file forbids changes and the password given
     /// is the open (user) password, not the owner password.</summary>
     public const string RemoveRefusedMessage =
@@ -112,6 +117,8 @@ public sealed class PasswordService
         return Task.Run(() =>
         {
             ct.ThrowIfCancellationRequested();
+            if (ChuvadiReader.Core.Engine.EngineJobs.Ask(_jobs, ChuvadiReader.Core.Engine.EngineJobs.Protect, new ChuvadiReader.Core.Engine.ProtectArgs(sourcePath, outputPath, options, sourcePassword),
+                    ChuvadiReader.Core.Engine.JobJson.Default.ProtectArgs, ChuvadiReader.Core.Engine.JobJson.Default.NoAnswer, Path.GetFileName(sourcePath), ct) is not null) return;
             using var doc = Open(sourcePath, sourcePassword);
             // PR15: re-protecting a locked file replaces its lock, which is a change: the open password may do it
             // only when the file's permissions allow changes (as removing it).
@@ -141,6 +148,8 @@ public sealed class PasswordService
         return Task.Run(() =>
         {
             ct.ThrowIfCancellationRequested();
+            if (ChuvadiReader.Core.Engine.EngineJobs.Ask(_jobs, ChuvadiReader.Core.Engine.EngineJobs.Unprotect, new ChuvadiReader.Core.Engine.UnprotectArgs(sourcePath, password, outputPath),
+                    ChuvadiReader.Core.Engine.JobJson.Default.UnprotectArgs, ChuvadiReader.Core.Engine.JobJson.Default.NoAnswer, Path.GetFileName(sourcePath), ct) is not null) return;
             using var doc = Open(sourcePath, password);
             var e = doc.Encryption ?? throw new InvalidOperationException("This file isn't password-protected.");
             if (!e.EffectiveFlags.HasFlag(PdfPermissions.ModifyContents))

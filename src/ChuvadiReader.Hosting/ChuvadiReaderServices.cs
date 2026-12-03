@@ -68,6 +68,8 @@ public static class ChuvadiReaderServices
         Core<RecoveryService, RecoveryService>(services, life);
         Core<PressService, PressService>(services, life);
         Core<IPdfReader, ChuvadiReader.Hosting.Engine.EnginePdfReader>(services, life);   // D-202: in the engine where the host has one
+        Core<ChuvadiReader.Core.Engine.IViewEngine, ChuvadiReader.Hosting.Engine.EngineViews>(services, life);
+        Core<ChuvadiReader.Core.Engine.IJobEngine, ChuvadiReader.Hosting.Engine.EngineJobRunner>(services, life);   // D-202 step 3: a short-lived engine per writing job   // D-202 step 2: Word (Excel next) in the same engine
         Core<TabsService, TabsService>(services, life);
         Core<PdfToolsService, PdfToolsService>(services, life);
         Core<BenchComposer, BenchComposer>(services, life);

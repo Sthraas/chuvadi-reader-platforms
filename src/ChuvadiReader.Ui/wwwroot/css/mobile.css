@@ -199,10 +199,10 @@ html[data-shell="tablet"] .srail-view .rb { width: 48px; height: 46px; padding: 
 html[data-shell="tablet"] .srail-view .rb svg { width: 20px; height: 20px; }
 html[data-shell="tablet"] .rb-l,
 html[data-shell="tablet"] .rb-k { display: none; }
-html[data-shell="tablet"] .srail:hover { width: var(--sh-tools); box-shadow: none; z-index: 20; }
-html[data-shell="tablet"] .srail-view:hover { width: var(--sh-view); }
-html[data-shell="tablet"] .srail:hover .srail-h { text-align: center; padding-left: 0; }
-html[data-shell="tablet"] .srail:hover .rtext { justify-content: center; padding-left: 0; }
+html[data-shell="tablet"] .srail:hover, html[data-shell="tablet"] .srail.open { width: var(--sh-tools); box-shadow: none; z-index: 20; }
+html[data-shell="tablet"] .srail-view:hover, html[data-shell="tablet"] .srail-view.open { width: var(--sh-view); }
+html[data-shell="tablet"] .srail:hover .srail-h, html[data-shell="tablet"] .srail.open .srail-h { text-align: center; padding-left: 0; }
+html[data-shell="tablet"] .srail:hover .rtext, html[data-shell="tablet"] .srail.open .rtext { justify-content: center; padding-left: 0; }
 
 /* Messages sit above the gesture bar, not above a status bar that isn't there — and centred over the page: at
    the bottom right they covered the side rail's last button (Save redacted copy on Protect, Save as new PDF on

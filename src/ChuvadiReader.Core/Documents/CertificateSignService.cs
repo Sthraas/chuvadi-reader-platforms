@@ -27,6 +27,12 @@ public sealed record CertificateSignOptions
 
     /// <summary>Signing time; default now.</summary>
     public DateTimeOffset? SigningTime { get; init; }
+
+    /// <summary>D-228: a box on the page showing who signed and when; null signs invisibly.</summary>
+    public SignatureBox? Box { get; init; }
+
+    /// <summary>The zone the box's time is written in; default the computer's own.</summary>
+    public TimeZoneInfo? TimeZone { get; init; }
 }
 
 /// <summary>What the Sign card shows about a certificate before signing.</summary>
@@ -40,6 +46,22 @@ public sealed record CertificateSummary(
     string Thumbprint)
 {
     public bool IsCurrentlyValid => DateTimeOffset.UtcNow >= NotBefore && DateTimeOffset.UtcNow <= NotAfter;
+
+    /// <summary>PR19 (D-236): signing with a certificate that has expired (or isn't valid yet) is asked about first;
+    /// the person may go on. Null when the certificate is valid now. "Sign anyway" is option 0.</summary>
+    public ChuvadiReader.Core.Reader.ChoiceQuestion? ValidityQuestion(DateTimeOffset? now = null)
+    {
+        var at = now ?? DateTimeOffset.UtcNow;
+        static string Day(DateTimeOffset d) => d.ToLocalTime().ToString("d MMMM yyyy", System.Globalization.CultureInfo.CurrentCulture);
+        (string Title, string Text)? q = at > NotAfter
+            ? ("This certificate has expired", $"It expired on {Day(NotAfter)}. A signature made with it will show as not valid to anyone who checks it, here and in other PDF readers.")
+            : at < NotBefore
+                ? ("This certificate isn't valid yet", $"It becomes valid on {Day(NotBefore)}. A signature made with it now will show as not valid to anyone who checks it, here and in other PDF readers.")
+                : null;
+        return q is { } t
+            ? new ChuvadiReader.Core.Reader.ChoiceQuestion(t.Title, t.Text, [new("Sign anyway", "The copy is signed with this certificate."), new("Cancel", "Nothing is signed.")])
+            : null;
+    }
 }
 
 /// <summary>
@@ -52,13 +74,35 @@ public sealed record CertificateSummary(
 /// </summary>
 public sealed class CertificateSignService
 {
+    private readonly ChuvadiReader.Core.Engine.IJobEngine? _jobs;
+
+    /// <param name="jobs">Step 3 (D-202 A2): where the kit has one, the file is signed in a short-lived engine of its own.</param>
+    public CertificateSignService(ChuvadiReader.Core.Engine.IJobEngine? jobs = null) => _jobs = jobs;
+
     /// <summary>True since chuvadi-pdf 3.31.2.</summary>
     public static bool IsAvailable => true;
 
-    /// <summary>Signatures made here are invisible for now (listed in the Signatures card, not
-    /// drawn on the page). The library can draw one since 3.32.0; the app's placement design is
-    /// with Arun before it is built.</summary>
-    public bool SupportsVisibleAppearance => false;
+    /// <summary>D-228: a signature can also show a box on the page (<see cref="CertificateSignOptions.Box"/>), drawn
+    /// by the library's default appearance (3.32.0). The Reader offers it once <see cref="LibraryHolds.VisibleSignatureHeld"/>
+    /// is lifted.</summary>
+    public bool SupportsVisibleAppearance => true;
+
+    /// <summary>D-228 (5): the names of earlier signatures whose boxes the new <paramref name="box"/> would cover,
+    /// so the Reader can say so (it never blocks). Empty when the file can't be read here.</summary>
+    public IReadOnlyList<string> CoveredBy(string sourcePath, SignatureBox box)
+    {
+        try
+        {
+            using var doc = PdfDocument.Open(new MemoryStream(File.ReadAllBytes(sourcePath), writable: false), leaveOpen: false);
+            if (box.PageIndex < 0 || box.PageIndex >= doc.PageCount) return [];
+            var rect = box.ToPdfRectangle(doc.Pages[box.PageIndex]);
+            return EarlierSignatureBox.On(doc, box.PageIndex).Where(e => e.Overlaps(rect)).Select(e => e.FieldName).Distinct().ToList();
+        }
+        catch (Exception)
+        {
+            return [];
+        }
+    }
 
     /// <summary>Opens a .pfx/.p12 and describes its signing certificate. Throws
     /// <see cref="CryptographicException"/> on a wrong password or unreadable file.</summary>
@@ -86,6 +130,14 @@ public sealed class CertificateSignService
         CertificateSignOptions? options = null,
         CancellationToken ct = default)
     {
+        if (_jobs is not null && await Task.Run(() => ChuvadiReader.Core.Engine.EngineJobs.Ask(_jobs, ChuvadiReader.Core.Engine.EngineJobs.Sign,
+                new ChuvadiReader.Core.Engine.SignArgs(sourcePath, outputPath, pfxPath, pfxPassword, options?.Reason, options?.Location, options?.ContactInfo, options?.FieldName,
+                    options?.SigningTime, options?.Box, options?.TimeZone?.ToSerializedString(), options is not null),
+                ChuvadiReader.Core.Engine.JobJson.Default.SignArgs, ChuvadiReader.Core.Engine.JobJson.Default.NoAnswer, Path.GetFileName(sourcePath), ct), ct).ConfigureAwait(false) is not null)
+        {
+            return;   // signed in a job's engine
+        }
+
         var (leaf, others) = LoadPfx(pfxPath, pfxPassword);
         try
         {
@@ -140,13 +192,43 @@ public sealed class CertificateSignService
                 var existing = SignatureReader.Read(doc.Catalog, doc.Objects);
                 signaturesBefore = existing.Count;
                 fieldName = string.IsNullOrWhiteSpace(options.FieldName) ? NextFieldName(existing) : options.FieldName!.Trim();
+                var signingTime = options.SigningTime ?? DateTimeOffset.UtcNow;
+                SignatureAppearance? appearance = null;
+                if (options.Box is { } box)
+                {
+                    // D-228: the box on the page. Its name always comes from the certificate, so it can't name another signer.
+                    if (box.PageIndex < 0 || box.PageIndex >= doc.PageCount)
+                    {
+                        throw new InvalidOperationException("The signature box is on a page this file doesn't have.");
+                    }
+
+                    if (box.Picture is { Length: > 0 } pic && !SignatureBox.IsJpegOrPng(pic))
+                    {
+                        throw new InvalidOperationException("The signature picture must be a JPEG or PNG.");
+                    }
+
+                    var boxText = SignatureBox.Text(
+                        certificate.GetNameInfo(X509NameType.SimpleName, false),
+                        signingTime,
+                        options.Reason, options.Location, box.ShowReason, box.ShowPlace, options.TimeZone);
+                    LibraryHolds.CheckTextHeld([boxText]);   // D-210: a name or reason the standard fonts can't hold is refused, not garbled
+                    appearance = new SignatureAppearance
+                    {
+                        PageIndex = box.PageIndex,
+                        Rectangle = box.ToPdfRectangle(doc.Pages[box.PageIndex]),
+                        Text = boxText,
+                        Image = box.Picture is { Length: > 0 } p ? p : null,
+                    };
+                }
+
                 var signOptions = new PdfSigningOptions
                 {
                     SignatureFieldName = fieldName,
                     Reason = Blank(options.Reason),
                     Location = Blank(options.Location),
                     ContactInfo = Blank(options.ContactInfo),
-                    SigningTime = options.SigningTime ?? DateTimeOffset.UtcNow,
+                    SigningTime = signingTime,
+                    Appearance = appearance,
                     ExtraCertificates = chainDer.Select(ChuvadiX509.Decode).ToList(),
                 };
 

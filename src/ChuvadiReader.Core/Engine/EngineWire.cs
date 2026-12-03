@@ -13,7 +13,34 @@ namespace ChuvadiReader.Core.Engine;
 /// </summary>
 public static class EngineWire
 {
-    public const byte Ping = 1, Open = 2, Render = 3, Close = 4, Focus = 5, DropCache = 6, Layers = 7, Quit = 9;
+    public const byte Ping = 1, Open = 2, Render = 3, Close = 4, Focus = 5, DropCache = 6, Layers = 7, Thumbnail = 8, Quit = 9;
+
+    /// <summary>Engine step 2 (D-202): a Word document read in the engine; the answer is its <see cref="Documents.WordView"/>.</summary>
+    public const byte LoadWord = 10;
+
+    /// <summary>Engine step 2: an Excel workbook read in the engine; the answer is its <see cref="Documents.WorkbookView"/>,
+    /// or nothing when the model is larger than the request allows (then it is read in the app until cells come by
+    /// range, D-202 B1).</summary>
+    public const byte LoadWorkbook = 11;
+
+    /// <summary>Engine step 2 (D-202, with D-207's addition): text decoded, Markdown rendered and HTML sanitised in the
+    /// engine; the answers are a <see cref="Documents.TextDocument"/> (without its lines: the app splits them),
+    /// a <see cref="Documents.MarkdownRenderResult"/> and a <see cref="Documents.HtmlSanitizeResult"/>.</summary>
+    public const byte LoadText = 12, RenderMarkdown = 13, SanitizeHtml = 14;
+
+    /// <summary>D-202 B1, for a workbook too large to send whole: its rows, Find, a column and its text, asked of the
+    /// workbook the engine keeps open; and letting it go.</summary>
+    public const byte SheetRows = 15, SheetFind = 16, SheetColumn = 17, WorkbookText = 18, CloseWorkbook = 19;
+
+    /// <summary>Step 3, piece 1: a small reader by name (<see cref="EngineReads"/>).</summary>
+    public const byte RunReader = 20;
+
+    /// <summary>Step 3, piece 2: a writing job by name (<see cref="EngineJobs"/>), in a short-lived engine of its own.</summary>
+    public const byte RunJob = 21;
+
+    /// <summary>The first byte of <see cref="LoadWorkbook"/>'s answer: the whole model follows, or the layout only (the
+    /// cells stay in the engine under <see cref="WorkbookLayout.Id"/>).</summary>
+    public const byte WholeModel = (byte)'W', LayoutOnly = (byte)'L';
 
     /// <summary>Testing only: recurse this deep on a thread-pool thread (proves the 16 MB stacks); allocate this
     /// many MB and hold it (proves the heap cap); spin this many ms (proves the time limit).</summary>
@@ -23,6 +50,10 @@ public static class EngineWire
 
     /// <summary>The largest frame either side accepts (a drawn page is at most a few MB; images by address).</summary>
     public const int MaxFrame = 256 * 1024 * 1024;
+
+    /// <summary>The largest frame a writing job's engine may send back: a bound file, as large as the app itself could
+    /// hold it (step 3, piece 3).</summary>
+    public static readonly int MaxJobFrame = Array.MaxLength;
 
     public static void Write(Stream s, byte code, ReadOnlySpan<byte> payload)
     {
@@ -41,12 +72,20 @@ public static class EngineWire
         (T)(JsonSerializer.Deserialize(payload, typeof(T), EngineJson.Default) ?? throw new InvalidDataException("Empty engine message."));
 
     /// <summary>Null at the end of the stream (the other side has gone).</summary>
-    public static (byte Code, byte[] Payload)? Read(Stream s)
+    public static (byte Code, byte[] Payload)? Read(Stream s) => Read(s, MaxFrame);
+
+    /// <summary>As <see cref="Read(Stream)"/>, accepting frames up to <paramref name="max"/> bytes.</summary>
+    public static (byte Code, byte[] Payload)? Read(Stream s, int max) => Read(s, _ => max);
+
+    /// <summary>As <see cref="Read(Stream)"/>, accepting frames up to the size <paramref name="maxFor"/> gives for the
+    /// frame's code (a writing job may carry a whole file).</summary>
+    public static (byte Code, byte[] Payload)? Read(Stream s, Func<byte, int> maxFor)
     {
         Span<byte> head = stackalloc byte[5];
         if (!Fill(s, head)) return null;
         var n = BinaryPrimitives.ReadInt32LittleEndian(head[1..]);
-        if (n < 0 || n > MaxFrame) throw new InvalidDataException($"Engine frame of {n} bytes refused.");
+        var max = maxFor(head[0]);
+        if (n < 0 || n > max) throw new InvalidDataException($"Engine frame of {n} bytes refused.");
         var payload = new byte[n];
         if (!Fill(s, payload)) return null;
         return (head[0], payload);
@@ -109,6 +148,9 @@ public sealed record OpenReply(
 
 public sealed record PageRequest(int Id, int Page);
 
+/// <summary>D-226: a page as a small picture, at most <see cref="MaxPixels"/> on its longest side.</summary>
+public sealed record ThumbnailRequest(int Id, int Page, int MaxPixels);
+
 public sealed record FocusRequest(int Id, int? Page);
 
 /// <summary>LayerId null with Reset: back to the file's own layers.</summary>
@@ -126,12 +168,35 @@ public sealed record TestRequest(int Amount);
 
 /// <summary>Why a request failed, by kind, so the app can say it as it does today: "password" (with Supplied),
 /// "damaged", "notfound", "io", "memory", "failed".</summary>
-public sealed record ErrorReply(string Kind, string Message, bool Supplied = false);
+public sealed record ErrorReply(string Kind, string Message, bool Supplied = false, string? Reason = null);
+
+/// <summary>Engine step 2: a Word document to read, with the password given and whether the limits are a shared server's.</summary>
+public sealed record WordRequest(string Path, string? Password, bool ServerSide);
+
+/// <summary>Engine step 2: a workbook to read, with the culture Excel shows it in (the app's) and the largest model
+/// to send back.</summary>
+public sealed record WorkbookRequest(string Path, string? Password, string? Culture, long MaxBytes);
+
+public sealed record TextRequest(string Path, int? CodePage, long MaxBytes);
+
+/// <summary>D-202 B1: a workbook kept open in the engine, and its sheets' layout (no cells).</summary>
+public sealed record WorkbookLayout(int Id, Documents.WorkbookView Book);
+
+public sealed record SheetRequest(int Id, int Sheet, int From = 0, int To = 0, string? Query = null);
+
+public sealed record CellList(List<Documents.SheetCell> Cells);
+
+public sealed record HitList(int[] RowCol);
+
+public sealed record TextAnswer(string Text);
+
+public sealed record MarkupRequest(string Text, bool AllowRemoteImages, string? Highlight = null);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(OpenRequest))]
 [JsonSerializable(typeof(OpenReply))]
 [JsonSerializable(typeof(PageRequest))]
+[JsonSerializable(typeof(ThumbnailRequest))]
 [JsonSerializable(typeof(FocusRequest))]
 [JsonSerializable(typeof(LayerRequest))]
 [JsonSerializable(typeof(LayersReply))]
@@ -139,6 +204,20 @@ public sealed record ErrorReply(string Kind, string Message, bool Supplied = fal
 [JsonSerializable(typeof(IdRequest))]
 [JsonSerializable(typeof(TestRequest))]
 [JsonSerializable(typeof(ErrorReply))]
+[JsonSerializable(typeof(WordRequest))]
+[JsonSerializable(typeof(Documents.WordView))]
+[JsonSerializable(typeof(WorkbookRequest))]
+[JsonSerializable(typeof(Documents.WorkbookView))]
+[JsonSerializable(typeof(TextRequest))]
+[JsonSerializable(typeof(WorkbookLayout))]
+[JsonSerializable(typeof(SheetRequest))]
+[JsonSerializable(typeof(CellList))]
+[JsonSerializable(typeof(HitList))]
+[JsonSerializable(typeof(TextAnswer))]
+[JsonSerializable(typeof(MarkupRequest))]
+[JsonSerializable(typeof(Documents.TextDocument))]
+[JsonSerializable(typeof(Documents.MarkdownRenderResult))]
+[JsonSerializable(typeof(Documents.HtmlSanitizeResult))]
 public sealed partial class EngineJson : JsonSerializerContext;
 
 /// <summary>The engine needed a password the app didn't give, or a wrong one (the library's own exception can't be

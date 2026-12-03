@@ -187,6 +187,72 @@ public class EngineClientTests
         Assert.Equal(TimeSpan.FromSeconds(20), engine.RestBeforeStart());   // the next wait is longer
     }
 
+    [Fact]
+    public async Task After_a_crash_the_replacement_engine_starts_at_once_without_waiting_for_a_request()
+    {
+        using var reader = new EnginePdfReader(Host(tests: true), new PageImages(), new Owner());
+        var engine = reader.Engine!;
+        await engine.SendAsync(EngineWire.Ping, [], TimeSpan.FromSeconds(30), null);
+        var before = engine.Generation;
+        await Assert.ThrowsAsync<EngineStoppedException>(() =>
+            engine.SendAsync(EngineWire.TestCrash, Json(new TestRequest(0)), TimeSpan.FromSeconds(30), "x.pdf"));
+
+        var clock = Stopwatch.StartNew();
+        while (!(engine.IsRunning && engine.Generation == before + 1) && clock.Elapsed < TimeSpan.FromSeconds(10))
+            await Task.Delay(20);
+        Assert.True(engine.IsRunning, "no engine was started after the crash");
+        Assert.Equal(before + 1, engine.Generation);
+
+        await engine.SendAsync(EngineWire.Ping, [], TimeSpan.FromSeconds(30), null);   // the next request uses it
+        Assert.Equal(before + 1, engine.Generation);
+    }
+
+    [Fact]
+    public async Task Closing_a_tab_drops_its_waiting_pages_and_never_opens_its_file_again()
+    {
+        using var reader = new EnginePdfReader(Host(tests: true), new PageImages(), new Owner());
+        var engine = reader.Engine!;
+        var session = await reader.OpenAsync(Pdf("Closed", pages: 8), "c.pdf");
+
+        // The engine is busy with someone else's request; this tab asks for its pages meanwhile, then closes.
+        var sentBefore = engine.Requests;
+        var busy = engine.SendAsync(EngineWire.TestSpin, Json(new TestRequest(800)), TimeSpan.FromSeconds(30), null);
+        for (var i = 0; i < 200 && engine.Requests == sentBefore; i++) await Task.Delay(10);   // the busy request is in the engine
+        Assert.Equal(sentBefore + 1, engine.Requests);
+        sentBefore = engine.Requests;
+        var pages = Enumerable.Range(1, 8).Select(n => session.RenderPageSvgAsync(n)).ToList();
+        session.Dispose();
+        await busy;
+        foreach (var p in pages)
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => p);
+
+        await engine.SendAsync(EngineWire.Ping, [], TimeSpan.FromSeconds(30), null);
+        await Task.Delay(300);   // the close message is posted, not awaited
+        Assert.True(engine.Requests - sentBefore <= 2, $"{engine.Requests - sentBefore} requests went out after the tab closed");   // the ping and the close
+        Assert.Equal(string.Empty, await session.RenderPageSvgAsync(3));   // closed: draws nothing, sends nothing
+    }
+
+    [Fact]
+    public async Task A_thumbnail_drawn_in_the_engine_is_the_apps_own_picture()
+    {
+        var path = Pdf("Thumb", pages: 2);
+        var images = new PageImages();
+        using var reader = new EnginePdfReader(Host(), images, new Owner());
+        using var session = await reader.OpenAsync(path, "t.pdf");
+        var svg = await session.RenderThumbnailAsync(1, 300);
+        Assert.True(session.TryGetThumbnail(1, 300, out var cached));
+        Assert.Same(svg, cached);
+
+        var mine = new PageImages();
+        using var inApp = await new ChuvadiPdfReader(mine, new Owner()).OpenAsync(path, "t.pdf");
+        var own = await inApp.RenderThumbnailAsync(1, 300);
+        static string Token(string s) => System.Text.RegularExpressions.Regex.Match(s, "_chvd/pages/([0-9a-f]{32})\\.png").Groups[1].Value;
+        Assert.True(images.TryGet(Token(svg), "test", out var a));
+        Assert.True(mine.TryGet(Token(own), "test", out var b));
+        Assert.True(a.Span.SequenceEqual(b.Span), "the engine's thumbnail differs from the app's");
+        Assert.Equal(own.Replace(Token(own), "x"), svg.Replace(Token(svg), "x"));
+    }
+
     private static byte[] Json<T>(T value) =>
         System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(value, typeof(T), EngineJson.Default);
 }
