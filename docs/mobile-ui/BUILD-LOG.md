@@ -982,3 +982,18 @@ Evidence:
 - **M-2 A**: the tablet encoding chip stays as built (the encoding's name only, below 1100 px).
 - H-35, H-34 and H-36 are with Foundation for patch 43.
 - Phone suite with it (hooks-19, fresh host): 19 scripts at 412×915 and 915×412, 326 checks pass, 0 fail; MobileUi 16 and WebUi 51 tests pass.
+
+## 4 Dec, 02:27: Foundation bd89b7c (patches 39–42, PRs #33–#36, D-241–D-244; Reader main c3d8452) merged (78412e25)
+- Took `platform/foundation-pr42` bd89b7c (it contains pr39–pr41). One conflict, mobile.css: patch 42 piece 2
+  appended its own AT-47 / AT-48 rules to my file; mine already cover both, on phone and tablet, drawn as before
+  (theirs: phone-only for AT-48, visibly taller, and their `.folder-row .link` padding would undo my bands), so I
+  kept mine and left theirs out (written up in FOR-FOUNDATION). M-30's `.srail.open` lines kept as Foundation wrote them.
+- H-35, H-34, H-36 all still apply → `mobile-ui-hooks-20.patch` (H-36 out of `for-pr39/` now that patch 39 is in).
+- CI as the workflows run it, on the branch as pushed (no hooks): build 0 warnings; ChuvadiReader.Tests 537 pass,
+  10 skipped; TrimProbe linux-x64 -warnaserror clean (61 registrations, 61 services, 38 encodings); Hosting 170,
+  WebUi 56, MobileUi 16 pass.
+- Touch, fresh hosts, hooks-20, 20 scripts at the four sizes (backorder.py joins the suite): all pass but
+  pageop.py, whose Arrange and Split steps waited for a question that AT-45 (D-239) now asks only when a file
+  would lose something. pageop.py updated: a plain file binds with no question (new check); the question flows
+  use rich.pdf. Then 17 / 17 at each of the four sizes on fresh hosts.
+- Total with the new pageop: 670 checks pass, 0 fail, across 20 scripts at the four sizes (backorder.py is phone-only).

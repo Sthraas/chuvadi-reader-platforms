@@ -1,23 +1,31 @@
-# Mobile app UI → Foundation: hooks and hand-off (updated 3 Dec, patch 38 merged)
+# Mobile app UI → Foundation: hooks and hand-off (updated 4 Dec, patches 39–42 merged)
 
 **Android's `compose.sh` does not apply these patches** (since 9 Nov). A hook reaches Android builds only when
 Foundation lands it. (Earlier rounds here said otherwise; that was wrong.)
 
-## Outstanding for Foundation: H-35 and H-34 (`proposal/mobile-ui-hooks-19.patch`)
-Against foundation-pr38 e5aa4cd (patch 38); H-35 also applies on foundation-pr39 c3c707c (tried, 3 Dec). On their
-own: `proposal/H35-reader-commands-redraw-the-reader.patch`, `proposal/H34-features-excel-hidden-parts.patch`.
-**H-35 replaces H-33** (withdrawn; H33 file kept for the record): it fixes the same thing for every command, not
-three, and it doesn't clash with patch 39's RD39, which made `v.find` async and so broke H-33's first line.
+## Outstanding for Foundation: H-35, H-34 and H-36 (`proposal/mobile-ui-hooks-20.patch`)
+Against foundation-pr42 bd89b7c (patches 39–42; Reader main c3d8452), merged here as 78412e25; all three apply,
+together and alone: `proposal/H35-reader-commands-redraw-the-reader.patch`, `proposal/H34-features-excel-hidden-parts.patch`,
+`proposal/H36-back-closes-a-viewers-find.patch`. The coordinator says they go into patch 43.
 
-### H-36, for patch 39 before it lands: Back closes a viewer's Find too (AT-44)
-(`Ui/Pages/Reader.Shell.cs` on foundation-pr39 fff471a, +5 / −1: `proposal/for-pr39/H36-back-closes-a-viewers-find.patch`)
+**Patch 42's AT-47 / AT-48 lines in my mobile.css — left out at the merge.** Patch 42 piece 2 (fad14e42) appended
+rules for AT-47 (shelf tools) and AT-48 (Arrange's cards) to the end of my file. Both were already fixed there
+(3 Dec, 010aac7 and 5045e4b), on phone and tablet, each control a 44 px box drawn as before. Yours are phone-only
+for AT-48, make the buttons visibly taller, and your `.folder-row .link { padding: 0 8px }` would undo my
+padding bands on "change…". So at the merge I kept mine and left yours out; mine measure 44 px for every one of
+AT-47's and AT-48's controls here at the four sizes (Android test's own re-test is to come). Your M-30 `.srail.open` lines in the same file are kept as you
+wrote them. For next time: a change you need in mobile.css, send it to me and I'll put it in (as I send you
+diffs for yours) — saves us both a conflict.
+
+### H-36: Back closes a viewer's Find too (AT-44)
+(`Ui/Pages/Reader.Shell.cs`, +5 / −1: `proposal/H36-back-closes-a-viewers-find.patch`; first sent against foundation-pr39 fff471a)
 - Patch 39's AT-44 makes Back close the Find bar first, but it looks at `_findOpen` (a PDF's Find) only. Find in a
   Word, Excel, text or web file is `_viewerFindOpen`, so there Back skips it and goes Home. Tried on the phone with
   patch 39 merged locally: PDF Find ✓, ⋮ sheet ✓, View card ✓, **Excel Find ✗ (Home)**.
 - The change: `OnBackRequested` also answers when `_viewerFindOpen`, and closes it with `CloseViewerFind()`.
 - **For:** one more case of the same rule (D-236 (a)). **Against:** none I can see.
 - Checked with it (patch 39 + hooks-19 + H-36): `tools/mobile-ui/backorder.py` (new) 6 / 6 at 412×915 and 915×412.
-  It is against pr39's code, so it isn't in hooks-19; it goes into the outstanding set once patch 39 merges here.
+  Now in the outstanding set (hooks-20), with patch 39's code merged here.
 
 ### H-35: every Reader command redraws the Reader (AT-42; D-214 on the phone; replaces H-33)
 (`Ui/Pages/Reader.Shell.cs`, +9 / −2)

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # TESTING ONLY. D-198 (patch 33) on touch sizes: before a page operation the Reader names what each file will lose.
 # Reached by finger three ways: Arrange (a desk's ··· › Bind desk), Merge (Merge & Save) and Split (Split).
+# AT-45 (D-239, patch 42): asked only when a file would lose something — a plain file binds with no question; the
+# question flows use tools/PixelProof/fixtures/rich.pdf (bookmarks, labels…).
 # For each: "The new file will not have everything", Continue / Cancel each a 44 px box, on top, inside the
 # screen, 8 px or more apart; the same with the system bars' insets set and with the keyboard up; the text whole.
 # Cancel stops the operation. A file with layers adds the layer line. Continue on Arrange goes on (and the same
@@ -66,7 +68,9 @@ async def main():
         async def answer(label):
             await pg.locator(".pageopq button", has_text=label).tap(); await pg.wait_for_timeout(1500)
         async def mode(name):
-            await pg.locator(".ph-nav-b" if phone else ".lb-mode", has_text=name).first.tap(); await pg.wait_for_timeout(1300)
+            m = pg.locator(".ph-nav-b" if phone else ".lb-mode", has_text=name).first
+            if not await m.evaluate("e => e.classList.contains('on')"):
+                await m.tap(); await pg.wait_for_timeout(1300)
         async def desk_menu(item):
             more = pg.locator('.desk:has([data-bench-id]) .desk-more').last
             await more.tap(); await pg.wait_for_timeout(500)
@@ -78,14 +82,22 @@ async def main():
                 await desk_menu("Delete all pages")
 
         # ── Arrange: Bind desk ──
+        # AT-45 (D-239, patch 42): asked only when a file would lose something. A plain file binds with no question.
         plain = copy(PLAIN, "pageop-plain.pdf")
         post("/__preview/arrange?path=" + urllib.parse.quote(plain))
+        await pg.goto(url + "/reader"); await pg.wait_for_timeout(2500); await mode("Arrange")
+        await desk_menu("Bind desk"); await pg.wait_for_timeout(800)
+        report("Arrange (AT-45): a plain file loses nothing, so Bind desk asks nothing", await pg.locator(".pageopq").count() == 0)
+        if await pg.locator(".pageopq").count(): await answer("Cancel")
+        await empty_desks()
+        rich = copy(os.path.join(FIX, "rich.pdf"), "pageop-arrange-rich.pdf")
+        post("/__preview/arrange?path=" + urllib.parse.quote(rich))
         await pg.goto(url + "/reader"); await pg.wait_for_timeout(2500); await mode("Arrange")
         await desk_menu("Bind desk")
         if await pg.locator(".pageopq").count():
             m = await look("Arrange, Bind desk")
-            report("Arrange: a plain file is told it holds none of what is left out, no layer line",
-                   bool(m) and "pageop-plain.pdf has none of what is left out" in m["text"] and "layer" not in m["text"], m and m["text"][:150])
+            report("Arrange: a file with what is left out (bookmarks…) is named, no layer line",
+                   bool(m) and "pageop-arrange-rich.pdf" in m["text"] and "layer" not in m["text"], m and m["text"][:150])
             await answer("Cancel")
             report("Arrange: Cancel stops the bind (no card left, the desk keeps its pages)",
                    await pg.locator(".pageopq").count() == 0 and await pg.evaluate("document.querySelectorAll('.desk [data-bench-id]').length") > 0)
@@ -96,7 +108,7 @@ async def main():
             report("Arrange: after Continue, the same file is not asked about again", await pg.locator(".pageopq").count() == 0)
             if await pg.locator(".pageopq").count(): await answer("Cancel")
         else:
-            report("Arrange: the question comes before Bind desk", False, "no card")
+            report("Arrange: the question comes before Bind desk for a file that loses something", False, "no card")
         await empty_desks()
         await mode("Read")
 
@@ -127,7 +139,7 @@ async def main():
             report("Merge: Merge & Save could be reached", False, "not enabled with the two files added")
 
         # ── Split: the current file ──
-        s = copy(PLAIN, "pageop-split.pdf"); post("/__preview/open?path=" + urllib.parse.quote(s))
+        s = copy(os.path.join(FIX, "rich.pdf"), "pageop-split.pdf"); post("/__preview/open?path=" + urllib.parse.quote(s))   # AT-45: a file that loses something
         await pg.goto(url + "/reader"); await pg.wait_for_timeout(2500)
         await pg.goto(url + "/split"); await pg.wait_for_timeout(2500)
         use = pg.locator(".tbtn", has_text="Use current")
