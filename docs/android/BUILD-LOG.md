@@ -1175,3 +1175,12 @@ Step 68, result: run 43899989183 (head 60171388; Foundation 4b704c8d3d32c9c21c5c
 - **From their R24l note** ("a copy stays in `cache/work/save/…`"): the host never cleans its working copies (open,
   save, folder); only a failed copy is deleted. Logged for Arun with options and a lean (FOR-ARUN-MORNING.md,
   item 5), since deleting copies touches Recent and restored tabs.
+
+## Check-in, 3 Dec 13:56 IST
+- **Patch 39 not merged yet** (Reader main 6ca4c94). Foundation has stacked patches 40, 41 and 42 on it
+  (`platform/foundation-pr40` 0283721, `-pr41` 6d18bce, `-pr42` bd89b7c: engine steps 2 and 3, and patch 42 with the
+  touch-size fixes). None touches the Android host, global.json or the `ChuvadiReader.Platform` contracts.
+- **Trial:** patch 39 + Mobile UI 94c4862 (P-12 left out) composes cleanly; Android Debug 0 warnings; MobileUi 16.
+- **Patch 42 conflicts with Mobile UI 94c4862 in `mobile.css`.** That's expected (patch 42 carries AT-47, AT-48 and
+  AT-50); Mobile UI's to merge when it lands. If it hasn't, the build takes the newest Mobile UI that merges cleanly.
+- **Android Test R24m:** F-14b passes on the phone (both APIs); function suite 21 of 21. Nothing for the Android build.
