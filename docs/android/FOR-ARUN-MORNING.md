@@ -2,6 +2,23 @@
 
 Each item has the options, what each costs, and my lean. Nothing here blocks tonight's work.
 
+## 0. AT-46: "Open with Chuvadi" while Arrange is showing puts a PDF on the shelf and refuses a .txt (Android Test, round 24)
+
+**Why.** Every host hands incoming files to Foundation's one router (`IncomingFiles`; the handoff notes call it the one
+route every host uses). When Arrange is showing, it sends them to the shelf: PDFs are added ("Added 1 file to the
+shelf.") and anything else is refused ("Only PDF files can be added to the shelf."). That suits a file dropped onto the
+window on desktop. For Open with or Share on Android, the person asked to open the file, and where it lands depends on
+which screen the app was last left on.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Foundation's router tells the two apart:** Open with, Share and a second launch with files always open as documents; a drop onto Arrange still goes to the shelf. Hosts say which it was (a small contract change; the Android host passes "opened") | One predictable rule for "open"; desktop drag-to-shelf kept; still one route | A small change in Foundation's contract and router |
+| (b) The Android host bypasses the router and opens Open with and Share as tabs itself | No Foundation change | Breaks the one-route rule; Android then differs from a desktop second launch |
+| (c) Ask each time while Arrange is showing ("Open it, or add it to the shelf?") | Never wrong | A question on every incoming file there |
+
+**Lean: (a)**, close to Android Test's (a). It keeps one route and gives every host the same rule. The Android side is
+about an hour once Foundation's contract says how to mark "opened"; I can write the proposal if Arun picks (a).
+
 ## 1. versionCode for store updates (Android Test's release note, 3 Dec; Android's to build)
 
 **Why.** Every build says `versionCode 1` (`ApplicationVersion` in `src/ChuvadiReader.Android/ChuvadiReader.Android.csproj`).

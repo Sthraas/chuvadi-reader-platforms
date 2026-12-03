@@ -1141,3 +1141,14 @@ Step 68, result: run 43899989183 (head 60171388; Foundation 4b704c8d3d32c9c21c5c
 - **Android Test:** round 24 (patch 38 regression on bb6a487) is dispatched, with no results yet. Their release note
   on versionCode (always 1, so a store update would be refused) is Android's to build, and is in
   FOR-ARUN-MORNING.md with options and a lean. Their donor-WebView option (d) for API 35 replaces my overnight item.
+
+## Check-in, 3 Dec 06:15 IST
+- **Patch 39 not merged yet** (Reader main 6ca4c94; foundation-pr39 fff471a). Mobile UI moved to 010aac7; not taken
+  until patch 39.
+- **Android Test round 24/24b** (patch 38 on bb6a487): engine step 1 changes nothing on Android, as expected; R-08
+  upgrade and D-07 windows 5/5 on both devices.
+  - **New AT-46:** Open with while Arrange is showing puts the file on the shelf. It is decided by Foundation's
+    `IncomingFiles` router, which the Android host uses as every host does, so a host-only bypass would break the
+    one-route rule. Logged for Arun with options and a lean (FOR-ARUN-MORNING.md, item 0).
+  - **New AT-47:** two shelf tools are 43 px in landscape Arrange: Foundation's and Mobile UI's styling, nothing
+    for Android.
