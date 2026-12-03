@@ -76,7 +76,7 @@ def run_case(n, label, root, env=None, client_conf=None, submit=False):
         app.click("section[aria-label=Print] button.primary")
         refused, dlg = None, []
         for _ in range(40):
-            refused = app.js("var t=document.body.innerText; var i=t.search(/set to print through the print server/); "
+            refused = app.js("var t=document.body.innerText; var i=t.search(/set to print through the print server|print-server setting .{1,80}? can.t be read/); "
                              "return i < 0 ? null : t.slice(i, i + 90)")
             dlg = dialogs(app)
             if refused or dlg:

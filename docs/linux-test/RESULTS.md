@@ -794,6 +794,19 @@ Checked on a `-p:UiTest=true` build of eaa1804e (`/home/claude/uitest30`). Outpu
 
 **Ready for Arun's check**, with the holds, B-31, B-37, B-39 (text box), B-41 and B-42 known, and with 36a/36b as above.
 
+**Carried to c0bff359 (3 Dec, build log 73: B-37 fixed) and 84e3cbe0 (docs).** A print-server name the app can't read
+is now refused before the dialog: "This computer's print-server setting ("…") can't be read, so Chuvadi won't print
+through it."
+- `t_d205.py`: all nine names (CUPS_SERVER and client.conf, with Print pressed too) are refused, with no dialog and 0
+  requests to the other machine. Before the fix, `192.0.2.2:631x` opened GTK's dialog and sent 51–52 requests.
+- `remote-cups-test.py`: 7/7.
+- The full regression on a `-p:UiTest=true` build of c0bff359 (`/home/claude/uitest31`, outputs
+  `/home/claude/mk/out/31-*.txt`) is the same as eaa1804e, and `t_patch38.py engine`/`crash` are unchanged.
+- **Package:** c0bff359's Linux CI run 47014428000 built no x64 package. Its x64 job stopped in the unit tests, on
+  Foundation's single-instance test beside the engine tests (Linux's finding 6). ARM64 is 127/129, with 36a/36b. So
+  the checklist below still uses run 46990851134's package, which doesn't have the B-37 fix. The next CI run with an
+  x64 package will carry it.
+
 ## Arun's check — Linux eaa1804e (patch 38, files read in the engine)
 
 **Get the package.** GitHub → `Sthraas/chuvadi-reader-platforms` → Actions → run **Linux** on `a8fb5037`, the app of eaa1804e ([run 46990851134](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/46990851134); 127/129 UI, the two known engine items) → Artifacts → **linux-x64** (ARM machine: `linux-arm64`). Unzip it and use **`deb/chuvadi-reader_1.0.0~preview_amd64.deb`** — the self-contained one (38.2 MB, needs no .NET; artifacts kept until 2 Mar 2027). SHA-256 `6bbb172c9fcab01dab06af7ebad5a8648f0eaac6feeeb39343cb49834b58dc7c`. (`deb-framework-dependent/` is the smaller variant that pulls in Microsoft's .NET runtime package.) Or with the CLI: `gh run download 46990851134 -R Sthraas/chuvadi-reader-platforms -n linux-x64`.

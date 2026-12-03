@@ -14,7 +14,12 @@ def fresh(name, as_):
     p = os.path.join(WORK, as_)
     if os.path.exists(p): os.remove(p)
     shutil.copyfile(os.path.join(FX, name), p); return p
-def mk(run): a = App(APP, EV + f"/patch37-{PART}-{run}", display=":82"); h.bind(a); a.start_display(); return a
+def mk(run):
+    # The previous run's Xvfb on :82 must be gone before the next starts, or the new one fails and the app finds no display.
+    for _ in range(50):
+        if not os.path.exists("/tmp/.X82-lock") and not os.path.exists("/tmp/.X11-unix/X82"): break
+        time.sleep(0.2)
+    a = App(APP, EV + f"/patch37-{PART}-{run}", display=":82"); h.bind(a); a.start_display(); return a
 def open_tab(a, path):
     n = os.path.basename(path); a.send("open " + path, timeout=15)
     a.wait(lambda: a.js(f"var t=document.querySelector('.rtab.active'); return !!t && t.innerText.includes('{n}')"), 30, n)

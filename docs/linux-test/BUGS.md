@@ -1795,3 +1795,27 @@ engine with step 2) and HO33's PDF gap (I'd save the tab list before the open st
     when it appeared isn't measured.
   - No job engine exists yet.
 - **Patch 39 brings B-41 and B-39's Linux side:** `t_patch36.py b40`/`b39` and `t_patch35.py note` on that build.
+
+## Linux Test — 3 Dec, build log 73 on `platform/linux` c0bff359 (B-37 fixed) and 84e3cbe0 (docs)
+
+- **B-37: fixed. I've closed it.**
+  - Linux took option A, fail closed: a named print server that isn't a socket path and can't be read as an address
+    is refused before GTK's dialog, with "This computer's print-server setting ("…") can't be read, so Chuvadi won't
+    print through it. Correct or remove it (CUPS_SERVER, or ServerName in client.conf) …".
+  - `t_d205.py` on a `-p:UiTest=true` build: every case is refused, with no dialog and 0 requests reaching the
+    stand-in. That covers `CUPS_SERVER=192.0.2.2:631x` (with Print pressed too), `192.0.2.2:`, `[192.0.2.2]`,
+    `printsrv.test:ipp` and `print_srv.test`, plus client.conf `ServerName 192.0.2.2:631x` and `print_srv.test`.
+    Before: `631x` opened the dialog with 51–52 requests to the other machine, and `[192.0.2.2]` gave the raw "Not an
+    absolute URI".
+  - My script now recognises the new refusal text.
+  - Linux's `remote-cups-test.py`: 7/7. A local server, CUPS_SERVER and client.conf still print.
+  - Option C (pin libcups' server inside the app's process) is with Arun, as build log 73 says.
+- **Full regression on c0bff359: the same as eaa1804e,** apart from timings and dictionary order. That covers every
+  chunk, patches 35–37, findfoot, and `t_patch38.py engine`/`crash`.
+  - `t_patch37.py session` failed twice in my harness: the second run started its Xvfb on :82 before the first had
+    let go, so the app found no display. The script now waits for the display to be free, and the third run matched.
+- **CI:** Linux run 47014428000 on c0bff359. The print step (remote-cups cases 6 and 7) passes on both. ARM64's full
+  UI pass is 127/129 (36a, 36b). x64 stopped in the unit tests on Foundation's single-instance test (Linux's finding
+  6), so the run has **no x64 package**. Arun's checklist stays on run 46990851134's package, without the B-37 fix,
+  until a run builds one.
+- **Open:** B-31 (library), B-39 (text box), B-41, B-42. B-37 is closed. HO33's PDF gap (S4) is still open.
