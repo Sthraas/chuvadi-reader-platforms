@@ -32,13 +32,9 @@ be refused. Not a Phase 1 blocker; it must be in place before the second store r
 
 **Lean: (a)** (Android Test's lean too). About an hour in the workflow, plus a check that the .aab carries the number.
 
-## 2. Android 15 (API 35) coverage: already decided, with a new option from Android Test
-
-The coordinator decided (c) on 9 Nov: API 36 is the Reader check, and API 35 only checks the WebView update screen.
-Android Test now proposes **(d)**: their donor job takes Google's own WebView out of the API 36 image already in CI
-(no outside download) and runs one full round per patch on the API 35 phone and tablet. **Lean: agree with (d)**,
-since it uses existing tooling and no externals. It's Android Test's work; nothing changes in the Android build. My
-overnight alternative, a Chromium-built WebView, is withdrawn: it needed an outside download, which (d) avoids.
+## 2. Android 15 (API 35) coverage — **decided (D-239, 3 Dec)**
+One round per patch on API 35 with Android Test's donor WebView, plus one real Android 15 phone before release (item 4).
+Android Test set it up from round 24i. Nothing changes in the Android build.
 
 ## 3. Play release: still waiting on Arun (from the 18 Nov handover)
 

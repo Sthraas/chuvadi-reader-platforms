@@ -1152,3 +1152,15 @@ Step 68, result: run 43899989183 (head 60171388; Foundation 4b704c8d3d32c9c21c5c
     one-route rule. Logged for Arun with options and a lean (FOR-ARUN-MORNING.md, item 0).
   - **New AT-47:** two shelf tools are 43 px in landscape Arrange: Foundation's and Mobile UI's styling, nothing
     for Android.
+
+## Check-in, 3 Dec 07:47 IST
+- **Patch 39 not merged yet** (Reader main 6ca4c94; foundation-pr39 fff471a). Mobile UI moved to 5045e4b; not taken
+  until patch 39.
+- **Android Test 24c–24i:**
+  - F-11 print fully covered (range, owner-password print).
+  - New AT-48: phone Press card targets 14–34 px; Foundation and Mobile UI, patch 42.
+  - AT-45 decided; AT-47 with Foundation for patch 42.
+  - D-239: API 35 coverage decided, donor WebView once per patch plus one real Android 15 phone. Morning note item 2
+    marked decided.
+  - Press → saved into Documents/Chuvadi Documents/Compressed: AT-23's route holds.
+  - Nothing for the Android build.
