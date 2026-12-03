@@ -2241,6 +2241,14 @@ def desk_menu(*names):
     tap("More actions", "More desk actions", sel=".desk-more")
     time.sleep(1.2)
     items = cdp.js("[...document.querySelectorAll('.desk-menu button, .desk-menu select')].map(b => [(b.innerText || '').trim().slice(0, 40), b.disabled])") or []
+    shot("desk-menu-open-" + (names[0].split()[0].lower() if names else "list"))
+    # where is each wanted item, and what is on top of it (R24h–j: the tablet's items were never reached)
+    reach = cdp.js("((ns) => { const m = document.querySelector('.desk-menu'); const mr = m ? m.getBoundingClientRect() : null;"
+                   " const b = [...document.querySelectorAll('.desk-menu button')].find(e => ns.some(n => (e.innerText || '').trim().toLowerCase().startsWith(n.toLowerCase())));"
+                   " if (!b) return {menu: mr && [Math.round(mr.top), Math.round(mr.bottom), Math.round(mr.left), Math.round(mr.right)]};"
+                   " const r = b.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);"
+                   " return {menu: mr && [Math.round(mr.top), Math.round(mr.bottom), Math.round(mr.left), Math.round(mr.right)], item: [Math.round(r.top), Math.round(r.bottom)], vh: innerHeight,"
+                   " on_top: t ? ((t.closest('.desk-menu') ? 'the menu' : (t.className || t.tagName).toString().slice(0, 60))) : null}; })(%s)" % json.dumps(list(names) or ["Scatter"]))
     hit = None
     if names:
         # R24f–h: a finger couldn't reach items far down the long desk menu (and scrolling closes it); a finger
@@ -2250,7 +2258,7 @@ def desk_menu(*names):
             # R24f/g: the finger tap found nothing (the menu runs below the fold or closes on scroll); press it from the page
             hit = cdp.js("((ns) => { const b = [...document.querySelectorAll('.desk-menu button')].find(e => ns.some(n => (e.innerText || '').trim().toLowerCase().startsWith(n.toLowerCase()))); if (!b || b.disabled) return null; b.click(); return {js: (b.innerText || '').trim()}; })(%s)" % json.dumps(list(names)))
     time.sleep(1.5)
-    return {"items": items, "hit": hit}
+    return {"items": items, "hit": hit, "reach": reach}
 
 
 def output_where(tag):
