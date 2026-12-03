@@ -195,6 +195,29 @@ Found by Windows Test on c911526: after the second screen was unplugged, the win
 - `scripts/windows/test-screen-change.ps1`: switches to "PC screen only" and back with `DisplaySwitch.exe` and checks
   the window's place, size and that the page is drawing (sampled colours, a blank window is one flat colour).
 - NEW-1 (a second launch makes a second, windowless copy) is not in this change: single instance exists already
-  (F-1, D-236); the likely cause, a copy started as administrator, goes to Foundation's shared Hosting if Windows Test
-  confirms it.
+  (F-1, D-236). Windows Test and Arun ruled out admin rights (the first copy was not elevated). The likely causes
+  are in Foundation's shared hand-over (a busy copy declines after 1 s; its reply can miss the 1.5 s wait; the
+  listener stops for good after one read timeout), with the fallback copy hanging on the first copy's WebView2
+  cache on the Windows side. Written up for Foundation; the Windows part waits for Windows Test's Resource Monitor check.
+- **Proved on Arun's laptop (3 Dec, 23:22):** `test-screen-change.ps1` all checks passed. Windows minimised the
+  window when the screen went; brought back, it was maximised on the laptop screen (window -8,-8 to 1928,1040 on a
+  1920x1032 work area: the normal border of a maximised window), its page drawing; the file dialog opened over
+  Chuvadi; back on Extend all still well.
+
+## 3 Dec — patch 38 taken: engine step 1 (Reader main 6ca4c94, D-238)
+
+- Merged `platform/foundation-pr38` (the same files as Reader main 6ca4c94) on top of NEW-2/NEW-3. One conflict,
+  `ChuvadiReader.slnx`: our setup project and the new engine project were added on the same line; both kept.
+- PDFs are now read in the separate engine process (`ChuvadiReader.Engine.exe`, beside the app). The installers
+  carry it: `test-installer.ps1` now checks the engine is beside the installed app, so CI fails if it goes missing.
+- Arun's laptop: build clean; shared tests 691 passed, 10 skipped (the known library items and D-225); setup tests
+  10 of 10; F01 opens normally through the engine.
+- CI run 47167486804 green on c104246c: build with zero warnings, shared and setup tests, installers built,
+  installed, updated, uninstalled and the MSIX check, on the runner.
+- Ahead of time, trial merges only (not on this branch): Foundation's patches 39 to 43 merge onto this branch with
+  no conflicts in Windows files, build with zero warnings for Windows and pass their tests. They come in as one
+  merge once they reach Reader main.
+- Noted for Foundation from Arun (3 Dec): a locked PDF cannot be added to the Arrange shelf unless it was unlocked
+  in Read this run (no password box there; Fetch has no error handling). Asked: a password box on the shelf. For
+  the next version: a lock mark on locked files in the Library.
 
