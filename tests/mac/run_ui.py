@@ -2727,6 +2727,89 @@ def m30_bisect():
            variants=out)
 
 
+# ── Right-click (Mac chat's decision item 0, 3 Dec): what a real secondary click shows, and that the app answers ───
+def menu_items(t):
+    """Context-menu items in an AX dump (menus outside the menu bar)."""
+    out, ind = [], None
+    for l in t.splitlines():
+        m = re.match(r"(\s*)AXMenu\b", l)
+        if m and "AXMenuBar" not in l:
+            ind = len(m.group(1))
+            continue
+        if ind is not None:
+            if len(l) - len(l.lstrip()) <= ind:
+                ind = None
+                continue
+            if "AXMenuItem" in l:
+                out.append(re.sub(r"\s*@-?\d+,-?\d+ \d+x\d+", "", l.strip())[:90])
+    return out
+
+
+def answers_after(tag):
+    """Esc, then ⌘K must open the command bar (the app is not held by a menu loop)."""
+    drive("key", "escape")
+    time.sleep(1)
+    n0 = axdump(f"rc-{tag}-before-cmdk")
+    drive("key", "cmd+k")
+    time.sleep(1.5)
+    t = axdump(f"rc-{tag}-cmdk")
+    ok = "Find or do anything" in t and "Find or do anything" not in n0
+    drive("key", "escape")
+    time.sleep(0.8)
+    return ok and bool(pids())
+
+
+@case("Right-click: what each surface shows, nothing that can lose work, app answers")
+def right_click():
+    spots = {}
+    reset_state({"theme": "light"})
+    launch(settle=4)
+    open_doc(f"{FX}/five-pages.pdf", settle=4)
+    _, _, win = main_centre()
+    x, y, wd, ht = win
+    targets = [("pdf-page", x + wd // 2 - 120, y + ht // 2), ("left-bar", x + 100, y + 330), ("tab-strip", x + 260, y + 18),
+               ("tools-rail", x + wd - 95, y + 300), ("status-line", x + 160, y + ht - 12)]
+    for name, px, py in targets:
+        drive("move", px, py)
+        time.sleep(0.4)
+        drive("rclick", px, py)
+        time.sleep(1.8)
+        t = axdump(f"rc-{name}")
+        r = {"at": [px, py], "items": menu_items(t), "screen": screen(f"rc-{name}")}
+        r["answers_after_esc"] = answers_after(name)
+        spots[name] = r
+    quit_app()
+    # a text field (Find in an Excel sheet) and a selected word on the PDF page
+    reset_state({"theme": "light"})
+    launch(settle=4)
+    open_doc(f"{FX}/formats.xlsx", settle=5)
+    press("Find ⌘F", role="AXButton", click=True)
+    time.sleep(1.5)
+    ft = axdump("rc-xlsx-find")
+    m = re.search(r'AXTextField value="Find in Excel…" @(-?\d+),(-?\d+) (\d+)x(\d+)', ft)
+    if m:
+        fx, fy, fw, fh = map(int, m.groups())
+        drive("click", fx + fw // 2, fy + fh // 2)
+        time.sleep(0.4)
+        type_keys("1234")
+        drive("rclick", fx + fw // 2, fy + fh // 2)
+        time.sleep(1.8)
+        t = axdump("rc-find-field")
+        spots["find-field"] = {"items": menu_items(t), "screen": screen("rc-find-field"), "answers_after_esc": answers_after("find-field")}
+    _, _, win = main_centre()
+    x, y, wd, ht = win
+    drive("rclick", x + 300, y + 140)    # a cell
+    time.sleep(1.8)
+    t = axdump("rc-xlsx-cell")
+    spots["xlsx-cell"] = {"items": menu_items(t), "screen": screen("rc-xlsx-cell"), "answers_after_esc": answers_after("xlsx-cell")}
+    quit_app()
+    risky = [(k, i) for k, r in spots.items() for i in r.get("items", []) if re.search(r"Reload|Back|Forward|Inspect|Open Link|Download", i)]
+    stuck = [k for k, r in spots.items() if not r.get("answers_after_esc")]
+    record("Right-click: what each surface shows, nothing that can lose work, app answers", "fail" if risky or stuck else "pass",
+           f"menus: {[(k, r.get('items', [])[:6]) for k, r in spots.items()]}; items that could lose work: {risky}; app held after Esc: {stuck}",
+           spots=spots)
+
+
 def main():
     if A.suite == "pw":
         t4_6()
@@ -2746,6 +2829,7 @@ def main():
         return
     if A.suite == "m30":
         m30_bisect()
+        right_click()
         return
     if A.suite == "rails":
         rails()
