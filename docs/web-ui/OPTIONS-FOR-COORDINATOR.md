@@ -407,6 +407,13 @@ Measured in Chromium, Firefox and WebKit at 360, 390 and 412 px, with two files 
   - Not applied on `platform/web-ui` until Arun chooses.
 
 ### N-2. Should the portal read PDFs in the engine process too? (D-238 engine step 1)
+**Correction (check-in 2, 3 Dec 06:40): my first framing below overstated the risk.** The portal already runs **one worker process per signed-in person** (gateway mode, required outside Development; `docs/web/DEPLOYMENT-RUNBOOK.md`). So a crashing file never takes the portal down for others. Since Web's 1c00a32 (W-2), the person whose worker died sees "Your documents were closed" with Start again.
+
+What an engine inside each worker would still add: a bad PDF would stop only **that file's** reader (the D-238 bar with Try again / Close the file), not close **all** of that person's open documents. So the real choice is:
+- **(a) Run the engine inside each person's worker.** Pros: one bad file costs one tab, not every open document. Cons: one more process per signed-in person.
+- **(c) Stay as is.** Pros: no work, and others are already safe. Cons: one bad file closes all of that person's documents and unsaved changes.
+
+My lean is still (a), but **low priority**, not for Phase 1. Option (b) and the "everyone shares the process" points below are withdrawn.
 Patch 38 runs PDFs in a separate engine process where the host registers one (Windows and Linux do). The portal doesn't: `platform/web` 4219487 registers no `IParseEngineHost`, so the portal still reads every uploaded PDF inside the web server's own process. On the portal the files come from anyone who signs in, so that's where a crash or a hostile file costs most (every signed-in person shares the process).
 - **(a) The portal runs an engine per session.** Pros: one person's bad file stops only their reader, and the bar says so. Cons: one extra process per signed-in person (memory on the server).
 - **(b) A small shared pool of engines on the server.** Pros: fewer processes. Cons: a bad file can stop the reader for whoever shares that engine; more work.
@@ -437,3 +444,11 @@ Proof:
 - Screenshot: `screenshots/webkit-wt35-portal-account-phone.png`.
 
 **WT-36** ("Changes save automatically", yet settings are lost at sign-out) is separate. I lean with Web Test on (b) (keep them in the browser), which is Web's host storage. If Arun picks (a) instead, the wording change is one line in the Settings footer, and I'll write it.
+
+### N-5. Web's new "Your documents were closed" page (W-2, Web 1c00a32; Web Test's decision 4) — one wording point
+Web Test checked the words against what happens and leans "keep". I agree with everything except one phrase: **"The portal's reader for you stopped."** reads awkwardly.
+- (a) Keep it.
+- (b) "Chuvadi's reader stopped for you." This matches the engine bar's "This file stopped Chuvadi's reader" (D-238).
+- (c) "Your reader on the portal stopped."
+
+My lean: **(b)**, mildly. It's one string in Web's `GatewayRelay.cs`, not the shared Ui, so it would go to Web. The rest ("Your open documents were closed… You are still signed in; upload your files again to go on." and Start again) reads calm and true.
