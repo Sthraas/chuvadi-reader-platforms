@@ -44,4 +44,27 @@ public class NewFileNamesTests
         r = await press.PressAsync(source, folder, PressOptions.For(PressPreset.Light));
         Assert.Equal(Path.GetFileNameWithoutExtension(source) + "-pressed.pdf", Path.GetFileName(r.OutputPath));
     }
+
+    [Fact]
+    public async Task Ask_suggests_the_files_own_name_refuses_the_source_and_press_keeps_its_word()   // D-239 1
+    {
+        Assert.Equal("Ward 4 report.pdf", NewFileNames.Suggest("/x/Ward 4 report.pdf", NewFileNames.Signed, NewFileNaming.Ask));
+        Assert.True(NewFileNames.RefusedAsSource(NewFileNaming.Ask, "/x/Ward 4 report.pdf", "/x/./Ward 4 report.pdf"));
+        Assert.False(NewFileNames.RefusedAsSource(NewFileNaming.Ask, "/x/Ward 4 report.pdf", "/x/Ward 4 report v2.pdf"));
+        Assert.False(NewFileNames.RefusedAsSource(NewFileNaming.ToolWord, "/x/a.pdf", "/x/a.pdf"));   // the other choices keep their behaviour
+        Assert.Equal("Choose another name", NewFileNames.ChooseAnother);
+
+        var storage = new MemoryStorage();
+        var prefs = new PreferencesService(storage);
+        await prefs.HydrateAsync();
+        await prefs.SetNamingAsync(NewFileNaming.Ask);
+        var again = new PreferencesService(storage);
+        await again.HydrateAsync();
+        Assert.Equal(NewFileNaming.Ask, again.Naming);
+
+        var folder = Path.Combine(Path.GetTempPath(), "chvd-ps13-" + Guid.NewGuid().ToString("N"));
+        var source = TestPdf.TextPage("Press me");
+        var r = await new PressService(new SaveFolderService(storage), prefs: again).PressAsync(source, folder, PressOptions.For(PressPreset.Light));
+        Assert.Equal(Path.GetFileNameWithoutExtension(source) + "-pressed.pdf", Path.GetFileName(r.OutputPath));   // no dialog: nobody to ask
+    }
 }

@@ -148,7 +148,7 @@ public sealed class PressService
 
     private string Write(string folder, string pdfPath, byte[] bytes)
     {
-        var outPath = ExportService.UniquePath(folder, NewFileNames.Stem(pdfPath, NewFileNames.Pressed, _prefs?.Naming ?? NewFileNaming.ToolWord), "pdf");   // PS13
+        var outPath = ExportService.UniquePath(folder, NewFileNames.Stem(pdfPath, NewFileNames.Pressed, NewFileNames.WithoutDialog(_prefs?.Naming ?? NewFileNaming.ToolWord)), "pdf");   // PS13
         var temp = outPath + ".chuvadi-tmp";
         try
         {

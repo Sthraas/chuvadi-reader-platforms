@@ -921,6 +921,12 @@ public partial class Reader
             return;
         }
 
+        if (NewFileNames.RefusedAsSource(Prefs.Naming, source, output))
+        {
+            Shell.Notify(NewFileNames.ChooseAnother, isError: true);   // D-239 1: never onto the file being signed
+            return;
+        }
+
         _certBusy = true;
         StateHasChanged();
         try

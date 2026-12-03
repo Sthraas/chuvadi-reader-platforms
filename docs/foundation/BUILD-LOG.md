@@ -1260,3 +1260,18 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
 - **Proofs:**
   - library holds reworked: a plain file binds with no question, and rich.pdf is asked about first, with the keyboard, Esc, Continue and once-only checks. 13 of 13;
   - new-file lock, close-guard Arrange, Arrange comes back and locked mark: 58 of 58.
+
+### 96. Patch 42, piece 4: PS13 "Ask" in "Name new files" (D-239 1) (3 Dec)
+- **Settings › Saving & files › Name new files** now offers -marked, (copy) and Ask. Ask is saved as "ask"; the hint reads "The save dialog offers the file's own name for you to change".
+- **Under Ask:**
+  - every save dialog suggests the file's own name: Mark's Save as, Stamp, Sign with a certificate, and Redact (still held, D-198);
+  - choosing the source itself is refused with "Choose another name" (a notice in the Reader, the page's status in Redact), and nothing is written. The comparison is on the full path, ignoring case on Windows and macOS.
+  - Press has no dialog, so it keeps its word (-pressed): there is nobody to ask.
+- **Under -marked and (copy) nothing changes.** Mark's Save as onto the file itself still saves into the source with its checks, as before.
+- `NewFileNames`: `Ask`, `ChooseAnother`, `RefusedAsSource`, `WithoutDialog`.
+- **Preview only:** `CHVD_PICK_SAVE_DIR` makes the save picker answer with the suggested name in that folder, as pressing Save on the suggestion does.
+- **Tests:** NewFileNamesTests +1 (9): Ask's suggestion, the refusal (and not under -marked), the choice kept, and Press's word under Ask.
+- **New proof `tools/PixelProof/ps13-ask.js`** (desktop): 7 of 7.
+  - The setting offers three choices.
+  - Under Ask, Mark's Save as on the suggestion is refused with "Choose another name", and the file is byte for byte unchanged.
+  - Back on -marked, the same Save as writes letter-edited.pdf.
