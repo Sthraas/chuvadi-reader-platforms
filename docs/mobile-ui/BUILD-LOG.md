@@ -959,3 +959,15 @@ Evidence:
   tablet, whatever the font. Measured: 44 px, on top, at 1280×800 and, with the shelf sheet open, 800×1280,
   412×915, 915×412. Drawn look unchanged (they are text buttons).
 - Patch 39 still not announced; nothing else new for Mobile UI (AT-45, AT-46 are Foundation's decisions).
+
+## 3 Dec, 07:45 check-in: AT-48 fixed (mine)
+- Android test R24f/g (phone): Arrange's Press card (shelf › a file's Press) had a 26 px ✕, 28 px Light / Balanced /
+  Strong, a 14 px "change…" and a 34 px Press →. Arrange's own dialogs (`.modal` in Bench: Press, page numbers,
+  Interleave, Watermark, Header & footer, Properties) were left at desktop density, leaning on mobile.js's
+  near-miss rule. Now each control is a 44 px box of its own on phone and tablet, drawn as before (transparent
+  bands, background clipped inside, the outline an inset hairline, negative margins). Measured on the Press card at
+  the four sizes: ✕ 44×44, Light / Balanced / Strong 44 tall (drawn 28), change… 46×44, Press → 84×44 (drawn 34);
+  all on top, inside the screen; ✕ closes.
+- AT-47 and AT-48 are marked "with Foundation for patch 42" in Android test's list; both are in my mobile.css, so
+  nothing for Foundation (told the coordinator).
+- D-239 (07:38 IST): nothing addressed to Mobile UI. Patch 39 still not announced.

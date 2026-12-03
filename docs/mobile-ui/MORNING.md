@@ -54,3 +54,6 @@ the top bar. You haven't said yes or no to this.
 Still mine, not urgent: `closework.py` leaves an empty extra desk behind on the host (a test tidy-up only).
 - **AT-47** (Android test, tablet landscape: two Arrange shelf tools 43 px) — fixed in my mobile.css (a fixed 44 px
   minimum; the preview's Chrome drew them 44, the tablet's font 43, which is why my own audit missed it).
+- **AT-48** (Android test, phone: the Press card's controls 14–34 px) — fixed in my mobile.css for all of Arrange's own
+  dialogs (Press, page numbers, Interleave, Watermark, Header & footer, Properties): every control a 44 px box,
+  drawn as before. Android test lists AT-47 and AT-48 as "with Foundation for patch 42" — both are mine and done.
