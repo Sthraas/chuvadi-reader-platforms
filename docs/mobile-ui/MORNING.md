@@ -52,3 +52,5 @@ the top bar. You haven't said yes or no to this.
   Arrange questions all pass at the four sizes. Memory before/after stays with the Windows chat's script.
 
 Still mine, not urgent: `closework.py` leaves an empty extra desk behind on the host (a test tidy-up only).
+- **AT-47** (Android test, tablet landscape: two Arrange shelf tools 43 px) — fixed in my mobile.css (a fixed 44 px
+  minimum; the preview's Chrome drew them 44, the tablet's font 43, which is why my own audit missed it).

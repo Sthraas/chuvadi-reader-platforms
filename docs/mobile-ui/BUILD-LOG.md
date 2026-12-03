@@ -951,3 +951,11 @@ Evidence:
   on Find in an Excel file went Home ✗ — Reader's OnBackRequested checks `_findOpen` only. **H-36** for Foundation
   (`proposal/for-pr39/`): also `_viewerFindOpen` → `CloseViewerFind()`. With it, `backorder.py` (new) 6 / 6 at both
   phone sizes.
+
+## 3 Dec, 06:10 check-in: AT-47 fixed (mine)
+- Android test R24 (tablet landscape): Arrange shelf's "Collapse all" and "Interleave" (`.shelf-tool`) were 43 px tall.
+  My touch rule gave them only padding (15 + line + 15); the line is 14 px in the preview's Chrome (44, so my box
+  audit passed) and 13 px with the tablet's font (43). Now `min-height: 44px` (inline-flex, centred) on phone and
+  tablet, whatever the font. Measured: 44 px, on top, at 1280×800 and, with the shelf sheet open, 800×1280,
+  412×915, 915×412. Drawn look unchanged (they are text buttons).
+- Patch 39 still not announced; nothing else new for Mobile UI (AT-45, AT-46 are Foundation's decisions).
