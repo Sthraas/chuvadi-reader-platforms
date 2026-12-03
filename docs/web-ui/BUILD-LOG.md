@@ -675,3 +675,7 @@ Branches checked: `platform/foundation-pr` 5e63202, `platform/foundation` e2fb8c
 - **Still open, N-1:** the phone's Excel footer still runs off the screen whenever a held-feature note shows (360, 390 and 412 px; tablet and desktop fit). My diff still applies and waits for Arun.
 - **Note:** my preview registers no engine, so engine steps 2 and 3 are seen here only as unchanged screens. The portal's engine use is Web's (N-2).
 - **For Web Test:** re-test on this head once Web takes c3d8452.
+- **CI on 27c6706:** seven of nine jobs green. Ubuntu and Windows failed in the Foundation's Hosting tests; I re-ran both, and Ubuntu passed. Windows fails again, and the Foundation's own CI shows the same Windows failures on c3272d1 (the same code as Reader main) and on every patch 43 piece:
+  - **`EngineJobTests.The_apps_state_crosses_to_a_job_and_what_it_adds_comes_back` fails on Windows every time** (line 111). The cause looks like a path mismatch. `NewFileLock.Merge` (line 79) stores the job's keys as given, but `MadeHere` (line 201) looks up `Path.GetFullPath(path)`. On Windows the test's `/x/copy.pdf` becomes `D:\x\copy.pdf`, so the lookup misses. On Linux they're the same. In the app the keys come from `JobState.Capture`, which may already hold full paths, so this may be a test-only problem. Either way it's the Foundation's: normalise keys in `Merge`, or use a full path in the test.
+  - **Flaky, as before:** `SingleInstanceTests` (2 tests) and `EngineClientTests.A_crash_ends_only_the_engine…`.
+  - No Web UI file is involved.
