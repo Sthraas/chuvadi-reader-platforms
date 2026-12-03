@@ -348,6 +348,15 @@ stays out); Open with / Share now also take text/plain, text/markdown, text/x-ma
 | Design / touch targets (shell) | 42 of 42 | 30 of 30 |
 | AT-13 | 5 of 5 (3.7–4.0 s) | 5 of 5 (6.2–7.1 s) |
 
+## Round 24c–e (runs 47000792721, 47003649168, 47006388989): patch 38 bb6a487 — the rest of F-11 (print)
+| Check | Phone 36 | Tablet 36 |
+|---|---|---|
+| SV-32a print card › Custom › "2-3" typed key by key: the button reads "Print 2 pages", Android's dialog, the file has pages 2 and 3 only, as text (no page images) | **PASS** (24e) | **PASS** (24e) |
+| SV-32b D-102 a file with only an owner password (printing allowed): prints at once without asking, 12 pages, text kept | **PASS** | **PASS**; the tablet says "Sent 12 pages to the printer." |
+| (from earlier rounds) SV-6 whole file vector; F-11c no-print file refused with the reason | PASS | PASS |
+
+F-11 is now fully covered. 24c and 24d failed on my side: the first didn't press Custom before looking for the range field, and the second typed into the field in a way Blazor doesn't see.
+
 ## Round 24 (run 46984766507) and 24b (run 46997670302): patch 38, engine step 1 — platform/android bb6a487, Foundation e5aa4cd (= Reader main 6ca4c94), Mobile UI fc468cd
 Regression, as the coordinator asked ("expect no change"). Round 24 ran full suites plus the new upgrade (from 3a1843f) and window suites. 24b re-ran drift, upgrade and two save cases after I found my own SV-30 had left the app on Arrange.
 | Area | Phone | Tablet |
