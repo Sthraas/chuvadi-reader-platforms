@@ -6,13 +6,14 @@ client.conf's ServerName, as lpstat and GTK's print dialog do.
 
 The "remote" server is a second cupsd on localhost:8631 with its own folders and one cups-pdf queue (a stand-in
 for a print server). The caller stops the local CUPS first and starts it again after, so nothing can fall back
-to it. Three cases:
+to it. The cases:
   1. nothing configured        → the plain "can't reach the printing service" message (the old behaviour);
   2. CUPS_SERVER=localhost:8631 → the GTK dialog opens and the job is completed on that server;
   3. ServerName in ~/.cups/client.conf → the same.
   4. CUPS_SERVER names another machine → refused at once, saying why, no dialog, nothing sent (D-205);
   5. client.conf names another machine (an address that answers nothing) → the same, and quickly: the app does
      not even try to reach it.
+  6, 7. a server name the app can't read (192.0.2.2:631x, [192.0.2.2]) → refused the same way, never local (B-37).
 Starts the stand-in with sudo when not root; needs what uitest.py needs, plus cups-pdf.
 """
 import os, subprocess, sys, tempfile, time
@@ -98,12 +99,12 @@ def run_case(n, label, env=None, client_conf=None, expect_print=True, refused=No
         app.click("section[aria-label=Print] button.primary")
         if refused:
             start = time.time()
-            msg = app.wait(lambda: app.js("var t=document.body.innerText; var i=t.search(/set to print through the print server/); "
+            msg = app.wait(lambda: app.js("var t=document.body.innerText; var i=t.search(/set to print through the print server|print-server setting/); "
                                           "return i < 0 ? null : t.slice(i, i + 260)"), 15, "the refusal")
             took = time.time() - start
             app.shot(f"remote-cups-{n}")
             msg = " ".join(msg.split())
-            if f'"{refused}"' not in msg or "Settings › Printers" not in msg:
+            if f'"{refused}"' not in msg or not ("Settings › Printers" in msg or "client.conf" in msg):
                 raise AssertionError(f"the refusal does not name the server or the way out: {msg!r}")
             if took > 5:
                 raise AssertionError(f"the refusal took {took:.1f} s: the app tried to reach the server")
@@ -150,6 +151,9 @@ try:
         (3, "~/.cups/client.conf", dict(client_conf=f"# test\nServerName {SERVER}\n")),
         (4, "CUPS_SERVER names another machine", dict(env={"CUPS_SERVER": "office-printing.invalid"}, refused="office-printing.invalid")),
         (5, "client.conf names another machine", dict(client_conf="ServerName 192.0.2.10:631\n", refused="192.0.2.10")),
+        # B-37: names the app can't read are refused, never taken as this computer (libcups reads 631x as 631).
+        (6, "CUPS_SERVER the app can't read", dict(env={"CUPS_SERVER": "192.0.2.2:631x"}, refused="192.0.2.2:631x")),
+        (7, "client.conf the app can't read", dict(client_conf="ServerName [192.0.2.2]\n", refused="[192.0.2.2]")),
     ]:
         try:
             results.append(run_case(n, label, **kwargs))

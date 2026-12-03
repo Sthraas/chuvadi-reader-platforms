@@ -1073,3 +1073,18 @@ test (finding 3), not on Linux code.
 - **CI on `a8fb5037`:** x64 and ARM64 127/129, only 36a and 36b (Foundation, findings 1 and 2); 36c passed on both,
   the engine 522–554 MB with 5 sheets → 70 MB after closing; installed-engine step passes. Windows `shared` job: a
   second Foundation engine test failed on timing (finding 3).
+
+### 73. B-37 fixed: a print-server name the app can't read is refused, never taken as this computer (3 Dec)
+Linux Test's B-37 (S3, open since 18 Nov; I missed it in their list, sorry). `CupsServer.ToUri` returned null for a
+name it couldn't read, and null means "this computer", so `CUPS_SERVER=192.0.2.2:631x` went through; libcups reads
+`631x` as port 631, and GTK's dialog listed the other machine's printers (51 requests to it; the job itself was
+safe, `Submit` keeps to the app's own list). `[192.0.2.2]` also went through and failed with a raw "Not an absolute
+URI".
+
+Now (Linux Test's option A, fail closed): a named server that isn't a socket path and that the app can't read as an
+address is marked `CupsServer.Unreadable` and refused before the dialog, with "This computer's print-server setting
+("…") can't be read, so Chuvadi won't print through it. Correct or remove it (CUPS_SERVER, or ServerName in
+client.conf) …". Tests: `CupsServerTests` (seven unreadable names marked and refused, `[192.0.2.2]` refused with its
+own name, both from CUPS_SERVER and client.conf; sockets and localhost still local), Linux 111/111;
+`remote-cups-test.py` gains cases 6 and 7: 7/7 here (refused in 0.0 s, no dialog, nothing sent).
+Option C (pin libcups' server inside the app's own process as well) is a process-environment change: to Arun.

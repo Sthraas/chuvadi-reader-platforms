@@ -283,7 +283,7 @@ public sealed class CupsPrintService : IPrintService
     /// CUPS_SERVER or client.conf (as lpstat and GTK's dialog use), else the local CUPS with what it browses.</summary>
     private static IReadOnlyList<CupsQueue> Queues(CancellationToken ct) =>
         CupsServer.Configured() is { } server
-            ? CupsQueues.List(server, cancellationToken: ct)
+            ? server.StartsWith(CupsServer.Unreadable, StringComparison.Ordinal) ? [] : CupsQueues.List(server, cancellationToken: ct)
             : CupsQueues.List(cancellationToken: ct);
 
     /// <summary>True when the dialog's orientation is a choice (landscape or a reverse); portrait is GTK's

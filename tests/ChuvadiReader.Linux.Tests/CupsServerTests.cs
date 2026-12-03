@@ -34,11 +34,48 @@ public sealed class CupsServerTests : IDisposable
     [InlineData("/run/cups/cups.sock")] // a local socket: the computer's own CUPS
     [InlineData("~/.cups/cups.sock")]
     [InlineData("")]
+    public void Local_sockets_mean_the_local_server(string name) =>
+        Assert.Null(CupsServer.ToUri(name));
+
+    // B-37: a name the app can't read is never taken as this computer; libcups reads "631x" as port 631.
+    [Theory]
+    [InlineData("192.0.2.2:631x")]
     [InlineData("host:notaport")]
     [InlineData("host:70000")]
     [InlineData("[fd00::20")]
-    public void Local_sockets_and_bad_names_mean_the_local_server(string name) =>
-        Assert.Null(CupsServer.ToUri(name));
+    [InlineData("host:")]
+    [InlineData("host:ipp")]
+    [InlineData(":631")]
+    public void Names_it_cannot_read_are_marked_and_refused(string name)
+    {
+        var read = CupsServer.ToUri(name);
+        Assert.Equal(CupsServer.Unreadable + name, read);
+        var refused = CupsServer.Refusal(read);
+        Assert.NotNull(refused);
+        Assert.Contains($"(\"{name}\") can't be read", refused);
+    }
+
+    [Fact]
+    public void An_address_that_is_not_a_valid_URI_is_refused_not_passed_through()
+    {
+        // B-37: [192.0.2.2] made "ipp://[192.0.2.2]:631/", which Uri can't read; it went through and failed with a raw
+        // "Not an absolute URI" message.
+        var read = CupsServer.ToUri("[192.0.2.2]");
+        Assert.Equal(CupsServer.Unreadable + "[192.0.2.2]", read);
+        Assert.Contains("(\"[192.0.2.2]\") can't be read", CupsServer.Refusal(read));
+        Assert.NotNull(CupsServer.Refusal("ipp://[192.0.2.2]:631/"));   // and if one ever reaches Refusal unread
+        Assert.Null(CupsServer.Refusal(CupsServer.ToUri("/run/cups/cups.sock")));
+        Assert.Null(CupsServer.Refusal(CupsServer.ToUri("localhost:631")));
+    }
+
+    [Fact]
+    public void An_unreadable_name_in_CUPS_SERVER_or_client_conf_is_refused()
+    {
+        Assert.NotNull(CupsServer.Refusal(CupsServer.Resolve("192.0.2.2:631x", Missing, Missing)));
+        var user = Path.Combine(_dir, "user-631x.conf");
+        File.WriteAllText(user, "ServerName 192.0.2.2:631x\n");
+        Assert.NotNull(CupsServer.Refusal(CupsServer.Resolve(null, user, Missing)));
+    }
 
     [Fact]
     public void Nothing_configured_means_the_local_server() =>

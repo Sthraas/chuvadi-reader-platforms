@@ -8,7 +8,8 @@ namespace ChuvadiReader.Linux.Platform;
 /// </summary>
 public static class CupsServer
 {
-    /// <summary>The server's IPP address (<c>ipp://host:port/</c>), or null for the local CUPS.</summary>
+    /// <summary>The server's IPP address (<c>ipp://host:port/</c>), null for the local CUPS, or
+    /// <see cref="Unreadable"/> and the name as written when it can't be read (B-37: refused, never taken as local).</summary>
     public static string? Configured() => Resolve(
         Environment.GetEnvironmentVariable("CUPS_SERVER"),
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cups", "client.conf"),
@@ -61,6 +62,10 @@ public static class CupsServer
         return null;
     }
 
+    /// <summary>Marks a server name the app can't read (B-37). libcups reads some such names its own way (it takes
+    /// <c>host:631x</c> as port 631), so they are refused, never taken as this computer.</summary>
+    public const string Unreadable = "unreadable:";
+
     /// <summary>The CUPS server on this computer when nothing else is named.</summary>
     public const string Local = "ipp://localhost:631/";
 
@@ -72,7 +77,21 @@ public static class CupsServer
     /// </summary>
     public static string? Refusal(string? configured)
     {
-        if (configured is null || !Uri.TryCreate(configured, UriKind.Absolute, out var uri) || IsThisComputer(uri.Host))
+        if (configured is null)
+        {
+            return null;
+        }
+
+        if (configured.StartsWith(Unreadable, StringComparison.Ordinal) || !Uri.TryCreate(configured, UriKind.Absolute, out var uri))
+        {
+            // B-37: fail closed. What the app can't read, libcups may still read as another machine.
+            var written = configured.StartsWith(Unreadable, StringComparison.Ordinal) ? configured[Unreadable.Length..] : configured;
+            return $"This computer's print-server setting (\"{written}\") can't be read, so Chuvadi won't print through it. "
+                 + "Correct or remove it (CUPS_SERVER, or ServerName in client.conf) to print to printers set up on this "
+                 + "computer, then print again.";
+        }
+
+        if (IsThisComputer(uri.Host))
         {
             return null;
         }
@@ -118,7 +137,8 @@ public static class CupsServer
     }
 
     /// <summary><c>host</c>, <c>host:port</c>, <c>[v6]:port</c> or <c>host/version=1.1</c> → <c>ipp://host:port/</c>;
-    /// a socket path (<c>/run/cups/cups.sock</c>) → null, the local server.</summary>
+    /// a socket path (<c>/run/cups/cups.sock</c>) or nothing → null, the local server; any other name it can't read
+    /// → <see cref="Unreadable"/> and the name (B-37).</summary>
     public static string? ToUri(string serverName)
     {
         var name = serverName.Trim();
@@ -127,6 +147,11 @@ public static class CupsServer
             return null;
         }
 
+        return Read(name) is { } uri && Uri.TryCreate(uri, UriKind.Absolute, out _) ? uri : Unreadable + name;
+    }
+
+    private static string? Read(string name)
+    {
         var slash = name.IndexOf('/');
         if (slash >= 0)
         {
