@@ -1,0 +1,36 @@
+# Patch 43: for Arun to open (after patch 42)
+
+Stacked on patch 42 (then 41, 40 and 39, all unchanged). Until those merge, compare against patch 42's branch; once they have merged, open it against main.
+
+**Compare link for the PR (against main):**
+https://github.com/arunshivab/chuvadi-reader/compare/main...platform-foundation-43
+
+**Patch 43 on its own (review):**
+https://github.com/arunshivab/chuvadi-reader/compare/platform-foundation-42...platform-foundation-43
+
+**Title:**
+
+    Patch 43: the other chats' shared-code items (Mobile UI H-35/H-34/H-36, Linux's engine findings, Linux Test's B-42 and HO33)
+
+**Description:**
+
+    The shared-code items the other chats sent on 3 Dec. Build log sections 98 to 101.
+
+    - Mobile UI H-35 (AT-42): every Reader command also redraws the Reader, so what a command changes shows at once when it ran from outside the Reader (the phone's ⋮ sheet and floating button, a shortcut, a native menu). On the phone, Save as new PDF with letters the file can't hold yet was refused without a word; now the Marks card says so within 2 s. H-34: FEATURES.md's viewers section. Mobile UI's diff, unchanged.
+    - Mobile UI H-36 (AT-44): Android's Back also closes Find in a Word, Excel, text or web file, and stays on the Reader. Mobile UI's diff, unchanged.
+    - Linux's engine findings (patch 38):
+      36a, a jump to the last page after fast paging never drew: the engine session keeps the pages near the one just drawn, as the app's own reader does (Linux's one-line diff).
+      36b, closing a heavy drawing mid-draw made the next file wait 9–10 s: a new Cancel frame, read by the engine beside the request it is answering and never answered, stops the closed document's render (Linux's option A; the app's own reader already did this, D-152).
+      36c, the app kept ~100 MB after a drawing closed with the engine on: closing an engine session asks for the same memory relief as the app's own reader on a heavy close.
+      Finding 3: the engine's last error line is read before deciding why it stopped (a memory death could be named "stopped"), and the time-out test no longer counts a slow runner's cold start. Finding 6: the single-instance tests no longer run beside the engine tests.
+    - Linux Test's B-42: the deep form-field file is checked in the engine since patch 41; proved here with the app's memory unchanged. Hosts without an engine still need the library's fix (asked of the library chat; an app-side guard would be a D-161 workaround).
+    - Linux Test's HO33: a PDF still opening when the app dies now comes back held at the next start, as a viewer file does (the tab list is saved before the open starts).
+
+    Proof (Linux bench): both solutions 0 warnings; 784 tests pass, 10 skipped, three full runs clean (new: EngineMemoryTests 3 against the real engine, the 36a test, the HO33 test); trimmed probe 61 of 61, the same 17 trim notes. Mobile UI's backorder.py and markrefuse.py run here on the preview: before (patch 42) Excel Find's Back went Home and the phone's Save as said nothing; after, 5/5 and 4/4. Without the Cancel the next file waited 3,260 ms; with it under 2 s. Desktop engine off against on 27 of 27 identical; locked mark and new-file lock with the engine on 33/33.
+
+**Still to come in this patch:** AT-50 (Arrange's desk ⋯ menu runs off the screen on the phone and tablet), once the coordinator has chosen between (a) a capped, scrolling menu, (b) a bottom sheet on touch shells (Android Test's and Foundation's lean) and (c) grouped submenus.
+
+**For the coordinator:**
+- Library ask (B-42, for hosts without an engine): bound the form-field walk in `SignatureReader` and stop its growth with depth. In the app here a 10,000-deep tree allocates 576 MB in the signature check.
+- Windows chat: Linux's finding 4 (B-43 on Windows, an escaped link opening the browser without asking) is in the Windows host.
+- Found and fixed while proving 36b: the engine's new reading thread could crash the engine when a Quit arrived (one full-suite run in three). Fixed and proved with three clean runs.
