@@ -560,3 +560,14 @@ body.chvd-immersive .ph-fab { display: none !important; }
     .ph-sheet, .ph-scrim, html[data-shell="phone"] .mdrawer, html[data-shell="phone"] .bench-shelf { animation: none; }
 }
 /* Settings › Accessibility › Reduce motion is handled for everything by prefs.css. */
+
+/* AT-47: Arrange's shelf tools ("Collapse all", "Interleave") are finger-sized on the tablet (and the phone). */
+html[data-shell="tablet"] .shelf-tool, html[data-shell="phone"] .shelf-tool { min-height: 44px; }
+
+/* AT-48: Arrange's cards (Press, and Numbering, Export and Scatter, which share their parts) meet the phone's 44 px
+   rule as the other cards do (AT-25): the close button, the segment choices, the foot's buttons, and "change…" for
+   the folder gets a 44 px hit area. */
+html[data-shell="phone"] .modal .modal-h button { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+html[data-shell="phone"] .modal .seg button { min-height: 44px; }
+html[data-shell="phone"] .modal .modal-foot button { min-height: 44px; }
+html[data-shell="phone"] .modal .folder-row .link { min-height: 44px; padding: 0 8px; display: inline-flex; align-items: center; }
