@@ -39,8 +39,8 @@ Good morning, Arun! Here's the night on Linux, with the decisions that wait for 
 - Tidy-up: old proposals in `docs/linux` now say whether they were taken; the options file has a dated status table.
 
 ## Waiting on others
-- Foundation: the engine keep-near diff (36a); the 36b wait (a design choice for step 1); memory relief on closing an engine session (36c); a race in their Windows
-  crash test (failed once on CI); B-42 (deep form-field tree, signature check in the app); B-43's root
+- Foundation: the engine keep-near diff (36a); the 36b wait (a design choice for step 1); memory relief on closing an engine session (36c); two timing faults in their
+  Windows engine tests; their single-instance test now flaking on Linux CI beside the engine tests (findings 3 and 6); B-42 (deep form-field tree, signature check in the app); B-43's root
   in the Markdown view and the Windows host's escape route.
 - Linux Test: real-laptop checks (sign-out with unsaved work, pinch on Wayland, start-up mark, a real print server).
 - Library: B-31, B-08a, B-11a, B-27, the Print raster adapter.

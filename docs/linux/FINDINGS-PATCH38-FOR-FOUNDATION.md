@@ -62,3 +62,13 @@ limit. The stopwatch starts before the engine does, so it also counts the engine
 Windows runner. Suggest starting the clock after a Ping (engine already up), or allowing for the start. The other
 runners (Linux x64 and ARM64, macOS) passed both tests. Linux CI on the same push: 127/129 on both architectures,
 only 36a and 36b; 36c passed, the engine 554 MB → 70 MB after closing the drawing.
+
+## 6. The single-instance test now flakes on Linux CI (since patch 38)
+`SingleInstanceTests.The_background_claim_gives_the_same_answer` failed on push `c0bff359` on both Linux runners
+(x64 in the Linux workflow, ARM64 in `shared`): `(Primary, Standalone)` where `(Primary, HandedOver)` is expected. It
+also failed once here when every test project ran at once, and passes 8 of 8 alone. The hand-over waits 1.5 s for the
+first instance's answer (`DesktopSingleInstance.AckWait`); patch 38's engine tests run in parallel in their own
+collection (`[Collection("Engine")]`) and start real engines, crash and memory-bomb cases included, which on a
+2-core runner can push the answer past 1.5 s. Suggest putting `SingleInstanceTests` in the same collection as the
+engine tests (so they don't run side by side), or giving the tests a longer wait than the app's. The app's own 1.5 s
+is not in question: nothing else runs beside it at start.

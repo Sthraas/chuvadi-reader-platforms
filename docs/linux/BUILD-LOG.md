@@ -1088,3 +1088,7 @@ client.conf) …". Tests: `CupsServerTests` (seven unreadable names marked and r
 own name, both from CUPS_SERVER and client.conf; sockets and localhost still local), Linux 111/111;
 `remote-cups-test.py` gains cases 6 and 7: 7/7 here (refused in 0.0 s, no dialog, nothing sent).
 Option C (pin libcups' server inside the app's own process as well) is a process-environment change: to Arun.
+- **CI on `c0bff359` (B-37):** the print step, with remote-cups cases 6 and 7, passes on x64 and ARM64; the full UI
+  pass is 127/129 on ARM64 (36a and 36b, Foundation). Not Linux code: Foundation's single-instance test failed on both
+  Linux runners (finding 6, a 1.5 s wait beside the parallel engine tests) and their engine timing test on Windows
+  again (finding 3).
