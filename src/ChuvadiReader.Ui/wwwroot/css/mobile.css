@@ -1085,3 +1085,6 @@ html[data-shell="phone"] .modal-foot .primary.danger,
 html[data-shell="tablet"] .modal-foot .primary.danger { box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-error); }
 html[data-shell="phone"] .modal-foot .ghost,
 html[data-shell="tablet"] .modal-foot .ghost { padding-inline: 15px; box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-border); }
+
+/* D-240 (M-1 B): on Arrange the ⋮ sheet starts with its "Arrange" part; a gap then sets it off from the rows below (the rows draw their own lines). */
+.ph-sheet-sep { border: 0; margin: 0; height: 14px; flex: none; }

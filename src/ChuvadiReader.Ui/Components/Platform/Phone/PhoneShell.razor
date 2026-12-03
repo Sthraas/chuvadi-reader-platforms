@@ -98,6 +98,16 @@
     @if (_sheet == PhoneSheetKind.Menu)
     {
         <PhoneSheet Title="@null" OnClose="Close">
+            @if (PhoneCommands.Find(Shell.Commands, new[] { PhoneCommands.ArrangeOpenSession }) is { } openSession)
+            {
+                @* D-227: Arrange's sessions on the phone (the rail's Session… menu is not shown there). D-240 (M-1 B): on Arrange this
+                   part comes first, then the rest; it exists only while Arrange shows, so Read, Mark and Protect are as before. *@
+                <span class="ph-sheet-h">Arrange</span>
+                <button class="ph-row" disabled="@(!openSession.IsEnabled)" title="@(openSession.DisabledReason ?? openSession.Label)" @onclick="() => Then(openSession.Run)">
+                    <Icon Name="@openSession.Icon" Size="18" /><span class="ph-row-l">@openSession.Label</span>
+                </button>
+                <hr class="ph-sheet-sep" />
+            }
             <button class="ph-row" @onclick="() => Then(Open)"><Icon Name="@OpenIcon" Size="18" /><span class="ph-row-l">@OpenLabel</span></button>
             <button class="ph-row" @onclick="() => Then(Find)"><Icon Name="find-in-page" Size="18" /><span class="ph-row-l">Find</span></button>
             <button class="ph-row" @onclick='() => Then(() => { Go?.Invoke("/library"); return Task.CompletedTask; })'><Icon Name="library" Size="18" /><span class="ph-row-l">Library</span></button>
@@ -148,14 +158,6 @@
                         }
                     </button>
                 }
-            }
-            @if (PhoneCommands.Find(Shell.Commands, new[] { PhoneCommands.ArrangeOpenSession }) is { } openSession)
-            {
-                @* D-227: Arrange's sessions on the phone (the rail's Session… menu is not shown there). *@
-                <span class="ph-sheet-h">Arrange</span>
-                <button class="ph-row" disabled="@(!openSession.IsEnabled)" title="@(openSession.DisabledReason ?? openSession.Label)" @onclick="() => Then(openSession.Run)">
-                    <Icon Name="@openSession.Icon" Size="18" /><span class="ph-row-l">@openSession.Label</span>
-                </button>
             }
             @MenuFooter?.Invoke(EventCallback.Factory.Create(this, Close))
         </PhoneSheet>

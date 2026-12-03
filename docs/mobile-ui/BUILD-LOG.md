@@ -972,3 +972,13 @@ Evidence:
   nothing for Foundation (told the coordinator).
 - D-239 (07:38 IST): nothing addressed to Mobile UI. Patch 39 still not announced.
 - Full touch suite after AT-47 + AT-48, fresh hosts, hooks-19: 19 scripts at the four sizes, 652 checks pass, 0 fail.
+
+## 3 Dec, 23:45: D-240 — Arun took M-1 B and M-2 A
+- **M-1 B built** (PhoneShell, mobile.css): on Arrange, the phone's ⋮ sheet starts with its "Arrange" part (Open
+  session…), set off by a 14 px gap (the rows draw their own lines; first tried a hairline, which doubled the
+  row's line), then Open / Find / Library / Settings and the Document part. The part exists only while Arrange
+  shows, so Read, Mark and Protect's ⋮ sheet is as before. `opensession.py` checks it: Open session… is the
+  sheet's first row, on screen without scrolling, at 412×915 and 915×412.
+- **M-2 A**: the tablet encoding chip stays as built (the encoding's name only, below 1100 px).
+- H-35, H-34 and H-36 are with Foundation for patch 43.
+- Phone suite with it (hooks-19, fresh host): 19 scripts at 412×915 and 915×412, 326 checks pass, 0 fail; MobileUi 16 and WebUi 51 tests pass.

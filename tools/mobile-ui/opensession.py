@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # TESTING ONLY. D-227 on touch sizes: opening a saved Arrange session by finger.
-#   * phone: Arrange's ⋮ sheet has an "Arrange" part with "Open session…", a 44 px row, on top once scrolled to;
+#   * phone: Arrange's ⋮ sheet starts with its "Arrange" part (D-240): "Open session…" first, a 44 px row, on top;
 #     a tap closes the sheet and, with nothing picked (the preview's file picker returns nothing, as Cancel),
 #     leaves the desks as they were; the row is not there outside Arrange
 #   * tablet: the Arrange rail's "Session…" is a 44 px box; its menu has "Open session…", each item 44 px, on top
@@ -44,6 +44,11 @@ async def main():
             row = pg.locator(".ph-row", has_text="Open session").first
             head = await pg.evaluate("[...document.querySelectorAll('.ph-sheet-h')].map(e => e.textContent.trim())")
             if await row.count():
+                # D-240 (M-1 B): on Arrange the sheet starts with its Arrange part, so the row shows without scrolling
+                first = await pg.evaluate("(() => { const s = document.querySelector('.ph-sheet'); const h = s && s.querySelector('.ph-sheet-h'); const r = s && s.querySelector('.ph-row'); return [h && h.textContent.trim(), r && r.textContent.trim()]; })()")
+                m0 = await row.evaluate(BOX)
+                report("phone (D-240): Arrange's ⋮ sheet starts with the Arrange part — Open session… is its first row, on screen without scrolling",
+                       first[0] == "Arrange" and "Open session" in (first[1] or "") and m0["top"] and m0["inside"], {"first": first, **m0})
                 await row.scroll_into_view_if_needed(); await pg.wait_for_timeout(300)
                 m = await row.evaluate(BOX)
                 report("phone: Arrange's ⋮ sheet has an Arrange part with Open session…, a 44 px row, on top, inside the screen",

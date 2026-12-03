@@ -7,7 +7,9 @@ until you choose.
 AT-47 and AT-48 fixed in my files; AT-42 found and fixed in Foundation's file (H-35, with Foundation); AT-37 not
 reproduced. Patch 39 tried ahead: one gap found (H-36, with Foundation). Two small decisions below.
 
-## Needs your decision
+## Decided (D-240, 3 Dec 23:45 IST): M-1 → B (built), M-2 → A (kept)
+
+## Needed your decision
 
 ### M-1. Phone Arrange's ⋮ sheet: where "Open session…" sits (D-227)
 On Arrange, the ⋮ sheet shows the whole Document part first (16 rows: Open, Find, Save, Print…), then the
