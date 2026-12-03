@@ -691,5 +691,8 @@ Arun asked that all chats use Opus 5.5: the coordinator switched all twelve chat
 ## D-245 — AT-50: the Arrange desk ⋯ menu as a bottom sheet on touch shells
 4 Dec 2026, 02:22 IST. Arun chose (b): on the phone and tablet shells, Arrange's desk ⋯ menu opens as a bottom sheet (every item reachable, 44 px targets), as the phone's other menus already do; desktop keeps its normal menu. Foundation adds it to patch 43, proves it, and then writes the final PR text; patch 43 is opened only once it is complete.
 
+## D-246 — Patch 43 merged
+4 Dec 2026, 03:21 IST. On Arun's word "merge", PR #37 (patch 43: D-240 NEW-1 hand-over and AT-46 "opened", D-245 AT-50 desk menu sheet, Mobile UI H-35/H-34/H-36, Linux's engine findings, Linux Test's B-42 and HO33) was merged into Reader main, head 3286c0f. All five checks passed (the osx-arm64 launch re-run once). Every build chat takes the new main; test chats re-test.
+
 ## Blocker for Arun
 - GitHub Actions on Sthraas stopped ~20:10 UTC 6 Nov: "recent account payments have failed or your spending limit needs to be increased". Options: pay/raise limit, make the working repo public (free minutes), or move. **Update 04:46 IST:** Arun made it public; coordinator asked him to revert to private (library DLLs in ci/packages) and cut minutes (D-90).
