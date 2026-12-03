@@ -16,6 +16,9 @@ public sealed class EngineConnection : IDisposable
     private readonly IParseEngineHost _host;
     private readonly EngineStart _limits;
     private readonly SemaphoreSlim _gate = new(1, 1);
+
+    // Linux 36b: a Cancel is written beside a request waiting for its answer, so every write to the engine takes this.
+    private readonly object _writing = new();
     private readonly Dictionary<string, int> _stopsByFile = new(OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
     private readonly Queue<DateTime> _deaths = new();
     private int _restStage;
@@ -90,7 +93,7 @@ public sealed class EngineConnection : IDisposable
             var dying = _dying!.Task;
             var exchange = Task.Run(() =>
             {
-                EngineWire.Write(process.Input, op, payload);
+                lock (_writing) EngineWire.Write(process.Input, op, payload);
                 return EngineWire.Read(process.Output, _limits.Purpose == "view" ? EngineWire.MaxFrame : EngineWire.MaxJobFrame);
             }, CancellationToken.None);
 
@@ -121,6 +124,20 @@ public sealed class EngineConnection : IDisposable
         {
             _gate.Release();
         }
+    }
+
+    /// <summary>Linux 36b: stops document <paramref name="id"/>'s render if the engine is drawing it now. Written at
+    /// once, beside the request waiting for its answer (the engine reads it on its own thread and never answers it), so
+    /// a closed tab's heavy page doesn't hold up the next file. Nothing happens when the engine isn't running.</summary>
+    public void Cancel(int id)
+    {
+        if (!IsRunning || _process is not { } process) return;
+        try
+        {
+            var payload = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new IdRequest(id), EngineJson.Default.IdRequest);
+            lock (_writing) EngineWire.Write(process.Input, EngineWire.Cancel, payload);
+        }
+        catch (Exception) { /* the engine is going: nothing to stop */ }
     }
 
     /// <summary>A request whose answer nobody waits for (focus, drop cache, close). Never starts an engine.</summary>
@@ -180,8 +197,15 @@ public sealed class EngineConnection : IDisposable
 
         var process = await _host.StartAsync(_limits, ct).ConfigureAwait(false);
         var dying = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = Task.Run(() => WatchErrors(process, dying));
-        _ = process.Exited.ContinueWith(_ => dying.TrySetResult("exited"), TaskScheduler.Default);
+        var watching = Task.Run(() => WatchErrors(process, dying));
+        // Linux finding 3: the exit can be seen before the engine's last error line is read ("Stack overflow", "Out of
+        // memory"), and the reason would be decided without it. On exit, let the error stream finish first (it ends
+        // with the process; at most a second).
+        _ = process.Exited.ContinueWith(async _ =>
+        {
+            await Task.WhenAny(watching, Task.Delay(TimeSpan.FromSeconds(1))).ConfigureAwait(false);
+            dying.TrySetResult("exited");
+        }, TaskScheduler.Default).Unwrap();
         _process = process;
         _dying = dying;
         Interlocked.Increment(ref _generation);
@@ -227,6 +251,7 @@ public sealed class EngineConnection : IDisposable
         "password" when !viewing => new Chuvadi.Pdf.Primitives.PdfPasswordRequiredException(e.Supplied),
         "failed" when !viewing => new Exception(e.Message),
         "invalid" => new InvalidOperationException(e.Message),
+        "cancelled" => new OperationCanceledException(e.Message),
         "password" => new PasswordNeededException(e.Supplied),
         "damaged" => new Chuvadi.Pdf.Primitives.PdfCorruptionException(e.Message),
         "notfound" => new FileNotFoundException(e.Message, fileName),
@@ -250,7 +275,7 @@ public sealed class EngineConnection : IDisposable
         _disposed = true;
         if (Volatile.Read(ref _process) is { } p)
         {
-            try { EngineWire.Write(p.Input, EngineWire.Quit, []); } catch { }
+            try { lock (_writing) EngineWire.Write(p.Input, EngineWire.Quit, []); } catch { }
         }
 
         EndProcess();

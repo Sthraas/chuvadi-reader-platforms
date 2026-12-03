@@ -1293,3 +1293,110 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
   - a file changed on disk is read in a job's engine from the tab's copy, not the viewing engine, with the same plan.
 - **Proofs with the engine on:** locked mark 11 of 11, new-file lock 22 of 22, PS13 7 of 7, library holds 13 of 13, close-guard Arrange and Arrange comes back 25 of 25. Desktop off against on: 25 of 27 identical; Home's clock differs between runs.
 - **Proof:** both solutions build with 0 warnings; 779 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes.
+
+### 98. Patch 43, piece 1: H-35 (AT-42) and H-34, every Reader command redraws the Reader (3 Dec)
+- Mobile UI's proved diff, taken into the shared Ui unchanged: `docs/mobile-ui/proposal/mobile-ui-hooks-19.patch` on platform/mobile-ui (94c48628).
+- **H-35:** the Reader's commands also run from outside the Reader: the phone's ⋮ sheet and floating button, a shortcut through the shell, a native menu bar. Nothing redrew the Reader after those, so what a command changed waited for the next redraw. On the phone, Save as new PDF with letters the file can't hold yet (D-217) was refused without a word (AT-42). Each document-menu item and registered command now redraws the Reader after it runs. This replaces H-33.
+- **H-34:** FEATURES.md, the viewers' section (hidden rows, columns and sheets stay hidden in Excel, as shipped).
+- **Proof:** Mobile UI's `markrefuse.py` run here on the preview, a fresh preview each:
+  - phone before (patch 42): FAIL, the floating Save as says nothing;
+  - phone after: 4 of 4, "These letters can't be saved into the file yet" within 2 s, on top, inside the screen, with the mark kept and ✕ closing it;
+  - tablet 4 of 4 before and after.
+  - Run here from a local copy with one step added: on this base, adding a text box opens its Text box card over the floating button, so the copy closes the card first, as a person would.
+
+### 99. Patch 43, piece 2: H-36 (AT-44), Back also closes a viewer's Find (3 Dec)
+- Mobile UI's proved diff, taken unchanged: `docs/mobile-ui/proposal/for-pr39/H36-back-closes-a-viewers-find.patch`. It stays in patch 43 rather than going into patch 39, so 39 to 42 stay as Arun is about to open them.
+- With Find open in a Word, Excel, text or web file, Android's Back closes Find and stays on the Reader, as it does for a PDF's Find (D-234, patch 39's lifecycle). The next Back goes Home.
+- **Proof:** Mobile UI's `backorder.py` on the phone preview:
+  - before (patch 42): the Excel Find check FAILs, Back went Home;
+  - after: 5 of 5 (PDF Find, Home next, the ⋮ sheet, Excel Find, no script errors).
+  - The copy run here skips the "View options" step when the phone's ⋮ sheet has no such row for a workbook, as on this base. That step isn't part of H-36.
+- Web UI 56 and Mobile Ui 16 tests pass.
+
+### 100. Patch 43, piece 3: Linux's engine findings (patch 38): 36a, 36b, 36c, and the flaky tests (3 Dec)
+From `docs/linux/FINDINGS-PATCH38-FOR-FOUNDATION.md` on platform/linux.
+- **36a, a jump to the last page after fast paging never drew:**
+  - Linux's exact diff (`PROPOSAL-engine-keep-near.md`), taken unchanged: `EngineSession` keeps the pages near the one just drawn, as the app's own reader does, not near the focus page. After a jump the page script holds back its "page in view" report, so the new page was being dropped as the farthest of 25.
+  - Test (theirs): EngineClientTests' `A_page_drawn_far_from_the_focus_page_is_kept_as_in_the_app`.
+- **36b, closing a heavy drawing mid-draw made the next file wait 9–10 s.** Linux's option A:
+  - a new control frame, `Cancel` (22), that the engine reads on its own thread beside the request it is answering, and never answers, so requests and answers stay in step;
+  - a page's render takes a token per request, and closing an engine session sends Cancel before Close, so the closed document's render stops, as in the app's own reader (D-152);
+  - every write to the engine takes one lock, so the Cancel can go while a render waits for its answer;
+  - a stopped render answers "cancelled" (an `OperationCanceledException` in the app).
+- **36c, the app kept ~100 MB after a drawing closed with the engine on:**
+  - the engine session counts what its pages and thumbnails brought into the app, and its close asks for the same memory relief as the app's own reader on a heavy close;
+  - the one heaviness test both readers use is `ReaderMemory.AfterClose`;
+  - Core's internals are now visible to the Hosting tests (tests only), for the relief's test hooks.
+- **Finding 3:**
+  - the crash test once read the engine's dying line before it arrived. The connection now lets the engine's error stream finish (at most 1 s) when it exits, before deciding why it stopped. This was also a product bug: a memory death could be named "stopped".
+  - The time-out test starts its clock after a Ping, so a slow runner's cold start isn't counted.
+- **Finding 6:** SingleInstanceTests join the engine tests' collection, so they no longer run beside real engines starting, crashing and filling memory on a 2-core runner.
+- **Found here and fixed:** the engine's new reading thread could crash the engine when a Quit arrived. The worker left and disposed the request queue while the reader was completing it. The queue is no longer disposed, and completing it can't throw. One full-suite run in three showed it (an in-process server test); three clean runs after.
+- **Tests: EngineMemoryTests (2), against the real engine:**
+  - a heavy sheet's close asks for the app's relief, and a light file's doesn't;
+  - closing a sheet mid-draw lets the next file draw within 2 s. Without the Cancel it waited 3,260 ms here (the sheet draws in about 4.3 s); with it, under 2 s, the closed sheet's render ends cancelled, and the engine answers in step after it.
+- **Proof:**
+  - both solutions build with 0 warnings; the full suite three times in a row: 782 pass, 10 skipped, none failed or aborted;
+  - trimmed probe 61 of 61, the same 17 trim notes;
+  - desktop off against on 27 of 27 identical; locked mark and new-file lock with the engine on 33 of 33;
+  - an idle preview with the engine on keeps one engine.
+- **Not here:** finding 4 (B-43, an escaped link on Windows) is in the Windows host, for the Windows chat.
+
+### 101. Patch 43, piece 4: Linux Test's B-42 (contained by the engine) and HO33 (a PDF still opening comes back held) (3 Dec)
+- **B-42, a deep form-field tree:**
+  - Linux Test's k11 (a field tree 100,000 levels deep, `tools/mkcrash.py`) took the app to 4–5 GB in the signature check and could crash it. That was on patch 38, where the check ran in the app.
+  - Since patch 41 (build log 85) the Reader's automatic check runs in the viewing engine. Here a 25,000-deep tree, which took the app's own check to 3.1 GB for Linux Test, is checked in the engine in 3.3 s: no stop, the app's heap and peak unchanged, the tab drawing afterwards.
+  - **Still open for hosts without an engine (Android, Mac, the portal):** the library's check still grows with depth. In the app here, a 10,000-deep tree allocates 576 MB (Linux Test measured 610). An app-side guard would be a workaround for a library gap (D-161), so this goes to the library chat as an ask: bound the field-tree walk in `SignatureReader` and stop its growth with depth (Linux Test's option C).
+  - Test: EngineMemoryTests' `A_deep_form_field_tree_is_checked_in_the_engine_and_the_app_stays_small` builds k11's shape itself.
+- **HO33, a PDF still opening when the app dies isn't offered at the next start:**
+  - `TabsService.OpenAsync` saved the tab list only after the open, so the "opening" mark pointed at a tab the list didn't have. Linux Test's option A: the list is saved once before the open starts. A PDF still opening now comes back held ("Chuvadi closed while opening this file last time…", with Open it anyway), as a viewer file already did.
+  - Test: Patch35FixesTests' `A_pdf_still_opening_when_the_app_dies_comes_back_held`, with an open that never finishes. Without the line the list comes back empty; with it the tab is held and not opened.
+- **Proof:** both solutions build with 0 warnings; 784 tests pass, 10 skipped.
+
+### 102. Patch 43, piece 5: D-240, NEW-1's hand-over (2) and AT-46, "opened" against a drop (4) (3 Dec)
+**NEW-1 (D-240 2, option a), shared Hosting:**
+- **Waits:** the running copy waits up to 5 s for its window to take a hand-over (`UiWait`, was 1.0 s), and the new launch up to 6 s for the answer (`AckWait`, was 1.5 s). A busy running copy (a heavy page drawing, a save) still takes the file instead of a second, windowless copy appearing. A frozen copy still never takes it late (5 s < 6 s).
+- **The listener that could stop for good:**
+  - `ServeAsync` reads a hand-over with a 2 s time-out through a linked token. When it ran out, its `OperationCanceledException` reached the loop's `catch (OperationCanceledException) { return; }`, which was meant only for the app closing, and the listener ended. Any error outside the few expected (from delivering to the window, say) ended it too.
+  - From then on every launch waited, got no answer and opened its own window.
+  - Now only the app's own shutdown ends it; anything else is logged and the listener goes on serving. Both the Windows pipe and the Unix socket loop.
+- **One log line per launch:**
+  - `Claim`/`ClaimAsync` take an optional log and write `LaunchLine`: "Chuvadi launch: the running copy (0 files, 2 ms)", "…handed over 2 files to the running copy in 31 ms", or "…the running copy didn't answer in 6 s; opening 1 file in this window".
+  - A first launch writes it off the start-up path.
+  - The listener logs a failed hand-over ("…; still listening") and a socket it can't open.
+  - Windows passes its error log (`App.LogText`). The Linux host passes its own to `ClaimAsync` (`docs/foundation/SINGLE-INSTANCE.md`).
+
+**AT-46 (D-240 4, option a), platform contract and shared Hosting:**
+- **New contract enum `IncomingWay { Dropped, Opened }`** (ChuvadiReader.Platform), passed to `IncomingFiles.Receive(paths, way)`.
+  - `Opened` (Open with, Share, a Finder or file-manager open, a launch with files, a second launch's hand-over) always opens Reader tabs, whatever screen is showing. A .txt is no longer refused with "Only PDF files can be added to the shelf."
+  - `Dropped`, the default, keeps the shelf rule while Arrange shows, so a host that doesn't say behaves as before.
+- **Done here:** the kit marks a second launch's hand-over `Opened`, and Windows marks its launch files `Opened` (a drop on its window stays a drop).
+- **For the other hosts (SINGLE-INSTANCE.md lists each call):**
+  - Android: `DocumentImport` passes `IncomingWay.Opened` (one line);
+  - Linux: its launch files `Opened`, its drops unchanged;
+  - Mac: `MacFileArrivals` `Opened`.
+
+**Tests (SingleInstanceTests +4, 21):**
+- a launch that sends half a hand-over and goes quiet past the 2 s read no longer stops the listener: the next launch is handed over, and the failure is logged. With the old catch it opened its own window;
+- a hand-over that fails in the running copy opens its own window, and the next is still handed over;
+- each launch writes one line;
+- on Arrange, an opened PDF and .txt and another launch's file open as tabs, and a drop goes to the shelf;
+- the frozen-copy test now gives up after 5–6 s.
+
+**Proof:** both solutions build with 0 warnings; 788 tests pass, 10 skipped.
+
+### 103. Patch 43, piece 6: the engine memory tests' sheet sized for a busy runner (4 Dec)
+- On the patch 43 branch, the 36b test's first full drawing of its 3125 × 2917 noise sheet ran out of the engine's 1 GB heap once, while the other test assemblies ran beside it ("It needed too much memory"). That's the engine refusing as designed, so the fix is the test's.
+- Both engine memory tests now use a 2400 × 2240 sheet. 36c draws it five times (~80 MB over the wire, still a heavy close). 36b first checks the sheet takes over 2 s to draw, so the test can't pass trivially.
+- **Proof:**
+  - the full suite three times in a row: 788 pass, 10 skipped, none failed;
+  - without the Cancel the 36b test still fails (the next file waited 3,235 ms; the sheet draws in 4,025 ms).
+
+### 104. Patch 43, piece 7: AT-50, Arrange's desk menu is a bottom sheet on the phone and tablet (D-245) (4 Dec)
+- **Arun chose (b):** on the phone and tablet, a desk's ⋯ opens its actions as a bottom sheet, the shared `PhoneSheet` the phone's other menus use. It has the desk's name as its title, Done, the grab handle and a tap on the scrim to close (and Android's Back, as before), and a body that scrolls.
+- **Same items, every one reachable:** the same 24 items with their 44 px rows and their held and disabled states. The items are written once (a Razor template) and shown in the sheet on touch shells or in the menu on desktop. Desktop's menu is unchanged.
+- The tablet's sheet is centred and at most 560 px wide.
+- **New proof `tools/PixelProof/desk-menu-sheet.js`:** it opens the first desk's ⋯ and, for each item, scrolls it into view and checks it is on screen, not covered and at least 44 px tall.
+  - Before (patch 43 piece 6): phone portrait 14 of 24 reachable, phone landscape 4 of 24, tablet portrait 23 of 24, tablet landscape 24 of 24 but no sheet, as AT-50 found.
+  - After: a bottom sheet with 24 of 24 reachable at 44 px in all four; desktop's menu as before.
+- **Proof:** both solutions build with 0 warnings; 788 tests pass, 10 skipped.

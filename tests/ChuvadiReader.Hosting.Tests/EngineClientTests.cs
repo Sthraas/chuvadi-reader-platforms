@@ -63,6 +63,27 @@ public class EngineClientTests
     }
 
     [Fact]
+    public async Task A_page_drawn_far_from_the_focus_page_is_kept_as_in_the_app()
+    {
+        // Linux UI step 36a: page through a long file, then jump to its last page. The page script holds back its
+        // "page in view" report for a moment after a jump, so the focus page is still the old one when the last page
+        // is drawn; the drawing must still be kept (the app's own reader keeps the pages near the one just drawn).
+        var path = Pdf("Far", 40);
+        using var reader = new EnginePdfReader(Host(), new PageImages(), new Owner());
+        using var session = await reader.OpenAsync(path, "far.pdf");
+        session.SetFocusPage(5);
+        for (var p = 0; p < 30; p++) await session.RenderPageSvgAsync(p);   // more than the 24 kept
+        await session.RenderPageSvgAsync(39);                              // the jump; focus not yet moved
+        Assert.True(session.TryGetRenderedSvg(39, out _), "the page just drawn is kept");
+
+        using var inApp = await new ChuvadiPdfReader().OpenAsync(path, "far.pdf");
+        inApp.SetFocusPage(5);
+        for (var p = 0; p < 30; p++) await inApp.RenderPageSvgAsync(p);
+        await inApp.RenderPageSvgAsync(39);
+        Assert.True(inApp.TryGetRenderedSvg(39, out _), "as the app's own reader keeps it");
+    }
+
+    [Fact]
     public async Task Without_an_engine_the_app_reads_as_before()
     {
         using var reader = new EnginePdfReader(new NoParseEngineHost(), new PageImages(), new Owner());
@@ -122,6 +143,7 @@ public class EngineClientTests
     {
         using var reader = new EnginePdfReader(Host(tests: true), new PageImages(), new Owner());
         var engine = reader.Engine!;
+        await engine.SendAsync(EngineWire.Ping, [], TimeSpan.FromSeconds(30), null);   // Linux finding 3: the engine is up, so the clock counts only the request
         var clock = Stopwatch.StartNew();
         var stopped = await Assert.ThrowsAsync<EngineStoppedException>(() =>
             engine.SendAsync(EngineWire.TestSpin, Json(new TestRequest(60_000)), TimeSpan.FromMilliseconds(800), "slow.pdf"));

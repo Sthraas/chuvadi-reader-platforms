@@ -168,7 +168,7 @@ public sealed class EngineSession : IPdfSession
         }
 
         _pages[pageNumber] = (svg, tokens);
-        KeepNear(_focus);
+        KeepNear(pageNumber);   // as the app's own reader: the pages near the one just drawn, so it is never the one dropped
         return svg;
     }
 
@@ -177,6 +177,7 @@ public sealed class EngineSession : IPdfSession
     private (string Svg, string[] Tokens) TakeImages(byte[] payload)
     {
         var (head, images) = EngineWire.UnpackPage(payload);
+        Interlocked.Add(ref _received, payload.LongLength);   // 36c: what this document's pages brought into the app
         var svg = head.Svg;
         var tokens = new string[head.Images.Length];
         for (var i = 0; i < head.Images.Length; i++)
@@ -294,8 +295,21 @@ public sealed class EngineSession : IPdfSession
         _closed = true;
         try { _closing.Cancel(); } catch (ObjectDisposedException) { }
         ClearPages();
-        if (_openedOn == _engine.Generation) _engine.Post(EngineWire.Close, Json(new IdRequest(_id)));
+        if (_openedOn == _engine.Generation)
+        {
+            _engine.Cancel(_id);   // Linux 36b: a page still being drawn stops now, so the next file doesn't wait for it
+            _engine.Post(EngineWire.Close, Json(new IdRequest(_id)));
+        }
+
+        // Linux 36c: the engine gives its own memory back; the app keeps what the pages brought over the wire (their
+        // text and pictures, now garbage) until something collects. A heavy close asks for the same relief as the
+        // app's own reader, so the app's heap is collected and the host's trim runs after it.
+        ChuvadiReader.Core.Reader.ReaderMemory.AfterClose(Interlocked.Read(ref _received), 0);
     }
+
+    /// <summary>36c: bytes this document's pages and thumbnails brought into the app (its pictures arrive as their own
+    /// bytes, not as text inside the drawing, so this is about what the app held for them).</summary>
+    private long _received;
 
     private static IReadOnlyList<PdfLayerInfo> ToInfo(LayerDto[] layers) =>
         layers.Select(l => new PdfLayerInfo(l.Id, l.Name, l.IsVisibleByDefault, l.IsVisible, l.IsLocked, l.Intents, l.GroupCount)).ToList();

@@ -571,3 +571,9 @@ html[data-shell="phone"] .modal .modal-h button { min-width: 44px; min-height: 4
 html[data-shell="phone"] .modal .seg button { min-height: 44px; }
 html[data-shell="phone"] .modal .modal-foot button { min-height: 44px; }
 html[data-shell="phone"] .modal .folder-row .link { min-height: 44px; padding: 0 8px; display: inline-flex; align-items: center; }
+
+/* AT-50 (D-245): on the phone and tablet, Arrange's desk menu is a bottom sheet (PhoneSheet) over the Shelf; its body
+   scrolls, so every item is reachable in portrait and landscape. The items keep their 44 px rows (above). */
+.ph-sheet .desk-menu.desk-menu-sheet { background: none; border: 0; padding: 0 0 4px; gap: 0; }
+.ph-sheet .desk-menu.desk-menu-sheet > button { width: 100%; }
+html[data-shell="tablet"] .ph-sheet:has(.desk-menu-sheet) { left: max(0px, calc(50% - 280px)); right: max(0px, calc(50% - 280px)); }

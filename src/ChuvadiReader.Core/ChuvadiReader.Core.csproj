@@ -8,6 +8,8 @@
   <ItemGroup>
     <!-- Tests only: the render gate's test hook (D-152). -->
     <InternalsVisibleTo Include="ChuvadiReader.Tests" />
+    <!-- Tests only: the memory relief's test hooks, for the engine session's close (Linux 36c). -->
+    <InternalsVisibleTo Include="ChuvadiReader.Hosting.Tests" />
   </ItemGroup>
 
   <ItemGroup>
