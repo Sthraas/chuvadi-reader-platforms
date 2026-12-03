@@ -29,10 +29,43 @@ public sealed partial class EngineServer
         _reader = new ChuvadiPdfReader(_images, new FixedOwner(Owner));
     }
 
-    /// <summary>Answers requests from <paramref name="input"/> until it ends or a Quit arrives.</summary>
+    // Linux 36b: the render being answered, so a Cancel for its document stops it.
+    private readonly object _running = new();
+    private int _runningId = -1;
+    private CancellationTokenSource? _runningCancel;
+
+    /// <summary>Answers requests from <paramref name="input"/> until it ends or a Quit arrives. One at a time, in order,
+    /// as always; a reading thread beside it acts on a <see cref="EngineWire.Cancel"/> at once (Linux 36b).</summary>
     public void Serve(Stream input, Stream output)
     {
-        while (EngineWire.Read(input, code => code == EngineWire.RunJob ? EngineWire.MaxJobFrame : EngineWire.MaxFrame) is { } frame)
+        // Not disposed: the reading thread may still be completing it as the worker leaves on a Quit (it is garbage once
+        // both are done).
+        var queue = new System.Collections.Concurrent.BlockingCollection<(byte Code, byte[] Payload)>();
+        var reading = new Thread(() =>
+        {
+            try
+            {
+                while (EngineWire.Read(input, code => code == EngineWire.RunJob ? EngineWire.MaxJobFrame : EngineWire.MaxFrame) is { } frame)
+                {
+                    if (frame.Code == EngineWire.Cancel)
+                    {
+                        CancelRunning(EngineWire.Read<IdRequest>(frame.Payload).Id);
+                        continue;
+                    }
+
+                    queue.Add(frame);
+                    if (frame.Code == EngineWire.Quit) break;
+                }
+            }
+            catch (Exception) { /* the input broke: the app is gone */ }
+            finally
+            {
+                try { queue.CompleteAdding(); } catch (Exception) { /* already complete */ }
+            }
+        }) { IsBackground = true, Name = "engine input" };
+        reading.Start();
+
+        foreach (var frame in queue.GetConsumingEnumerable())
         {
             if (frame.Code == EngineWire.Quit) break;
             byte status;
@@ -57,6 +90,37 @@ public sealed partial class EngineServer
 
         foreach (var s in _sessions.Values) s.Dispose();
         _sessions.Clear();
+    }
+
+    private CancellationTokenSource Running(int id)
+    {
+        var cancel = new CancellationTokenSource();
+        lock (_running)
+        {
+            _runningId = id;
+            _runningCancel = cancel;
+        }
+
+        return cancel;
+    }
+
+    private void NotRunning()
+    {
+        lock (_running)
+        {
+            _runningId = -1;
+            _runningCancel = null;
+        }
+    }
+
+    /// <summary>Linux 36b: the document's tab closed; its render, if it is the one being drawn, stops now, as the app's
+    /// own reader drops a closed document's render (D-152), so the next file need not wait for it.</summary>
+    private void CancelRunning(int id)
+    {
+        lock (_running)
+        {
+            if (_runningId == id) _runningCancel?.Cancel();
+        }
     }
 
     private byte[] Answer(byte op, byte[] payload)
@@ -143,7 +207,15 @@ public sealed partial class EngineServer
                 else
                 {
                     var r = EngineWire.Read<PageRequest>(payload);
-                    svg = Session(r.Id).RenderPageSvgAsync(r.Page).GetAwaiter().GetResult();
+                    using var cancel = Running(r.Id);
+                    try
+                    {
+                        svg = Session(r.Id).RenderPageSvgAsync(r.Page, cancel.Token).GetAwaiter().GetResult();
+                    }
+                    finally
+                    {
+                        NotRunning();
+                    }
                 }
 
                 var parts = new List<ImagePart>();
@@ -257,6 +329,7 @@ public sealed partial class EngineServer
         FileNotFoundException or DirectoryNotFoundException => new("notfound", ex.Message),
         IOException or UnauthorizedAccessException => new("io", ex.Message),
         OutOfMemoryException or InsufficientExecutionStackException => new("memory", ex.Message),
+        OperationCanceledException => new("cancelled", ex.Message),   // Linux 36b: its tab closed while it was drawn
         InvalidOperationException => new("invalid", ex.Message),   // step 3: a tool's sentence, said as it is
         _ => new("failed", ex.Message),
     };
