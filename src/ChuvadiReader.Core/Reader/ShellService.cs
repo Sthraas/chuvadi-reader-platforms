@@ -158,9 +158,10 @@ public sealed class ShellService
     private readonly HashSet<string> _pageOpsAccepted = new(StringComparer.Ordinal);
 
     /// <summary>D-198, until Pdf 3.35.1: call before every page operation (Merge, Split and extract, anything
-    /// Arrange writes) with the files it takes pages from. Every file is asked about, naming what the result
-    /// will not have and whether it has layers; a file the person agreed to is not asked about again while the
-    /// app runs. True means go on.</summary>
+    /// Arrange writes) with the files it takes pages from. AT-45 (D-239): the question is asked only when at least
+    /// one file would lose something; it then names what each file will not have and whether it has layers.
+    /// Otherwise the operation goes straight on. A file the person agreed to (or that loses nothing) is not asked
+    /// about again while the app runs. True means go on.</summary>
     public async Task<bool> ConfirmPageOperationAsync(IEnumerable<string?> paths)
     {
         var all = paths.Where(p => !string.IsNullOrEmpty(p)).Select(p => p!).Distinct(StringComparer.Ordinal).ToList();
@@ -173,7 +174,7 @@ public sealed class ShellService
         if (list.Count > 0 && PageOperationAskHandler is { } handler)
         {
             var files = await Task.Run(() => list.Select(p => ChuvadiReader.Core.Documents.PageOperationCheck.Inspect(p, _viewEngine)).ToList()).ConfigureAwait(false);
-            if (!await handler(files).ConfigureAwait(false)) return false;
+            if (files.Any(f => f.LosesSomething) && !await handler(files).ConfigureAwait(false)) return false;   // AT-45
             lock (_pageOpsAccepted) foreach (var path in list) _pageOpsAccepted.Add(path);
         }
 
