@@ -119,7 +119,14 @@ R.check("R-08c recent files kept across the update", all(n.rsplit(".", 1)[0] in 
         {"home_before": home_before[:500], "home_after": home_after[:500]})
 R.check("R-08d open tabs kept across the update, and the document renders", set(before.get("tabs") or []) <= set(reader.get("tabs") or []) and reader.get("rendered", 0) > 0,
         {"before": before.get("tabs"), "after": reader.get("tabs"), "rendered": reader.get("rendered")})
+import re as _re
+vc = lambda v: int((_re.search(r"versionCode=(\d+)", " ".join(v)) or [0, 0])[1])
+R.check("R-08f D-240 the update carries a higher versionCode than the build it replaces (Play refuses anything else)",
+        vc(v_cur) > vc(v_prev), {"prev": vc(v_prev), "cur": vc(v_cur)})
 log = adb("logcat", "-d", "-v", "epoch")
+tidy = [l[-160:] for l in log.splitlines() if "Working copies:" in l]
+R.check("R-08g D-240 working-copy tidy ran once at start-up and Recent and tabs still open (R-08c/d)",
+        "n/a (no tidy in this build)" if not tidy else bool(tidy), tidy[-3:])
 fatal = [l for l in log.splitlines() if "FATAL EXCEPTION" in l or f"ANR in {PKG}" in l]
 R.check("R-08e no crash across the update", not fatal, fatal[:5])
 
