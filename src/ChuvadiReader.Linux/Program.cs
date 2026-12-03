@@ -44,7 +44,7 @@ public static class Program
             // Single instance (D-83: L-A, F-1; the kit's DesktopSingleInstance): the election (a lock file in
             // $XDG_RUNTIME_DIR) runs on its own thread while GTK starts; a launch that handed its files to the
             // running copy ends below, before building anything or showing a window.
-            var claim = DesktopSingleInstance.ClaimAsync(args);
+            var claim = DesktopSingleInstance.ClaimAsync(args, log: LogText);   // NEW-1: one line per launch
             if (!GtkHost.Init())
             {
                 Console.Error.WriteLine("Chuvadi needs a graphical session (no display was found).");
@@ -152,7 +152,8 @@ public static class Program
 
             // "chuvadi-reader a.pdf b.docx …" and the desktop entry's %F (B-04): every file, each in its own tab,
             // in order (the kit's router holds them until the first render).
-            incoming.Receive(args.Select(a => a.StartsWith("file://", StringComparison.Ordinal) ? new Uri(a).LocalPath : a));
+            incoming.Receive(args.Select(a => a.StartsWith("file://", StringComparison.Ordinal) ? new Uri(a).LocalPath : a),
+                IncomingWay.Opened);   // AT-46: a launch with files opens them (a drop on the window stays a drop)
             // A later launch's files arrive after the first paint (the socket starts then, off the critical path).
             services.GetRequiredService<IAppReadySignal>().Ready += () => instance.StartListening(GtkHost.RunOnMain);
             WarnWhenSettingsCantBeSaved(services, storage, manager);

@@ -1135,3 +1135,23 @@ didn't carry the inner exception's message. Exact diff and test in `PROPOSAL-eng
 
 **Tests:** Reader 537 passed, 10 skipped; host kit 170/170; Web Ui 56/56; Mobile Ui 16/16; Linux 111/111. Full UI pass:
 127/130: 36a and 36b (the engine findings, still open; CR21 didn't change 36b: 4.4 s) and 34f (above).
+
+### 76. Patch 43 merged (Reader main 38c40fe, D-246), in place of c3d8452 (4 Dec)
+Merged without conflicts; every shared tree is identical to `38c40fe`. The two host lines Windows gained, on Linux:
+the single-instance claim writes one line per launch to the error log (NEW-1, `ClaimAsync(args, log: LogText)`), and
+files given at launch are marked opened (AT-46, `IncomingWay.Opened`); a drop on the window stays a drop (the default),
+and files handed over by a second launch are marked opened by the kit itself.
+
+**Foundation took three of the Linux engine findings, and they hold on Linux:** 36a passes (page 400 drawn after fast
+paging); 36b passes (the next file drawn in 0.4 s after closing a drawing mid-render, was 9–10 s); 36c passes (app
+461 → 540 → 541 MB, engine 82 → 536 → 82 MB). No relief pass ran in 36c: by design, an engine close now asks for relief
+only when the file brought enough into the app (`ReaderMemory.AfterClose`, the app's own reader's test), and here it
+was about 80 MB. Also in: the flaky single-instance and crash tests (findings 3, 6), B-42 and HO33.
+
+**Still with Foundation:** the error Details for engine-read files (34f, `PROPOSAL-engine-view-error-details.md`) and
+the engine's hard cap on Linux (E-1, `PROPOSAL-engine-hard-cap-linux.md`).
+
+**Tests:** Reader 538 passed, 10 skipped; host kit 178/178; Web Ui 56/56; Mobile Ui 16/16; Linux 111/111. Full UI pass
+129/130: only 34f. CI on the c3d8452 push: Windows failed two of Foundation's engine tests (the crash test, and
+`EngineJobTests.The_apps_state_crosses_to_a_job_and_what_it_adds_comes_back`); patch 43's test fixes should cover
+the first, to be seen on this push.
