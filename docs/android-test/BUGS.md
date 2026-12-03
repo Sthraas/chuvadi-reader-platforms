@@ -54,10 +54,10 @@ Screenshots: `screenshots/r24/tablet-open-with-pdf-on-arrange-goes-to-shelf.png`
 
 **My lean: (a).** Probably Foundation's: the shared Ui decides where an incoming file goes. I haven't checked the Windows drop path, which may be where the shelf rule came from.
 
-### AT-47 · S4 · Foundation / Mobile UI (Arrange shelf) · **open** (R24, tablet landscape, all 5 themes) — two new shelf tools are 43 px tall
+### AT-47 · S4 · Foundation / Mobile UI (Arrange shelf) · **open, with Foundation for patch 42** (R24, tablet landscape, all 5 themes) — two new shelf tools are 43 px tall
 "Collapse all" (`shelf-tool`, 84.7 × 43) and "Interleave" ("Weave two files page-for-page…", 76.3 × 43) in landscape Arrange are under the 44 dp touch rule. Portrait and the phone pass. Screenshot: `screenshots/r24/tablet-landscape-arrange-shelf-tools-43px.png`. They are new with patch 38's Mobile UI or Foundation; round 23 had 30 of 30. **Fix:** `min-height: 44px` on `.shelf-tool` in the tablet shell.
 
-### AT-45 · S4 · Foundation (D-198 question) · **open, needs a decision** (23c + 23d, phone and tablet, 4 of 4) — Merge asks "The new file will not have everything" even when every file says "none of what is left out"
+### AT-45 · S4 · Foundation (D-198 question) · **open, fix decided** (3 Dec: option (a), Merge, Split and Bind ask only when something would be lost) — was **needs a decision** (23c + 23d, phone and tablet, 4 of 4) — Merge asks "The new file will not have everything" even when every file says "none of what is left out"
 **Steps:** Arrange › Merge files…, three plain PDFs (no forms, links, outline, layers), Merge & Save.
 **Seen:** the question comes up and lists each file as "none of what is left out" (`screenshots/r23c/tablet-merge-question-nothing-left-out.png`). Continue then works and the merged file is right.
 **Why it matters:** a warning that says nothing will be lost teaches people to tap Continue without reading, which is exactly what D-198 is there to prevent.
@@ -73,7 +73,7 @@ Screenshots: `screenshots/r24/tablet-open-with-pdf-on-arrange-goes-to-shelf.png`
 
 **My lean: (a).** It's shared Ui (Foundation), and D-198 ends when the engine keeps everything, so it is small and temporary either way.
 
-### API 35 coverage — a fourth option for Android's morning item 1 (FOR-ARUN-MORNING.md)
+### API 35 coverage — **decided D-239 (3 Dec): (d) one round per patch on API 35 with the donor WebView, plus (a) one real Android 15 phone before release.** Set up from round 24i: `run-emulator.sh` checks the update screen on the stock WebView first, then installs the donor and runs the round's suites when run.json has `"api35_full": true`.
 Android lists (a) a real Android 15 phone, (b) a Chromium WebView download in CI, (c) dropping API 35. Android Test already has the tooling for a fourth:
 - (d) **Donor WebView:** my workflow's donor job takes Google's own WebView out of the API 36 system image (no download from outside; the emulator image is already in CI) and installs it on the API 35 emulator. My rounds 1–4 ran the whole app on API 35 this way. Since 9 Nov (decision (c)) `run-emulator.sh` runs only the update-screen check there.
   - Pro: full suites on Android 15 in CI with no new external source; the update screen is still checked on a stock image.
@@ -90,7 +90,7 @@ Both builds I installed for R-08 (a941cff and 3a1843f) say `versionCode=1`, `ver
 
 **My lean: (a).** It's Android's (host project). Not a Phase 1 blocker, but it has to be in place before the second store release.
 
-## AT-48 · S3 · Foundation / Mobile UI (Press card, phone) · **open** (R24f + R24g, phone, 2 of 2) — the Press card's controls are 14–34 px tall on the phone
+## AT-48 · S3 · Foundation / Mobile UI (Press card, phone) · **open, with Foundation for patch 42** (R24f + R24g, phone, 2 of 2) — the Press card's controls are 14–34 px tall on the phone
 **Steps:** phone, Arrange, shelf › a file's Press button. Screenshot: `screenshots/r24/phone-press-card-small-targets.png`.
 **Seen (heights):**
 - Close: 26 px.

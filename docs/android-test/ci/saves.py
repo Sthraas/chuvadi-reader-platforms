@@ -2243,10 +2243,9 @@ def desk_menu(*names):
     items = cdp.js("[...document.querySelectorAll('.desk-menu button, .desk-menu select')].map(b => [(b.innerText || '').trim().slice(0, 40), b.disabled])") or []
     hit = None
     if names:
-        # the desk menu is long; bring the item into view before a finger can reach it
-        cdp.js("((ns) => { const b = [...document.querySelectorAll('.desk-menu button')].find(e => ns.some(n => (e.innerText || '').trim().toLowerCase().startsWith(n.toLowerCase()))); if (b) b.scrollIntoView({block: 'center'}); })(%s)" % json.dumps(list(names)))
-        time.sleep(0.8)
-        hit = tap(*names, sel=".desk-menu button")
+        # R24f–h: a finger couldn't reach items far down the long desk menu (and scrolling closes it); a finger
+        # tap when the item is on screen, otherwise pressed from the page while the menu is still open
+        hit = tap(*names, sel=".desk-menu button") if cdp.js("((ns) => { const b = [...document.querySelectorAll('.desk-menu button')].find(e => ns.some(n => (e.innerText || '').trim().toLowerCase().startsWith(n.toLowerCase()))); if (!b) return false; const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })(%s)" % json.dumps(list(names))) else None
         if not hit:
             # R24f/g: the finger tap found nothing (the menu runs below the fold or closes on scroll); press it from the page
             hit = cdp.js("((ns) => { const b = [...document.querySelectorAll('.desk-menu button')].find(e => ns.some(n => (e.innerText || '').trim().toLowerCase().startsWith(n.toLowerCase()))); if (!b || b.disabled) return null; b.click(); return {js: (b.innerText || '').trim()}; })(%s)" % json.dumps(list(names)))

@@ -5,6 +5,7 @@ set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PKGS="$1"; DONOR="$2"; OUT="$3"; SUITES=",$4,"
 mkdir -p "$OUT"
+rc=0
 export PYTHONUNBUFFERED=1
 adb root >/dev/null 2>&1; sleep 2; adb wait-for-device
 # Emulator noise off: stylus handwriting (Gboard), animations already off by the runner.
@@ -15,14 +16,12 @@ adb shell svc power stayon true
 (adb logcat -v epoch > "$OUT/logcat-live.txt" 2>/dev/null &)
 
 API="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
-if [ "$API" -lt 36 ] && [ -d "$DONOR" ]; then
-  bash "$HERE/webview-upgrade.sh" "$DONOR" "$OUT/webview-upgrade"
-fi
-adb shell dumpsys webviewupdate | grep "Current WebView package" | tee "$OUT/webview.txt"
-
+adb shell dumpsys webviewupdate | grep "Current WebView package" | tee "$OUT/webview-stock.txt"
 python3 "$HERE/fixtures.py" "$OUT/fixtures" > "$OUT/fixtures.txt"
-# API 35 (decision (c), 9 Nov): only the WebView update screen is tested there.
-if [ "$API" -lt 36 ]; then SUITES=",gate,"; fi
+# API 35 (D-239, 3 Dec): the update screen is checked on the stock WebView first; then, when run.json says
+# "api35_full", the donor WebView (Google's own, from the API 36 image already in CI) goes on and the chosen
+# suites run on Android 15 as well. Without it, only the update screen (decision (c), 9 Nov).
+API35_FULL="$(python3 -c "import json; print('1' if json.load(open('$HERE/run.json')).get('api35_full') else '')" 2>/dev/null)"
 
 # 1. The Release package exactly as built (same build as the .aab): does it start? (AT-03)
 adb install -r "$PKGS/chuvadi-reader-release.apk" | tee "$OUT/install-release-as-built.txt"
@@ -30,6 +29,16 @@ COMP="$(adb shell cmd package resolve-activity --brief in.chuvadi.reader | tail 
 adb logcat -c
 for i in 1 2 3; do adb shell am start -W -n "$COMP" >> "$OUT/as-built-launch.txt" 2>&1; sleep 4; adb shell am force-stop in.chuvadi.reader; done
 adb logcat -d -v epoch > "$OUT/as-built-logcat.txt"
+if [ "$API" -lt 36 ]; then
+  timeout 900 python3 "$HERE/gate.py" "$OUT/gate-stock" || rc=1
+  if [ -n "$API35_FULL" ] && [ -d "$DONOR" ]; then
+    bash "$HERE/webview-upgrade.sh" "$DONOR" "$OUT/webview-upgrade"
+    SUITES="${SUITES//,gate,/,},gate,"     # after the donor: the app itself, then the gate's "no update screen" side
+  else
+    SUITES=","
+  fi
+fi
+adb shell dumpsys webviewupdate | grep "Current WebView package" | tee "$OUT/webview.txt"
 echo "as-built Release: $(grep -c 'FATAL EXCEPTION' "$OUT/as-built-logcat.txt") crashes in 3 launches; TotalTime lines: $(grep -c TotalTime "$OUT/as-built-launch.txt")" | tee "$OUT/as-built.txt"
 adb uninstall in.chuvadi.reader >/dev/null
 
@@ -47,7 +56,6 @@ else
   RELEASE_ONLY=1
 fi
 
-rc=0
 if [[ $SUITES == *,startup,* ]]; then
   timeout 2700 python3 "$HERE/startup.py" "$OUT/startup-release" "$OUT/fixtures/doc-12p.pdf" 12 || rc=1
 fi

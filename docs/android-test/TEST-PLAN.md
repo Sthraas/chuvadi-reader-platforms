@@ -113,6 +113,9 @@ after the UI was ready are reported separately as upper bounds.
 | R-10 | No crash / ANR / console error over the whole run (logcat FATAL, ANR, chromium console errors) |
 
 ## Re-tests waiting for the patch after engine step 1
+- AT-45 (a): Merge, Split and Bind of plain files go straight to the picker; a file with something to lose (form, links, outline) still asks.
+- AT-47, AT-48 (patch 42): shelf tools and the phone Press card at least 44 px.
+- D-239: every patch round also runs on phone-35 and tablet-35 with the donor WebView (`"api35_full": true`).
 - AT-44 per D-236 (a), phone and tablet: Back with each of these open closes it and keeps the document; the next Back goes Home: the Find bar (DR-8), a sheet (phone ⋮ / Marks sheet), a card (tool card, mark card, unlock card). With nothing open, Back goes Home at once; with unsaved marks the Home Back still asks (D-234).
 - M-30 View rail by touch, phone and tablet: a tap on the rail opens it, a tap on an item acts at once (one tap, no second confirm), nothing opens by itself while scrolling near the edge, and the rail doesn't cover the page or the FAB when it isn't wanted. Record any hover-only behaviour, since touch has no pointer to "reach" it.
 - AT-37 (tablet Find Enter back to the only match), AT-40 (Back per D-234 (a)), B-41 (sheet counter, SV-27b), AT-42 and AT-43 if fixed, D-232 "Saved → <file>" message after Save, Save as and page operations, on phone and tablet.
