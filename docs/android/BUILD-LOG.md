@@ -1265,3 +1265,9 @@ device. This is the build for the Test chats' re-test.
   choice as mine; patch 43 appends AT-50's desk-menu sheet next to the AT-48 duplicate. Kept: Mobile UI's side and
   Foundation's AT-50 rules. Goes when Mobile UI merges 38c40fe.
 - Composition: Debug `-warnaserror` 0 warnings, 0 errors; MobileUi.Tests 16/16, Hosting.Tests 178/178.
+
+**Run 94** ([47212909841](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/47212909841)): build and
+API 35 green; AT-46 itself works on both API 36 devices (Arrange → Reader, a new tab each, PDF and .txt), but my new
+check was wrong: on the phone, Arrange shows no tab strip, so the count read 0; and placed first, the extra tabs moved
+"start in Read mode" and AT-07's name list. Fixed in the test: AT-46 is now section 9, at the end, counting tabs in the
+Reader before going to Arrange. No app change.

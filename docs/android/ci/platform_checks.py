@@ -5,7 +5,6 @@ emulator, with the app installed and running. Each check acts the way a user or 
 result from the page (cdp.py), from Android itself (dumpsys, uiautomator) or from the files the
 app produced. Screenshots and raw evidence go to the results folder.
 
-  0a. AT-46: Open with a PDF and a .txt while Arrange is showing → a new tab in the Reader (not the shelf)
   1. Open with while the app runs: .docx and .xlsx (ACTION_VIEW content://) → a NEW tab in the SAME
      activity and process (singleTask + OnNewIntent), the document's text on screen
   2. Share to Chuvadi: ACTION_SEND with a PDF stream → a new tab with that PDF
@@ -25,6 +24,7 @@ app produced. Screenshots and raw evidence go to the results folder.
      state points at kept
   8. Split screen → the app re-lays out to the half window, same process, no sideways overflow;
      back to full screen
+  9. AT-46: Open with a PDF and a .txt while Arrange is showing → a new tab in the Reader (not the shelf)
 Writes platform.json; exits 1 if any check fails.
 
     platform_checks.py <results-dir>
@@ -371,38 +371,9 @@ def type_slowly(text):
     return seen
 
 
-# ── 0a. AT-46 (D-240 a): Open with while Arrange is showing opens a tab, for a PDF and a .txt alike ──
-# gestures.py ends in Arrange. Before patch 43 a PDF from Open with went onto Arrange's shelf and a .txt was refused;
-# the host now passes IncomingWay.Opened, so both open as documents in the Reader.
-def go_arrange():
-    xml = dump()
-    c = node_center(xml, r'(text|content-desc)="Arrange"')
-    if c:
-        adb("shell", "input", "tap", str(c[0]), str(c[1]))
-    return wait_for(lambda s: (s.get("route") or "").startswith("/bench"), 20, "Arrange")
-
-
-AT46_PDF, AT46_TXT = "chuvadi-at46.pdf", "chuvadi-at46.txt"
-subprocess.run([sys.executable, os.path.join(HERE, "make-test-pdf.py"), os.path.join(OUT, AT46_PDF), "2"], check=True)
-with open(os.path.join(OUT, AT46_TXT), "w", encoding="utf-8") as f:
-    f.write("Opened with Chuvadi while Arrange was showing.\n")
-for name in (AT46_PDF, AT46_TXT):
-    adb("push", os.path.join(OUT, name), f"/sdcard/Download/{name}")
-for name, mime in ((AT46_PDF, "application/pdf"), (AT46_TXT, "text/plain")):
-    a = safe_state()
-    if not (a.get("route") or "").startswith("/bench"):
-        a = go_arrange()
-    u = media_uri(name)
-    am_as_shell("start", "-a", "android.intent.action.VIEW", "-d", str(u), "-t", mime, "-p", PKG, "--grant-read-uri-permission")
-    st = wait_for(lambda s, n=name: s.get("tab") == n and (s.get("route") or "").startswith("/reader"), 45, f"{name} to open in the Reader")
-    shot(f"p0a-at46-{name}")
-    check(f"AT-46: Open with {name} while Arrange is showing opens it in a new tab, not the shelf",
-          (a.get("route") or "").startswith("/bench") and st.get("tab") == name and (st.get("route") or "").startswith("/reader")
-          and (st.get("tabs") or 0) == (a.get("tabs") or 0) + 1,
-          {"from": a.get("route"), "to": st.get("route"), "tab": st.get("tab"), "tabs": [a.get("tabs"), st.get("tabs")]})
-
 # ── 0. Read mode ─────────────────────────────────────────────────────────────
-# Open with / Share are tested from Read.
+# gestures.py ends in Arrange, where a file opened from another app went onto the Shelf before AT-46; Open with and
+# Share are tested from Read, and AT-46 (Open with while Arrange is showing) at the end, section 9.
 r = go_read()
 check("start in Read mode", r.get("desk") is not None, brief(r, "tab", "counter"))
 
@@ -1350,6 +1321,39 @@ check("leaving split screen returns to the full window (same process)",
       how is not None and pid() == pid0,
       {"size": [back.get("innerW"), back.get("innerH")], "full": [full.get("innerW"), full.get("innerH")],
        "formFactor": back.get("formFactor"), "pid": pid(), "how": how})
+
+# ── 9. AT-46 (D-240 a): Open with while Arrange is showing opens a tab, for a PDF and a .txt alike ──
+# Before patch 43 a PDF from Open with went onto Arrange's shelf and a .txt was refused; the host now passes
+# IncomingWay.Opened, so both open as documents in the Reader. Last, so the new tabs change no earlier check. The tab
+# count is read in the Reader (the phone's Arrange shows no tab strip), then Arrange is opened and the file sent.
+def go_arrange():
+    xml = dump()
+    c = node_center(xml, r'(text|content-desc)="Arrange( \d+)?"')
+    if c:
+        adb("shell", "input", "tap", str(c[0]), str(c[1]))
+    return wait_for(lambda s: (s.get("route") or "").startswith("/bench"), 20, "Arrange")
+
+
+AT46_PDF, AT46_TXT = "chuvadi-at46.pdf", "chuvadi-at46.txt"
+subprocess.run([sys.executable, os.path.join(HERE, "make-test-pdf.py"), os.path.join(OUT, AT46_PDF), "2"], check=True)
+with open(os.path.join(OUT, AT46_TXT), "w", encoding="utf-8") as f:
+    f.write("Opened with Chuvadi while Arrange was showing.\n")
+for name in (AT46_PDF, AT46_TXT):
+    adb("push", os.path.join(OUT, name), f"/sdcard/Download/{name}")
+for name, mime in ((AT46_PDF, "application/pdf"), (AT46_TXT, "text/plain")):
+    r0 = safe_state()
+    if not (r0.get("route") or "").startswith("/reader"):
+        r0 = go_read()
+    a = go_arrange()
+    u = media_uri(name)
+    am_as_shell("start", "-a", "android.intent.action.VIEW", "-d", str(u), "-t", mime, "-p", PKG, "--grant-read-uri-permission")
+    st = wait_for(lambda s, n=name: s.get("tab") == n and (s.get("route") or "").startswith("/reader"), 45,
+                  f"{name} to open in the Reader")
+    shot(f"p14-at46-{name}")
+    check(f"AT-46: Open with {name} while Arrange is showing opens it in a new tab, not the shelf",
+          (a.get("route") or "").startswith("/bench") and st.get("tab") == name
+          and (st.get("route") or "").startswith("/reader") and (st.get("tabs") or 0) == (r0.get("tabs") or 0) + 1,
+          {"from": a.get("route"), "to": st.get("route"), "tab": st.get("tab"), "tabs": [r0.get("tabs"), st.get("tabs")]})
 
 # ── No crash in our process during all of this ──────────────────────────────
 log = adb("logcat", "-d")
