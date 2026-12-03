@@ -1213,3 +1213,9 @@ Arun's decisions (coordinator, 3 Dec 23:45): AT-46 (a), versionCode (a), working
   fresh orphan and a copy that the tabs or Recent point at are kept, and the log line is there.
 - **AT-46 (a)** waits for patch 43's "opened" contract.
 - Composition: patch 38 (e5aa4cd) + Mobile UI fc468cd + P-12; Debug build `-warnaserror` 0 warnings, 0 errors.
+
+**Run 91** ([47173007352](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/47173007352), head
+320838b): all green on all four emulators. Phone API 36: 48/48 platform checks (46 + the two D-240 checks); tablet
+API 36: 50/50; API 35 phone and tablet: WebView gate 4/4. versionCode 91 in the signed apk (aapt2) and on the
+device (dumpsys). Tidy log on the phone: `Working copies: removed 2 (0 kB), kept 10`; the fresh orphan and a copy
+the tabs or Recent point at were kept.
