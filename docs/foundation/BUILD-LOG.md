@@ -1384,3 +1384,10 @@ From `docs/linux/FINDINGS-PATCH38-FOR-FOUNDATION.md` on platform/linux.
 - the frozen-copy test now gives up after 5–6 s.
 
 **Proof:** both solutions build with 0 warnings; 788 tests pass, 10 skipped.
+
+### 103. Patch 43, piece 6: the engine memory tests' sheet sized for a busy runner (4 Dec)
+- On the patch 43 branch, the 36b test's first full drawing of its 3125 × 2917 noise sheet ran out of the engine's 1 GB heap once, while the other test assemblies ran beside it ("It needed too much memory"). That's the engine refusing as designed, so the fix is the test's.
+- Both engine memory tests now use a 2400 × 2240 sheet. 36c draws it five times (~80 MB over the wire, still a heavy close). 36b first checks the sheet takes over 2 s to draw, so the test can't pass trivially.
+- **Proof:**
+  - the full suite three times in a row: 788 pass, 10 skipped, none failed;
+  - without the Cancel the 36b test still fails (the next file waited 3,235 ms; the sheet draws in 4,025 ms).
