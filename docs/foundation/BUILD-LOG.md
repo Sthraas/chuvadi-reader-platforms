@@ -1248,3 +1248,15 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
   - **phone** opens the Shelf with a tap, opens a file's Press card and measures its controls.
   - Before: tablet 0 of 2 (18 px in the preview, 43 on the device), phone 0 of 6. These are AT-48's own numbers: Close 26, the strengths 29, "change…" 14, Press → 34.
   - After: tablet 2 of 2 and phone 6 of 6 at 44 px. The card still fits the phone (412 × 915).
+
+### 95. Patch 42, piece 3: AT-45, the D-198 question only when a file would lose something (D-239 5) (3 Dec)
+- `ShellService.ConfirmPageOperationAsync` (Merge, Split and extract, and everything Arrange writes) asks D-198's question only when at least one file would lose something: a thing in its lost list (bookmarks, form fields, links to places in the file, page labels, language, tags), or layers whose hidden ones may show (`PageOperationFile.LosesSomething`).
+  - Otherwise the operation goes straight to the save picker, after the lock questions as before (WT-32, D-225 (2), D-223).
+  - When the question is asked it still names every file, so a plain file beside a layered one says "none of what is left out" as before.
+  - A file that went through without a question is not inspected again while the app runs.
+- **Tests:**
+  - PageOperationAskTests: two plain files go straight on, a plain and a layered file are asked about together, and Cancel and Continue behave as before;
+  - NewFileLockTests: the lock still comes before the question, now with a file that loses something.
+- **Proofs:**
+  - library holds reworked: a plain file binds with no question, and rich.pdf is asked about first, with the keyboard, Esc, Continue and once-only checks. 13 of 13;
+  - new-file lock, close-guard Arrange, Arrange comes back and locked mark: 58 of 58.
