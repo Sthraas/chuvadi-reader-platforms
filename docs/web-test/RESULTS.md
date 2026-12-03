@@ -497,3 +497,21 @@ Tooling fixed in this pass (stale selectors after the viewer changes, not produc
 | RECENT on Home after closing a file | ✅ reopens it (the upload stays until sign-out) |
 
 Sign-off unchanged (4219487e). Decisions for Arun: `DECISIONS-FOR-ARUN.md` (WT-35, WT-36 options; whether WT-35/36/37 hold the sign-off — my lean: no).
+
+## 3 Dec 2026 — `platform/web` @ **1492a5b1** (patch 38, engine step 1, PR 32, Reader main 6ca4c94, D-238; Web step 52) — **signed off**
+**Build from clean** (`/tmp/pub25`): 0 warnings; Reader **504** (+10 skipped), Hosting **111** (`SingleInstanceTests`, which Web saw fail 2 in 15 runs on a busy machine: 5/5 here, quiet), Mobile UI **16**, Web UI **51**; Web **218/218**; `check-package.sh` PASS.
+
+| Claim / area | Result |
+|---|---|
+| **No change on the portal; no engine host registered** | ✅ opening PDFs starts no process: the count of Chuvadi processes is the same before and after two uploads (6 and 6), and no engine bar shows on the tab |
+| **Patch 36 and 37 checks on this head** | ✅ `p36_probe.py` 31/31 × 3 + phone × 3; `session_path_probe.py` 12/12 × 3; `d206_probe.py` 11/11 × 3 (12 on desktop counted with the long line; 0 fail) + phone 7/7 × 3; `d223_probe.py` 7/7 × 3; `p34_probe.py` 7/7 × 3 |
+| **Fresh portal (run-a)** | ✅ `flows.py` Firefox first visit 12/12 × 6; `early_drop.py` 5/5 × 4; `worker_crash.py` 11/11 × 3 |
+| **Web's suites** | ✅ × Chrome, Firefox, WebKit: `flows` 12, `page_images` 7, `reload` 11, `leave_guard` 7 (Firefox 6), `close_card` 19, `mark_zoom` 8, `office_limits` 6, `sangam_signin` 18, `expiry` 12, `comeback` 5, `gone_browser` 4 + `--kill` 4, `encoding_picker` 15; `arrange_signout` 15/16 × 3 (the known `sample.pdf` name in Web's own test) |
+| **Mine** | ✅ × 3: `close_card_probe` 10, `excel_p29` 11, `holds_probe` 17, `encoding_probe` 19, `leave_prompt` 5, `reload_tabs` 11, `page_image_sec` 19, fidelity exact on four files; `verify_fixes.py` 12/12, WebKit 10/12 (print checks can't run headless); Firefox `comeback` and `reload_tabs` each about 1 run in 3 cut by OBS-1 (`Page.goto` waiting for a load event that never comes — traced again on this head), the other runs full |
+| **M-27** | ✅ 16 cases each in Chromium, Firefox, WebKit 26.6, WebKit 17.4; worst 0.9 px on screen, 0.4 % saved; `zoom_tools.py` 4/4 × 4 |
+| **Large Excel** | ✅ big-100k grid 4.1 s (518 MB), rows-1048576 grid 5.5 s (1,229 MB); over-limit files refused |
+| **Security** | ✅ `sec_browser.py` 20/20 + the watcher still served |
+| **Clean-up race** | ✅ 5/5 × 3 |
+| **WT-33** (Low) | still open: 20 tries no gap — Chromium 19, Firefox 18, WebKit 18 |
+
+**Sign-off:** moved to **1492a5b1**. Open: WT-28, WT-29, WT-33 (Low); WT-35, WT-36, WT-37 (Medium, older than the sign-off; decision 3 in DECISIONS-FOR-ARUN.md, my lean: not blocking).

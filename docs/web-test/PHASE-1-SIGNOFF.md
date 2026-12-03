@@ -1,5 +1,7 @@
 # Web — what remains for a Phase 1 sign-off (Web Test chat)
 
+> **3 Dec 2026 — signed off on `platform/web` 1492a5b1 (patch 38, engine step 1).** Nothing changes on the portal, as claimed: no engine process starts, and the full regression is clean in three engines (M-27 in four). WT-34 and WT-30 stay fixed. Open: WT-28, WT-29, WT-33 (Low); WT-35, WT-36, WT-37 (Medium, found overnight, older than the sign-off — whether they hold it is decision 3 in `DECISIONS-FOR-ARUN.md`; my lean: no).
+
 > **3 Dec 2026 (overnight, on 4219487e):** the close card at phone width now checked (Chromium and WebKit 7/7, Firefox 6/7 — its one miss is a harness reload message); Firefox and WebKit desktop and phone re-shot (297 shots, no layout faults). Three older issues found while doing it, none a data or security risk: **WT-35** (desktop-only settings on the portal), **WT-36** (settings end at sign-out though the page says they save), **WT-37** (Find highlights the wrong line on a page turned for viewing). The sign-off stays on 4219487e; whether these should hold it is in `DECISIONS-FOR-ARUN.md` (my lean: no).
 
 > **1 Dec 2026 — SIGNED OFF AGAIN, on `platform/web` 4219487e (patch 37).** WT-34 (the security hole that withdrew the sign-off) is verified fixed: a session file can no longer open another person's file or any server file, by path, by name, through `../`, or as an image page, and the answer is the same whether a path exists. WT-30 is verified fixed under D-230: the Sign out card is honest, the saved session file holds names only, and reopening it after uploading the PDF again gives back the same desks and pages; desktop in three engines and phone in three. Patch 36's claims hold on this head (31/31 × 3), and the full regression is clean. **Open, all Low, not blocking:** WT-28, WT-29, WT-33 (WT-32 is fixed). The limits below still apply, plus: my security checks now include paths inside session files, which they missed before 1 Dec.
@@ -17,9 +19,9 @@
 
 > **Updated 18 Nov 2026, 05:30 IST** — head **0e971fa3** (patches 32 and 33; signed before on 21665a3 and 95c44b01). The section below supersedes everything after it.
 
-## Phase 1 sign-off for Web — signed off on 4219487e (1 Dec 2026), with the limits below
-(History: 21665a3 → 95c44b01 → 0e971fa3; withdrawn 1 Dec for WT-34, which was in every head since Open session… reached the portal; restored on 4219487e.)
-**Web Test's finding:** on `platform/web` 4219487e (earlier 21665a3, 95c44b01, 0e971fa3) the Web portal does what Phase 1 asks, in Chrome, Firefox and WebKit, with marks also checked on WebKit 17.4. Every bug I raised is fixed and re-verified: **WT-01 to WT-27, M-27, LIB-1, LIB-2 — fixed and re-verified.** Open, both Low and not blocking: **WT-28** (a reload within a second of a worker crash needs a second reload; Web) and **WT-29** (wording on the page-operation card; Foundation). Results table: `RESULTS.md`, 17 Nov (and 16 Nov on 3f80768 for design and speed).
+## Phase 1 sign-off for Web — signed off on 1492a5b1 (3 Dec 2026), with the limits below
+(History: 21665a3 → 95c44b01 → 0e971fa3; withdrawn 1 Dec for WT-34, which was in every head since Open session… reached the portal; restored on 4219487e; moved to 1492a5b1 on 3 Dec.)
+**Web Test's finding:** on `platform/web` 1492a5b1 (earlier 21665a3, 95c44b01, 0e971fa3, 4219487e) the Web portal does what Phase 1 asks, in Chrome, Firefox and WebKit, with marks also checked on WebKit 17.4. Every bug I raised is fixed and re-verified: **WT-01 to WT-27, M-27, LIB-1, LIB-2 — fixed and re-verified.** Open, both Low and not blocking: **WT-28** (a reload within a second of a worker crash needs a second reload; Web) and **WT-29** (wording on the page-operation card; Foundation). Results table: `RESULTS.md`, 17 Nov (and 16 Nov on 3f80768 for design and speed).
 
 **What the sign-off rests on**
 - Build from clean, 0 warnings, all tests pass, package holds only .NET / ASP.NET Core and the product's own assemblies.
