@@ -354,8 +354,22 @@ R.check("F-14 rotation keeps the document, page and process",
 set_rotation(portrait_rotation())
 time.sleep(3)
 # F-14b (AT-29): the turn comes at once after a page move
-tap("Next page")
+b1 = state()
+if is_phone():
+    # the phone has no Next page button: a person swipes the page sideways (as in F-02). R24: the old tap
+    # found nothing on the phone, so the page never moved and the check could not pass.
+    d = cdp.js("(() => { const r = [...document.querySelectorAll('.rdesk')].find(e => e.getBoundingClientRect().width > 0).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width]; })()")
+    x1, y1 = to_screen(d[0] + d[2] * 0.35, d[1])
+    x2, _ = to_screen(d[0] - d[2] * 0.35, d[1])
+    touch("swipe", x1, y1, x2, y1, 250)
+else:
+    tap("Next page")
 b2 = state()
+for _ in range(6):                    # the counter has moved, so the move happened: turn at once
+    if b2.get("counter") != b1.get("counter"):
+        break
+    time.sleep(0.25)
+    b2 = state()
 set_rotation(1 - portrait_rotation())
 time.sleep(4)
 mid = state()
@@ -364,12 +378,12 @@ time.sleep(3)
 a2 = state()
 want = None
 try:
-    want = int(str(before.get("counter")).split("/")[0]) + 1
+    want = int(str(b1.get("counter")).split("/")[0]) + 1
 except Exception:
     pass
 got = [str(x.get("counter")).split("/")[0].strip() for x in (mid, a2)]
 R.check("F-14b (AT-29) turning at once after a page move keeps the page moved to", want is not None and got == [str(want), str(want)],
-        {"page_wanted": want, "sample_at_the_turn": b2.get("counter"), "in_landscape": mid.get("counter"), "back_in_portrait": a2.get("counter")})
+        {"page_wanted": want, "before_the_move": b1.get("counter"), "sample_at_the_turn": b2.get("counter"), "in_landscape": mid.get("counter"), "back_in_portrait": a2.get("counter")})
 
 # F-15 Process death and restore
 p_before = pid()
