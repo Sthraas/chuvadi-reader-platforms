@@ -20,7 +20,7 @@ def up(pg):
     with pg.expect_file_chooser() as fc: pg.click("nav.leftbar >> text=Upload")
     fc.value.set_files("/tmp/corpus/text-13.pdf"); pg.wait_for_selector(".rpage svg", timeout=60000)
 def pdfs(folder): return sum(1 for _, _, fs in os.walk(os.path.join(W, folder)) for f in fs if f.endswith(".pdf"))
-bad = 0; l0 = len(open(LOG, errors="replace").read())
+told_n = [0]; bad = 0; l0 = len(open(LOG, errors="replace").read())
 with sync_playwright() as p:
     b = getattr(p, eng).launch(); c = b.new_context(); sign_in_as(c, B, f"race-{eng}-{int(time.time()) % 100000}"); pg = c.new_page()
     before = ws(); pg.goto(B + "/"); pg.wait_for_selector("nav.leftbar >> text=Upload", timeout=30000); up(pg)
@@ -32,9 +32,15 @@ with sync_playwright() as p:
             if pid is None: print(f'FAIL [{eng}] round {r}: still no worker'); bad += 1; break
         os.kill(pid, signal.SIGKILL); time.sleep(DELAY)
         try:
-            pg.reload(timeout=30000); pg.wait_for_selector("nav.leftbar >> text=Upload", timeout=30000); up(pg); ok_open = True
+            pg.reload(timeout=30000); pg.locator("nav.leftbar >> text=Upload").or_(pg.get_by_text("Your documents were closed")).or_(pg.get_by_text("Your session stopped")).first.wait_for(timeout=30000)
+            body = pg.inner_text("body")
+            if "Your session stopped" in body: raise Exception("WT-28: 'Your session stopped'")
+            told = "Your documents were closed" in body; told_n[0] += told
+            if told:   # W-2 (1c00a328): the person is told, then Start again
+                pg.get_by_role("link", name="Start again").or_(pg.get_by_role("button", name="Start again")).first.click(); pg.wait_for_selector("nav.leftbar >> text=Upload", timeout=30000)
+            up(pg); ok_open = True
         except Exception as e:
-            ok_open = False; print(f'INFO [{eng}] round {r}: {str(e)[:140]} | url {pg.url} | page: {pg.inner_text("body")[:200]!r} | folders {sorted(ws())}', flush=True); pg.screenshot(path=f'/tmp/out18/race-{eng}-{r}.png')
+            ok_open = False; print(f'INFO [{eng}] round {r}: {str(e)[:140]} | url {pg.url} | page: {pg.inner_text("body")[:200]!r} | folders {sorted(ws())}', flush=True); pg.screenshot(path=f'/tmp/race-{eng}-{r}.png')
         new = pid_of(mine); time.sleep(10)
         n = pdfs(mine) if os.path.isdir(os.path.join(W, mine)) else -1
         try: pg.locator("button.tb-pg-btn[aria-label='Next page']").click(timeout=10000); pg.wait_for_timeout(1200); reads = pg.locator(".rpage svg").count() > 0
@@ -44,4 +50,4 @@ with sync_playwright() as p:
     L = open(LOG, errors="replace").read()[l0:]
     errs = [l.strip()[:160] for l in L.splitlines() if "DirectoryNotFound" in l or "fail:" in l or "Unhandled" in l]
     print(("PASS " if not errs else "FAIL ") + f"[{eng}] gateway log: no DirectoryNotFoundException or failures — {errs[:3]}; exits logged {L.count('ended with code')}")
-    print(f"SUMMARY [{eng}] {N - bad} of {N} rounds clean", flush=True); os._exit(0)
+    print(f"SUMMARY [{eng}] {N - bad} of {N} rounds clean; told 'Your documents were closed' {told_n[0]} of {N}", flush=True); os._exit(0)
