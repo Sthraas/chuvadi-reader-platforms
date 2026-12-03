@@ -1,5 +1,8 @@
 # Linux — morning note for Arun, 3 Dec
 
+> **Answered 3 Dec, 23:45 IST (D-240):** all nine decisions taken, each as leaned. Recorded in
+> `OPTIONS-FOR-COORDINATOR.md`; what Linux did about them is in build log §74.
+
 Good morning, Arun! Here's the night on Linux: a short version first, then the detail, then what waits for you.
 
 ## In short

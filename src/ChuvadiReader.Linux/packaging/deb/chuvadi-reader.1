@@ -1,4 +1,4 @@
-.TH CHUVADI-READER 1 "November 2026" "chuvadi-reader 1.0.0~preview" "User Commands"
+.TH CHUVADI-READER 1 "December 2026" "chuvadi-reader 1.0.0~preview" "User Commands"
 .SH NAME
 chuvadi-reader \- read, mark, arrange and protect PDF documents; view Word and Excel files
 .SH SYNOPSIS
@@ -9,6 +9,14 @@ chuvadi-reader \- read, mark, arrange and protect PDF documents; view Word and E
 opens each \fIFILE\fR (PDF, Word .docx, Excel .xlsx) in its own tab. When Chuvadi Reader is already
 running, the files open as new tabs in the running window.
 Everything is processed on this device.
+.SH UNSAVED WORK
+When you sign out, restart or shut down with unsaved work open, Chuvadi Reader asks the desktop to wait
+and asks you what to do with it.
+The desktop cannot be asked to wait when the computer is switched off at once: a power button set to
+power off without asking, a command such as
+.BR "systemctl poweroff" ,
+or the app being ended by force.
+Unsaved work is then lost, so save before you do these.
 .SH ENVIRONMENT
 .TP
 .B CHUVADI_TIMING=1

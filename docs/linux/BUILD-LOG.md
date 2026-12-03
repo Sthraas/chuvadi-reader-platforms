@@ -1092,3 +1092,23 @@ Option C (pin libcups' server inside the app's own process as well) is a process
   pass is 127/129 on ARM64 (36a and 36b, Foundation). Not Linux code: Foundation's single-instance test failed on both
   Linux runners (finding 6, a 1.5 s wait beside the parallel engine tests) and their engine timing test on Windows
   again (finding 3).
+
+### 74. D-240: Arun's decisions on the morning note, and what Linux did (3 Dec)
+All nine decided as leaned (table in `OPTIONS-FOR-COORDINATOR.md`).
+
+**E-1, the engine's hard memory cap on Linux: measured, and sent to Foundation as an exact diff**
+(`PROPOSAL-engine-hard-cap-linux.md`). The host passes D-219's hard cap (`EnginePdfReader.Desktop.HardLimitBytes`,
+1.5 GiB, the number the Windows job uses) as `CHVD_ENGINE_HARD_LIMIT`; the engine sets `RLIMIT_DATA` on itself beside
+`PR_SET_PDEATHSIG`. Measured on the heaviest UI steps (36, 36a, 36c, 36d): the engine's reserved data peaks at 786 MB
+without the cap and 823 MB with it, every step the same way. A new test-only hook takes memory outside .NET: 2 GB is
+refused as "memory" by the same engine, which stays up; with the limit switched off the test fails. Host kit 112/112,
+Linux 111/111, the solution builds with no warnings. Applied here only to measure; not in this push (shared code).
+
+**Sign-outs that can't be held: in the help.** The app has no help page yet, so the Linux side's own user help, the
+man page, gains UNSAVED WORK: Chuvadi asks the desktop to wait and asks you; it can't when the computer is switched
+off at once (a power button set to power off without asking, `systemctl poweroff`, the app ended by force), so save
+first. The package rebuilt with it passes every check, lintian included. When Foundation adds an in-app help page,
+the same three cases belong there.
+
+The rest needs no Linux change today: 24.04 + 26.04 and a self-contained .deb are what's built; no AppImage; Splash
+as is; placeholders kept; B-37's second lock waits on the secure printing design; B-42 and HO33 come in patch 43.
