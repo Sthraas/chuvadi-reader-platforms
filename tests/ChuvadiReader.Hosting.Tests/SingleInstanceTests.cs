@@ -43,6 +43,94 @@ public sealed class SingleInstanceTests : IDisposable
     private static bool RunNow(Action a, TimeSpan _) { a(); return true; }
 
     [Fact]
+    public void A_stalled_launch_doesnt_stop_the_running_copy_listening()
+    {
+        // NEW-1 (D-240 2): a launch that connects, sends half a message and goes quiet used to end the listener for good
+        // (its 2 s read time-out was taken for the app closing); every later launch then opened its own window.
+        var lines = new List<string>();
+        var primary = DesktopSingleInstance.Claim([], _app, log: l => { lock (lines) lines.Add(l); });
+        _owned.Add(primary);
+        var received = new List<string>();
+        primary.FilesReceived += f => received.AddRange(f);
+        primary.StartListening(RunNow);
+        Thread.Sleep(200);
+
+        using (var stalled = Stall())
+        {
+            Thread.Sleep(2600);   // past the listener's 2 s read
+        }
+
+        var a = Pdf("after-stall.pdf");
+        var next = Claim(a);
+        Assert.Equal(InstanceRole.HandedOver, next.Role);
+        Assert.Equal([a], received);
+        lock (lines) Assert.Contains(lines, l => l.StartsWith("Chuvadi hand-over: a launch's hand-over failed", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_hand_over_that_fails_in_the_running_copy_doesnt_stop_it_listening()
+    {
+        var primary = Claim();
+        var fail = true;
+        var received = new List<string>();
+        primary.FilesReceived += f => received.AddRange(f);
+        primary.StartListening((act, _) => { if (fail) { fail = false; throw new InvalidOperationException("the window is busy"); } act(); return true; });
+        Thread.Sleep(200);
+
+        Assert.Equal(InstanceRole.Standalone, Claim(Pdf("first.pdf")).Role);   // that one opens its own window, as before
+        var b = Pdf("second.pdf");
+        Assert.Equal(InstanceRole.HandedOver, Claim(b).Role);   // and the listener is still there for the next
+        Assert.Equal([b], received);
+    }
+
+    [Fact]
+    public void Each_launch_writes_one_line()
+    {
+        var lines = new List<string>();
+        void Log(string l) { lock (lines) lines.Add(l); }
+        var primary = DesktopSingleInstance.Claim([], _app, log: Log);
+        _owned.Add(primary);
+        primary.StartListening(RunNow);
+        var two = new[] { Pdf("x.pdf"), Pdf("y.pdf") };
+        var second = DesktopSingleInstance.Claim(two, _app, log: Log);
+        _owned.Add(second);
+        Assert.Equal(InstanceRole.HandedOver, second.Role);
+        Assert.StartsWith("Chuvadi launch: handed over 2 files to the running copy in ", second.LaunchLine, StringComparison.Ordinal);
+        Assert.StartsWith("Chuvadi launch: the running copy (0 files, ", primary.LaunchLine, StringComparison.Ordinal);
+        SpinWait.SpinUntil(() => { lock (lines) return lines.Count >= 2; }, TimeSpan.FromSeconds(5));
+        lock (lines)
+        {
+            Assert.Equal(2, lines.Count);   // one each: the first launch's written off its start-up path
+            Assert.Contains(primary.LaunchLine, lines);
+            Assert.Contains(second.LaunchLine, lines);
+        }
+    }
+
+    /// <summary>A launch that connects and sends the start of a hand-over, then nothing.</summary>
+    private IDisposable Stall()
+    {
+        var name = InstanceName.For(_app);
+        Stream stream;
+        if (OperatingSystem.IsWindows())
+        {
+            var pipe = new System.IO.Pipes.NamedPipeClientStream(".", name.PipeName, System.IO.Pipes.PipeDirection.InOut,
+                System.IO.Pipes.PipeOptions.Asynchronous | System.IO.Pipes.PipeOptions.CurrentUserOnly);
+            pipe.Connect(3000);
+            stream = pipe;
+        }
+        else
+        {
+            var socket = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.Unix, System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Unspecified);
+            socket.Connect(new System.Net.Sockets.UnixDomainSocketEndPoint(name.SocketPath));
+            stream = new System.Net.Sockets.NetworkStream(socket, ownsSocket: true);
+        }
+
+        stream.Write([InstanceChannel.Version, 1, 0]);   // the version and half the count
+        stream.Flush();
+        return stream;
+    }
+
+    [Fact]
     public async Task Second_launch_hands_its_files_to_the_running_copy()
     {
         var primary = Claim();
@@ -87,7 +175,7 @@ public sealed class SingleInstanceTests : IDisposable
         var second = Claim(Pdf("a.pdf"));
 
         Assert.Equal(InstanceRole.Standalone, second.Role);
-        Assert.InRange(DateTime.UtcNow - started, TimeSpan.FromSeconds(0.9), TimeSpan.FromSeconds(3));
+        Assert.InRange(DateTime.UtcNow - started, TimeSpan.FromSeconds(4.9), TimeSpan.FromSeconds(8));   // NEW-1 (D-240): 5–6 s
         Thread.Sleep(300);
         Assert.Equal(0, received);
     }
@@ -214,5 +302,30 @@ public sealed class SingleInstanceTests : IDisposable
 
         Assert.Equal([a], dropped);
         Assert.Equal(2, delivered);
+    }
+
+    [Fact]
+    public void A_file_opened_with_Chuvadi_opens_as_a_document_even_on_Arrange_and_a_drop_still_goes_to_the_shelf()
+    {
+        // AT-46 (D-240 4): Open with, Share, a launch with files, a second launch's hand-over: always a Reader tab.
+        var ready = new AppReadySignal();
+        ready.SignalReady();
+        var bench = new BenchDropService();
+        bench.SetBenchActive(true);   // Arrange is showing
+        var shelf = new List<string>();
+        bench.FilesDropped += f => shelf.AddRange(f);
+        var open = new OpenDocumentService();
+        var opened = new List<string>();
+        open.Requested += () => { while (open.TryTake(out var p)) opened.Add(p.Path); };
+        var instance = new Instance();
+        var router = new IncomingFiles(bench, open, ready, instance);
+        string pdf = Pdf("asked.pdf"), text = Pdf("notes.txt"), dropped = Pdf("dropped.pdf"), handed = Pdf("handed.pdf");
+
+        router.Receive([pdf, text], IncomingWay.Opened);
+        router.Receive([dropped]);   // a drop on Arrange (the default)
+        instance.Raise(handed);   // another launch's files
+
+        Assert.Equal([pdf, text, handed], opened);   // the .txt too: no "Only PDF files can be added to the shelf"
+        Assert.Equal([dropped], shelf);
     }
 }

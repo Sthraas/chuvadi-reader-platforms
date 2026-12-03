@@ -37,7 +37,7 @@ public partial class App : Application
 
         // Single instance (W-A, F-1): a launch while Chuvadi runs hands its files to the running copy
         // and exits here, before building anything. The first launch pays only for one named mutex.
-        _instance = DesktopSingleInstance.Claim(e.Args, beforeHandOff: WpfForeground.AllowAnyProcess);
+        _instance = DesktopSingleInstance.Claim(e.Args, beforeHandOff: WpfForeground.AllowAnyProcess, log: LogText);   // NEW-1: one line per launch
         if (_instance.Role == InstanceRole.HandedOver)
         {
             Shutdown();
@@ -119,7 +119,7 @@ public partial class App : Application
             // all go through one router; each opens in its own tab once the Ui has rendered.
             var incoming = Services.GetRequiredService<IncomingFiles>();
             incoming.Delivered += BringToFront;
-            incoming.Receive(e.Args);
+            incoming.Receive(e.Args, ChuvadiReader.Platform.IncomingWay.Opened);   // AT-46: a launch with files opens them
             var instance = _instance;
             Services.GetRequiredService<IAppReadySignal>().Ready += () => instance.StartListening(RunOnUi);
 
