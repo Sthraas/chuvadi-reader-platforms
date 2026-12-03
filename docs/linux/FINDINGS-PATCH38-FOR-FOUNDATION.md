@@ -77,3 +77,13 @@ is not in question: nothing else runs beside it at start.
 Arun's D-240 (2) has the running copy wait 5–6 s instead of 1–1.5 s, with the fix for a listener that can stop for
 good. That should also end this flake (it missed a 1.5 s answer beside the engine tests); I'll check it when that
 patch reaches Linux. Finding 3 (the Windows crash test missing the dying line) recurred on push `4977b938`.
+
+## 7. After patch 43: two engine tests fail on every Windows run (4 Dec)
+On the platform repo's `shared (windows-latest)` job, both on push `677191f3` (c3d8452) and on `08950d89` (38c40fe,
+with patch 43's 1 s wait for the dying line):
+- `EngineClientTests.A_crash_ends_only_the_engine_is_noticed_at_once_and_open_files_come_back`: `Assert.Contains`
+  "Stack overflow" in `""`: no dying line at all, even after the wait. On the Windows runner the engine's stack
+  overflow text doesn't seem to reach its error stream (the runtime may write it elsewhere, or the job object ends the
+  process first); worth checking what Windows prints there, or accepting the exit code as the notice on Windows.
+- `EngineJobTests.The_apps_state_crosses_to_a_job_and_what_it_adds_comes_back`: `Assert.True` false after 6 ms.
+Both pass on Linux x64, Linux ARM64 and macOS. Not Linux code; for Foundation and the Windows chat.
