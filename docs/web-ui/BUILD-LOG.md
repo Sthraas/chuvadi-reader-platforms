@@ -654,3 +654,8 @@ Branches checked: `platform/foundation-pr` 5e63202, `platform/foundation` e2fb8c
   - Web Test's newest report has two Web portal UI items: WT-35 (desktop-only settings on the portal) and WT-36 (settings lost at sign-out). For WT-35 I wrote and proved the diff for the lean, (a): `proposal/web-ui-wt35-portal-hides-desktop-settings.patch`. The Windows profile is identical in three browsers. Not applied; see OPTIONS N-4.
 - **Check-in 2 (06:40 IST):** Reader main still 6ca4c94; no new patch to merge. Moved since: `platform/foundation` 9bcede5, `platform/foundation-pr41` (new), `platform/web` 1c00a32 (W-2, the "Your documents were closed" page), `platform/web-test` d5d0a8e, `platform/mobile-ui` 010aac7, `main` 1c06741.
   - I corrected my N-2: the portal already runs a worker per person, so the engine on the portal is low priority. Logged N-5, one wording point on Web's new page.
+
+## 2026-12-03 — session 38 (coordinator 07:40: D-239, WT-35 (a); hand the diff to the Foundation for patch 42)
+- **Branches:** `platform/foundation` 9bcede5, `platform/foundation-pr41` 6d18bce, `platform/web` 6efdff6, `platform/web-test` d5d0a8e, `platform/mobile-ui` 010aac7. Reader main still 6ca4c94.
+- **Hand-over check:** the WT-35 diff applies cleanly to `platform/foundation` 9bcede5 and to `platform/foundation-pr41`. On 9bcede5 with the diff: build 0 warnings, tests 770 pass, 10 skipped. The diff is unchanged.
+- **Next:** re-check with `wt35.py` when patch 42 is out.

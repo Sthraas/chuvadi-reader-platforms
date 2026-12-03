@@ -452,3 +452,6 @@ Web Test checked the words against what happens and leans "keep". I agree with e
 - (c) "Your reader on the portal stopped."
 
 My lean: **(b)**, mildly. It's one string in Web's `GatewayRelay.cs`, not the shared Ui, so it would go to Web. The rest ("Your open documents were closed… You are still signed in; upload your files again to go on." and Start again) reads calm and true.
+
+## Decided: D-239 (coordinator 3 Dec 07:40) — WT-35 (a), hide the desktop-only Settings on the portal
+Handed to the Foundation for patch 42 (HOOKS). N-5 (the wording on Web's "Your documents were closed" page) is with Web.

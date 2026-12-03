@@ -45,6 +45,24 @@ Measured (Chromium / Firefox / WebKit × portal desktop, tablet, phone and Windo
 
 **For Mobile UI:** `tools/mobile-ui/encnote.py` (on `platform/mobile-ui`) names the ⋮ row "Text encoding…" and will need the new name.
 
+## Handed to the Foundation for patch 42 (D-239, Arun chose WT-35 (a), 3 Dec 07:40) — the portal's Settings leave out the desktop app's settings
+**`proposal/web-ui-wt35-portal-hides-desktop-settings.patch`** (6 files, +52 −7), unchanged since it was proved overnight (OPTIONS N-4). Hand-over checks, 3 Dec:
+- **Applies cleanly** to `platform/foundation` 9bcede5 (the newest) and to `platform/foundation-pr41` 6d18bce, as well as to Reader main 6ca4c94.
+- **On `platform/foundation` 9bcede5 with the diff:** `-warnaserror` 0 warnings; tests 536 + 162 + 56 + 16 = 770 pass, 10 skipped (the WebUi project's 56 include the 5 new tests).
+
+Files and what they do:
+- `Ui/Components/Platform/PlatformText.cs`: `HidesDesktopOnlySettings(platform)` = `Capabilities.ServerSide`. It's the one switch, so no new capability is needed.
+- `Ui/Pages/Settings.razor`:
+  - Kiosk is left out of the section list, so `?section=kiosk` falls back to Appearance.
+  - "Account & roles" shows as "Account" (no "new").
+  - The phone summaries read "Sangam account · sign out" and "When I press Save · name new files".
+- `Ui/Components/Settings/AccountSection.razor`: on the portal, only the Sangam card ("Account — You are signed in with Sangam.").
+- `Ui/Components/Settings/SavingSection.razor`: "Autosave drafts" left out on the portal.
+- `Ui/Components/Settings/AboutSection.razor`: "Send diagnostics file — Saved to Desktop" left out on the portal.
+- `tests/ChuvadiReader.WebUi.Tests/PortalWordingTests.cs`: 5 tests (true only for the portal); the fake platform reports `ServerSide` for Web.
+
+Proof (overnight, OPTIONS N-4): all ten Settings pages on four profiles in Chromium, Firefox and WebKit, with and without the diff. The Windows profile is identical in all three browsers; no console errors. When patch 42 is out, I'll re-run the same check (`wt35.py`) on it.
+
 ## Applied by the Foundation (patch 36, Reader main 666d28f, as sent; checked 1 Dec) — D-227: the phone's Arrange gets "Open session…"
 **`proposal/web-ui-phone-arrange-open-session.patch`**, against Reader main 4ffd755 (on top of the D-206 card and the Session… menu fix; it touches different files). Three files, 18 lines:
 - **`Ui/Pages/Bench.Shell.cs`:** a new command `a.opensession` "Open session…" that runs Arrange's own `OpenSession`. It's registered **only when the layout is the phone** (`ShellLayouts.Shell(Platform) == ShellLayout.Phone`) and greyed while Arrange is busy.
