@@ -348,6 +348,27 @@ stays out); Open with / Share now also take text/plain, text/markdown, text/x-ma
 | Design / touch targets (shell) | 42 of 42 | 30 of 30 |
 | AT-13 | 5 of 5 (3.7–4.0 s) | 5 of 5 (6.2–7.1 s) |
 
+## Round 24 (run 46984766507) and 24b (run 46997670302): patch 38, engine step 1 — platform/android bb6a487, Foundation e5aa4cd (= Reader main 6ca4c94), Mobile UI fc468cd
+Regression, as the coordinator asked ("expect no change"). Round 24 ran full suites plus the new upgrade (from 3a1843f) and window suites. 24b re-ran drift, upgrade and two save cases after I found my own SV-30 had left the app on Arrange.
+| Area | Phone | Tablet |
+|---|---|---|
+| Build + audit | PASS | PASS |
+| Engine step 1 on Android | nothing changes, as expected: Android registers no engine host and reads in-process | same |
+| Design | 42 of 42 | 29 of 30: **new AT-47**, two new shelf tools 43 px in landscape Arrange |
+| Function | 20 of 23: F-11a/b (old print path, now recorded via SV-6, which passes) and F-14b (my phone script) | 21 of 23: F-11a/b (same) |
+| Drift | 8 of 9 in 24b: DR-8 = AT-44 (decided, patch 39). Round 24's DR-3 failure (second document opened on page 4) was my window suite opening the same content first; 24b PASS 12 of 12 | 7 of 9: AT-37 (pages 3, 3, 4, 5, 6) and AT-44 |
+| Saves | 107 + SV-17 PASS in 24b; open: AT-42, AT-43, B-41 (all known) | 113 + SV-17 PASS in 24b; open: AT-43, B-41 (known) |
+| **New AT-46**: Open with while Arrange is showing | a PDF goes to the shelf instead of opening; a .txt is refused ("Only PDF files can be added to the shelf.") | same (`screenshots/r24/`) |
+| R-08 update from 3a1843f | 5 of 5 (24b) | 5 of 5 (24b) |
+| D-07 window sizes and freeform | 5 of 5 | 5 of 5 |
+| Merge (SV-29) | PASS | PASS |
+| AT-13 cold open | PASS 5 of 5 | PASS 5 of 5 |
+| Crashes / ANR | 0 | 0 |
+
+My script faults found here and fixed:
+- Round 24's six SV-17 failures were caused by my SV-30 leaving the app on Arrange; that is also how AT-46 surfaced. SV-17 now starts from Home and passes on both devices. SV-31 checks the Arrange case on purpose.
+- Round 24's R-08b/d failures were reads taken before the updated app had painted. They pass with proper waits in 24b.
+
 ## Coverage rounds 23c (run 46976215336) and 23d (run 46981578878), overnight 2–3 Dec: same app as round 23 (Android 3a1843f)
 New suites: `ci/upgrade.py` (R-08), `ci/window.py` (D-07); new save cases SV-29 (Merge) and SV-30 (desk, first look). 23d re-ran upgrade, window and SV-29 after my script fixes.
 | Check | Phone 36 | Tablet 36 | Tablet 35 |

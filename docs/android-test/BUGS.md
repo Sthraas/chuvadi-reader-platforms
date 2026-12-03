@@ -33,6 +33,30 @@ run [42518447149](https://github.com/Sthraas/chuvadi-reader-platforms/actions/ru
   - New automatic check SV-27b from round 23: SheetOne 1 / 2, Next → SheetThree 2 / 2, Previous → 1 / 2. It will fail until the patch lands; that is expected, not a new bug.
 
 ## For Arun's decision (logged overnight 3 Dec, Android Test)
+### AT-46 · S3 · Foundation (shared Ui, incoming files) · **open, needs a decision** (R24 + R24b, phone and tablet, 6 of 6) — "Open with Chuvadi" while Arrange is showing doesn't open the file
+**Steps:** open Arrange. From another app (Files, a mail attachment) choose Open with › Chuvadi on a PDF, then on a .txt.
+**Seen:**
+- the PDF goes onto the shelf ("Added 1 file to the shelf.") and no tab opens;
+- the .txt is refused with "Only PDF files can be added to the shelf.";
+- from Home or the Reader, the same files open as documents (SV-17 passes).
+
+Screenshots: `screenshots/r24/tablet-open-with-pdf-on-arrange-goes-to-shelf.png`, `…-txt-on-arrange-refused.png`.
+**Why it matters:** the person asked to open the file. Where it goes now depends on which screen the app was last left on, and for text, Markdown and HTML (D-205) the answer is a refusal.
+- (a) Open with and Share always open the file as a document (a tab in the Reader), whatever screen is showing. Adding to the shelf stays a deliberate act (Shelf › Add a file, or dragging).
+  - Pro: one predictable rule, the one Android users expect.
+  - Con: someone arranging pages has to add the file to the shelf themselves.
+- (b) On Arrange, PDFs go to the shelf, with the message saying so and an "Open instead" action; anything else opens as a document.
+  - Pro: keeps the shortcut for people building a file.
+  - Con: two rules, and the shelf is hidden on the phone.
+- (c) Ask each time ("Open it, or add it to the shelf?").
+  - Pro: never wrong.
+  - Con: an extra question on every incoming file while Arrange is showing.
+
+**My lean: (a).** Probably Foundation's: the shared Ui decides where an incoming file goes. I haven't checked the Windows drop path, which may be where the shelf rule came from.
+
+### AT-47 · S4 · Foundation / Mobile UI (Arrange shelf) · **open** (R24, tablet landscape, all 5 themes) — two new shelf tools are 43 px tall
+"Collapse all" (`shelf-tool`, 84.7 × 43) and "Interleave" ("Weave two files page-for-page…", 76.3 × 43) in landscape Arrange are under the 44 dp touch rule. Portrait and the phone pass. Screenshot: `screenshots/r24/tablet-landscape-arrange-shelf-tools-43px.png`. They are new with patch 38's Mobile UI or Foundation; round 23 had 30 of 30. **Fix:** `min-height: 44px` on `.shelf-tool` in the tablet shell.
+
 ### AT-45 · S4 · Foundation (D-198 question) · **open, needs a decision** (23c + 23d, phone and tablet, 4 of 4) — Merge asks "The new file will not have everything" even when every file says "none of what is left out"
 **Steps:** Arrange › Merge files…, three plain PDFs (no forms, links, outline, layers), Merge & Save.
 **Seen:** the question comes up and lists each file as "none of what is left out" (`screenshots/r23c/tablet-merge-question-nothing-left-out.png`). Continue then works and the merged file is right.
