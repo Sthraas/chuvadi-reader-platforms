@@ -310,8 +310,8 @@ public static class GatewayRelay
         }
 
         var why = lost.StoppedAnswering
-            ? "The portal's reader for you stopped answering, so the portal ended it."
-            : "The portal's reader for you stopped.";
+            ? "Chuvadi's reader stopped answering for you, so the portal ended it."
+            : "Chuvadi's reader stopped for you.";
         var back = (http.Request.PathBase + http.Request.Path + http.Request.QueryString).ToString();
         if (!back.StartsWith('/') || back.StartsWith("//", StringComparison.Ordinal) || back.StartsWith("/\\", StringComparison.Ordinal))
         {

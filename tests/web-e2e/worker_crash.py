@@ -155,7 +155,7 @@ with sync_playwright() as p:
     try:
         page.wait_for_selector("text=Your documents were closed", timeout=20000)
         seen = " | ".join(t.strip() for t in page.locator("body").inner_text().split("\n") if t.strip())
-        check("W-2: the person's page says what happened, without them doing anything", "reader for you stopped" in seen and "Start again" in seen, seen[:200])
+        check("W-2: the person's page says what happened, without them doing anything", "reader stopped for you" in seen and "Start again" in seen, seen[:200])
     except Exception as ex:  # noqa: BLE001
         seen = " | ".join(t.strip() for t in page.locator("body").inner_text().split("\n") if t.strip())[-200:]
         check("W-2: the person's page says what happened, without them doing anything", False, str(ex)[:60] + " | " + seen)

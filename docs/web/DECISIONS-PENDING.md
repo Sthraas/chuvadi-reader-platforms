@@ -77,6 +77,8 @@ W-2 is built (BUILD-LOG step 53). The design (section 6) asks that the gateway's
 
 Recommendation: (a) now; Web UI free to send other words (a one-line change and a test update).
 
+**Update 3 Dec, 07:00 IST:** Web Test checked the words against what happens and leans (a) (`platform/web-test` decision 4); Web UI (`OPTIONS-FOR-COORDINATOR.md` N-5) agrees except one phrase, and Web took its words: "Chuvadi's reader stopped for you." (and "…stopped answering for you, so the portal ended it."), matching the engine bar's "This file stopped Chuvadi's reader" (D-238). The rest is unchanged. Nothing left to decide unless the coordinator wants other words.
+
 ### W-13 When the portal's engine starts, and its limits (opened 3 Dec, overnight; for the Foundation, Arun only if a ruling is wanted)
 Patch 38's `EnginePdfReader` always starts its engine about a second after the first screen (E1), with the desktop limits (1 GB heap, 1.5 GB hard cap). The portal needs 768 MB heap under a 1 GB cgroup cap (W-1) and, Web recommends, start on the first document (E2): 40 signed-in people who opened nothing would otherwise hold about 27 MB each.
 

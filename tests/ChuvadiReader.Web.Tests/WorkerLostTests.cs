@@ -59,7 +59,7 @@ public class WorkerLostTests(GatewayFixture gateway) : IClassFixture<GatewayFixt
         var text = await said.Content.ReadAsStringAsync();
         Assert.Equal(HttpStatusCode.OK, said.StatusCode);
         Assert.Contains("Your documents were closed", text);
-        Assert.Contains("The portal&#39;s reader for you stopped.", text);
+        Assert.Contains("Chuvadi&#39;s reader stopped for you.", text);   // N-5, Web UI's words (3 Dec)
         Assert.Contains("upload your files again", text);
         Assert.Contains("<a href=\"/library?x=1\">Start again</a>", text);
         Assert.Equal("no-store", said.Headers.CacheControl?.ToString());
@@ -139,7 +139,7 @@ public class WorkerLostTests(GatewayFixture gateway) : IClassFixture<GatewayFixt
             }
 
             var said = await (await c.SendAsync(Visit("/"))).Content.ReadAsStringAsync();
-            Assert.Contains("stopped answering, so the portal ended it", said);
+            Assert.Contains("stopped answering for you, so the portal ended it", said);
         }
         finally
         {
