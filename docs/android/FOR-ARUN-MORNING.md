@@ -65,12 +65,13 @@ copies would find nothing. Not a Phase 1 blocker for short tests; it matters for
 
 | Option | For | Against |
 |---|---|---|
-| **(a) Tidy at start-up:** delete working copies that no open tab uses and that haven't been touched for, say, 7 days. Recent entries whose copy is gone re-import from the original document (the host keeps its link and, for picked files, a lasting grant); if that is gone too, Recent says so | Cache stays bounded; nothing open is touched; host-only | Re-opening an old Recent file reads it again from its source; a file shared once (no lasting grant) can't come back from Recent after 7 days |
-| (b) Delete a document's copy when its tab closes | Smallest cache | Re-opening from Recent always reads the source again; same limit for one-off shares |
-| (c) Leave it to Android's cache clearing | No work | Clearing can come at any time, including under an open tab's restored session |
+| **(a) Tidy at start-up, host only:** delete working copies that neither an open tab nor the Recent list (Core's `RecentFilesService`, 20 entries) points at | Cache bounded by the 20 recent files plus open tabs; Recent and restored tabs never break; no Foundation change | A file that drops off Recent is read from its source again if opened again (the usual way, through Open with or the picker) |
+| (b) Delete a document's copy when its tab closes | Smallest cache | Recent breaks for closed files: Recent opens the copy's path directly, and nothing asks the host to bring it back |
+| (c) Leave it to Android's cache clearing | No work | Clearing can come at any time, including under Recent and restored tabs |
 
-**Lean: (a)**, with the 7 days as a setting only if Arun wants one. About a day in the host plus device checks. It
-needs one look at how Recent stores Android paths (host or Foundation); I'll check that before building.
+**Lean: (a).** Checked: Recent stores the copy's path and opens it directly, so keeping what Recent points at is what
+keeps it working. About half a day in the host, plus a device check (open, save, close, restart: the cache shrinks;
+Recent still opens).
 
 ## Information only (no decision needed)
 - **GitHub's runners moved to Ubuntu 26.04** (the handover's watch item). CI is green on it; I'm keeping
