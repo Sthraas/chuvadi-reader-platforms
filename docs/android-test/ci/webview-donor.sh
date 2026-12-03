@@ -12,11 +12,20 @@ for _ in $(seq 1 60); do
      && adb shell pm path com.google.android.webview 2>/dev/null | grep -q package:; then break; fi
   sleep 3
 done
+# R26: a pull reached 74 % and then adb said "error: closed" (the connection dropped). Pull with retries.
+pull() {
+  for _ in 1 2 3 4 5; do
+    adb wait-for-device; rm -f "$2"
+    if adb pull "$1" "$2" && [ -s "$2" ]; then return 0; fi
+    sleep 4
+  done
+  rm -f "$2"; return 1
+}
 adb shell dumpsys webviewupdate > "$OUT/webviewupdate-36.txt"
 for p in com.google.android.trichromelibrary com.google.android.webview; do
   i=0
   for path in $(adb shell pm path "$p" 2>/dev/null | sed 's/package://' | tr -d '\r'); do
-    adb pull "$path" "$OUT/$p-$i.apk" && i=$((i+1))
+    pull "$path" "$OUT/$p-$i.apk" && i=$((i+1))
   done
 done
 # Trichrome library is a static shared library (pm hides it): find its .apk on disk.
@@ -24,7 +33,7 @@ i=0
 adb shell id > "$OUT/id.txt"
 adb shell 'find / -name "*.apk" 2>/dev/null' | tr -d '\r' | grep -i -E "trichrome|webview" | tee "$OUT/apks-found.txt"
 for path in $(grep -i trichrome "$OUT/apks-found.txt"); do
-  adb pull "$path" "$OUT/com.google.android.trichromelibrary-$i.apk" && i=$((i+1))
+  pull "$path" "$OUT/com.google.android.trichromelibrary-$i.apk" && i=$((i+1))
 done
 adb shell pm list libraries > "$OUT/libraries-36.txt"
 # Packages, for the record.
