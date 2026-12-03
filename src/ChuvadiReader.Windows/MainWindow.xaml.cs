@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Microsoft.AspNetCore.Components.WebView;
 using Microsoft.AspNetCore.Components.WebView.Wpf;
 using Microsoft.Web.WebView2.Core;
@@ -471,12 +472,151 @@ public partial class MainWindow : Window
     {
         base.OnSourceInitialized(e);
         var handle = new WindowInteropHelper(this).Handle;
-        HwndSource.FromHwnd(handle)?.AddHook(WindowProc);
+        var source = HwndSource.FromHwnd(handle);
+        source?.AddHook(WindowProc);
+        source?.AddHook(DisplayHook);
 
         // Maximize only after the hook is installed, so the first maximize is
         // clamped to the work area instead of spilling under the taskbar.
         WindowState = WindowState.Maximized;
     }
+
+    // ── NEW-2: the screens changed (a monitor unplugged, a resolution or scale change) ─────────────
+    private DispatcherTimer? _screenCheck;
+
+    private IntPtr DisplayHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int WM_DISPLAYCHANGE = 0x007E;
+        const int WM_DPICHANGED = 0x02E0;
+        const int WM_SETTINGCHANGE = 0x001A;
+        const int SPI_SETWORKAREA = 0x002F;
+        if (msg is WM_DISPLAYCHANGE or WM_DPICHANGED || (msg == WM_SETTINGCHANGE && wParam == SPI_SETWORKAREA))
+        {
+            ScheduleScreenCheck();
+        }
+
+        return IntPtr.Zero; // never handled here: WPF still does its own work for these
+    }
+
+    /// <summary>Unplugging sends a burst of these messages; act once, 300 ms after the last.</summary>
+    private void ScheduleScreenCheck()
+    {
+        _screenCheck ??= new DispatcherTimer(TimeSpan.FromMilliseconds(300), DispatcherPriority.Normal, (_, _) =>
+        {
+            _screenCheck!.Stop();
+            KeepOnConnectedScreen();
+            WakePage();
+        }, Dispatcher);
+        _screenCheck.Stop();
+        _screenCheck.Start();
+    }
+
+    /// <summary>
+    /// Puts the window back on a connected screen when too little of it (under 1/8) is on one, and re-sizes a maximised
+    /// window that is still sized for another screen. Also called just before a file dialog opens, so the
+    /// dialog (centred on this window) is never off-screen (NEW-3). Returns true when the window moved.
+    /// </summary>
+    internal bool KeepOnConnectedScreen()
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero || !IsVisible || WindowState == WindowState.Minimized || !GetWindowRect(hwnd, out var r))
+        {
+            return false;
+        }
+
+        var window = new PixelRect(r.Left, r.Top, r.Right, r.Bottom);
+        const int MONITOR_DEFAULTTONULL = 0x00000000;
+        const int MONITOR_DEFAULTTONEAREST = 0x00000002;
+        var holding = WorkArea(MonitorFromRect(ref r, MONITOR_DEFAULTTONULL));
+        var lost = ScreenFit.IsLost(window, holding);
+        var target = lost ? WorkArea(MonitorFromRect(ref r, MONITOR_DEFAULTTONEAREST)) : holding;
+        if (target is not { } work)
+        {
+            return false;
+        }
+
+        if (WindowState == WindowState.Maximized)
+        {
+            if (!lost && !ScreenFit.MaximisedForAnotherScreen(window, work))
+            {
+                return false;
+            }
+
+            // Down to normal, onto the target screen, and up again: the maximise clamp (WM_GETMINMAXINFO)
+            // then sizes the window for the screen it is now on.
+            WindowState = WindowState.Normal;
+            if (GetWindowRect(hwnd, out var normal))
+            {
+                var n = new PixelRect(normal.Left, normal.Top, normal.Right, normal.Bottom);
+                MoveTo(hwnd, ScreenFit.FitInto(n, work, centre: ScreenFit.IsLost(n, work)));
+            }
+
+            WindowState = WindowState.Maximized;
+            return true;
+        }
+
+        if (!lost)
+        {
+            return false; // a window the person placed across two screens is left where it is
+        }
+
+        MoveTo(hwnd, ScreenFit.FitInto(window, work, centre: true));
+        return true;
+    }
+
+    /// <summary>After a screen change the page can stop drawing while its process carries on (the window
+    /// goes blank). Hiding and showing it again tells WebView2 it is visible, and it draws again.</summary>
+    private void WakePage()
+    {
+        if (_webLost || WebHost.Content is not ChuvadiWebView web || web.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+
+        web.Visibility = Visibility.Hidden;
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            if (WebHost.Content == web)
+            {
+                web.Visibility = Visibility.Visible;
+            }
+        });
+    }
+
+    private static PixelRect? WorkArea(IntPtr monitor)
+    {
+        if (monitor == IntPtr.Zero)
+        {
+            return null;
+        }
+
+        var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+        if (!GetMonitorInfo(monitor, ref info))
+        {
+            return null;
+        }
+
+        var w = info.rcWork;
+        return new PixelRect(w.Left, w.Top, w.Right, w.Bottom);
+    }
+
+    private static void MoveTo(IntPtr hwnd, PixelRect to)
+    {
+        const uint SWP_NOZORDER = 0x0004;
+        const uint SWP_NOACTIVATE = 0x0010;
+        SetWindowPos(hwnd, IntPtr.Zero, to.Left, to.Top, to.Width, to.Height, SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromRect(ref RECT rect, int flags);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter, int x, int y, int cx, int cy, uint flags);
 
     private static IntPtr WindowProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {

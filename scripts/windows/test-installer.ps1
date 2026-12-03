@@ -45,6 +45,7 @@ Write-Host "== Install (just for me, quiet): $Setup"
 $code = Run (Resolve-Path $Setup).Path '/quiet'
 Check ($code -eq 0) "setup /quiet ended with 0 (got $code)"
 Check (Test-Path (Join-Path $dir 'ChuvadiReader.Windows.exe')) 'the app is in %LocalAppData%\Programs\Chuvadi Reader'
+Check (Test-Path (Join-Path $dir 'ChuvadiReader.Engine.exe')) 'the PDF engine (D-202) is beside the app'
 Check (Test-Path (Join-Path $dir 'Uninstall Chuvadi.exe')) 'the uninstaller is beside it'
 Check (Test-Path (Join-Path $dir 'setup-files.txt')) 'the list of installed files is there'
 Check (Test-Path $lnk) 'Start menu shortcut'

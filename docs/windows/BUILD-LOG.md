@@ -171,3 +171,25 @@ Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object
 - **For Foundation:** starting the replacement engine as soon as the crash is noticed (not when the next file is asked
   for) moves that 1.3 s off the person's wait; with the shipped installers being ReadyToRun, the next file should then
   open about as fast as on a warm engine.
+
+## 3 Dec — NEW-2 and NEW-3: a screen taken away (Windows host only)
+
+Found by Windows Test on c911526: after the second screen was unplugged, the window that had been on it went blank
+(process alive, only a restart helped), and a file dialog opened off-screen, blocking Open and Recent until Esc.
+
+- **NEW-2** (`MainWindow.xaml.cs`, `Platform/ScreenFit.cs`): the window now listens for screen changes
+  (`WM_DISPLAYCHANGE`, `WM_DPICHANGED`, a work-area change) and acts once, 300 ms after the last. A window with under
+  1/8 of it on a screen is moved, centred, onto the nearest connected one; a maximised window still sized for another
+  screen is put down and maximised again, so the existing clamp sizes it for the screen it is on. A window placed
+  across two screens on purpose is left alone. Then the page is hidden and shown once, which tells WebView2 it is
+  visible and it draws again. A page whose process really died still gets the BUG-21 panel.
+- **NEW-3** (`Platform/WpfFilePicker.cs`, `Platform/WpfPrintService.cs`): all nine file and folder dialogs are owned
+  by the app's window (`ShowDialog(owner)`), so Windows centres them on that window's screen; before a dialog opens
+  the window is put back on a connected screen if it needs it. The print dialog takes no owner (it parents itself to
+  the active window), so it gets the screen check only.
+- `scripts/windows/test-screen-change.ps1`: switches to "PC screen only" and back with `DisplaySwitch.exe` and checks
+  the window's place, size and that the page is drawing (sampled colours, a blank window is one flat colour).
+- NEW-1 (a second launch makes a second, windowless copy) is not in this change: single instance exists already
+  (F-1, D-236); the likely cause, a copy started as administrator, goes to Foundation's shared Hosting if Windows Test
+  confirms it.
+

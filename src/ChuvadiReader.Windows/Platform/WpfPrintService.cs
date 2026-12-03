@@ -110,7 +110,9 @@ public sealed class WpfPrintService : IPrintService
             dlg.PrintTicket.CopyCount = request.Copies.Value;
         }
 
-        // PrintDialog parents itself to the active window.
+        // PrintDialog parents itself to the active window (it takes no owner), so it opens on that window's
+        // screen; NEW-3: first make sure the window is on a connected screen.
+        (Application.Current?.MainWindow as MainWindow)?.KeepOnConnectedScreen();
         bool? ok = dlg.ShowDialog();
         if (ok != true || dlg.PrintQueue is null)
         {

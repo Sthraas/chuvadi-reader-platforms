@@ -52,6 +52,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\windows\test-insta
 Installs quietly for you, updates over it, uninstalls the way Settings does and checks every step; it never removes
 your settings on your own PC. Add `-Msix … -Cer …` in an administrator window for the MSIX.
 
+## Checking a screen change (NEW-2, NEW-3)
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\windows\test-screen-change.ps1
+```
+
+Needs a second screen plugged in (Extend), and is run in a normal (not administrator) window. Starts the built Chuvadi, asks you to maximise it on the second screen,
+switches Windows to "PC screen only" (like unplugging) with Windows' own `DisplaySwitch.exe`, and checks the window
+came back onto the screen left, sized for it and still drawing; you confirm a file dialog opens on the app's screen.
+It ends by switching back to Extend.
+
 ## CI
 
 `.github/workflows/windows.yml` on every push to `platform/windows` (docs-only pushes run nothing): build with zero

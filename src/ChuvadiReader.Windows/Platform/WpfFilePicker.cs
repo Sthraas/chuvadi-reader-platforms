@@ -41,7 +41,7 @@ public sealed class WpfFilePicker : IFilePicker
                 CheckFileExists = true,
             };
 
-            return dlg.ShowDialog() == true ? dlg.FileName : null;
+            return ShowOwned(dlg) == true ? dlg.FileName : null;
         });
 
         return Task.FromResult(picked);
@@ -65,7 +65,7 @@ public sealed class WpfFilePicker : IFilePicker
                 CheckFileExists = true,
             };
 
-            return dlg.ShowDialog() == true ? dlg.FileNames : System.Array.Empty<string>();
+            return ShowOwned(dlg) == true ? dlg.FileNames : System.Array.Empty<string>();
         });
 
         return Task.FromResult(picked);
@@ -92,7 +92,7 @@ public sealed class WpfFilePicker : IFilePicker
                 OverwritePrompt = true,
             };
 
-            return dlg.ShowDialog() == true ? dlg.FileName : null;
+            return ShowOwned(dlg) == true ? dlg.FileName : null;
         });
 
         return Task.FromResult(picked);
@@ -115,7 +115,7 @@ public sealed class WpfFilePicker : IFilePicker
                 CheckFileExists = true,
             };
 
-            return dlg.ShowDialog() == true ? dlg.FileName : null;
+            return ShowOwned(dlg) == true ? dlg.FileName : null;
         });
 
         return Task.FromResult(picked);
@@ -138,7 +138,7 @@ public sealed class WpfFilePicker : IFilePicker
                 CheckFileExists = true,
             };
 
-            return dlg.ShowDialog() == true ? dlg.FileName : null;
+            return ShowOwned(dlg) == true ? dlg.FileName : null;
         });
 
         return Task.FromResult(picked);
@@ -165,7 +165,7 @@ public sealed class WpfFilePicker : IFilePicker
                 OverwritePrompt = true,
             };
 
-            return dlg.ShowDialog() == true ? dlg.FileName : null;
+            return ShowOwned(dlg) == true ? dlg.FileName : null;
         });
 
         return Task.FromResult(picked);
@@ -192,7 +192,7 @@ public sealed class WpfFilePicker : IFilePicker
                 OverwritePrompt = true,
             };
 
-            return dlg.ShowDialog() == true ? dlg.FileName : null;
+            return ShowOwned(dlg) == true ? dlg.FileName : null;
         });
 
         return Task.FromResult(picked);
@@ -214,7 +214,7 @@ public sealed class WpfFilePicker : IFilePicker
                 InitialDirectory = _saveFolders.ResolveSaveFolder(),
             };
 
-            return dlg.ShowDialog() == true ? dlg.FolderName : null;
+            return ShowOwned(dlg) == true ? dlg.FolderName : null;
         });
 
         return Task.FromResult(picked);
@@ -241,9 +241,25 @@ public sealed class WpfFilePicker : IFilePicker
                 CheckFileExists = true,
             };
 
-            return dlg.ShowDialog() == true ? dlg.FileNames : System.Array.Empty<string>();
+            return ShowOwned(dlg) == true ? dlg.FileNames : System.Array.Empty<string>();
         });
 
         return Task.FromResult(picked);
+    }
+
+    /// <summary>NEW-3: every dialog is owned by the app's window, so Windows centres it on the screen that
+    /// window is on. Without an owner Windows placed it from an old remembered spot, which after a monitor
+    /// was unplugged was off-screen (and, being modal, it blocked the app until Esc). The window is first put
+    /// back on a connected screen if a screen change left it off one.</summary>
+    private static bool? ShowOwned(CommonDialog dlg)
+    {
+        if (Application.Current?.MainWindow is MainWindow { IsVisible: true } main
+            && main.WindowState != WindowState.Minimized)
+        {
+            main.KeepOnConnectedScreen();
+            return dlg.ShowDialog(main);
+        }
+
+        return dlg.ShowDialog();
     }
 }
