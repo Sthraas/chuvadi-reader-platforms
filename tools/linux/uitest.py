@@ -2066,6 +2066,33 @@ def sign_out_is_held():
 step("42-sign-out-is-held", sign_out_is_held, shot=False)
 
 
+def web_process_gone_is_logged():
+    """AR59 / BUG-25: when the page's web process stops, the error log says so, with the app's memory then."""
+    env = getattr(app, "env", None) or os.environ
+    log = os.path.join(env.get("XDG_CONFIG_HOME") or os.path.join(env.get("HOME", os.path.expanduser("~")), ".config"),
+                       "Chuvadi", "startup-error.log")
+    before = open(log, errors="replace").read().count("web process stopped") if os.path.exists(log) else 0
+    pages = [int(p) for p in subprocess.run(["pgrep", "-f", "^/usr/lib/.*/webkitgtk-6.0/WebKitWebProcess"],
+                                           capture_output=True, text=True).stdout.split()]
+    if not pages:
+        raise AssertionError("no WebKit web process found")
+    for pid in pages:
+        os.kill(pid, 9)
+
+    def logged():
+        return os.path.exists(log) and open(log, errors="replace").read().count("web process stopped") > before
+    app.wait(logged, 10, "the log line")
+    line = [l for l in open(log, errors="replace").read().splitlines() if "web process stopped" in l][-1]
+    if not re.search(r"stopped: crashed\. App resident \d+ MB, private \d+ MB\.", line):
+        raise AssertionError(f"the log line: {line!r}")
+    app.restart(log_name="app-after-web-process.log")
+    time.sleep(1.5)
+    return line
+
+
+step("43-web-process-gone-is-logged", web_process_gone_is_logged, shot=False)
+
+
 def window_close():
     app.click_real(".tl-close")
     app.wait(lambda: not app.alive(), 15, "app exit")

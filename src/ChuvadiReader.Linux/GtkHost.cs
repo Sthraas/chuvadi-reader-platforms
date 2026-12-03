@@ -33,6 +33,9 @@ internal static unsafe class GtkHost
     internal static void SimulateSessionEnding() => SessionEnding?.Invoke();
 #endif
 
+    /// <summary>AR59: the page's web process stopped ("crashed", "memory" or "api").</summary>
+    public static event Action<string>? WebProcessGone;
+
     public static event Action<string>? ExternalLinkRequested;
 
     public static event Action? FirstPaint;
@@ -228,6 +231,9 @@ internal static unsafe class GtkHost
                     break;
                 case Native.WindowEvent.FilesDropped when text is not null:
                     FilesDropped?.Invoke(text.Split('\n', StringSplitOptions.RemoveEmptyEntries));
+                    break;
+                case Native.WindowEvent.WebProcessGone:
+                    WebProcessGone?.Invoke(text ?? "crashed");
                     break;
                 case Native.WindowEvent.ExternalLink when text is not null:
                     ExternalLinkRequested?.Invoke(text);

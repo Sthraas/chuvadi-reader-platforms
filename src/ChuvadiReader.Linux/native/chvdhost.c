@@ -43,6 +43,7 @@ enum
     CHVD_EVENT_JS_RESULT = 8,         /* payload "<token>" then the result as JSON, or "!<error>" (UI test builds) */
     CHVD_EVENT_BUTTON_LAYOUT = 9,     /* payload: the desktop's new window-button layout (D-101) */
     CHVD_EVENT_SESSION_END = 10,      /* payload "query": the desktop asks before signing out or shutting down (D-194) */
+    CHVD_EVENT_WEB_PROCESS_GONE = 11, /* payload "crashed", "memory" or "api": the page's web process stopped (AR59) */
 };
 
 typedef void (*chvd_scheme_fn)(void *request, const char *uri);
@@ -363,6 +364,17 @@ static void on_load_changed(WebKitWebView *view, WebKitLoadEvent event, gpointer
     {
         S.event(CHVD_EVENT_FIRST_PAINT, NULL);
     }
+}
+
+/* AR59 / BUG-25: the page's web process stopped. WebKit doesn't start another by itself; the window keeps the last
+ * picture and stops answering. Reported so the app logs it (and, later, recovers). */
+static void on_web_process_terminated(WebKitWebView *view, WebKitWebProcessTerminationReason reason, gpointer data)
+{
+    (void)view;
+    (void)data;
+    S.event(CHVD_EVENT_WEB_PROCESS_GONE,
+            reason == WEBKIT_WEB_PROCESS_EXCEEDED_MEMORY_LIMIT ? "memory"
+            : reason == WEBKIT_WEB_PROCESS_TERMINATED_BY_API ? "api" : "crashed");
 }
 
 /* ── pointer tracking (for chvd_begin_move) ──────────────────────────────── */
@@ -1059,6 +1071,7 @@ CHVD_EXPORT int chvd_create_window(const char *title, const char *app_id, int wi
 
     g_signal_connect(S.view, "decide-policy", G_CALLBACK(on_decide_policy), NULL);
     g_signal_connect(S.view, "load-changed", G_CALLBACK(on_load_changed), NULL);
+    g_signal_connect(S.view, "web-process-terminated", G_CALLBACK(on_web_process_terminated), NULL);
 
     GtkGesture *click = gtk_gesture_click_new();
     gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(click), 0);

@@ -191,6 +191,7 @@ public static class Program
 
         // Every Core service and the seam defaults, once for all hosts (ChuvadiReader.Hosting).
         services.AddChuvadiReader(AppStateLifetime.Process);
+        services.AddLogging(b => Microsoft.Extensions.Logging.LoggingBuilderExtensions.AddProvider(b, new ChuvadiReader.Hosting.ErrorLogProvider(LogText)));   // AR59: a page component's error reaches the error log too
 
         // Linux implementations of the platform seams (a later registration wins).
         services.AddSingleton<IAppPaths>(paths);
@@ -244,6 +245,7 @@ public static class Program
             (text, isError, label, action) => _ = manager.Dispatcher.InvokeAsync(() => shell.Notify(text, isError, label, action)),
             links.OpenAsync);
         GtkHost.ExternalLinkRequested += escaped.OnLinkRequested;
+        GtkHost.WebProcessGone += OnWebProcessGone;   // AR59
 
         // Files dropped on the window (B-06): the kit's router — all onto the shelf when the Bench is open,
         // else each in its own tab, in order.
@@ -292,16 +294,43 @@ public static class Program
 
     internal static void Report(Exception ex)
     {
+        LogText(ex.ToString());
+        Console.Error.WriteLine("Chuvadi error: " + ex);
+    }
+
+    /// <summary>Adds an entry to the error log, as Windows does (AR59): appended, newest at the end, started afresh past
+    /// about 1 MB. It used to keep only the last error.</summary>
+    internal static void LogText(string text)
+    {
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(LogPath)!);
-            File.WriteAllText(LogPath, DateTimeOffset.Now + Environment.NewLine + ex);
+            if (File.Exists(LogPath) && new FileInfo(LogPath).Length > 1_000_000)
+            {
+                File.Delete(LogPath);
+            }
+
+            File.AppendAllText(LogPath, DateTimeOffset.Now + Environment.NewLine + text + Environment.NewLine + Environment.NewLine);
         }
         catch
         {
             // logging must never throw
         }
+    }
 
-        Console.Error.WriteLine("Chuvadi error: " + ex);
+    /// <summary>AR59 / BUG-25: the page's web process stopped; what and how much memory the app held then.</summary>
+    internal static void OnWebProcessGone(string reason)
+    {
+        try
+        {
+            var status = File.ReadAllLines("/proc/self/status");
+            string Kb(string key) => status.FirstOrDefault(l => l.StartsWith(key, StringComparison.Ordinal))?.Split(
+                [' ', '\t'], StringSplitOptions.RemoveEmptyEntries)[1] is { } kb && long.TryParse(kb, out var v) ? (v / 1024).ToString(System.Globalization.CultureInfo.InvariantCulture) : "?";
+            LogText($"The page's web process stopped: {reason}. App resident {Kb("VmRSS:")} MB, private {Kb("RssAnon:")} MB.");
+        }
+        catch
+        {
+            // logging must never throw
+        }
     }
 }

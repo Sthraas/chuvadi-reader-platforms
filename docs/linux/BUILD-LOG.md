@@ -1112,3 +1112,26 @@ the same three cases belong there.
 
 The rest needs no Linux change today: 24.04 + 26.04 and a self-contained .deb are what's built; no AppImage; Splash
 as is; placeholders kept; B-37's second lock waits on the secure printing design; B-42 and HO33 come in patch 43.
+
+### 75. Patches 39–42 merged (Reader main c3d8452, D-241 to D-244) (4 Dec)
+Merged without conflicts; every shared tree (Ui, Core, Platform, Hosting, Engine, both test projects) is identical to
+`c3d8452`. Engine steps 2 and 3 (Word, Excel, text and every file tool in an engine) need no host change: their
+engines start through the host's `IParseEngineHost`, on Linux `LinuxParseEngineHost`, so each gets its own parent
+thread (§70).
+
+**AR59 on Linux, as on Windows.** The error log (`~/.config/Chuvadi/startup-error.log`) now appends, newest at the
+end, started afresh past about 1 MB (it kept only the last error); a page component's error reaches it through the
+kit's `ErrorLogProvider`; and when WebKit's page process stops, the shim reports it (new event 11, from
+`web-process-terminated`) and the log says so with the app's memory: "The page's web process stopped: crashed. App
+resident 259 MB, private 86 MB." New UI step 43 kills the page process and checks the line.
+
+**Found: when the page process stops, the Linux window freezes.** It keeps the last picture and answers nothing; WebKit
+starts no new page process, and the host did nothing. Windows shows a recovery panel (BUG-21, BUG-25). Options and
+lean in `FINDING-PAGE-PROCESS-RECOVERY.md` (lean: the same as Windows, next).
+
+**Found, to Foundation: an engine-read file's error lost its Details (WT-10, UI step 34f).** The engine's error answer
+didn't carry the inner exception's message. Exact diff and test in `PROPOSAL-engine-view-error-details.md`; with it
+34f passes and the host kit is 170/170.
+
+**Tests:** Reader 537 passed, 10 skipped; host kit 170/170; Web Ui 56/56; Mobile Ui 16/16; Linux 111/111. Full UI pass:
+127/130: 36a and 36b (the engine findings, still open; CR21 didn't change 36b: 4.4 s) and 34f (above).

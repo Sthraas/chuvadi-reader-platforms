@@ -20,6 +20,7 @@ internal static unsafe partial class Native
         JsResult = 8,
         ButtonLayout = 9,
         SessionEnd = 10,
+        WebProcessGone = 11,
     }
 
     [LibraryImport(Lib, EntryPoint = "chvd_init")]
