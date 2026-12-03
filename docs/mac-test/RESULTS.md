@@ -26,7 +26,8 @@ Runs (one each, read before the next — no retries):
    - Mac Test leans **a**, the same as the Mac chat. It is the Mac's own menu, Copy and Speech work on selected text, and the Find field gets the normal text-field menu people expect. Option c is a design question for later, not a fix.
 3. **M-30:** still open, waiting for Foundation's rail fix (option 2).
    - Overnight I ruled out several triggers. On a freshly opened sheet every rail item acts on one click on 15-Intel, and it still does after Find is used. Only P26's full flow shows the miss, in 5 of 5 runs.
-   - The next suspect is the drag in P26's earlier launches. The VM turns a drag into twin mouse + touch pointers (M-29), which may leave hover broken afterwards. Run 47008403198 tests this.
+   - **Trigger found (run 47008403198):** a mouse drag in the app's *previous* launch. In the next launch, the first click on a rail item on 15-Intel only opens the rail. A drag in the same launch doesn't trigger it, and it never happens on 26 or 15.
+     It fits M-29's mouse + touch twin pointers on that VM. The check now covers it: rails pass e, with run 47013640276 listing today's misses.
    - This matters for the fix: Foundation's change must make the rail act on a click whatever the pointer's history. Option 2 (open on pointerenter, and act on a click or tap at once) does that.
 
 ## platform/mac a990a3d8 → a76ebbcd (patch 38 = engine step 1, Reader main 6ca4c94, D-238) — regression in progress

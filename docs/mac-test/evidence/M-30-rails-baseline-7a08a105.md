@@ -72,3 +72,21 @@ Next: suite `m30` (bisect) opens formats.xlsx fresh for each variant, then press
 - Before the sheet, P26 does two other things in earlier launches: it draws a mark by dragging on a rotated page and saves it, then does the same on a control copy.
   M-29 showed that on the 15-Intel VM a drag arrives as mouse + touch twin pointers. If one of those drags leaves the VM's pointer in a touch-like state, that would explain M-30.
   **Round 2 (7de9feea, run 47008403198)** tests that with three variants: a drag in an earlier launch, a drag on the sheet itself, and P26's two marked-and-saved launches, then its Finds.
+
+## Bisect round 2 (47008403198, a76ebbcd): **the trigger is found**
+
+| Variant (each on a freshly launched formats.xlsx, then P26's eye-button click) | 26 | 15 | 15-Intel: 1st click / 2nd click |
+|---|---|---|---|
+| v0 to v6 (round 1 again: nothing, ⌘F, the Finds) | acts | acts | acts |
+| **v7: a drag on a PDF page in an earlier launch** (open five-pages.pdf, one mouse drag in Read mode, quit) | acts | acts | **misses / acts** |
+| v8: a drag on the sheet in the same launch, then the click | acts | acts | acts |
+| **v9: P26's two marked-and-saved launches** (a Rectangle drawn by a drag, Save, quit), then its Finds | acts | acts | **misses / misses** |
+| v0 last (nothing, after v9) | acts | acts | acts |
+
+**What triggers M-30 on 15-Intel:** a mouse drag in the app's *previous* launch. In the next launch, the first click on a rail item only opens the rail.
+A drag in the same launch doesn't trigger it, and the effect is gone one launch later (v0 last).
+This fits M-29: on this VM a drag arrives as a mouse pointer plus a touch pointer. The touch pointer is apparently left "down" or current when the app quits, and the next launch treats the first click as a touch tap: the rail opens, and the item doesn't act.
+It has only been seen on GitHub's Intel VM, with synthetic CGEvent drags. Whether a real Intel Mac does this can't be checked (D-236).
+
+**For Foundation's option-2 fix:** the rail must act on a click or tap however the pointer arrives, including a touch-type pointer with no hover before it.
+**For the check:** the rails case has a new pass e (311b2295). Before each scene, pass e does a drag in an earlier launch. Run 47013640276 (suite railse, pass e only, on the current app) lists which items miss today.
