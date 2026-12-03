@@ -72,6 +72,38 @@ public sealed class OfficeViewTests
         }
     }
 
+    /// <summary>VW19 (Windows Test re-test, 2 Dec): the value bar shows a date as its number format writes it, not the
+    /// serial number Excel stores; numbers, text and booleans show the value as stored (D-161), and the stored value
+    /// itself is untouched.</summary>
+    [Theory]
+    [InlineData("values.xlsx")]
+    [InlineData("dates1904.xlsx")]
+    public void The_value_bar_shows_a_date_as_a_date_and_everything_else_as_stored(string file)
+    {
+        var cells = new XlsxViewService().Load(Path.Combine(Dir, file)).Sheets[0].Cells.ToDictionary(c => (c.Row, c.Col));
+        var dates = 0;
+        foreach (var group in Expected.GetProperty(file).EnumerateObject().Where(g => g.Name != "note"))
+        {
+            foreach (var cell in group.Value.EnumerateObject())
+            {
+                var shown = cells[Address(cell.Name)];
+                if (group.Name is "dates_1900" or "dates_1904")
+                {
+                    dates++;
+                    Assert.Equal(shown.Text, shown.BarText);   // as the cell's format writes it
+                    Assert.NotEqual(shown.Value, shown.BarText);   // not the serial number
+                    Assert.True(double.TryParse(shown.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out _), $"{cell.Name}: the stored value stays the number");
+                }
+                else
+                {
+                    Assert.Null(shown.BarText);
+                }
+            }
+        }
+
+        Assert.True(dates > 0, "no dates in the corpus file");
+    }
+
     private static bool IsoDate(string s) =>
         DateTime.TryParseExact(s, ["yyyy-MM-dd", "yyyy-MM-dd HH:mm"], CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
 

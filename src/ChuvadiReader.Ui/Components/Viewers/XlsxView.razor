@@ -159,6 +159,40 @@
 
     private bool SheetShown(int i) => ShowHidden || !_wb!.Sheets[i].Hidden;
 
+    // B-41 (D-234): with hidden sheets off, the counter, its number box and arrows count only the sheets on show
+    // ("1 / 2", not "3 / 7"), matching what they can reach; with the switch on, every sheet counts.
+    private int ShownCount
+    {
+        get
+        {
+            int n = 0;
+            for (int i = 0; _wb is not null && i < _wb.Sheets.Count; i++) if (SheetShown(i)) n++;
+            return Math.Max(1, n);
+        }
+    }
+
+    /// <summary>The 1-based place of sheet <paramref name="i"/> among the sheets on show.</summary>
+    private int ShownPos(int i)
+    {
+        int n = 0;
+        for (int j = 0; _wb is not null && j <= i && j < _wb.Sheets.Count; j++) if (SheetShown(j)) n++;
+        return Math.Max(1, n);
+    }
+
+    /// <summary>The sheet at 1-based place <paramref name="pos"/> among those on show (clamped to the first and last).</summary>
+    private int ShownIndex(int pos)
+    {
+        int last = FirstShownSheet(), n = 0;
+        for (int i = 0; _wb is not null && i < _wb.Sheets.Count; i++)
+        {
+            if (!SheetShown(i)) continue;
+            last = i;
+            if (++n >= pos) return i;
+        }
+
+        return last;
+    }
+
     private int FirstShownSheet()
     {
         for (int i = 0; _wb is not null && i < _wb.Sheets.Count; i++) if (SheetShown(i)) return i;
@@ -318,7 +352,6 @@
         }
 
         await ReportSheetsAsync();
-        await ReportStatusAsync($"{_wb.Sheets.Count} sheet{(_wb.Sheets.Count == 1 ? "" : "s")}");
         if (_query is not null) await ApplyFindAsync(jumpToHits: true);
     }
 
@@ -336,7 +369,7 @@
         if (_wb is null || i < 0 || i >= _wb.Sheets.Count) return;
         _active = i;
         Reindex();
-        await ReportCounterAsync(i + 1, _wb.Sheets.Count, ViewerCounter.Sheet);
+        await ReportCounterAsync(ShownPos(i), ShownCount, ViewerCounter.Sheet);
         if (_query is not null) { MarkActiveHits(); _scrollToHit = _hits.Count > 0; }
     }
 
@@ -361,7 +394,7 @@
             {
                 _active = Array.FindIndex(_sheetHits, n => n > 0);
                 Reindex();
-                await ReportCounterAsync(_active + 1, _wb.Sheets.Count, ViewerCounter.Sheet);
+                await ReportCounterAsync(ShownPos(_active), ShownCount, ViewerCounter.Sheet);
             }
         }
         MarkActiveHits();
@@ -585,7 +618,7 @@
     private int _r0 = 1, _r1, _c0 = 1, _c1;
     private bool _windowOn, _goHome;
 
-    public override Task GoToAsync(int index) => SelectFromOutsideAsync(index - 1);
+    public override Task GoToAsync(int index) => SelectFromOutsideAsync(ShownIndex(index));   // B-41: a place among the shown
 
     // The title bar's sheet arrows and number box, and the outline, call in from outside this component, so nothing
     // redraws it by itself: the number moved and the sheet stayed. A press on a sheet tab is this component's own
@@ -599,7 +632,7 @@
             int step = i >= _active ? 1 : -1, j = i;
             while (j >= 0 && j < _wb.Sheets.Count && !SheetShown(j)) j += step;
             i = j >= 0 && j < _wb.Sheets.Count ? j : _active;
-            if (i == _active) await ReportCounterAsync(i + 1, _wb.Sheets.Count, ViewerCounter.Sheet, force: true);
+            if (i == _active) await ReportCounterAsync(ShownPos(i), ShownCount, ViewerCounter.Sheet, force: true);
         }
 
         await SelectAsync(i);
@@ -614,7 +647,8 @@
         await ReportOutlineAsync(_wb.Sheets
             .Select((sh, i) => (sh, i)).Where(x => SheetShown(x.i))
             .Select(x => new ViewerOutlineEntry(x.sh.Name, 1, SheetAnchor(x.i + 1))).ToList());
-        await ReportCounterAsync(_active + 1, _wb.Sheets.Count, ViewerCounter.Sheet, force: true);
+        await ReportCounterAsync(ShownPos(_active), ShownCount, ViewerCounter.Sheet, force: true);
+        await ReportStatusAsync($"{ShownCount} sheet{(ShownCount == 1 ? "" : "s")}");   // B-41: the sheets on show
     }
 
     /// <summary>Anchors are "sheet-N" (from the outline) or a sheet name.</summary>
@@ -922,11 +956,11 @@
 
         string address = ColLetter(c) + r.ToString(System.Globalization.CultureInfo.InvariantCulture);
         string? title = cell.StyleOnly && cell.Note is null && cell.Link is null ? null
-            : cell.Value + (cell.Link is null ? null : "\n\nLink: " + cell.Link) + (cell.Note is null ? null : "\n\n" + cell.Note);
+            : (cell.BarText ?? cell.Value) + (cell.Link is null ? null : "\n\nLink: " + cell.Link) + (cell.Note is null ? null : "\n\n" + cell.Note);
         // The box sits on the gridlines around the cell (one pixel up and to the start), where Excel draws borders.
         return @<div class="xv-cell @(merged ? "merged" : null) @(sheet.IsHiddenCell(r, c) ? "hidden-part" : null) @(cell.StyleOnly ? "empty" : null) @(r <= g.FrozenRows ? "frozen-row" : null) @(!cell.StyleOnly && _hits.Contains((r, c)) ? "hit" : null) @(cell.Link is null ? null : "link")"
                     style="inset-inline-start:@Px(x - ox - 1);top:@Px(y - oy - 1);width:@Px(w + 1);height:@Px(h + 1);@BoxStyle(cell)"
-                    title="@title" data-a="@(cell.StyleOnly ? null : address)" data-v="@(cell.StyleOnly ? null : cell.Value)" data-n="@cell.Note" data-l="@cell.Link">
+                    title="@title" data-a="@(cell.StyleOnly ? null : address)" data-v="@(cell.StyleOnly ? null : cell.BarText ?? cell.Value)" data-n="@cell.Note" data-l="@cell.Link">
             @if (cell.Bar is { } bar)
             {
                 <div class="xv-databar @(bar.FromRight ? "end" : null)" style="width:calc(@Css(bar.Percent)% - 4px);@BarStyle(bar)"></div>

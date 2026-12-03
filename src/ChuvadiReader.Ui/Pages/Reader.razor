@@ -3,6 +3,7 @@
 @inject NavigationManager Nav
 @inject TabsService Tabs
 @inject IFilePicker Picker
+@inject PreferencesService Prefs
 @inject OpenDocumentService OpenDoc
 @inject RecentFilesService Recents
 @inject IJSRuntime JS
@@ -310,9 +311,10 @@
             <SlowOpenNote OnStop="StopOpening" />
         </div>
     }
-    else if (tab.EngineStopped is { } stop && tab.Session is null)
+    else if (tab.EngineStopped is { } stop && (tab.Session is null || !AnyPageDrawn(tab.Session)))
     {
-        @* D-202: the file stopped Chuvadi's reader while it was being opened. *@
+        @* D-202: the file stopped Chuvadi's reader while it was being opened, or before any of its pages was drawn. Only
+           the bar shows then: no blank page and no pager (Windows proof, 2 Dec). *@
         <div class="rempty rstopped" role="alert">
             <Icon Name="warning" Size="40" />
             <div class="rempty-t">@stop.Text</div>
@@ -592,6 +594,30 @@
                                         </div>
                                     }
                                 }
+                            </div>
+                        }
+                        @if (_card == "cert" && CertBoxShown && n == _certBoxPage)
+                        {
+                            @* D-228: the visible signature box, placed before signing: drag to move, drag the corner to resize. *@
+                            <div class="mk-layer sb-layer @(_certDrag is not null ? "dragging" : null)" data-page="@n"
+                                 @onpointermove="CertBoxMove" @onpointerup="CertBoxUp" @onpointercancel="CertBoxUp">
+                                <div class="sb-box @(_certCovers.Count > 0 ? "covers" : null) @(CertPictureData is not null ? "pic" : null)"
+                                     style="left:@Pct(_certBox.X);top:@Pct(_certBox.Y);width:@Pct(_certBox.W);height:@Pct(_certBox.H)"
+                                     title="The signature's box: drag to move it"
+                                     @onpointerdown="e => CertBoxDown(e, false)" @onpointerdown:preventDefault="true">
+                                    @if (CertPictureData is { } pic)
+                                    {
+                                        <img class="sb-pic" src="@pic" alt="" draggable="false" />
+                                    }
+                                    <div class="sb-text">
+                                        @foreach (var line in CertBoxPreviewText().Split('\n'))
+                                        {
+                                            <div>@line</div>
+                                        }
+                                    </div>
+                                    <span class="sb-resize" title="Resize"
+                                          @onpointerdown:stopPropagation="true" @onpointerdown:preventDefault="true" @onpointerdown="e => CertBoxDown(e, true)"></span>
+                                </div>
                             </div>
                         }
                         @if (_measureOn && !_markup)
@@ -896,7 +922,42 @@
                         {
                             <div class="fc-note">@_certSummary</div>
                         }
-                        <p class="fc-note">An invisible digital signature is added; the signed copy is checked before it is saved. It is listed under Signatures, not drawn on the page.</p>
+                        @if (CertBoxOffered)
+                        {
+                            <div class="fc-grp">On the page</div>
+                            @if (_certBoxOn)
+                            {
+                                <p class="fc-note">A box on page @(_certBoxPage + 1) shows who signed and when. Drag it to move it; drag its corner to resize.</p>
+                                <label class="fc-toggle">Add the reason line <input type="checkbox" @bind="_certShowReason" disabled="@string.IsNullOrWhiteSpace(_certReason)" /></label>
+                                <label class="fc-toggle">Add the place line <input type="checkbox" @bind="_certShowPlace" disabled="@string.IsNullOrWhiteSpace(_certLocation)" /></label>
+                                <div class="fc-row">
+                                    @if (_certPictureName is null)
+                                    {
+                                        <button class="fc-btn fc-grow" @onclick="PickCertPicture"><Icon Name="file-image" Size="13" /> Add a signature picture…</button>
+                                    }
+                                    else
+                                    {
+                                        <span class="fc-grow fc-meta" title="Used for this signature only; Chuvadi doesn't keep it">@_certPictureName</span>
+                                        <button class="fc-btn" @onclick="RemoveCertPicture">Remove</button>
+                                    }
+                                </div>
+                                @if (_certCovers.Count > 0)
+                                {
+                                    <p class="fc-note sb-warn">This box covers the box of @string.Join(" and ", _certCovers). Move it so both can be read. You can still sign.</p>
+                                }
+                                <button class="fc-link" @onclick="() => SetCertBox(false)">Don't show a box on the page</button>
+                            }
+                            else
+                            {
+                                <p class="fc-note">No box on the page: the signature is invisible and listed under Signatures.</p>
+                                <button class="fc-link" @onclick="() => SetCertBox(true)">Show a box on the page</button>
+                            }
+                            <p class="fc-note">The signed copy is checked before it is saved. A picture is used for this signature only; Chuvadi doesn't keep it.</p>
+                        }
+                        else
+                        {
+                            <p class="fc-note">An invisible digital signature is added; the signed copy is checked before it is saved. It is listed under Signatures, not drawn on the page.</p>
+                        }
                         <div class="fc-foot">
                             <button class="fc-btn primary fc-grow" disabled="@(_certPath is null || _certBusy)" @onclick="SignWithCertificate">@(_certBusy ? "Signing…" : "Save signed copy")</button>
                         </div>
@@ -1480,7 +1541,7 @@
         {
             var n = await Export.ExportAsync(active.Path, _expFolder, _expFormat, _expAll, CurPage - 1, _expDpi);
             if (n > 0) await WriteBack.DeliverOrThrowAsync(_expFolder);
-            _expStatus = $"Exported {n} file{(n == 1 ? "" : "s")} → {PathLabels.Describe(_expFolder)}";
+            _expStatus = $"Saved {n} file{(n == 1 ? "" : "s")} → {PathLabels.Describe(_expFolder)}";   // D-232
         }
         catch (Exception ex)
         {
@@ -2138,7 +2199,7 @@
             return;
         }
 
-        var suggested = System.IO.Path.GetFileNameWithoutExtension(active.Path) + "-stamped.pdf";
+        var suggested = NewFileNames.Suggest(active.Path, NewFileNames.Stamped, Prefs.Naming);   // PS13
         var output = await Picker.PickSavePdfAsync(suggested);
         if (string.IsNullOrWhiteSpace(output)) return;
         await RunStamp(output!, inPlace: false);
@@ -2266,7 +2327,7 @@
         {
             await System.IO.File.WriteAllBytesAsync(path!, bytes);
             await WriteBack.DeliverOrThrowAsync(path);
-            ShowToast("Saved snapshot");
+            ShowToast($"Saved → {System.IO.Path.GetFileName(path)}");   // D-232
             CloseSnapMenu();
         }
         catch (Exception ex) { _snapStatus = ex.Message; }
@@ -2353,15 +2414,18 @@
         // Find button and the shell's command do; the PDF Find bar below does not exist for those (Mac Test M-28).
         if (Tab is { } viewOnly && viewOnly.Format.IsViewOnly())
         {
-            OpenViewerFind();
+            await OpenViewerFind();
             StateHasChanged();
             return;
         }
 
+        var sel = await SelectionForFind();   // RD39 (D-236): read before the box takes the focus
+        if (sel is not null) _findQuery = sel;
         _findOpen = true;
         StateHasChanged();
         await Task.Yield();
         try { await _findBoxRef.FocusAsync(); } catch { }
+        if (sel is not null) await RunFindSearch();
     }
 
     private void ToggleWholeWord()
@@ -2378,6 +2442,8 @@
 
     private void ClearFind()
     {
+        CancelFindSearch();
+        _findSearching = false;
         _findMatches = new();
         _findByPage = new();
         _findIndex = -1;
@@ -2417,22 +2483,41 @@
         }
     }
 
+    // CR21: a search runs for one tab; closing Find, the tab, or the Reader, or a new search, stops it.
+    private CancellationTokenSource? _findCts;
+
+    private void CancelFindSearch()
+    {
+        try { _findCts?.Cancel(); } catch (ObjectDisposedException) { }
+        _findCts = null;
+    }
+
     private async Task RunFindSearch()
     {
         var path = Tab?.Path;
         if (path is null || string.IsNullOrWhiteSpace(_findQuery)) return;
 
+        CancelFindSearch();
+        var cts = _findCts = new CancellationTokenSource();
+        var token = cts.Token;
+        var query = _findQuery;
+        var wholeWord = _findWholeWord;
         _findSearching = true; _findStatus = null;
         StateHasChanged();
         await Task.Yield();
         try
         {
-            var found = await Redact.SearchAsync(path, _findQuery, caseSensitive: false, wholeWord: _findWholeWord);
+            var found = await Task.Run(() => Redact.SearchAsync(path, query, caseSensitive: false, wholeWord: wholeWord, ct: token), token);
+            if (token.IsCancellationRequested) return;
             _findMatches = found.Where(f => f.Boxes.Count > 0).ToList();
             _findByPage = _findMatches.GroupBy(m => m.PageIndex).ToDictionary(g => g.Key, g => g.ToList());
             _lastFindQuery = _findQuery;
             _findIndex = _findMatches.Count > 0 ? 0 : -1;
             if (_findIndex == 0) await JumpToFindMatch();
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // Stopped: Find closed, the tab closed or changed, or a newer search started.
         }
         catch (Exception ex)
         {
@@ -2440,7 +2525,13 @@
         }
         finally
         {
-            _findSearching = false;
+            if (ReferenceEquals(_findCts, cts))
+            {
+                _findCts = null;
+                _findSearching = false;
+            }
+
+            cts.Dispose();
             StateHasChanged();
         }
     }
@@ -2696,7 +2787,7 @@
             }
 
             await WriteBack.DeliverOrThrowAsync(target);
-            _bmStatus = $"Saved {BmFlat().Count()} bookmark(s)" + (into ? "" : $" → {System.IO.Path.GetFileName(target)}");
+            _bmStatus = $"Saved → {System.IO.Path.GetFileName(target)} · {BmFlat().Count()} bookmark(s)";   // D-232
         }
         catch (LockNeedsPasswordException lk)
         {
@@ -3080,6 +3171,9 @@
 
     private void SelectText(int page, TextBox tb)
     {
+        // B-39 (B, Linux Test 129ca1c): the same box getting its focus back (after a save's file dialog closes, on Linux)
+        // is not a new pick; the save's result and its note stay. Picking another box clears them, as before.
+        if (ReferenceEquals(_selText, tb) && _selTextPage == page) return;
         _selText = tb; _selTextPage = page;
         _mkStatus = null; _mkNote = null; _mkSavedPath = null;
     }
@@ -3539,7 +3633,7 @@
             // back a mark the file already holds).
             _marks.Discard();
             _selText = null; _selShape = null; _selImage = null;
-            _mkStatus = $"Saved to {System.IO.Path.GetFileName(src)}";
+            _mkStatus = $"Saved → {System.IO.Path.GetFileName(src)}";   // D-232
             _mkError = false;
         }
         catch (LockNeedsPasswordException lk)
@@ -3574,7 +3668,9 @@
             return;
         }
 
-        var suggested = System.IO.Path.GetFileNameWithoutExtension(active.Path) + "-edited.pdf";
+        var suggested = NewFileNames.Suggest(active.Path, NewFileNames.Edited, Prefs.Naming);   // PS13
+        // B-39 (A): the text box being typed in lets go before the file dialog, so the focus doesn't come back to it.
+        if (_js is not null) { try { await _js.InvokeVoidAsync("blurTyping"); } catch { } }
         var output = await Picker.PickSavePdfAsync(suggested);
         if (string.IsNullOrWhiteSpace(output)) return;
         if (string.Equals(System.IO.Path.GetFullPath(output!), System.IO.Path.GetFullPath(active.Path), StringComparison.OrdinalIgnoreCase))
@@ -3836,6 +3932,7 @@
             _shownPageCount = pageCount;
             _pageInput = (tab?.CurrentPage ?? 1).ToString();
             CancelRenders();
+            CancelFindSearch();   // CR21
             _pages = pageCount > 0 ? Enumerable.Range(0, pageCount).ToList() : new();
             _loadGen++;
             _initNewDocument = true;
@@ -4085,6 +4182,14 @@
         var cts = new CancellationTokenSource();
         _rendering[(session, n)] = cts;
         _ = RenderOneAsync(session, n, cts);
+    }
+
+    /// <summary>D-202: whether any page of <paramref name="session"/> has been drawn (a stopped file keeps those on screen).</summary>
+    private static bool AnyPageDrawn(IPdfSession session)
+    {
+        for (var n = 1; n <= session.Document.PageCount; n++)
+            if (session.TryGetRenderedSvg(n, out _)) return true;
+        return false;
     }
 
     private async Task RenderOneAsync(IPdfSession session, int n, CancellationTokenSource cts)
@@ -4760,6 +4865,7 @@
     public async ValueTask DisposeAsync()
     {
         ShellDispose();
+        CancelFindSearch();   // CR21
         StatusSlot?.Clear();
         Tabs.Changed -= OnTabsChanged;
         OpenDoc.Requested -= OnOpenRequestedLive;

@@ -40,6 +40,17 @@ public interface IPdfSession : IDisposable
     /// </summary>
     void SetFocusPage(int? pageNumber) { }
 
+    /// <summary>D-226 (BUG-25): a page's thumbnail already drawn at <paramref name="maxPixels"/> on its longest side.
+    /// Without thumbnails of its own, a session gives its full page (as before).</summary>
+    bool TryGetThumbnail(int pageNumber, int maxPixels, out string svg) => TryGetRenderedSvg(pageNumber, out svg);
+
+    /// <summary>D-226 (BUG-25): a page drawn as one small picture, at most <paramref name="maxPixels"/> on its longest
+    /// side, in the same SVG shell as a raster page (so it shows the shown box, turned as the page is). Arrange's
+    /// shelf and desks used full pages with live text, which held about 890 MB in the page's browser for three files.
+    /// Without thumbnails of its own, a session gives its full page (as before).</summary>
+    Task<string> RenderThumbnailAsync(int pageNumber, int maxPixels, CancellationToken cancellationToken = default) =>
+        RenderPageSvgAsync(pageNumber, cancellationToken);
+
     /// <summary>Drop the rendered-page cache (keeps the document open). Used for
     /// background tabs so many open PDFs don't pin a lot of memory.</summary>
     void DropRenderCache();

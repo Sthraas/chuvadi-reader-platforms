@@ -21,6 +21,8 @@ var builder = WebApplication.CreateBuilder(args);
 // session's components the moment its browser closes instead of keeping them registered for minutes.
 builder.Services.AddRazorComponents().AddInteractiveServerComponents(o => o.DisconnectedCircuitRetentionPeriod = TimeSpan.Zero);
 builder.Services.AddChuvadiReader(AppStateLifetime.Process);
+var lifecycle = new PreviewLifecycle();
+builder.Services.AddSingleton<ChuvadiReader.Platform.IAppLifecycle>(lifecycle);   // D-234 proof
 // Engine step 1, piece 5: CHVD_PREVIEW_ENGINE=<folder of ChuvadiReader.Engine> reads files in the engine, as the
 // Windows and Linux hosts do, so every proof can be run with the engine on and compared with it off.
 if (Environment.GetEnvironmentVariable("CHVD_PREVIEW_ENGINE") is { Length: > 0 } engineFolder)
@@ -110,11 +112,17 @@ var a = Fixtures.Document("discharge-summary.pdf", 13);
 var b = Fixtures.Document("lab-report.pdf", 4);
 await tabs.OpenAsync(b, Path.GetFileName(b), DocumentFormat.Pdf);
 var first = await tabs.OpenAsync(a, Path.GetFileName(a), DocumentFormat.Pdf);
+// CHVD_SIGBOX=1: D-228 proofs only: shows the visible signature box, held in the app until Pdf 3.35.1.
+if (Environment.GetEnvironmentVariable("CHVD_SIGBOX") == "1") ChuvadiReader.Core.Documents.LibraryHolds.VisibleSignatureHeld = false;
+
 // CHVD_OPEN=path;path: also open these real files (memory and render checks with heavy test PDFs); the last is active.
 foreach (var extra in (Environment.GetEnvironmentVariable("CHVD_OPEN") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
 {
     first = await tabs.OpenAsync(extra, Path.GetFileName(extra), DocumentFormatExtensions.FromPath(extra));
 }
+
+// POST /__preview/back: the Android Back gesture, as the host raises it (D-234, AT-44).
+app.MapPost("/__preview/back", () => Results.Ok(new { took = lifecycle.Back(), backs = lifecycle.BackCount, homes = lifecycle.HomeCount }));
 
 // POST /__preview/open?path=…: open a real file while the app runs, as a host's Open does (the Linux fresh-open check).
 app.MapPost("/__preview/open", async (string path) =>

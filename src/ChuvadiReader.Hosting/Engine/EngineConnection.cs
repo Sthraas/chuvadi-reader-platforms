@@ -35,6 +35,9 @@ public sealed class EngineConnection : IDisposable
 
     public bool IsRunning => _process is { Exited.IsCompleted: false };
 
+    /// <summary>How many requests were sent to an engine (CR21's proof reads it).</summary>
+    public int Requests { get; private set; }
+
     /// <summary>How many engines have stopped while a request was running (the crash proofs read it).</summary>
     public int Stops { get; private set; }
 
@@ -42,11 +45,26 @@ public sealed class EngineConnection : IDisposable
     public string? LastDyingLine { get; private set; }
 
     /// <summary>E1 (D-202): the engine starts about a second after the first screen, in the background.</summary>
-    public void WarmUpSoon() => _ = Task.Run(async () =>
+    public void WarmUpSoon() => StartInBackground(TimeSpan.FromSeconds(1));
+
+    /// <summary>Starts an engine in the background after <paramref name="delay"/>, unless one is running. After a death
+    /// the replacement starts at once (Windows proof, 2 Dec: a fresh engine takes about 1.3 s even ReadyToRun, which
+    /// came off the person's wait for the next file). The back-off rest still applies.</summary>
+    private void StartInBackground(TimeSpan delay) => _ = Task.Run(async () =>
     {
-        await Task.Delay(1000).ConfigureAwait(false);
+        if (delay > TimeSpan.Zero) await Task.Delay(delay).ConfigureAwait(false);
         await _gate.WaitAsync().ConfigureAwait(false);
-        try { await EnsureStartedAsync(CancellationToken.None).ConfigureAwait(false); }
+        if (_disposed)
+        {
+            _gate.Release();
+            return;
+        }
+
+        try
+        {
+            await EnsureStartedAsync(CancellationToken.None).ConfigureAwait(false);
+            if (_disposed) EndProcess();   // the app closed while it started
+        }
         catch { /* the first request starts it, and says what's wrong */ }
         finally { _gate.Release(); }
     });
@@ -65,7 +83,10 @@ public sealed class EngineConnection : IDisposable
         try
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
+            ct.ThrowIfCancellationRequested();   // CR21: its tab closed while it waited for its turn
             var process = await EnsureStartedAsync(ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            Requests++;
             var dying = _dying!.Task;
             var exchange = Task.Run(() =>
             {
@@ -93,6 +114,7 @@ public sealed class EngineConnection : IDisposable
                 lock (_stopsByFile) _stopsByFile[path] = times = _stopsByFile.GetValueOrDefault(path) + 1;
             }
 
+            StartInBackground(TimeSpan.Zero);   // the replacement, ready for the next file (it waits for this turn to end)
             throw new EngineStoppedException(reason, fileName, times);
         }
         finally

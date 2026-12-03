@@ -107,7 +107,9 @@ public sealed class FixturePicker : IFilePicker
         Task.FromResult<string?>(Fixtures.Document($"opened-{Interlocked.Increment(ref _n)}.pdf", 3));
 
     public Task<IReadOnlyList<string>> PickDocumentsAsync(CancellationToken ct = default) =>
-        Task.FromResult<IReadOnlyList<string>>(new[] { Fixtures.Document($"opened-{Interlocked.Increment(ref _n)}.pdf", 3) });
+        Environment.GetEnvironmentVariable("CHVD_PICK_FAILS") == "1"   // AR59 proof: an error inside a page's click
+            ? throw new InvalidOperationException("Preview: the picker failed (CHVD_PICK_FAILS).")
+            : Task.FromResult<IReadOnlyList<string>>(new[] { Fixtures.Document($"opened-{Interlocked.Increment(ref _n)}.pdf", 3) });
 
     public Task<string?> PickSavePdfAsync(string suggestedName, CancellationToken ct = default) =>
         Task.FromResult<string?>(Path.Combine(Fixtures.Folder, "saved-" + suggestedName));
@@ -122,8 +124,12 @@ public sealed class FixturePicker : IFilePicker
 
     public Task<string?> PickFolderAsync(CancellationToken ct = default) => Task.FromResult<string?>(Fixtures.Folder);
 
+    // CHVD_IMAGE / CHVD_PFX: the picture and certificate the pickers "choose" (D-228 proofs). Unset: nothing chosen.
     public Task<IReadOnlyList<string>> PickImagesAsync(CancellationToken ct = default) =>
-        Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
+        Task.FromResult<IReadOnlyList<string>>(Environment.GetEnvironmentVariable("CHVD_IMAGE") is { Length: > 0 } img ? [img] : Array.Empty<string>());
+
+    public Task<string?> PickCertificateAsync(CancellationToken ct = default) =>
+        Task.FromResult<string?>(Environment.GetEnvironmentVariable("CHVD_PFX") is { Length: > 0 } pfx ? pfx : "");
 }
 
 public sealed class NoClipboard : IImageClipboard, IClipboard
@@ -243,4 +249,28 @@ public sealed class PreviewWindowControls : ChuvadiReader.Core.Window.IWindowCon
     }
 
     public void BeginDrag() => Interlocked.Increment(ref Drags);
+}
+
+/// <summary>D-234 / AT-44 proof: Back as the Android host raises it — the Ui's Back handlers first (a question, the
+/// Find bar, a sheet, a card), then Home, then "leave". POST /__preview/back says which took it.</summary>
+public sealed class PreviewLifecycle : ChuvadiReader.Platform.IAppLifecycle
+{
+    public event Func<Task>? Suspending { add { } remove { } }
+
+    public event Action? Resumed { add { } remove { } }
+
+    public event Func<bool>? BackRequested;
+
+    public event Func<bool>? HomeRequested;
+
+    public int BackCount => BackRequested?.GetInvocationList().Length ?? 0;
+
+    public int HomeCount => HomeRequested?.GetInvocationList().Length ?? 0;
+
+    public string Back()
+    {
+        if (BackRequested?.GetInvocationList().Cast<Func<bool>>().Any(h => h()) == true) return "back";
+        if (HomeRequested?.GetInvocationList().Cast<Func<bool>>().Any(h => h()) == true) return "home";
+        return "leave";
+    }
 }

@@ -222,7 +222,10 @@ public sealed class BenchComposer
 
                 var total = running;
 
-                var combined = docs.Count == 1
+                // B-39 (D-207): one locked source was taken as its file's bytes, still encrypted, and every step after
+                // (page by page, crop, size, margins) opened them without the password: "This PDF is encrypted". The
+                // opened document is written out instead; Bind puts the source's lock back on the result (D-223).
+                var combined = docs.Count == 1 && docs[0].Encryption is null
                     ? await File.ReadAllBytesAsync(sourceOrder[0], ct).ConfigureAwait(false)
                     : MergeToBytes(docs);
 
