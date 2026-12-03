@@ -101,6 +101,13 @@ Both builds I installed for R-08 (a941cff and 3a1843f) say `versionCode=1`, `ver
 Every other card on the phone meets the 44 dp rule. The card itself fits on screen (364 × 243).
 **Also seen, working:** Press → writes `Documents/Chuvadi Documents/Compressed/sv-desk-pressed.pdf`, where the Files app shows it (AT-23's route holds).
 **Fix:** the phone's 44 px rule for card buttons and chips (as `.closeq .fc-btn` got for AT-25) applied to the Press card, with "change…" given a 44 px hit area.
+**Same on the phone's Scatter card (R24j):** Close 26 px, "change…" 14 px, Scatter → 34 px. Probably every desk-tool card shares these styles.
+
+## AT-49 · S4 · Foundation (Find box) · **open** (R24j, tablet API 35, 1 of 1) — the Find box capitalises the first letter typed
+**Steps:** tablet, Android 15 (API 35, Gboard), Find, type `burstwordtest` quickly.
+**Seen:** the Find box holds "Burstwordtest". A plain text field typed the same way keeps "burstwordtest". Every character is kept, so it's not AT-04's lost-typing bug. Android 16 doesn't do it in the same check.
+**Why it matters:** Find is case-insensitive today, so results don't change. But the box shows something the person didn't type, and a case-sensitive option later would make it a wrong search.
+**Fix:** `autocapitalize="off"`, `autocorrect="off"`, `spellcheck="false"` on the Find input (and the shelf's "Search this file…").
 
 ## AT-03 · S1 · Foundation (+ Android CI) · **verified** (Foundation f88f9ef + Mobile UI d34d542 + Android d134c74, run 42739175820: as-built Release 0 crashes in 3 launches on phone API 35, phone API 36, tablet API 36) — The Release app crashes at every launch (trimmed constructor)
 **Steps:** install the Release `.apk` from the build above (the same build as the Play `.aab`) on any emulator; tap the icon,

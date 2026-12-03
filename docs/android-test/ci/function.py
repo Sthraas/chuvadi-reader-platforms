@@ -481,7 +481,9 @@ R.check("D-07 (recorded) shell at full window", True, {"shell": shell_full})
 
 # R-10 crashes so far
 log = adb("logcat", "-d", "-v", "epoch")
-fatal = [l for l in log.splitlines() if "FATAL EXCEPTION" in l or f"ANR in {PKG}" in l]
+# Only the app's own: a FATAL EXCEPTION is followed by "Process: <name>"; the test's UiAutomation (my tool) can die too.
+_lines = log.splitlines()
+fatal = [l for i, l in enumerate(_lines) if (f"ANR in {PKG}" in l) or ("FATAL EXCEPTION" in l and any(PKG in x for x in _lines[i + 1:i + 4] if "Process:" in x))]
 console = [l for l in log.splitlines() if "chromium" in l and "Uncaught" in l]
 R.check("R-10 no crash, ANR or uncaught page error during the function suite", not fatal and not console,
         {"fatal": fatal[:5], "console": console[:5]})

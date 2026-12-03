@@ -348,6 +348,32 @@ stays out); Open with / Share now also take text/plain, text/markdown, text/x-ma
 | Design / touch targets (shell) | 42 of 42 | 30 of 30 |
 | AT-13 | 5 of 5 (3.7–4.0 s) | 5 of 5 (6.2–7.1 s) |
 
+## Round 24f–h (runs 47009183156, 47012001522, 47014766030) and 24i–j (runs 47017525363, 47021678233): desk tools; D-239 on API 35 — patch 38 bb6a487
+**D-239 is set up and working (24j):**
+1. On phone-35 and tablet-35, the update screen is checked on the stock WebView 124. It passes on both.
+2. Google's own WebView 133 is then taken from the API 36 image already in CI and installed. Nothing comes from outside.
+3. The round's suites run on Android 15.
+
+24i pulled no WebView: the donor read the API 36 shell before it was ready. Fixed: it now waits, and fails loudly if nothing is pulled.
+
+| API 35 (24j, WebView 133 from the donor) | Phone 35 | Tablet 35 |
+|---|---|---|
+| Update screen on stock WebView 124 (F-13) | PASS | PASS (after Wait on an emulator "Pixel Launcher isn't responding" dialog) |
+| Design | 42 of 42 | 30 of 30 |
+| Drift | 8 of 9 (AT-44) | 7 of 9 (AT-37, AT-44) |
+| Function | 19 of 21 counted: F-14b (my phone script); R-10 counted my UiAutomation tool's crash (now excluded, as in saves) | 19 of 21: **new AT-49** (Find box capitalises the first letter on Android 15's keyboard); R-10 the same tool crash |
+| Saves | 120 PASS; open: AT-42, AT-43, AT-46, B-41 (known), desk tools below | 124 PASS; open: AT-43, AT-46, B-41 (known), desk tools below |
+| AT-13 cold open | PASS | PASS |
+| Crashes from the app | 0 | 0 |
+
+**Desk tools (SV-33):**
+| Tool | Phone | Tablet |
+|---|---|---|
+| Scatter | **works**: the card names `Documents/Chuvadi Documents/Scattered`; the D-198 question; 3 single-page files written there, visible in Files. Card controls 14–34 px (added to AT-48) | not reached yet (my menu tap) |
+| Lift | not reached yet ("Select all pages" didn't select through my script) | not reached yet (my menu tap) |
+| Combine into one | — (one desk on the phone) | offered with two desks; asks the D-198 question listing "none of what is left out" (AT-45, decided) |
+| Press (from the shelf) | **writes** `Documents/Chuvadi Documents/Compressed/sv-desk-pressed.pdf`, visible in Files; card controls 14–34 px (**AT-48**) | card not found by my script |
+
 ## Round 24c–e (runs 47000792721, 47003649168, 47006388989): patch 38 bb6a487 — the rest of F-11 (print)
 | Check | Phone 36 | Tablet 36 |
 |---|---|---|
