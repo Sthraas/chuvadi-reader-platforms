@@ -19,6 +19,14 @@ The rails run on a7ce881a (47201577364) was already going and is allowed to fini
 
 ### a7ce881a (patches 39–42, Reader main c3d8452, D-241 to D-244), including Foundation's M-30 fix
 
+**rails 47201577364 (a7ce881a): Foundation's M-30 fix works on all three runners.**
+- **rails, passes a to e:** 250 of 250 items acted on the first click on macOS 26, 15 and 15-Intel.
+- **P29:** passes on all three runners.
+- **P26:** passes on all three runners. **On 15-Intel the eye button now lists the hidden sheet on the first click**, and first_click_only_opened_rail no longer appears. Before the fix, it missed in 5 of 5 runs.
+- The job is marked failed only because of the known Windows startup probe (global.json pin).
+- The Mac chat's build 47211594644 on 4a42528a (patch 43) is green on all four of its runners. 412049fa is docs only.
+- Runs on 4a42528a: m30 (47212055410) is running, then shared (47221544781), all, p42 and rails.
+
 platform/mac has been rebased onto main c3d8452. Its build, 47201227874, was still running at 21:00 UTC.
 The patches bring M-30 option 2 (6741ddb: the rails open on `pointerover` and get the `open` class, so the first click acts), engine steps 2 and 3, NEW-4, D-226, the AT-40/44 Back fixes, the touch sizes and D-239.
 
