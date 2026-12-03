@@ -65,7 +65,7 @@ public sealed class EngineMemoryTests
         MemoryReliefNotice.Relieved += Count;
         try
         {
-            var image = Noise(3125, 2917);   // a large-format sheet of noise: drawn as one PNG, tens of MB over the wire
+            var image = Noise(2400, 2240);   // a large-format sheet of noise: drawn as one PNG, ~16 MB over the wire each time
             var heavy = Pdf(1, _ => (1500, 1400, image));
             var light = Pdf(3, _ => (595, 842, null));
             using var reader = new EnginePdfReader(Host(), new PageImages(), new Owner());
@@ -80,7 +80,7 @@ public sealed class EngineMemoryTests
 
             using (var s = await reader.OpenAsync(heavy, "sheet.pdf"))
             {
-                for (var i = 0; i < 3; i++)   // drawn three times, let go in between (as paging back or a zoom does): ~80 MB came over
+                for (var i = 0; i < 5; i++)   // drawn five times, let go in between (as paging back or a zoom does): ~80 MB came over
                 {
                     await s.RenderPageSvgAsync(0);
                     s.DropRenderCache();
@@ -103,7 +103,9 @@ public sealed class EngineMemoryTests
     {
         // Linux UI step 36b: a heavy sheet's tab is closed while it is still being drawn, then another file opens; it
         // must draw within 2 s (the closed sheet's render stops, as in the app's own reader, D-152).
-        var heavy = Pdf(1, _ => (1500, 1400, Noise(3125, 2917)));
+        // Sized to draw for a few seconds within the engine's 1 GB heap while the other test assemblies run beside it (a
+        // 3125 × 2917 sheet ran out there once).
+        var heavy = Pdf(1, _ => (1500, 1400, Noise(2400, 2240)));
         var light = Pdf(2, _ => (595, 842, null));
         using var reader = new EnginePdfReader(Host(), new PageImages(), new Owner());
 
@@ -114,6 +116,7 @@ public sealed class EngineMemoryTests
         }
 
         var whole = clock.Elapsed;
+        Assert.True(whole > TimeSpan.FromSeconds(2), $"the sheet drew in {whole.TotalMilliseconds:F0} ms: too quick to show the wait");
 
         var sheet = await reader.OpenAsync(heavy, "sheet.pdf");
         var drawing = sheet.RenderPageSvgAsync(0);
