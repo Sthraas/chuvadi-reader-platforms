@@ -1164,3 +1164,14 @@ Step 68, result: run 43899989183 (head 60171388; Foundation 4b704c8d3d32c9c21c5c
     marked decided.
   - Press → saved into Documents/Chuvadi Documents/Compressed: AT-23's route holds.
   - Nothing for the Android build.
+
+## Check-in, 3 Dec 12:23 IST
+- **Patch 39 not merged yet** (Reader main 6ca4c94); Mobile UI 94c4862.
+- **Android Test R24j–l:**
+  - D-239 API 35 rounds are working.
+  - New AT-49 (Find capitalises on Android 15's keyboard) and AT-50 (S2: desk ⋯ menu unreachable on the phone)
+    are shared Ui, for Foundation and Mobile UI.
+  - Scatter saves into `Documents/Chuvadi Documents/Scattered`; Lift and Combine go through the picker.
+- **From their R24l note** ("a copy stays in `cache/work/save/…`"): the host never cleans its working copies (open,
+  save, folder); only a failed copy is deleted. Logged for Arun with options and a lean (FOR-ARUN-MORNING.md,
+  item 5), since deleting copies touches Recent and restored tabs.
