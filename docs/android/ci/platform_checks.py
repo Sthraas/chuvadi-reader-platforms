@@ -5,6 +5,7 @@ emulator, with the app installed and running. Each check acts the way a user or 
 result from the page (cdp.py), from Android itself (dumpsys, uiautomator) or from the files the
 app produced. Screenshots and raw evidence go to the results folder.
 
+  0a. AT-46: Open with a PDF and a .txt while Arrange is showing → a new tab in the Reader (not the shelf)
   1. Open with while the app runs: .docx and .xlsx (ACTION_VIEW content://) → a NEW tab in the SAME
      activity and process (singleTask + OnNewIntent), the document's text on screen
   2. Share to Chuvadi: ACTION_SEND with a PDF stream → a new tab with that PDF
@@ -370,9 +371,38 @@ def type_slowly(text):
     return seen
 
 
+# ── 0a. AT-46 (D-240 a): Open with while Arrange is showing opens a tab, for a PDF and a .txt alike ──
+# gestures.py ends in Arrange. Before patch 43 a PDF from Open with went onto Arrange's shelf and a .txt was refused;
+# the host now passes IncomingWay.Opened, so both open as documents in the Reader.
+def go_arrange():
+    xml = dump()
+    c = node_center(xml, r'(text|content-desc)="Arrange"')
+    if c:
+        adb("shell", "input", "tap", str(c[0]), str(c[1]))
+    return wait_for(lambda s: (s.get("route") or "").startswith("/bench"), 20, "Arrange")
+
+
+AT46_PDF, AT46_TXT = "chuvadi-at46.pdf", "chuvadi-at46.txt"
+subprocess.run([sys.executable, os.path.join(HERE, "make-test-pdf.py"), os.path.join(OUT, AT46_PDF), "2"], check=True)
+with open(os.path.join(OUT, AT46_TXT), "w", encoding="utf-8") as f:
+    f.write("Opened with Chuvadi while Arrange was showing.\n")
+for name in (AT46_PDF, AT46_TXT):
+    adb("push", os.path.join(OUT, name), f"/sdcard/Download/{name}")
+for name, mime in ((AT46_PDF, "application/pdf"), (AT46_TXT, "text/plain")):
+    a = safe_state()
+    if not (a.get("route") or "").startswith("/bench"):
+        a = go_arrange()
+    u = media_uri(name)
+    am_as_shell("start", "-a", "android.intent.action.VIEW", "-d", str(u), "-t", mime, "-p", PKG, "--grant-read-uri-permission")
+    st = wait_for(lambda s, n=name: s.get("tab") == n and (s.get("route") or "").startswith("/reader"), 45, f"{name} to open in the Reader")
+    shot(f"p0a-at46-{name}")
+    check(f"AT-46: Open with {name} while Arrange is showing opens it in a new tab, not the shelf",
+          (a.get("route") or "").startswith("/bench") and st.get("tab") == name and (st.get("route") or "").startswith("/reader")
+          and (st.get("tabs") or 0) == (a.get("tabs") or 0) + 1,
+          {"from": a.get("route"), "to": st.get("route"), "tab": st.get("tab"), "tabs": [a.get("tabs"), st.get("tabs")]})
+
 # ── 0. Read mode ─────────────────────────────────────────────────────────────
-# gestures.py ends in Arrange, where a file opened from another app goes onto the Shelf (by design,
-# like a desktop drop: PLATFORM-INTERFACE §4). Open with / Share are tested from Read.
+# Open with / Share are tested from Read.
 r = go_read()
 check("start in Read mode", r.get("desk") is not None, brief(r, "tab", "counter"))
 

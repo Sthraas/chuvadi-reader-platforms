@@ -1252,3 +1252,16 @@ tablet API 36 50/50, API 35 WebView gate 4/4 on both; Release versionCode 92 on 
 d0c0900, main c3d8452 + Mobile UI b17895d): all green on all four emulators. Phone API 36 48/48 platform checks,
 tablet API 36 50/50, API 35 WebView gate 4/4 on both, gestures 11/11 and 13/13; Release versionCode 93 on every
 device. This is the build for the Test chats' re-test.
+
+## Reader main 38c40fe taken, 4 Dec 03:50 IST (coordinator 03:23: patch 43 merged, PR #37, D-246)
+
+- Reader main 38c40fe; its src, tests and global.json equal `platform/foundation-pr43` 3286c0f, the new
+  FOUNDATION_REF. Mobile UI moves to d7a7df2 (its merge of patch 42, hooks-20).
+- **AT-46 (D-240 a) wired:** `DocumentImport` (Open with and Share, both routes) now calls
+  `IncomingFiles.Receive([local], IncomingWay.Opened)`. New device check 0a: with Arrange showing, Open with a PDF
+  and then a .txt each opens a new tab in the Reader (before: the PDF went onto the shelf and the .txt was refused).
+- **mobile.css, recorded resolution (composition only)**, `docs/android/integration/resolved/mobile-38c40fe-d7a7df2.css`
+  (replaces the c3d8452 one): Mobile UI's merge of patch 42 dropped Foundation's duplicate AT-47/48 rules, the same
+  choice as mine; patch 43 appends AT-50's desk-menu sheet next to the AT-48 duplicate. Kept: Mobile UI's side and
+  Foundation's AT-50 rules. Goes when Mobile UI merges 38c40fe.
+- Composition: Debug `-warnaserror` 0 warnings, 0 errors; MobileUi.Tests 16/16, Hosting.Tests 178/178.

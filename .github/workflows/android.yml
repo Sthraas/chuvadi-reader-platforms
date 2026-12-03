@@ -31,13 +31,14 @@ on:
 
 env:
   # platform/foundation-pr38 e5aa4cd: patch 38, engine step 1 (PR #32, D-238), the same code as Reader main 6ca4c94.
-  FOUNDATION_REF: bd89b7c9de1dcdcad93e94d97922b51a99f3d104
+  FOUNDATION_REF: 3286c0fe0d50afad30928c8f10cd10a3975f2ddf
   # platform/mobile-ui: fc468cd (patch 37 merged; merges cleanly with patch 38).
-  MOBILEUI_REF: b17895de2499feb7a4652820dce8f0cf2c9eae7b
-  # Recorded resolution (compose.sh MOBILEUI_RESOLVED), composition only: patch 42 and Mobile UI each added AT-47/48 to
-  # the end of mobile.css. Kept: Foundation's tablet-rail ".open" rules (auto-merged) and Mobile UI's AT-47/48 (the
-  # touch owner's, "drawn as before"); dropped: Foundation's duplicate AT-47/48 block. Goes when Mobile UI merges main.
-  MOBILEUI_RESOLVED: src/ChuvadiReader.Ui/wwwroot/css/mobile.css=docs/android/integration/resolved/mobile-c3d8452-b17895d.css
+  MOBILEUI_REF: d7a7df2a22df53a88da89cea992e21b120084ff4
+  # Recorded resolution (compose.sh MOBILEUI_RESOLVED), composition only: Mobile UI merged patch 42 without
+  # Foundation's duplicate AT-47/48 rules, and patch 43 appends AT-50's desk-menu sheet beside them at the end of
+  # mobile.css. Kept: Mobile UI's side and Foundation's AT-50 rules; dropped: Foundation's AT-48 duplicate, as Mobile
+  # UI's own merge did. Goes when Mobile UI merges main 38c40fe.
+  MOBILEUI_RESOLVED: src/ChuvadiReader.Ui/wwwroot/css/mobile.css=docs/android/integration/resolved/mobile-38c40fe-d7a7df2.css
   DOTNET_NOLOGO: '1'
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
 

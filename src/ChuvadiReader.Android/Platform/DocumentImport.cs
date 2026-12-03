@@ -1,5 +1,6 @@
 using ChuvadiReader.Core.Reader;
 using ChuvadiReader.Hosting;
+using ChuvadiReader.Platform;
 using global::Android.Content;
 using AUri = global::Android.Net.Uri;
 
@@ -86,7 +87,7 @@ public sealed class DocumentImport
             global::Android.Util.Log.Info("Chuvadi", $"Opened from another app: {Path.GetFileName(local)}");
             MainThread.BeginInvokeOnMainThread(() =>
             {
-                var received = _incoming.Receive([local]);
+                var received = _incoming.Receive([local], IncomingWay.Opened);   // AT-46 (D-240 a): Open with and Share always open a tab
                 StartupTimeline.Mark("handed");
                 if (received == 0)
                 {

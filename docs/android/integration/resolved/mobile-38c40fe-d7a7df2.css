@@ -1088,3 +1088,9 @@ html[data-shell="tablet"] .modal-foot .ghost { padding-inline: 15px; box-shadow:
 
 /* D-240 (M-1 B): on Arrange the ⋮ sheet starts with its "Arrange" part; a gap then sets it off from the rows below (the rows draw their own lines). */
 .ph-sheet-sep { border: 0; margin: 0; height: 14px; flex: none; }
+
+/* AT-50 (D-245): on the phone and tablet, Arrange's desk menu is a bottom sheet (PhoneSheet) over the Shelf; its body
+   scrolls, so every item is reachable in portrait and landscape. The items keep their 44 px rows (above). */
+.ph-sheet .desk-menu.desk-menu-sheet { background: none; border: 0; padding: 0 0 4px; gap: 0; }
+.ph-sheet .desk-menu.desk-menu-sheet > button { width: 100%; }
+html[data-shell="tablet"] .ph-sheet:has(.desk-menu-sheet) { left: max(0px, calc(50% - 280px)); right: max(0px, calc(50% - 280px)); }
