@@ -1230,3 +1230,7 @@ the tabs or Recent point at were kept.
 - Composition: Debug `-warnaserror` 0 warnings, 0 errors; MobileUi.Tests 16/16, Hosting.Tests 135/135.
 - Still stacked, not merged: pr41 6d18bce, pr42 bd89b7c, pr43 68e9d98 (was 8a2422f; AT-46's "opened" contract
   waits on it). Android Test's round 25 (66077bf) builds 06a3ff3 with the run number as versionCode.
+
+**Run 92** ([47194584214](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/47194584214), head
+3e0e27a, patch 40 + Mobile UI b17895d): all green on all four emulators. Phone API 36 48/48 platform checks,
+tablet API 36 50/50, API 35 WebView gate 4/4 on both; Release versionCode 92 on every device.
