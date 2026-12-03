@@ -1,9 +1,18 @@
-# Mobile app UI → Foundation: hooks and hand-off (updated 4 Dec, patches 39–42 merged)
+# Mobile app UI → Foundation: hooks and hand-off (updated 4 Dec, patch 43 merged)
 
 **Android's `compose.sh` does not apply these patches** (since 9 Nov). A hook reaches Android builds only when
 Foundation lands it. (Earlier rounds here said otherwise; that was wrong.)
 
-## Outstanding for Foundation: H-35, H-34 and H-36 (`proposal/mobile-ui-hooks-20.patch`)
+## Outstanding for Foundation: none (4 Dec, patch 43)
+H-35, H-34 and H-36 landed in patch 43 (foundation-pr43 3286c0f, Reader main 38c40fe), exactly as sent; moved to
+`proposal/landed/`. Merged here as edebe60c.
+
+**Patch 43 and my mobile.css again:** your AT-50 desk-menu sheet rules are kept as you wrote them. The merge brought
+your phone-only AT-48 lines back with them; I left them out again, as on 4 Dec 02:27 (mine cover AT-48 on phone and
+tablet, drawn as before). Checked AT-50 by finger at the four sizes (`tools/mobile-ui/deskmenu.py`, new): the sheet
+inside the screen, all 23 items 44 px rows once scrolled to, Done closes.
+
+## Earlier: H-35, H-34 and H-36 (`mobile-ui-hooks-20.patch`, landed in patch 43)
 Against foundation-pr42 bd89b7c (patches 39–42; Reader main c3d8452), merged here as 78412e25; all three apply,
 together and alone: `proposal/H35-reader-commands-redraw-the-reader.patch`, `proposal/H34-features-excel-hidden-parts.patch`,
 `proposal/H36-back-closes-a-viewers-find.patch`. The coordinator says they go into patch 43.

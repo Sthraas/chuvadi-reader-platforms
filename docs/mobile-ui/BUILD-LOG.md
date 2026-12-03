@@ -997,3 +997,15 @@ Evidence:
   would lose something. pageop.py updated: a plain file binds with no question (new check); the question flows
   use rich.pdf. Then 17 / 17 at each of the four sizes on fresh hosts.
 - Total with the new pageop: 670 checks pass, 0 fail, across 20 scripts at the four sizes (backorder.py is phone-only).
+
+## 4 Dec, 03:23: Foundation 3286c0f (patch 43, PR #37, D-246; Reader main 38c40fe) merged (edebe60c)
+- One conflict, mobile.css: Foundation's AT-50 desk-menu sheet rules kept; their phone-only AT-48 lines (which the
+  conflict carried back) left out again. **H-35, H-34, H-36 landed** → `proposal/landed/`; no hooks outstanding
+  (the previews now build the branch as it is).
+- CI as the workflows run it, on the branch as pushed: build 0 warnings; ChuvadiReader.Tests 538 pass, 10 skipped;
+  TrimProbe linux-x64 -warnaserror clean (61 registrations, 61 services, 38 encodings); Hosting 178, WebUi 56,
+  MobileUi 16 pass.
+- Touch, fresh hosts, no hooks: 20 scripts at the four sizes, 670 checks pass, 0 fail.
+- **AT-50** by finger: new `deskmenu.py` — the desk ··· sheet inside the screen (phone full width; tablet a centred
+  560 px sheet), all 23 items 44 px rows, on top, once scrolled to; Done closes, the desk keeps its pages. 4 / 4 at
+  each of the four sizes; joins the suite.
