@@ -1,0 +1,1090 @@
+/*
+ * Chuvadi Reader — Android tablet and phone look (Portal & Android 12d-12j).
+ * Every rule is keyed on <html data-shell="tablet"> or <html data-shell="phone">, which the host
+ * page sets for the first paint and MainLayout keeps in sync (non-Windows only), so nothing here can reach the desktop or portal layouts.
+ * Link after shell.css. Colours and type come only from tokens.css, so all five themes work.
+ *
+ *   tablet  top bar 52 · left bar 72 · Tools rail 72 · View rail 60 · 48 px targets · no status bar
+ *           portrait (< 1000 px): View rail folds into Tools (shell.css's own narrow rule)
+ *   phone   app bar 56 · tool strip 62 (Mark, Protect) · bottom bar 80 · sheets · FAB 56
+ */
+
+/* ════════════════════════════════════════════════════════════════════════════
+   Shared by tablet and phone
+   ════════════════════════════════════════════════════════════════════════════ */
+
+/* Edge-to-edge window: the Ui keeps clear of the status bar, the gesture bar and a display cut-out.
+   100dvh follows the on-screen keyboard and the browser chrome; 100vh is the fallback. */
+html[data-shell="tablet"] .shell,
+html[data-shell="phone"] .shell {
+    height: 100vh;
+    height: 100dvh;
+    box-sizing: border-box;
+}
+html[data-shell="tablet"] .shell {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+/* No hover on touch: the hover strip under the page shows on a tap instead (mobile.js). */
+html[data-shell="tablet"] .mview-canvas:hover .pstrip,
+html[data-shell="phone"] .mview-canvas:hover .pstrip { opacity: 0; pointer-events: none; transform: translate(-50%, 8px); }
+html[data-shell="tablet"] .mview-canvas.chvd-strip-on .pstrip,
+html[data-shell="phone"] .mview-canvas.chvd-strip-on .pstrip,
+html[data-shell="tablet"] .pstrip.pinned,
+html[data-shell="phone"] .pstrip.pinned { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+html[data-shell="tablet"] .pstrip button,
+html[data-shell="phone"] .pstrip button { height: 44px; padding: 0 12px; }
+
+/* The "To desk" chip on a page is hover-only on desktop. On touch the same action is in the
+   per-page strip a tap brings up, so the chip stays hidden instead of covering the page. */
+html[data-shell="tablet"] .rpage-send,
+html[data-shell="phone"] .rpage-send { display: none; }
+
+/* Popovers and menus: 44 px rows. */
+html[data-shell="tablet"] .pop-item,
+html[data-shell="phone"] .pop-item { height: 44px; font-size: 14px; }
+
+/* Swipe paging (Android BUILD-LOG step 32): a desk whose pages fit sideways pans only vertically,
+   so the WebView doesn't take a sideways drag as its own pan; mobile.js marks it .chvd-hfit. A desk
+   zoomed wider than the view keeps the Reader's pan-x pan-y. Two-finger pinch stays reader.js's. */
+html[data-shell="tablet"] .rdesk.chvd-hfit,
+html[data-shell="phone"] .rdesk.chvd-hfit { touch-action: pan-y; }
+
+/* Arrange: one finger scrolls the desks; a page drags after a long-press (mobile.js). */
+html[data-shell="tablet"] .bpage,
+html[data-shell="tablet"] .shelf-pg,
+html[data-shell="phone"] .bpage,
+html[data-shell="phone"] .shelf-pg { touch-action: pan-x pan-y; -webkit-touch-callout: none; }
+
+/* ════════════════════════════════════════════════════════════════════════════
+   Tablet — 12d (Read), 12e (Mark with a pen), 12f (Arrange, portrait)
+   ════════════════════════════════════════════════════════════════════════════ */
+html[data-shell="tablet"] {
+    --sh-top: 52px;
+    --sh-left: 72px;
+    --sh-left-open: 72px;      /* no hover-expand on touch: the verbs sit under the mode icons */
+    --sh-tools: 72px;
+    --sh-view: 60px;
+    --sh-status: 0px;
+}
+@media (max-width: 999px) {
+    html[data-shell="tablet"] { --sh-left: 72px; --sh-tools: 72px; --sh-view: 0px; }
+}
+
+/* Top bar (12d): wordmark · active tab · +N · ‹ n / N › · Document ▾ · search. The theme toggle
+   stays in Settings › Appearance; there is no status bar. */
+html[data-shell="tablet"] .topbar { padding: 0 12px; gap: 10px; }
+html[data-shell="tablet"] .tb-brandbox,
+html[data-shell="tablet"] .topbar.lb-open .tb-brandbox { width: auto; min-width: max-content; border-right: none; margin-right: 4px; }
+html[data-shell="tablet"] .topbar .cv-brand { font-size: 21px !important; }
+html[data-shell="tablet"] .topbar .rtab:not(.active) { display: none; }
+html[data-shell="tablet"] .topbar .rtab {
+    height: 34px; max-width: 220px; padding: 0 10px; border-radius: 9px; gap: 6px;
+}
+html[data-shell="tablet"] .topbar .rtab-name { font-size: 11.5px; }
+html[data-shell="tablet"] .topbar .rtab-x { display: none; }
+html[data-shell="tablet"] .rtab-more {
+    display: inline-flex; align-items: center; height: 34px; padding: 0 10px; border-radius: 9px;
+    background: var(--chvd-surface-lo); color: var(--chvd-ink-soft);
+}
+/* 12d shows only the active tab and the +N count: Open is in the left bar, Close in Document ▾. */
+html[data-shell="tablet"] .topbar .rtab-add,
+html[data-shell="tablet"] .topbar .rtabs-actions { display: none; }
+html[data-shell="tablet"] .tb-pager { height: 40px; padding: 0 4px; gap: 10px; border-radius: 10px; font-size: 13px; }
+html[data-shell="tablet"] .tb-pg-btn { width: 36px; height: 36px; }
+html[data-shell="tablet"] .tb-pg-btn svg { width: 18px; height: 18px; }
+html[data-shell="tablet"] .tb-pg-box { width: 34px; height: 28px; border-radius: 6px; font-size: 13px; }
+html[data-shell="tablet"] .tb-doc { height: 40px; padding: 0 12px; font-size: 14px; }
+html[data-shell="tablet"] .tb-cmd { width: 40px; height: 40px; padding: 0; justify-content: center; border: none; background: transparent; color: var(--chvd-ink); }
+html[data-shell="tablet"] .tb-cmd svg { width: 19px; height: 19px; }
+/* Touch targets (AT-06): the top bar keeps its look; invisible ::after areas, and a transparent
+   border on the page box, bring each control to about 44 px without moving anything. */
+/* AT-06 round 5: each control's own box is 44 px (what TalkBack and the Accessibility Scanner measure); a
+   transparent band (background clipped inside it) keeps the drawn size, negative margins keep the layout. */
+html[data-shell="tablet"] .tb-brand { padding-block: 11px; margin-block: -11px; }
+html[data-shell="tablet"] .tb-pg-btn {
+    width: 44px; height: 44px; margin: -4px; border: 4px solid transparent; background-clip: padding-box; border-radius: 9px;
+}
+html[data-shell="tablet"] .tb-doc { height: 44px; margin-block: -2px; border-block: 2px solid transparent; background-clip: padding-box; border-radius: 7px / 9px; }
+html[data-shell="tablet"] .tb-cmd { width: 44px; height: 44px; margin: -2px; border: 2px solid transparent; background-clip: padding-box; border-radius: 8px; }
+html[data-shell="tablet"] .tb-pg-box {
+    width: 44px; height: 44px; margin: -8px -5px; border-width: 8px 5px; border-color: transparent; border-radius: 11px / 14px;
+    background-clip: padding-box; box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-border);
+}
+html[data-shell="tablet"] .tb-pg-box:focus { outline: none; box-shadow: inset 0 0 0 1.5px var(--chvd-binding); }
+html[data-shell="tablet"] .desk-more {
+    position: relative; box-sizing: border-box; width: 44px; height: 44px; margin: -14px -8px; border-width: 14px 8px;
+    border-color: transparent; background-clip: padding-box; border-radius: 13px / 19px;
+    box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-border-soft);   /* the drawn 28 × 16 outline */
+}
+html[data-shell="phone"] .desk-name,
+html[data-shell="tablet"] .desk-name { box-sizing: border-box; min-height: 44px; padding-block: 11px; margin-block: -8px; }   /* a 44 px box, same layout */
+html[data-shell="tablet"] .desk-name { margin-block: -8.5px; }   /* 43 px drawn → 44: the extra pixel goes to the margins */
+
+/* Touch targets in the Shelf (D-37; coordinator 9 Nov 04:42): every control keeps its drawn size and gets
+   a 44 px tap area. Transparent icon buttons become 44 px boxes; bordered controls get an invisible
+   ::after or a transparent border. The Shelf isn't drawn in the handout, so its spacing opens up where
+   areas would overlap: the file row's icons sit 44 px apart, the filter fields 17 px apart. */
+html[data-shell="phone"] .bench-shelf .shelf-ic,
+html[data-shell="phone"] .bench-shelf .shelf-collapse,
+html[data-shell="tablet"] .bench-shelf .shelf-ic,
+html[data-shell="tablet"] .bench-shelf .shelf-collapse { width: 44px; height: 44px; }
+html[data-shell="phone"] .shelf-srch-bot,
+html[data-shell="tablet"] .shelf-srch-bot { gap: 0; }
+html[data-shell="phone"] .shelf-collapse,
+html[data-shell="tablet"] .shelf-collapse { margin-inline-start: -12px; }
+html[data-shell="phone"] .shelf-srch-bot .src-dot,
+html[data-shell="tablet"] .shelf-srch-bot .src-dot { margin-inline-end: 6px; }
+html[data-shell="phone"] .shelf-tool,
+html[data-shell="tablet"] .shelf-tool { padding-block: 15px; min-height: 44px; box-sizing: border-box; display: inline-flex; align-items: center; }   /* AT-47: 15 + 13 + 15 was 43 */
+html[data-shell="phone"] .shelf-tools,
+html[data-shell="tablet"] .shelf-tools { row-gap: 0; padding-top: 6px; }
+html[data-shell="phone"] .shelf-add,
+html[data-shell="tablet"] .shelf-add { position: relative; min-height: 44px; margin-block: -5px 4px; border: 0; background: none; z-index: 0; }
+html[data-shell="phone"] .shelf-add::before,
+html[data-shell="tablet"] .shelf-add::before { content: ""; position: absolute; inset: 5px 0 6px; z-index: -1; border-radius: 8px; background: var(--chvd-binding-soft); border: var(--chvd-stroke) dashed var(--chvd-binding); }
+html[data-shell="phone"] .shelf-zoom input[type="range"],
+html[data-shell="tablet"] .shelf-zoom input[type="range"] { height: 44px; margin-block: -15px; }
+html[data-shell="phone"] .shelf-zoom,
+html[data-shell="tablet"] .shelf-zoom { padding-top: 10px; padding-bottom: 8px; }
+html[data-shell="phone"] .shelf-filter,
+html[data-shell="tablet"] .shelf-filter { gap: 17px; padding-top: 10px; }
+html[data-shell="phone"] .sf-input,
+html[data-shell="tablet"] .sf-input { border: 9px solid transparent; border-inline-width: 0; padding-block: 6px; margin-block: -9px; border-radius: 6px / 15px; background-clip: padding-box; box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-border); }
+html[data-shell="phone"] .sf-input:focus,
+html[data-shell="tablet"] .sf-input:focus { box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-binding); }
+html[data-shell="phone"] .sf-go,
+html[data-shell="phone"] .sf-clear,
+html[data-shell="tablet"] .sf-go,
+html[data-shell="tablet"] .sf-clear { position: relative; }
+html[data-shell="phone"] .sf-go,
+html[data-shell="tablet"] .sf-go { width: 44px; height: 44px; margin: -8px; border: 8px solid transparent; background-clip: padding-box; border-radius: 14px; box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-border); }
+html[data-shell="phone"] .sf-clear::after,
+html[data-shell="tablet"] .sf-clear::after { content: ""; position: absolute; inset: -9px -4px; }
+/* The docked Shelf (tablet, 1000 px and up) is too narrow for chevron, count and four 44 px icons on
+   one line: the icons take a line of their own, right-aligned. */
+@media (min-width: 1000px) {
+    html[data-shell="tablet"] .shelf-srch-bot { flex-wrap: wrap; }
+    html[data-shell="tablet"] .shelf-bot-gap { flex-basis: 100%; }
+    html[data-shell="tablet"] .shelf-bot-gap + .shelf-ic { margin-inline-start: auto; }
+}
+html[data-shell="tablet"] .tb-cmd-t,
+html[data-shell="tablet"] .tb-cmd .kbd,
+html[data-shell="tablet"] .topbar .tb-icon,
+html[data-shell="tablet"] .statusbar { display: none; }
+
+/* Left bar (12d): modes as icon over italic verb (60 px), then Open · Find · Library (48 px),
+   Settings at the foot. Home is the wordmark; the expand toggle means nothing on touch. */
+html[data-shell="tablet"] .leftbar { padding: 10px; gap: 4px; }
+html[data-shell="tablet"] .lb-btn { height: 48px; padding: 0; justify-content: center; border-radius: 12px; color: var(--chvd-ink-soft); }
+html[data-shell="tablet"] .lb-btn svg { width: 21px; height: 21px; }
+html[data-shell="tablet"] .lb-btn .lb-l,
+html[data-shell="tablet"] .lb-btn .lb-k { display: none; }
+html[data-shell="tablet"] .lb-mode { height: 60px; flex-direction: column; gap: 2px; }
+html[data-shell="tablet"] .lb-mode svg { width: 22px; height: 22px; }
+html[data-shell="tablet"] .lb-mode .lb-verb { display: block; flex: none; opacity: 1; font-size: 14px; line-height: 1; }
+html[data-shell="tablet"] .lb-mark { display: none; }
+html[data-shell="tablet"] .lb-sep { margin: 6px 4px; }
+html[data-shell="tablet"] .lb-toggle,
+html[data-shell="tablet"] .leftbar .lb-btn[title="Home"] { display: none; }
+
+/* Right rails (12d-12f): 72 px Tools with 52 × 48 buttons, 60 px View with 48 × 46; icon only,
+   never expanding over the page on a tap. */
+html[data-shell="tablet"] .srail { padding: 10px; gap: 4px; align-items: center; }
+html[data-shell="tablet"] .srail-view { padding: 10px 6px; }
+html[data-shell="tablet"] .srail-h { font-size: 9px; padding: 2px 0 4px; }
+html[data-shell="tablet"] .rb { width: 52px; height: 48px; padding: 0; justify-content: center; border-radius: 12px; }
+html[data-shell="tablet"] .rb svg { width: 21px; height: 21px; }
+html[data-shell="tablet"] .srail-view .rb { width: 48px; height: 46px; padding: 0; border-radius: 10px; }
+html[data-shell="tablet"] .srail-view .rb svg { width: 20px; height: 20px; }
+html[data-shell="tablet"] .rb-l,
+html[data-shell="tablet"] .rb-k { display: none; }
+html[data-shell="tablet"] .srail:hover, html[data-shell="tablet"] .srail.open { width: var(--sh-tools); box-shadow: none; z-index: 20; }
+html[data-shell="tablet"] .srail-view:hover, html[data-shell="tablet"] .srail-view.open { width: var(--sh-view); }
+html[data-shell="tablet"] .srail:hover .srail-h, html[data-shell="tablet"] .srail.open .srail-h { text-align: center; padding-left: 0; }
+html[data-shell="tablet"] .srail:hover .rtext, html[data-shell="tablet"] .srail.open .rtext { justify-content: center; padding-left: 0; }
+
+/* Messages sit above the gesture bar, not above a status bar that isn't there — and centred over the page: at
+   the bottom right they covered the side rail's last button (Save redacted copy on Protect, Save as new PDF on
+   Mark), so a tap meant for it hit the message's Dismiss. The rails on the right are 72–132 px wide. */
+html[data-shell="tablet"] .msgs { bottom: calc(14px + env(safe-area-inset-bottom)); right: auto; left: 50%; transform: translateX(-50%);
+    max-width: min(420px, calc(100vw - 2 * 150px)); align-items: center; }
+
+/* Arrange (12f "‹ 2 desks ›"): the desk counter Bench publishes on a tablet (D-46) reads "1 / 2 desks". */
+html[data-shell="tablet"] .tb-pg-box[aria-label="desk number"] + .tb-pg-total::after { content: " desks"; }
+
+/* Arrange, portrait (12f): desks two across; 76 × 106 page cards; 48 px desk header. */
+@media (max-width: 999px) {
+    html[data-shell="tablet"] .bench-desks { --desk-cols: 2 !important; }
+}
+
+/* Arrange, portrait (12f): no Shelf column; the Shelf is the same bottom sheet as on the phone,
+   resting as a 52 px peek at the bottom edge (mobile.js opens / closes it). */
+@media (max-width: 999px) {
+    html[data-shell="tablet"] .bench-shelf:not(.hidden) {
+        position: fixed; left: calc(var(--sh-left, 72px) + env(safe-area-inset-left));
+        right: calc(var(--sh-tools, 72px) + var(--sh-view, 0px) + env(safe-area-inset-right));
+        bottom: env(safe-area-inset-bottom); z-index: 40;
+        width: auto; height: 60dvh; max-height: calc(100% - 120px); padding-top: 22px;
+        border: none; border-top: var(--chvd-stroke) solid var(--chvd-border); border-radius: 22px 22px 0 0;
+        box-shadow: 0 -10px 30px rgba(0, 0, 0, .14);
+    }
+    html[data-shell="tablet"] .bench-shelf:not(.hidden):not(.chvd-open) { height: 52px; overflow: hidden; cursor: pointer; }
+    html[data-shell="tablet"] .bench-shelf:not(.hidden)::before {
+        content: ""; position: absolute; top: 8px; left: 50%; width: 36px; height: 4px; margin-left: -18px;
+        border-radius: 2px; background: var(--chvd-border);
+    }
+    html[data-shell="tablet"] .bench-shelf:not(.hidden):not(.chvd-open) > :not(.shelf-head) { visibility: hidden; }
+    html[data-shell="tablet"] .bench-desks { padding-bottom: 76px; }
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   Touch, phone and tablet (handout 12d–12j)
+   No scrollbars (none in any touch frame; a finger scrolls, and the desktop's styled scrollbar
+   would sit there permanently), no hover-only page curl, no zoom readout in the View rail. */
+html[data-shell="tablet"], html[data-shell="phone"] { scrollbar-width: none; }
+html[data-shell="tablet"] *, html[data-shell="phone"] * { scrollbar-width: none; }
+html[data-shell="tablet"] ::-webkit-scrollbar, html[data-shell="phone"] ::-webkit-scrollbar { width: 0; height: 0; }
+html[data-shell="tablet"] .rcurl, html[data-shell="phone"] .rcurl { display: none; }
+/* The desk's ··· menu holds the desk actions on touch (H-16): 44 px rows, a full-width size choice. */
+html[data-shell="tablet"] .desk-menu > button, html[data-shell="phone"] .desk-menu > button { min-height: 44px; font-size: 13.5px; }
+html[data-shell="tablet"] .desk-menu-size, html[data-shell="phone"] .desk-menu-size {
+    min-height: 44px; margin: 2px 0; padding: 0 10px; border: var(--chvd-stroke) solid var(--chvd-border);
+    border-radius: 8px; background: var(--chvd-surface-hi); color: var(--chvd-ink); font: 13.5px var(--chvd-sans-display);
+}
+html[data-shell="tablet"] .srail .rtext[title="Zoom"] { display: none; }
+/* 12e, D-150: the rail's save actions stay at the foot of the visible rail (Mark: Save and Save as new
+   PDF together; Protect: Save redacted copy; Arrange: Bind). The rails already end with them, but on a
+   landscape tablet the Mark rail is taller than the screen and would scroll them out of view; touch has
+   no Ctrl S. The button right before the primary one (Mark's Save) pins just above it. */
+html[data-shell="tablet"] .srail-tools .rb.primary,
+html[data-shell="tablet"] .srail-tools .rb:has(+ .rb.primary) {
+    position: sticky; bottom: 0; z-index: 1; flex: none;
+    box-shadow: 0 -12px 0 0 var(--chvd-surface-hi), 0 12px 0 0 var(--chvd-surface-hi);   /* covers icons scrolling past */
+}
+/* Save sits one button (48 px) and the rail's 4 px gap above; between the pair, only the gap is covered. */
+html[data-shell="tablet"] .srail-tools .rb:has(+ .rb.primary) { bottom: 52px; box-shadow: 0 -12px 0 0 var(--chvd-surface-hi); }
+html[data-shell="tablet"] .srail-tools .rb:has(+ .rb.primary) + .rb.primary {
+    box-shadow: 0 -4px 0 0 var(--chvd-surface-hi), 0 12px 0 0 var(--chvd-surface-hi);
+}
+/* Disabled ("nothing to save") as a solid paler fill, not transparency, so nothing shows through. */
+html[data-shell="tablet"] .srail-tools .rb.primary:disabled {
+    opacity: 1; color: var(--chvd-on-accent);
+    background: color-mix(in srgb, var(--chvd-binding) 45%, var(--chvd-surface-hi));
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   Phone — 12g (Read), 12h (Mark), 12i (Arrange), 12j (Protect + View sheet)
+   The phone shell (PhoneShell.razor) replaces the top bar, left bar and status bar; the mode
+   views still render, and their rails fold away here.
+   ════════════════════════════════════════════════════════════════════════════ */
+html[data-shell="phone"] {
+    --sh-top: 0px; --sh-left: 0px; --sh-left-open: 0px; --sh-tools: 0px; --sh-view: 0px; --sh-status: 0px;
+    --ph-bar: 56px; --ph-strip: 62px; --ph-nav: 80px;
+}
+
+.ph-shell {
+    flex: 1; min-height: 0; display: flex; flex-direction: column;
+    background: var(--chvd-surface-lo);
+    padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right);
+}
+
+/* App bar: back · title / sub-line · counter · ⋮ */
+.ph-bar {
+    flex: none; height: calc(var(--ph-bar) + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 6px 0;
+    display: flex; align-items: center; gap: 4px; box-sizing: border-box;
+    background: var(--chvd-surface-hi); border-bottom: var(--chvd-stroke) solid var(--chvd-border);
+    position: relative; z-index: 30;
+}
+.ph-ib {
+    flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
+    border: none; border-radius: 22px; background: transparent; color: var(--chvd-ink); cursor: pointer;
+}
+.ph-ib:active { background: var(--chvd-surface-mid); }
+.ph-brand { padding: 0 8px 0 10px; font-size: 21px; }
+.ph-title { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ph-t { font-size: 15.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--chvd-ink); }
+.ph-sub { font-family: var(--chvd-mono); font-size: 10.5px; color: var(--chvd-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ph-title-b {
+    border: none; background: transparent; padding: 0 4px; margin: 0; text-align: left; cursor: pointer;
+    min-height: 44px; justify-content: center; border-radius: 10px; font: inherit; color: inherit;
+}
+.ph-title-b:active { background: var(--chvd-surface-mid); }
+.ph-pager {
+    flex: none; display: flex; align-items: center; height: 36px; min-width: 44px; padding: 0 6px; box-sizing: border-box;
+    background: var(--chvd-surface-mid); border: var(--chvd-stroke) solid var(--chvd-border-soft); border-radius: 9px;
+    font-family: var(--chvd-mono); font-size: 12px; color: var(--chvd-ink); cursor: pointer; white-space: nowrap;
+}
+/* Outlines drawn as inset lines (AT-06's 44 px boxes) use the border's width. A border thinner than a device
+   pixel is drawn one device pixel wide; a shadow isn't, so on a 1× screen the line is held at 1 px too. */
+html[data-shell="phone"], html[data-shell="tablet"] { --mu-line: var(--chvd-stroke); }
+@media (max-resolution: 1.49dppx) {
+    html[data-shell="phone"], html[data-shell="tablet"] { --mu-line: max(1px, var(--chvd-stroke)); }
+}
+/* AT-06 round 5: the control's own box is 44 px (what TalkBack and the Accessibility Scanner measure), the
+   drawn chip stays 36: a 4 px transparent band above and below, the outline drawn inside it. */
+.ph-pager {
+    position: relative; height: 44px; margin-block: -4px; border-width: 4px 0; border-color: transparent;
+    background-clip: padding-box; box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-border-soft);
+    border-radius: 9px / 13px; padding-inline: 7px;
+}
+.ph-pager-act:disabled { opacity: .45; cursor: default; }
+.ph-pager-in { width: 64px; text-align: center; user-select: text; -webkit-user-select: text; }
+.ph-pager-in:focus { outline: 1.5px solid var(--chvd-binding); outline-offset: 0; }
+
+/* Content: the mode views render here, edge to edge. */
+.ph-content { flex: 1; min-height: 0; position: relative; overflow: auto; margin: 0; }
+
+/* Floating primary action (12h Save as new, 12i Add desk). */
+.ph-fab {
+    position: absolute; right: 16px; bottom: 16px; z-index: 24;
+    width: 56px; height: 56px; border: none; border-radius: 16px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--chvd-binding); color: var(--chvd-on-accent); box-shadow: 0 6px 16px rgba(0, 0, 0, .25); cursor: pointer;
+}
+.ph-fab:disabled { opacity: .45; cursor: default; }
+/* Arrange: stay clear of the Shelf peek. */
+.ph-shell[data-mode="arrange"] .ph-fab { bottom: 68px; z-index: 45; }
+
+/* Tool strip (Mark / Protect): 62 px, 52 × 50 items, sideways scroll when it overflows. */
+.ph-strip {
+    flex: none; height: var(--ph-strip); display: flex; align-items: center; gap: 2px; padding: 0 6px;
+    background: var(--chvd-surface-mid); border-top: var(--chvd-stroke) solid var(--chvd-border-soft);
+    overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+}
+.ph-strip::-webkit-scrollbar { height: 0; }
+.ph-tool {
+    flex: none; width: 52px; height: 50px; border: none; border-radius: 12px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    background: transparent; color: var(--chvd-ink-soft); font-family: var(--chvd-sans-display); font-size: 10px; cursor: pointer;
+}
+.ph-tool.on { background: var(--chvd-binding-soft); color: var(--chvd-binding); }
+.ph-tool:disabled { opacity: .38; cursor: default; }
+.ph-tool.dim { opacity: .38; }   /* greyed, still answers a tap (ShellCommand.Dimmed) */
+
+/* Bottom bar: Read · Mark · Arrange · Protect — icon in a 60 × 32 pill over the italic verb. */
+.ph-nav {
+    flex: none; height: calc(var(--ph-nav) + env(safe-area-inset-bottom)); box-sizing: border-box;
+    display: grid; grid-template-columns: repeat(4, 1fr); padding: 8px 8px calc(14px + env(safe-area-inset-bottom));
+    background: var(--chvd-surface-hi); border-top: var(--chvd-stroke) solid var(--chvd-border);
+    position: relative; z-index: 30;
+}
+.ph-nav-b {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    border: none; background: transparent; color: var(--chvd-ink-soft); cursor: pointer; min-height: 48px; padding: 0;
+}
+.ph-pill { display: flex; align-items: center; justify-content: center; width: 60px; height: 32px; border-radius: 16px; }
+.ph-verb { font-family: var(--chvd-serif-display); font-style: italic; font-size: 15px; line-height: 1; }
+.ph-nav-b.on { color: var(--chvd-binding); }
+.ph-nav-b.on .ph-pill { background: var(--chvd-binding-soft); background: color-mix(in srgb, var(--chvd-binding) 16%, transparent); }
+.ph-nav-b:disabled { opacity: .38; cursor: default; }
+
+/* Bottom sheets: the ⋮ menu and the View sheet (12j). */
+.ph-scrim { position: fixed; inset: 0; z-index: 90; background: var(--chvd-scrim); animation: ph-fade var(--chvd-base); }
+.ph-sheet {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 91;
+    max-height: 80dvh; display: flex; flex-direction: column; gap: 10px;
+    padding: 8px calc(16px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+    background: var(--chvd-surface-hi); border-top: var(--chvd-stroke) solid var(--chvd-border);
+    border-radius: 22px 22px 0 0; box-shadow: 0 -10px 30px rgba(0, 0, 0, .14);
+    animation: ph-rise var(--chvd-base) var(--chvd-ease);
+}
+.ph-handle { align-self: center; display: flex; align-items: center; justify-content: center; width: 64px; height: 20px; margin: -4px 0 -6px; border: none; background: transparent; cursor: pointer; }
+/* AT-06: a 44 px box in the same layout, mostly above the bar (a tap there closes the sheet anyway); the bar
+   stays where it was drawn. */
+.ph-handle { position: relative; flex: none; height: 44px; margin: -24px 0 -10px; align-items: flex-end; padding-bottom: 12px; box-sizing: border-box; }
+.ph-handle span { width: 36px; height: 4px; border-radius: 2px; background: var(--chvd-border); }
+.ph-sheet-hd { display: flex; justify-content: space-between; align-items: baseline; }
+.ph-sheet-t { font-family: var(--chvd-serif-display); font-size: 21px; color: var(--chvd-ink); }
+.ph-sheet-a { border: none; background: transparent; color: var(--chvd-binding); font-size: 13px; min-height: 44px; padding: 0 2px 0 12px; cursor: pointer; font-family: var(--chvd-sans-display); }
+.ph-sheet-body { overflow-y: auto; display: flex; flex-direction: column; }
+/* 12j: the View sheet sits above the tool strip and the bottom bar, with no dimming, so the page
+   stays in view while the view changes. The scrim is still there (clear) to close it with a tap. */
+.ph-scrim.ph-docked { background: transparent; animation: none; }
+.ph-sheet.ph-docked {
+    bottom: calc(var(--ph-nav) + env(safe-area-inset-bottom)); padding-bottom: 10px;
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, .10);
+}
+.ph-shell:has(.ph-strip) .ph-sheet.ph-docked { bottom: calc(var(--ph-nav) + var(--ph-strip) + env(safe-area-inset-bottom)); }
+.ph-sheet-h { font-family: var(--chvd-mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--chvd-ink-muted); padding: 14px 0 6px; }
+.ph-row {
+    display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0;
+    border: none; border-top: var(--chvd-stroke) solid var(--chvd-border-soft); background: transparent;
+    color: var(--chvd-ink); font-family: var(--chvd-sans-display); font-size: 13.5px; text-align: left; cursor: pointer;
+}
+.ph-row > .cv-icon:first-child { color: var(--chvd-ink-soft); }
+.ph-row-l { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ph-row-v { font-family: var(--chvd-mono); font-size: 11px; color: var(--chvd-ink-muted); white-space: nowrap; }
+.ph-row:disabled { color: var(--chvd-ink-muted); cursor: default; }
+/* Tabs sheet (D-43): the row holds a switch button and a close button. */
+.ph-tab { gap: 0; padding: 0; }
+.ph-tab-b {
+    flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0;
+    border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.ph-tab-b > .cv-icon:first-child { color: var(--chvd-ink-soft); }
+.ph-tab.on .ph-tab-b { color: var(--chvd-binding); }
+.ph-tab.on .ph-tab-b > .cv-icon:first-child { color: var(--chvd-binding); }
+.ph-tab-x { color: var(--chvd-ink-muted); }
+@keyframes ph-rise { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes ph-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* Mode views on a phone: the rails fold into the strip / sheet; the page uses the full width. */
+html[data-shell="phone"] .mview-rails { display: none; }
+html[data-shell="phone"] .rdesk { padding: 12px 0 24px; }
+/* 12g–12j: the page fills the width (12 px each side: reader.js measureFit reads --rfit-pad-x, H-14)
+   and sits 12 px under the app bar. Paged reading still snaps a page per screen, but from the top,
+   not centred in the screen as on the desktop. */
+html[data-shell="phone"] .rdesk { --rfit-pad-x: 24px; }
+html[data-shell="phone"] .rdesk.snap:not(.two):not(.zoomed) .rpage-wrap { justify-content: flex-start; padding-top: 12px; scroll-snap-align: start; }
+
+/* Pages & outline drawer and Arrange's Shelf: a sheet that rises from the bottom bar. */
+html[data-shell="phone"] .mdrawer,
+html[data-shell="phone"] .bench-shelf:not(.hidden) {
+    position: fixed; left: 0; right: 0; bottom: calc(var(--ph-nav) + env(safe-area-inset-bottom)); z-index: 40;
+    width: auto; height: 60dvh; max-height: calc(100% - 120px);
+    border: none; border-top: var(--chvd-stroke) solid var(--chvd-border); border-radius: 22px 22px 0 0;
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, .14);
+    animation: ph-rise var(--chvd-base) var(--chvd-ease);
+}
+/* The Shelf rests as a 52 px peek above the bottom bar; a tap on it (or a swipe up) opens it. */
+html[data-shell="phone"] .bench-shelf:not(.hidden):not(.chvd-open) { height: 52px; overflow: hidden; padding-top: 22px; cursor: pointer; }
+html[data-shell="phone"] .bench-shelf:not(.hidden) { padding-top: 22px; }
+html[data-shell="phone"] .bench-shelf:not(.hidden)::before {
+    content: ""; position: absolute; top: 8px; left: 50%; width: 36px; height: 4px; margin-left: -18px;
+    border-radius: 2px; background: var(--chvd-border);
+}
+html[data-shell="phone"] .bench-shelf:not(.hidden):not(.chvd-open) > :not(.shelf-head) { visibility: hidden; }
+html[data-shell="phone"] .bench-desks { padding-bottom: 76px; }
+/* 12i: the FAB is Add desk, so no inline Add desk tile; the desk's ··· is plain (no box); the FAB
+   steps aside while the Shelf sheet is open (its page grid is underneath). */
+html[data-shell="phone"] .bench-desks .desk-add { display: none; }
+html[data-shell="phone"] .desk-more { border-color: transparent; background: transparent; box-shadow: none; }
+html[data-shell="phone"] .ph-shell:has(.bench-shelf.chvd-open) .ph-fab { display: none; }
+html[data-shell="phone"] .mdrawer-tabs { height: 48px; }
+html[data-shell="phone"] .mdrawer-x { min-width: 44px; min-height: 44px; justify-content: center; align-items: center; }
+html[data-shell="phone"] .mdrawer-body { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 18px; align-content: flex-start; }
+
+/* Settings cards (Text, Find & redact, Layers, Measure, Print…): bottom sheets above the strip. */
+html[data-shell="phone"] .fcards {
+    position: fixed; top: auto; left: 0; right: 0; bottom: calc(var(--ph-nav) + env(safe-area-inset-bottom)); z-index: 40;
+    max-height: 60dvh; gap: 0; overflow-y: auto;
+}
+html[data-shell="phone"] .ph-shell[data-mode="mark"] .fcards,
+html[data-shell="phone"] .ph-shell[data-mode="protect"] .fcards {
+    /* Above the tool strip (the strip stays usable), and never so tall that Save has no room over it. */
+    bottom: calc(var(--ph-nav) + var(--ph-strip) + env(safe-area-inset-bottom));
+    max-height: min(60dvh, calc(100dvh - var(--ph-bar) - var(--ph-nav) - var(--ph-strip) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 76px));
+}
+/* AT-22: an open card used to cover the floating Save. While a card is open the Save button rides on
+   the card's top edge; where the WebView has no anchor positioning it sits under the top bar instead. */
+html[data-shell="phone"] .fcards:has(.fcard) { anchor-name: --ph-card; }
+html[data-shell="phone"] .ph-shell:has(.fcards .fcard) .ph-fab {
+    position: fixed; z-index: 41; bottom: auto;
+    top: calc(var(--ph-bar) + env(safe-area-inset-top) + 10px);
+}
+@supports (anchor-name: --ph-card) {
+    html[data-shell="phone"] .ph-shell:has(.fcards .fcard) .ph-fab {
+        position-anchor: --ph-card; top: auto; bottom: calc(anchor(top) + 12px);
+    }
+}
+html[data-shell="phone"] .fcard {
+    width: auto !important; border-radius: 22px 22px 0 0; border-left: none; border-right: none; border-bottom: none;
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, .14); padding: 14px 16px;
+}
+html[data-shell="phone"] .fc-btn,
+html[data-shell="phone"] .fc-num,
+html[data-shell="phone"] .fc-in,
+html[data-shell="phone"] .fc-sel,
+html[data-shell="phone"] .fc-seg > button { min-height: 44px; }
+html[data-shell="phone"] .fcard-x { min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
+/* Tablet: a card's close control is a 44 px box too, drawn where it was (the margins take the growth back). */
+html[data-shell="tablet"] .fcard-x { min-width: 45px; min-height: 45px; align-items: center; justify-content: center; margin: -15px -10px; }
+
+/* Messages: above the bottom bar (and strip). */
+html[data-shell="phone"] .msgs { left: 12px; right: 12px; bottom: calc(var(--ph-nav) + 12px + env(safe-area-inset-bottom)); align-items: stretch; }
+html[data-shell="phone"] .msg { max-width: none; }
+
+/* Command bar (still reachable from Find): full width under the app bar. */
+html[data-shell="phone"] .cmd { top: calc(var(--ph-bar) + env(safe-area-inset-top) + 8px); width: calc(100vw - 16px); }
+
+/* Arrange (12i): desks stack; each desk's pages scroll sideways; 58 × 82 cards; the header keeps
+   name · page count · ⋯ (everything else is in the ⋯ menu). */
+html[data-shell="phone"] .bench-main { flex-direction: column; }
+html[data-shell="phone"] .bench-desks { padding: 12px; gap: 12px; flex-direction: column; flex-wrap: nowrap; padding-bottom: 88px; }
+html[data-shell="phone"] .desk { flex: none; width: 100%; min-height: 0; border-radius: 12px; overflow: hidden; }
+html[data-shell="phone"] .desk-h { height: 46px; padding: 0 4px 0 14px; gap: 8px; }
+html[data-shell="phone"] .desk-swatch,
+html[data-shell="phone"] .desk-wm,
+html[data-shell="phone"] .desk-sel,
+html[data-shell="phone"] .desk-ord,
+html[data-shell="phone"] .desk-dup,
+html[data-shell="phone"] .desk-clear,
+html[data-shell="phone"] .desk-del,
+/* (The desk footer isn't rendered on touch: its actions are in the desk's ··· menu, H-16.) */
+html[data-shell="phone"] .desk-name { font-size: 17px; }
+html[data-shell="phone"] .desk-count { font-family: var(--chvd-mono); font-size: 10.5px; color: var(--chvd-ink-muted); }
+html[data-shell="phone"] .desk-more { width: 44px; height: 44px; }
+html[data-shell="phone"] .desk-drop {
+    display: flex; flex-wrap: nowrap; gap: 10px; padding: 2px 14px 14px; min-height: 0;
+    overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+}
+html[data-shell="phone"] .bpage { flex: none; width: 58px; }
+html[data-shell="phone"] .bthumb { width: 58px; }
+html[data-shell="phone"] .desk-add { min-height: 88px; }
+
+/* Phone in landscape (D-44): 48 px app bar, icon-only 56 px bottom bar, so the page keeps the height. */
+@media (orientation: landscape) {
+    html[data-shell="phone"] { --ph-bar: 48px; --ph-nav: 56px; }
+    html[data-shell="phone"] .ph-nav { padding: 4px 8px calc(4px + env(safe-area-inset-bottom)); }
+    html[data-shell="phone"] .ph-nav-b { min-height: 48px; gap: 0; }
+    html[data-shell="phone"] .ph-verb,
+    html[data-shell="phone"] .ph-lab { display: none; }
+    html[data-shell="phone"] .ph-sheet { max-height: 92dvh; }
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   Phone off-document (D-45): 4a's Home · Library · Tabs · Settings bar, Home, Library, Settings A
+   ════════════════════════════════════════════════════════════════════════════ */
+.ph-lab { font-family: var(--chvd-sans-display); font-size: 12px; line-height: 1; white-space: nowrap; }
+.ph-av {
+    flex: none; width: 44px; height: 44px; margin: 0 6px 0 0; border: 6px solid transparent; background-clip: padding-box;
+    border-radius: 50%; cursor: pointer; position: relative;   /* AT-06: 44 px box, the 32 px circle drawn as before */
+    display: flex; align-items: center; justify-content: center;
+    background: var(--chvd-binding); color: var(--chvd-on-accent); font: 500 12px var(--chvd-mono);
+    background-clip: padding-box;   /* after the shorthand, which resets it */
+}
+.ph-search {
+    display: flex; align-items: center; gap: 10px; width: calc(100% - 36px); height: 46px; margin: 14px 18px 0;
+    padding: 0 14px; box-sizing: border-box; border-radius: 12px; cursor: pointer; text-align: left;
+    background: var(--chvd-surface-hi); border: var(--chvd-stroke) solid var(--chvd-border);
+    color: var(--chvd-ink-muted); font: 14px var(--chvd-sans-display);
+}
+/* Home placed the search under its count line (H-10): hide the shell's own copy above the page. */
+html[data-shell="phone"] .ph-content:has(.home .ph-search) > .ph-search { display: none; }
+html[data-shell="phone"] .home .ph-search { width: 100%; margin: 4px 0 6px; }
+.ph-fab-ext { width: auto; padding: 0 20px; gap: 8px; font: 15px var(--chvd-sans-display); position: fixed;
+    bottom: calc(var(--ph-nav) + 16px + env(safe-area-inset-bottom)); }
+
+/* Home (4a): one column — greeting, resume cards sideways, Recent, then the side blocks. The drop
+   zone has nothing to drop on a phone (the Open button replaces it); the clock line is the system's. */
+html[data-shell="phone"] .home { display: block; padding: 18px 18px 96px; height: auto; }
+html[data-shell="phone"] .home .main { padding: 0; gap: 22px; max-width: none; }
+html[data-shell="phone"] .home .greet .eyebrow { display: none; }
+html[data-shell="phone"] .home .greet-line { font-size: 34px; line-height: 1.05; }
+html[data-shell="phone"] .home .greet-line .ta { display: block; font-size: 28px; margin-top: 2px; }
+html[data-shell="phone"] .home .blurb { font-size: 13.5px; }
+html[data-shell="phone"] .home .main > button.drop { display: none; }
+html[data-shell="phone"] .home .drop.first { padding: 22px 16px; }
+html[data-shell="phone"] .home .resume {
+    display: flex; gap: 10px; overflow-x: auto; margin-right: -18px; padding-right: 18px; scrollbar-width: none;
+}
+html[data-shell="phone"] .home .rcard { flex: none; width: 218px; min-height: 92px; }
+html[data-shell="phone"] .home .rrow { grid-template-columns: 22px minmax(0, 1fr) auto auto; min-height: 50px; gap: 10px; }
+html[data-shell="phone"] .home .r-lock span { display: none; }
+html[data-shell="phone"] .home .side { width: auto; margin-top: 26px; padding: 0; border: none; background: transparent; position: static; }
+html[data-shell="phone"] .home .smap-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* Folder paths mean nothing without a file manager (the Reader hides "Show in folder" there too). */
+html[data-shell="tablet"] .libp-folder, html[data-shell="phone"] .libp-folder,
+html[data-shell="tablet"] .smap-folder, html[data-shell="phone"] .smap-folder { display: none; }
+
+/* Library: one row of chips that scrolls sideways; Table becomes a two-line list; the Shelf keeps
+   its desktop look (each shelf scrolls sideways). Opens with Table (the Default view setting is not
+   built yet — Settings shows it as "Coming soon"). */
+html[data-shell="phone"] .libp-filter { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -16px; padding-right: 16px; }
+html[data-shell="phone"] .libp-filter .tagchip { flex: none; min-height: 32px; }
+html[data-shell="phone"] .libp-views .vbtn { min-height: 36px; }
+html[data-shell="phone"] .libp-views .shelf-note { display: none; }
+html[data-shell="phone"] .libhead { display: none; }
+html[data-shell="phone"] .librow {
+    display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; grid-template-areas: "c n p" "c t u";
+    align-items: center; column-gap: 8px; row-gap: 0; padding: 4px 0; min-height: 52px;
+}
+/* The row's checkbox (bulk select) as a 44 px target: drawn with the theme's tokens, 20 px box inside. */
+html[data-shell="phone"] .librow > .libcheck {
+    grid-area: c; position: relative; flex: none; width: 44px; height: 44px; margin: 0 0 0 -8px;
+    -webkit-appearance: none; appearance: none; background: none; border: none; border-radius: 10px; cursor: pointer;
+}
+html[data-shell="phone"] .librow > .libcheck::before {
+    content: ""; position: absolute; inset: 12px; box-sizing: border-box; border-radius: 5px;
+    border: 1.5px solid var(--chvd-border); background: var(--chvd-surface-hi);
+}
+html[data-shell="phone"] .librow > .libcheck:checked::before { background: var(--chvd-binding); border-color: var(--chvd-binding); }
+html[data-shell="phone"] .librow > .libcheck:checked::after {
+    content: ""; position: absolute; left: 18px; top: 14px; width: 5px; height: 10px;
+    border: solid var(--chvd-on-accent); border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+html[data-shell="phone"] .librow > .libcheck:focus-visible { outline: 2px solid var(--chvd-binding); outline-offset: -4px; }
+html[data-shell="phone"] .librow > .lib-name { grid-area: n; min-width: 0; min-height: 32px; }
+html[data-shell="phone"] .librow > .lib-tags { grid-area: t; min-width: 0; flex-wrap: nowrap; overflow: hidden; }
+html[data-shell="phone"] .librow > .num:nth-of-type(1) { grid-area: p; }
+html[data-shell="phone"] .librow > .num:nth-of-type(2) { display: none; }
+html[data-shell="phone"] .librow > .num:nth-of-type(3) { grid-area: u; }
+html[data-shell="phone"] .librow .lib-path { display: none; }
+/* Small controls keep their look; invisible ::after areas (or padding, where the control clips its own
+   overflow) bring each hit area to 44 px on touch (D-37). */
+html[data-shell="phone"] .librow .tag-add,
+html[data-shell="phone"] .librow .tagx,
+html[data-shell="tablet"] .librow .tag-add,
+html[data-shell="tablet"] .librow .tagx { position: relative; }
+/* AT-06 round 5: the controls' own boxes are 44 px; what's drawn stays the same size (transparent bands
+   with the background clipped inside, outlines drawn as inset lines, the dashed ring as a ::before). */
+html[data-shell="phone"] .librow .tag-add,
+html[data-shell="tablet"] .librow .tag-add { width: 44px; height: 44px; margin: -12px; border: none; }
+html[data-shell="phone"] .librow .tag-add::before,
+html[data-shell="tablet"] .librow .tag-add::before {
+    content: ""; position: absolute; inset: 12px; border: var(--chvd-stroke) dashed var(--chvd-border); border-radius: 50%;
+}
+html[data-shell="phone"] .librow .tagx::after,
+html[data-shell="tablet"] .librow .tagx::after { content: ""; position: absolute; inset: -15px -10px; }
+html[data-shell="phone"] .libp-filter .tagchip:not(.dashed) {
+    min-height: 44px; margin-block: -6px; border-width: 6px 0; border-color: transparent; padding-inline: 11px;
+    background-clip: padding-box; box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-border); border-radius: 20px / 26px;
+}
+html[data-shell="tablet"] .libp-filter .tagchip:not(.dashed) {
+    margin-block: -10px; border-width: 10px 0; border-color: transparent; padding: 5px 11px;
+    background-clip: padding-box; box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-border); border-radius: 20px / 30px;
+}
+html[data-shell="phone"] .libp-filter .tagchip.on:not(.dashed),
+html[data-shell="tablet"] .libp-filter .tagchip.on:not(.dashed) { box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-binding); }
+html[data-shell="phone"] .libp-filter .tagchip.dashed,
+html[data-shell="tablet"] .libp-filter .tagchip.dashed { position: relative; }
+html[data-shell="phone"] .libp-filter .tagchip.dashed::after { content: ""; position: absolute; inset: -7px 0; }
+html[data-shell="tablet"] .libp-filter .tagchip.dashed::after { content: ""; position: absolute; inset: -11px 0; }
+html[data-shell="tablet"] .libp-filter { row-gap: 20px; padding-bottom: 18px; }
+html[data-shell="phone"] .libtable { padding-top: 6px; }   /* room for the first name's 44 px area inside the scroller */
+html[data-shell="phone"] .libp-views .vbtn {
+    min-height: 44px; margin-block: -4px; border-width: 4px 0; border-color: transparent; padding-inline: 12px;
+    background-clip: padding-box; box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-border-soft); border-radius: 7px / 11px;
+}
+html[data-shell="tablet"] .libp-views .vbtn {
+    margin-block: -9px; border-width: 9px 0; border-color: transparent; padding: 6px 12px;
+    background-clip: padding-box; box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-border-soft); border-radius: 7px / 16px;
+}
+html[data-shell="phone"] .libp-views .vbtn.on,
+html[data-shell="tablet"] .libp-views .vbtn.on { box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-binding); }
+html[data-shell="phone"] .libp-go,
+html[data-shell="tablet"] .libp-go {
+    margin-block: -9px; border-block: 9px solid transparent; background-clip: padding-box; border-radius: 6px / 15px;
+}
+/* The name button clips its overflow, so it grows by padding (44 px) inside the same layout; the tags line
+   under it on the phone lets taps through to it, except on its buttons. */
+html[data-shell="phone"] .librow > .lib-name { box-sizing: border-box; min-height: 44px; margin-block: -6px; }
+html[data-shell="phone"] .librow > .lib-tags { pointer-events: none; overflow: visible; overflow-x: clip; }
+html[data-shell="phone"] .librow > .lib-tags button { pointer-events: auto; }
+html[data-shell="tablet"] .librow > .lib-name { box-sizing: border-box; min-height: 44px; margin-block: -6px; justify-content: center; }
+html[data-shell="tablet"] .libp-search input { min-height: 44px; margin: -12px 0; }
+html[data-shell="phone"] .libp-search { margin: 8px 16px; }
+html[data-shell="phone"] .libp-search input { min-height: 44px; margin: -12px 0; min-width: 0; text-overflow: ellipsis; }
+/* The Shelf keeps its desktop look; each shelf already scrolls sideways. */
+
+/* Settings A: the section list alone; a section opens as its own screen (hook H-6 adds .phone-list
+   when no section is asked for, and pushes ?section=… on a tap). */
+html[data-shell="phone"] .settings { display: block; height: auto; }
+html[data-shell="phone"] .settings .snav { width: auto; border: none; background: transparent; padding: 6px 16px 24px; position: static; height: auto; }
+html[data-shell="phone"] .settings .snav-title { display: none; }
+html[data-shell="phone"] .settings .snav { flex-direction: column; flex-wrap: nowrap; gap: 0; }
+html[data-shell="phone"] .settings .snav-item { width: 100%; box-sizing: border-box; }
+html[data-shell="phone"] .settings .snav-foot { display: block; margin-top: 18px; }
+html[data-shell="phone"] .settings .snav-item {
+    min-height: 56px; padding: 0 4px; border-radius: 0; border-bottom: var(--chvd-stroke) solid var(--chvd-border-soft); font-size: 15px;
+}
+html[data-shell="phone"] .settings .snav-item::after { content: "›"; margin-left: auto; color: var(--chvd-ink-muted); font-size: 18px; }
+html[data-shell="phone"] .settings .snav-item.on { background: transparent; color: inherit; box-shadow: none; }
+html[data-shell="phone"] .settings:not(.phone-list) .snav { display: none; }
+/* Each row: icon · label (+ "new") / one-line summary underneath (H-11) · chevron. */
+html[data-shell="phone"] .settings .snav-item:has(.snav-sum) {
+    display: grid; grid-template-columns: 24px auto 1fr 16px; column-gap: 12px; row-gap: 2px;
+    align-items: center; min-height: 60px; padding-top: 8px; padding-bottom: 8px;
+}
+html[data-shell="phone"] .settings .snav-item:has(.snav-sum) > :first-child { grid-row: 1 / span 2; }
+html[data-shell="phone"] .settings .snav-item:has(.snav-sum) .snav-label { grid-column: 2; }
+html[data-shell="phone"] .settings .snav-item:has(.snav-sum) .snav-note { grid-column: 3; justify-self: start; }
+html[data-shell="phone"] .settings .snav-item:has(.snav-sum)::after { grid-column: 4; grid-row: 1 / span 2; margin-left: 0; }
+html[data-shell="phone"] .settings .snav-sum {
+    grid-column: 2 / span 2; grid-row: 2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    color: var(--chvd-ink-muted); font: 12.5px var(--chvd-sans-display);
+}
+html[data-shell="phone"] .settings.phone-list .sbody { display: none; }
+html[data-shell="phone"] .settings .sbody { padding: 16px 16px 32px; max-width: none; }
+
+/* Immersive keeps only the page, as on desktop. */
+body.chvd-immersive .ph-bar,
+body.chvd-immersive .ph-strip,
+body.chvd-immersive .ph-nav,
+body.chvd-immersive .ph-fab { display: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+    .ph-sheet, .ph-scrim, html[data-shell="phone"] .mdrawer, html[data-shell="phone"] .bench-shelf { animation: none; }
+}
+/* Settings › Accessibility › Reduce motion is handled for everything by prefs.css. */
+
+/* Tablet Library checkbox: 44 px target, drawn at the desktop's 15 px box (the phone draws 20 px). */
+html[data-shell="tablet"] .librow > .libcheck {
+    position: relative; width: 44px; height: 44px; margin: -14px; -webkit-appearance: none; appearance: none;
+    background: none; border: none; cursor: pointer;
+}
+html[data-shell="tablet"] .librow > .libcheck::before {
+    content: ""; position: absolute; inset: 14.5px; box-sizing: border-box; border-radius: 3px;
+    border: 1.5px solid var(--chvd-border); background: var(--chvd-surface-hi);
+}
+html[data-shell="tablet"] .librow > .libcheck:checked::before { background: var(--chvd-binding); border-color: var(--chvd-binding); }
+html[data-shell="tablet"] .librow > .libcheck:checked::after {
+    content: ""; position: absolute; left: 19px; top: 16px; width: 4px; height: 8px;
+    border: solid var(--chvd-on-accent); border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+html[data-shell="tablet"] .librow > .libcheck:focus-visible { outline: 2px solid var(--chvd-binding); outline-offset: -12px; }
+
+/* Settings and Home on touch (D-37): same look, 44 px to tap. */
+/* AT-06: each control's own box is 44 px (what TalkBack and the Accessibility Scanner measure); the drawn
+   pill / switch / button stays its size inside a transparent band, with negative margins keeping the layout. */
+html[data-shell="phone"] .seg-opt,
+html[data-shell="tablet"] .seg-opt { box-sizing: border-box; min-width: 44px; min-height: 44px; margin-block: -10px; border-block: 10px solid transparent; background-clip: padding-box; border-radius: 5px / 15px; }
+html[data-shell="phone"] .seg-opt.on,
+html[data-shell="tablet"] .seg-opt.on { background-clip: padding-box; box-shadow: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.10)); }
+html[data-shell="phone"] .seg,
+html[data-shell="tablet"] .seg { row-gap: 22px; }
+html[data-shell="phone"] .tog,
+html[data-shell="tablet"] .tog { box-sizing: border-box; width: 44px; height: 44px; margin: -12px -5px; border: solid transparent; border-width: 12px 5px; background-clip: padding-box; border-radius: 15px / 22px; }
+html[data-shell="phone"] .tog.on,
+html[data-shell="tablet"] .tog.on { background-clip: padding-box; }
+html[data-shell="tablet"] .settings .snav { gap: 6px; }
+html[data-shell="tablet"] .settings .snav-item {
+    box-sizing: border-box; height: 44px; margin-block: -3px; border-block: 3px solid transparent; background-clip: padding-box;
+    border-radius: 7px / 10px;
+}
+html[data-shell="tablet"] .settings .snav-item.on,
+html[data-shell="tablet"] .settings .snav-item:hover:not(.on) { background-clip: padding-box; }
+html[data-shell="tablet"] .settings .snav-item.on { box-shadow: none; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.08)); }
+html[data-shell="phone"] .home .mini,
+html[data-shell="tablet"] .home .mini { box-sizing: border-box; height: 44px; margin-block: -10px; border-width: 10px 0; border-color: transparent; padding-inline: calc(9px + var(--mu-line)); background-clip: padding-box; box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-border); border-radius: var(--chvd-radius) / calc(var(--chvd-radius) + 10px); }
+html[data-shell="phone"] .home .mini.accent,
+html[data-shell="tablet"] .home .mini.accent { box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-binding); }
+html[data-shell="phone"] .home .link,
+html[data-shell="tablet"] .home .link { padding-block: 13px; margin-block: -13px; }
+/* A list row is its own control: 44 px high on the tablet too (the phone's are 50). */
+html[data-shell="tablet"] .home .rrow { height: 44px; }
+
+/* Dialogs drawn at desktop density (Watermark, Header & footer, Interleave): on touch, mobile.js sends a
+   near-miss to the nearest control; these gaps make sure neighbours are 44 px apart, so each control
+   keeps a full 44 px area. Control sizes are unchanged. */
+html[data-shell="phone"] .modal .seg, html[data-shell="tablet"] .modal .seg { gap: 15px; }
+html[data-shell="phone"] .wm-swatches, html[data-shell="tablet"] .wm-swatches { gap: 20px; }
+html[data-shell="phone"] .hf-fmtbar, html[data-shell="tablet"] .hf-fmtbar { row-gap: 18px; }
+html[data-shell="phone"] .hf-toggle, html[data-shell="tablet"] .hf-toggle { margin-bottom: 15px; }
+html[data-shell="phone"] .shelf-interleave, html[data-shell="tablet"] .shelf-interleave { gap: 17px; }
+/* Sliders in dialogs: the same track, 44 px tall to grab (same layout). */
+html[data-shell="phone"] .modal input[type="range"], html[data-shell="tablet"] .modal input[type="range"] { height: 44px; margin-block: -14px; }
+
+/* D-163: a desk page tile's action row (Peek, Duplicate, Rotate, Split, Crop, Margins; 18 px, shown on hover)
+   is invisible on touch but still took taps: a tap at a tile's foot duplicated the page. Not rendered on
+   touch; the actions are in the desk's ··· menu for the selected pages (H-22). */
+html[data-shell="phone"] .bpage-acts,
+html[data-shell="tablet"] .bpage-acts { display: none; }
+
+/* Excel view (patches 24 to 26): the sheet tabs and Grid / As printed are 27 and 24 px high. On touch each is a
+   44 px box of its own, drawn as before (transparent bands, the background clipped inside); the tab strip takes
+   the bands in its own negative margins, so the bottom bar keeps its height. */
+html[data-shell="phone"] .xv-tabs,
+html[data-shell="tablet"] .xv-tabs { margin-block: -9px -8px; }
+html[data-shell="phone"] .xv-tab,
+html[data-shell="tablet"] .xv-tab { box-sizing: border-box; min-height: 44px; border-style: solid; border-width: 9px 0 8px; border-color: transparent; padding-top: 6px; padding-inline: 15px; background-clip: padding-box; border-radius: 6px 6px 0 0 / 15px 15px 0 0; }
+html[data-shell="phone"] .xv-tab.on,
+html[data-shell="phone"] .xv-tab:hover,
+html[data-shell="tablet"] .xv-tab.on,
+html[data-shell="tablet"] .xv-tab:hover { background-clip: padding-box; }
+html[data-shell="phone"] .xv-tab.on,
+html[data-shell="tablet"] .xv-tab.on { border-color: transparent; box-shadow: inset 0 var(--mu-line) 0 var(--chvd-border), inset var(--mu-line) 0 0 var(--chvd-border), inset calc(-1 * var(--mu-line)) 0 0 var(--chvd-border); }
+html[data-shell="phone"] .xv-mode-btn,
+html[data-shell="tablet"] .xv-mode-btn { margin-block: -10px -11px; border-block: 10px solid transparent; border-bottom-width: 11px; background-clip: padding-box; border-radius: 6px / 16px; }
+html[data-shell="phone"] .xv-mode-btn.on,
+html[data-shell="tablet"] .xv-mode-btn.on { background-clip: padding-box; box-shadow: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.08)); }
+
+/* Find bar (PDF and the Word / Excel / text viewers). Its controls were 26 and 30 px high: on touch each is a
+   44 px box, drawn as before (transparent bands that the margins take back; outlines as inset shadows). */
+html[data-shell="phone"] .rfind-nav,
+html[data-shell="phone"] .rfind-x,
+html[data-shell="tablet"] .rfind-nav,
+html[data-shell="tablet"] .rfind-x {
+    box-sizing: border-box; width: 44px; height: 44px; margin: -9px; border: 9px solid transparent; background-clip: padding-box;
+}
+html[data-shell="phone"] .rfind-chip,
+html[data-shell="tablet"] .rfind-chip {
+    box-sizing: border-box; min-height: 44px; margin-block: -9px; border-style: solid; border-color: transparent; border-width: 9px 0;
+    padding-inline: calc(8px + var(--mu-line)); background-clip: padding-box; border-radius: 6px / 15px;
+    box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-border);
+}
+html[data-shell="phone"] .rfind-chip.on,
+html[data-shell="tablet"] .rfind-chip.on { background-clip: padding-box; box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-binding); }
+html[data-shell="phone"] .rfind-box,
+html[data-shell="tablet"] .rfind-box {
+    height: 44px; margin-block: -7px; border-style: solid; border-color: transparent; border-width: 7px 0;
+    padding-inline: calc(9px + var(--mu-line)); background-clip: padding-box; border-radius: 7px / 14px;
+    box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-border);
+}
+html[data-shell="phone"] .rfind-box:focus,
+html[data-shell="tablet"] .rfind-box:focus { border-color: transparent; box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-binding); }
+/* Phone: the Find bar is 428 px wide, wider than the screen, and it lay over the top of the page, so a match
+   near a page's top sat under it. While Find is open it takes the top bar's place instead (the usual phone
+   search bar): nothing of the page is covered, and the box takes whatever width is left. */
+html[data-shell="phone"] .rfind {
+    position: fixed; z-index: 60; top: 0; left: 0; right: 0; transform: none; box-sizing: border-box;
+    height: calc(var(--ph-bar) + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 10px 0;
+    border: 0; border-bottom: var(--chvd-stroke) solid var(--chvd-border); border-radius: 0; box-shadow: none;
+}
+html[data-shell="phone"] .rfind-box { flex: 1 1 0; width: auto; min-width: 0; }
+
+/* Cards (a selected mark's card, the tool cards, the ask-before-closing card): on the tablet their buttons and
+   boxes were 28 to 30 px high and the colour dots 20 px. Each is a 44 px box, drawn as before: transparent
+   bands above and below that the margins take back, the outline as an inset shadow. (The phone already makes
+   its card buttons 44 px tall, visibly; the dots and the tick rows are done here for both.) */
+html[data-shell="tablet"] .fc-btn,
+html[data-shell="tablet"] .fc-num,
+html[data-shell="tablet"] .fc-in,
+html[data-shell="tablet"] .fc-sel {
+    box-sizing: border-box; height: 44px; margin-block: -7px; border-style: solid; border-color: transparent; border-width: 7px 0;
+    background-clip: padding-box; border-radius: 6px / 13px; box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-border);
+}
+html[data-shell="tablet"] .fc-btn { padding-inline: calc(10px + var(--mu-line)); }
+html[data-shell="tablet"] .fc-num,
+html[data-shell="tablet"] .fc-in,
+html[data-shell="tablet"] .fc-sel { padding-inline: calc(8px + var(--mu-line)); }
+html[data-shell="tablet"] .fc-btn:hover:not(:disabled),
+html[data-shell="tablet"] .fc-btn.on,
+html[data-shell="tablet"] .fc-btn.primary { border-color: transparent; background-clip: padding-box; box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-binding); }
+html[data-shell="tablet"] .fc-btn.ink { border-color: transparent; background-clip: padding-box; box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-ink); }
+html[data-shell="tablet"] .fc-num:focus,
+html[data-shell="tablet"] .fc-in:focus,
+html[data-shell="tablet"] .fc-sel:focus { border-color: transparent; }
+html[data-shell="tablet"] .fc-seg > button { box-sizing: border-box; height: 44px; margin-block: -8px; border: solid transparent; border-width: 8px 0; background-clip: padding-box; border-radius: 5px / 13px; }
+html[data-shell="tablet"] .fc-seg > button.on { background-clip: padding-box; box-shadow: none; filter: drop-shadow(0 1px 1.5px rgba(26, 19, 16, .12)); }
+html[data-shell="phone"] .fc-sw,
+html[data-shell="tablet"] .fc-sw {
+    box-sizing: border-box; width: 44px; height: 44px; margin: -12px; border: 12px solid transparent;
+    background-clip: padding-box !important;      /* the colour comes as an inline background, which resets the clip */
+    box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-border);
+}
+html[data-shell="phone"] .fc-sw.on,
+html[data-shell="tablet"] .fc-sw.on { outline-offset: -10px; }
+html[data-shell="phone"] .fc-sw input[type=color],
+html[data-shell="tablet"] .fc-sw input[type=color] { inset: -12px; }
+html[data-shell="phone"] .fc-toggle,
+html[data-shell="tablet"] .fc-toggle { box-sizing: border-box; min-height: 44px; margin-block: -12px -13px; }
+/* The ask-before-closing card (D-190). Phone: it never grows past the screen (a long file name, the keyboard
+   up in landscape); its answers stay in view because the card scrolls. */
+html[data-shell="phone"] .closeq {
+    max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto; box-sizing: border-box;
+}
+html[data-shell="tablet"] .closeq { max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto; box-sizing: border-box; }
+/* Excel: "File's own sizes" (D-190) is 24 px high in the bottom bar; a 44 px box on touch, drawn as before. */
+html[data-shell="phone"] .xv-resetsizes,
+html[data-shell="tablet"] .xv-resetsizes {
+    box-sizing: border-box; height: 44px; margin-block: -10px; border-style: solid; border-color: transparent; border-width: 10px 0;
+    padding-inline: 10px; background-clip: padding-box; border-radius: 6px / 16px; box-shadow: inset 0 0 0 1px var(--chvd-binding);
+}
+
+/* AT-28. The Export as image and Press cards (their controls carry class names from H-29; the look itself is
+   written inline in Reader.razor, so what is replaced here needs !important) and the Merge and Split pages.
+   Every control is a 44 px box on touch, drawn as before: transparent bands above and below that the margins
+   take back, the outline as an inset shadow where there was a border. */
+html[data-shell="phone"] .rdlg-chip,
+html[data-shell="phone"] .rdlg-open,
+html[data-shell="tablet"] .rdlg-chip,
+html[data-shell="tablet"] .rdlg-open {
+    box-sizing: border-box; min-height: 44px; margin-block: -8px;
+    border-style: solid !important; border-color: transparent !important; border-width: 8px 0 !important;
+    padding: calc(6px + var(--mu-line)) calc(12px + var(--mu-line)) !important;
+    background-clip: padding-box !important; border-radius: 8px / 16px !important;
+    box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-border);
+}
+html[data-shell="phone"] .rdlg-chip.on,
+html[data-shell="phone"] .rdlg-open,
+html[data-shell="tablet"] .rdlg-chip.on,
+html[data-shell="tablet"] .rdlg-open { box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-binding); }
+html[data-shell="phone"] .rdlg-open,
+html[data-shell="tablet"] .rdlg-open { margin-block: 1px -9px !important; border-width: 9px 0 !important; padding-block: calc(5px + var(--mu-line)) !important; border-radius: 6px / 15px !important; }
+html[data-shell="phone"] .rdlg-go,
+html[data-shell="tablet"] .rdlg-go {
+    box-sizing: border-box; min-height: 44px; margin-block: -6px;
+    border: solid transparent !important; border-width: 6px 0 !important; background-clip: padding-box !important; border-radius: 8px / 14px !important;
+}
+html[data-shell="phone"] .rdlg-x,
+html[data-shell="tablet"] .rdlg-x { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: -12.3px -8px; }
+html[data-shell="phone"] .rdlg-link,
+html[data-shell="tablet"] .rdlg-link { display: inline-flex; align-items: center; min-height: 44px; margin-block: -14px; }
+html[data-shell="phone"] .rdlg-range,
+html[data-shell="tablet"] .rdlg-range { height: 44px; margin-block: -12px; }   /* a range keeps its own 2 px margin */
+html[data-shell="phone"] label > .rdlg-num,
+html[data-shell="tablet"] label > .rdlg-num {
+    margin: -7px 0 -10px !important; border-style: solid !important; border-color: transparent !important; border-width: 10px 0 !important;
+    padding: calc(4px + var(--mu-line)) calc(6px + var(--mu-line)) !important; background-clip: padding-box !important; border-radius: 6px / 16px !important;
+    box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-border);
+}
+html[data-shell="phone"] div > .rdlg-num,
+html[data-shell="tablet"] div > .rdlg-num {
+    margin-block: -8px !important; border-style: solid !important; border-color: transparent !important; border-width: 8px 0 !important;
+    padding: calc(5px + var(--mu-line)) calc(8px + var(--mu-line)) !important; background-clip: padding-box !important; border-radius: 6px / 14px !important;
+    box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-border);
+}
+/* The tick rows: 13 px more above and below; the rows' own bottom margins (10, 14 or 8 px, inline) give it back. */
+html[data-shell="phone"] .rdlg-check,
+html[data-shell="tablet"] .rdlg-check { box-sizing: border-box; min-height: 45px; margin-top: -13px; margin-bottom: -3px !important; }
+html[data-shell="phone"] .rdlg > .rdlg-check,
+html[data-shell="tablet"] .rdlg > .rdlg-check { margin-bottom: 1px !important; }
+html[data-shell="phone"] .rdlg > .rdlg-check:has(input:checked),
+html[data-shell="tablet"] .rdlg > .rdlg-check:has(input:checked) { margin-bottom: -5px !important; }
+html[data-shell="phone"] .tbtn,
+html[data-shell="tablet"] .tbtn {
+    box-sizing: border-box; min-height: 44px; margin-block: -6px; border-style: solid; border-color: transparent; border-width: 6px 0;
+    padding: calc(8px + var(--mu-line)) calc(14px + var(--mu-line)); background-clip: padding-box; border-radius: 8px / 14px;
+    box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-border);
+}
+html[data-shell="phone"] .tbtn:hover:not(:disabled):not(.tbtn-go),
+html[data-shell="tablet"] .tbtn:hover:not(:disabled):not(.tbtn-go) { border-color: transparent; box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-binding); }
+html[data-shell="phone"] .tbtn-go:hover:not(:disabled),
+html[data-shell="tablet"] .tbtn-go:hover:not(:disabled) { border-color: transparent; }
+html[data-shell="phone"] .tbtn-go,
+html[data-shell="tablet"] .tbtn-go { border-color: transparent; background-clip: padding-box; box-shadow: none; }
+html[data-shell="phone"] .mico,
+html[data-shell="tablet"] .mico { box-sizing: border-box; width: 44px; height: 44px; margin: -9px; border: 9px solid transparent; background-clip: padding-box; }
+html[data-shell="phone"] .mico:hover:not(:disabled),
+html[data-shell="phone"] .mico-x:hover,
+html[data-shell="tablet"] .mico:hover:not(:disabled),
+html[data-shell="tablet"] .mico-x:hover { background-clip: padding-box; }
+html[data-shell="phone"] .tool-back,
+html[data-shell="phone"] .slink,
+html[data-shell="tablet"] .tool-back,
+html[data-shell="tablet"] .slink { display: inline-flex; align-items: center; min-height: 44px; margin-block: -14px; }
+html[data-shell="phone"] .snum,
+html[data-shell="tablet"] .snum {
+    box-sizing: border-box; min-height: 44px; margin-block: -8px; border-style: solid; border-color: transparent; border-width: 8px 0;
+    padding: calc(6px + var(--mu-line)) calc(8px + var(--mu-line)); background-clip: padding-box; border-radius: 6px / 14px;
+    box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-border);
+}
+html[data-shell="phone"] .snum-step,
+html[data-shell="tablet"] .snum-step { box-sizing: border-box; width: 44px; height: 44px; margin: -5px -7px; border: solid transparent; border-width: 5px 7px; background-clip: padding-box; border-radius: 14px / 12px; box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-border); }
+/* Tablet: the ask-before-closing card. Discard sat 2 px from Save as… (AT-26): the answers keep 12 px apart. */
+html[data-shell="tablet"] .closeq-btns { gap: 12px; }
+html[data-shell="phone"] .snum-step:hover,
+html[data-shell="tablet"] .snum-step:hover { border-color: transparent; background-clip: padding-box; box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-binding); }
+
+/* D-191, "Read this file as": its rows are 34 px high. On touch each is a 44 px box, drawn as before (5 px
+   transparent bands that the margins take back; the chosen row's tint stays inside the drawn row). */
+html[data-shell="phone"] .enc-row,
+html[data-shell="tablet"] .enc-row { box-sizing: border-box; min-height: 44px; margin-block: -5px; border: solid transparent; border-width: 5px 0; background-clip: padding-box; border-radius: 6px / 11px; }
+html[data-shell="phone"] .enc-row.on,
+html[data-shell="tablet"] .enc-row.on { background-clip: padding-box; }
+html[data-shell="phone"] .enc-list,
+html[data-shell="tablet"] .enc-list { padding-block: 5px; margin-block: -5px; }
+/* D-195 (patch 32): the Find bar steps to the bottom while it would cover the match. On the phone it is in the
+   top bar's place, above the page, so it never covers one; were it ever asked to step aside it would land on the
+   bottom bar. It stays where it is. */
+html[data-shell="phone"] .rfind.aside { top: 0; bottom: auto; }
+
+/* D-198 (patch 33): the signature banner above the page now ends "· not checked in this version", longer than
+   a phone is wide. Centred and unwrapped it ran off both edges and its Details button could not be reached.
+   On touch the banner keeps inside the page area (8 px each side) and wraps on the phone; Details, the banner's
+   × and the Signatures card's own Close and Details are 44 px boxes, drawn as before. */
+html[data-shell="phone"] .rsigbanner,
+html[data-shell="tablet"] .rsigbanner { max-width: calc(100% - 16px); }
+html[data-shell="phone"] .rsigbanner .sig-banner,
+html[data-shell="tablet"] .rsigbanner .sig-banner { min-width: 0; }
+html[data-shell="phone"] .rsigbanner .sig-banner { white-space: normal; height: auto; min-height: 32px; padding-block: 6px; line-height: 1.35; }
+html[data-shell="phone"] .rsigbanner .sig-banner .text { overflow: visible; }
+html[data-shell="phone"] .sig-banner .details,
+html[data-shell="tablet"] .sig-banner .details { min-width: 44px; min-height: 44px; margin: -13px -2px; display: inline-flex; align-items: center; justify-content: center; }
+html[data-shell="phone"] .rsigbanner-x,
+html[data-shell="tablet"] .rsigbanner-x {
+    box-sizing: border-box; width: 44px; height: 44px; margin: -12px; border: 12px solid transparent; background-clip: padding-box; flex: none;
+}
+html[data-shell="phone"] .chvd-card[aria-label="Signatures"] .close,
+html[data-shell="tablet"] .chvd-card[aria-label="Signatures"] .close {
+    /* the box grows to the left only (22 px), so it stays inside the card at the screen's edge */
+    box-sizing: border-box; width: 44px; height: 44px; flex: none; margin: -11px -4px -11px -22px;
+    border-style: solid; border-color: transparent; border-width: 11px 0 11px 22px; background-clip: padding-box;
+}
+html[data-shell="phone"] .chvd-card[aria-label="Signatures"] .link,
+html[data-shell="tablet"] .chvd-card[aria-label="Signatures"] .link { min-height: 44px; min-width: 44px; margin-block: -13px; display: inline-flex; align-items: center; }
+/* The question cards (close, bookmarks, Arrange, page operation) scroll when taller than the screen (a long file
+   list with the keyboard up in landscape). Their answers stay pinned to the card's foot, so they are always on
+   screen; the text scrolls under them. */
+html[data-shell="phone"] .closeq-btns,
+html[data-shell="tablet"] .closeq-btns { position: sticky; bottom: -14px; margin-bottom: -14px; padding-bottom: 14px; background: var(--chvd-surface-hi); }
+
+/* D-205 (F-5 B). Phone: the ⋮ row "Read this file as…" (D-215) shows the encoding as its value and, when bytes don't fit, the
+   note in red under the label (the status bar's red, --chvd-danger). */
+.ph-row-2 { display: flex; flex-direction: column; gap: 1px; padding-block: 6px; white-space: normal; }
+.ph-row-2 > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ph-row-note { font-family: var(--chvd-mono); font-size: 11px; color: var(--chvd-danger); }
+/* Tablet: a chip beside the page box, only while there is a note; a tap opens "Read this file as". Drawn 26 px
+   high in the note's red, its box 44 px. It sits right of the page box (anchored); where a WebView has no anchor
+   positioning it sits just under the top bar, centred. */
+html[data-shell="tablet"] .tb-pager { anchor-name: --tb-pager; }
+html[data-shell="tablet"] .tb-encchip {
+    position: fixed; z-index: 45; top: calc(env(safe-area-inset-top) + 56px); left: 50%; transform: translateX(-50%);
+    box-sizing: border-box; min-height: 44px; max-width: min(260px, calc(100vw - 32px));
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 9px solid transparent; border-inline-width: 0; background-clip: padding-box;
+    padding: 0 10px; border-radius: 13px / 22px;
+    background-color: color-mix(in srgb, var(--chvd-danger) 10%, var(--chvd-surface-hi));
+    box-shadow: inset 0 0 0 var(--mu-line) color-mix(in srgb, var(--chvd-danger) 45%, transparent);
+    color: var(--chvd-danger); font-family: var(--chvd-mono); font-size: 11.5px; white-space: nowrap; cursor: pointer;
+}
+html[data-shell="tablet"] .tb-encchip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+html[data-shell="tablet"] .tb-encchip-short { display: none; }
+@supports (anchor-name: --tb-pager) {
+    html[data-shell="tablet"] .tb-encchip {
+        position-anchor: --tb-pager; transform: none;
+        top: anchor(center); translate: 0 -50%; left: calc(anchor(right) + 8px);
+    }
+}
+/* The page box is centred and the Document button sits 170 px from the right, so the room between them is
+   half the width less 294 px: the whole note (up to ~260 px) fits from 1100 px wide; narrower, the chip shows only
+   the encoding's name (~90 px, fits from 760 px); narrower still (a 600–759 px portrait tablet) it sits under the
+   top bar, centred, as where anchor positioning is missing. */
+@media (max-width: 1099px) {
+    html[data-shell="tablet"] .tb-encchip-long { display: none; }
+    html[data-shell="tablet"] .tb-encchip-short { display: inline; }
+}
+@media (max-width: 759px) {
+    html[data-shell="tablet"] .tb-encchip { position-anchor: auto; top: calc(env(safe-area-inset-top) + 56px); left: 50%; translate: none; transform: translateX(-50%); }
+}
+
+/* D-225 (2): the permissions-password question's field is 39 px drawn (shell.css); a finger gets 44, as the Find box. */
+html[data-shell="phone"] .pwq .pwq-in,
+html[data-shell="tablet"] .pwq .pwq-in { min-height: 44px; }
+/* …and when the keyboard comes up, the field scrolls to clear the question's sticky answers (mobile.js keepFieldInView):
+   the answers' row is 44 px plus 14 px below it. */
+html[data-shell="phone"] .closeq input, html[data-shell="phone"] .closeq textarea,
+html[data-shell="tablet"] .closeq input, html[data-shell="tablet"] .closeq textarea { scroll-margin-bottom: 66px; scroll-margin-top: 8px; }
+
+/* AT-48: Arrange's own dialogs (Press, page numbers, Interleave, Watermark, Header & footer, Properties) were drawn at
+   desktop density — header ✕ 26 px, choice buttons 28, "change…" 14, Cancel / Press → 34 — and leaned on mobile.js
+   sending near-misses to the nearest control. Each is now a 44 px box of its own, drawn as before: transparent
+   bands with the background clipped inside, the outline drawn as an inset hairline, negative margins so the
+   layout does not move. */
+html[data-shell="phone"] .modal-h button,
+html[data-shell="tablet"] .modal-h button { width: 44px; height: 44px; margin: -9px -9px -9px 0; }
+html[data-shell="phone"] .modal .seg button,
+html[data-shell="tablet"] .modal .seg button {
+    box-sizing: border-box; min-height: 44px; margin-block: -8px; padding-inline: 13px;
+    border: 0 solid transparent; border-block-width: 8px; background-clip: padding-box;
+    box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-border); }
+html[data-shell="phone"] .modal .seg button.on,
+html[data-shell="tablet"] .modal .seg button.on { box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-binding); }
+html[data-shell="phone"] .modal .link,
+html[data-shell="tablet"] .modal .link { min-width: 44px; padding-block: 15px; margin-block: -15px; }
+html[data-shell="phone"] .modal-foot .primary, html[data-shell="phone"] .modal-foot .ghost,
+html[data-shell="tablet"] .modal-foot .primary, html[data-shell="tablet"] .modal-foot .ghost {
+    box-sizing: border-box; min-height: 44px; margin-block: -5px; padding-block: 9px;
+    border: 0 solid transparent; border-block-width: 5px; background-clip: padding-box; }
+html[data-shell="phone"] .modal-foot .primary,
+html[data-shell="tablet"] .modal-foot .primary { padding-inline: 17px; box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-binding); }
+html[data-shell="phone"] .modal-foot .primary.danger,
+html[data-shell="tablet"] .modal-foot .primary.danger { box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-error); }
+html[data-shell="phone"] .modal-foot .ghost,
+html[data-shell="tablet"] .modal-foot .ghost { padding-inline: 15px; box-shadow: inset 0 0 0 var(--mu-line) var(--chvd-border); }
+
+/* D-240 (M-1 B): on Arrange the ⋮ sheet starts with its "Arrange" part; a gap then sets it off from the rows below (the rows draw their own lines). */
+.ph-sheet-sep { border: 0; margin: 0; height: 14px; flex: none; }

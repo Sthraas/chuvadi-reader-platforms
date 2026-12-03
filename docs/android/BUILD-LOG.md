@@ -1234,3 +1234,16 @@ the tabs or Recent point at were kept.
 **Run 92** ([47194584214](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/47194584214), head
 3e0e27a, patch 40 + Mobile UI b17895d): all green on all four emulators. Phone API 36 48/48 platform checks,
 tablet API 36 50/50, API 35 WebView gate 4/4 on both; Release versionCode 92 on every device.
+
+## Reader main c3d8452 taken, 4 Dec 02:45 IST (coordinator 02:27: patches 39–42 merged, D-241 to D-244)
+
+- Reader main c3d8452 (PRs #33–#36). Its src, tests and global.json equal `platform/foundation-pr42` bd89b7c, the new
+  FOUNDATION_REF. Mobile UI stays b17895d.
+- **One conflict, `mobile.css`, resolved in the composition only** (`MOBILEUI_RESOLVED`, file
+  `docs/android/integration/resolved/mobile-c3d8452-b17895d.css`). Patch 42 and Mobile UI each appended their own
+  AT-47/48 rules at the end of the file. Kept: Foundation's tablet-rail `.open` rules (merged cleanly) and Mobile UI's
+  AT-47/48 (the touch owner's version, "drawn as before"). Dropped: Foundation's duplicate AT-47/48 block (its
+  `.modal .seg button` and `.modal-foot button` 44 px rules would change the drawn size Mobile UI kept). Never pushed
+  anywhere else; it goes when Mobile UI merges main. Told to the coordinator.
+- Android still has no engine host (`NoParseEngineHost`), so engine steps 2 and 3 run their in-app path here, as before.
+- Composition: Debug `-warnaserror` 0 warnings, 0 errors; MobileUi.Tests 16/16, Hosting.Tests 170/170.
