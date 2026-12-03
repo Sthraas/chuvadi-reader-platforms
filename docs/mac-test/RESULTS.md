@@ -27,6 +27,12 @@ The rails run on a7ce881a (47201577364) was already going and is allowed to fini
 - The Mac chat's build 47211594644 on 4a42528a (patch 43) is green on all four of its runners. 412049fa is docs only.
 - Runs on 4a42528a: m30 (47212055410) is running, then shared (47221544781), all, p42 and rails.
 
+**m30 47212055410 (4a42528a, patch 43, with the fix):**
+- **15-Intel:** all 12 variants act on the first click, **v7 and v9 included** (both missed before the fix). The M-30 trigger no longer bites there.
+- **macOS 15:** all 12 act.
+- **macOS 26:** 11 of 12 act. **v7 missed on both clicks.** This is new, so it is logged as **M-31 (to confirm)**: the rail was open and the item hovered, and a native help tag sat at the click point.
+  It was seen once. rails pass e (the same trigger) passed on 26 on a7ce881a. m30 ×2 is queued after the planned runs to confirm or clear it.
+
 platform/mac has been rebased onto main c3d8452. Its build, 47201227874, was still running at 21:00 UTC.
 The patches bring M-30 option 2 (6741ddb: the rails open on `pointerover` and get the `open` class, so the first click acts), engine steps 2 and 3, NEW-4, D-226, the AT-40/44 Back fixes, the touch sizes and D-239.
 
