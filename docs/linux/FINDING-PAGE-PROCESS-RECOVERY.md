@@ -22,3 +22,19 @@ page; open tabs come back through the session restore), with a limit on repeated
 
 **Lean: A**, built the way Windows does it (same limit on repeats), as the next Linux task. It's parity with a decided
 behaviour, not a new one, so I'll start it unless you'd rather I wait.
+
+## Tried, 4 Dec: a reload alone doesn't recover
+After the page process died, `webkit_web_view_reload` started a new page process and loaded the page again, but
+Blazor's manager wouldn't take the new page: it came up empty with Blazor's own "An error occurred. Reload" bar. That
+matches Windows' design, which builds a **new page with a new manager** over the same app services (so tabs and
+unsaved work come back, starting at Home) instead of reloading the old one.
+
+## Plan for A on Linux
+1. Program.cs keeps the manager behind one holder, so the window wiring, the settings warning and the UI-test driver
+   follow a replaced manager.
+2. On `web-process-terminated` (and WebKit's `is-web-process-responsive` going false, for "isn't responding"): the shim
+   hides the page and shows a native GTK panel in the window's overlay, with Windows' words and buttons: Reopen the
+   window, Keep waiting (unresponsive only), Close Chuvadi; the repeat note after two losses in 10 minutes.
+3. Reopen: the old manager is let go of (errors ignored), a new one is made over the same services, attached, given
+   the root component, and pointed at "/".
+4. Tests: a UI step that kills the page process, checks the panel, reopens, and finds the open tab still there.
