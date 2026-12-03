@@ -103,6 +103,23 @@ Every other card on the phone meets the 44 dp rule. The card itself fits on scre
 **Fix:** the phone's 44 px rule for card buttons and chips (as `.closeq .fc-btn` got for AT-25) applied to the Press card, with "change…" given a 44 px hit area.
 **Same on the phone's Scatter card (R24j):** Close 26 px, "change…" 14 px, Scatter → 34 px. Probably every desk-tool card shares these styles.
 
+## AT-50 · S3 · Foundation / Mobile UI (desk ⋯ menu) · **open** (R24h–k, tablet portrait 3 of 3; phone measured) — the desk's ⋯ menu is taller than the screen; on the tablet its lower half sits under the Shelf, so Scatter, Export, Lift and Bind desk can't be reached by touch
+**Steps:** tablet API 36 portrait, Arrange with the Shelf open (as it opens by default), a desk with pages, tap the desk's ⋯.
+**Seen:** the menu runs from y 119 to y 1318 css px on a 1224 px screen (24 items). Everything from "Duplicate desk" down is behind the Shelf sheet (`elementFromPoint` on Scatter and Lift gives `pgn` / `bench-shelf`) or below the screen. That includes Image, Blank page, Reverse, Sort, Impose, Number pages, Size, Watermark, Header / footer, Scatter, Export, Lift, Bind desk, Delete. Screenshot: `screenshots/r24/tablet-desk-menu-under-shelf.png`. On the phone the same menu (117 → 1316 on an 839 px screen) also runs off the bottom. I haven't yet checked whether it can be scrolled there; my script pressed Scatter from the page, and Scatter itself works (R24j).
+**Expected:** every item reachable with a finger, above the Shelf.
+**Fix options:**
+- (a) Cap the menu at the visible height above the Shelf and let it scroll inside.
+  - Pro: small change; same menu everywhere.
+  - Con: a long list in a short box.
+- (b) On phone and tablet portrait, show the desk actions as a bottom sheet (as the phone's ⋮ sheet does), above the Shelf.
+  - Pro: the touch pattern people know; room for 24 items.
+  - Con: more work.
+- (c) Group the menu (Pages ▸, Output ▸, Desk ▸) so it fits.
+  - Pro: shorter.
+  - Con: an extra tap for everything.
+
+**My lean: (b)** for touch shells, with (a) as the quick fix if (b) can't make the next patch. Foundation / Mobile UI.
+
 ## AT-49 · S4 · Foundation (Find box) · **open** (R24j, tablet API 35, 1 of 1) — the Find box capitalises the first letter typed
 **Steps:** tablet, Android 15 (API 35, Gboard), Find, type `burstwordtest` quickly.
 **Seen:** the Find box holds "Burstwordtest". A plain text field typed the same way keeps "burstwordtest". Every character is kept, so it's not AT-04's lost-typing bug. Android 16 doesn't do it in the same check.
