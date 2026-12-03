@@ -21,6 +21,9 @@ public sealed record SearchFileArgs(string Path, string Name, string Query, int 
 
 public sealed record PageCountAnswer(int Pages);
 
+/// <summary>D-239 2: a tab's lock, read with <paramref name="ReadWith"/>, and the kinds of <paramref name="Passwords"/>.</summary>
+public sealed record LockFactsArgs(string Path, string? ReadWith, List<string> Passwords);
+
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(ReadRequest))]
 [JsonSerializable(typeof(PathArgs))]
@@ -32,6 +35,8 @@ public sealed record PageCountAnswer(int Pages);
 [JsonSerializable(typeof(SignatureCheckReport))]
 [JsonSerializable(typeof(PageOperationFile))]
 [JsonSerializable(typeof(List<SearchHit>))]
+[JsonSerializable(typeof(LockFactsArgs))]
+[JsonSerializable(typeof(LockFacts))]
 public sealed partial class ReadJson : JsonSerializerContext;
 
 /// <summary>
@@ -43,7 +48,7 @@ public sealed partial class ReadJson : JsonSerializerContext;
 public static class EngineReads
 {
     public const string Properties = "properties", Outline = "outline", Signatures = "signatures", PageOperation = "page-operation",
-        SearchFile = "search-file", PageCount = "page-count";
+        SearchFile = "search-file", PageCount = "page-count", LockFacts = "lock-facts";
 
     /// <summary>App side: asks the engine to run reader <paramref name="name"/>; null when there is no engine (the
     /// caller then runs it itself).</summary>
@@ -104,6 +109,12 @@ public static class EngineReads
                 var a = JsonSerializer.Deserialize(r.Args, ReadJson.Default.PathArgs)!;
                 using var doc = PdfFiles.OpenAsync(a.Path).GetAwaiter().GetResult();
                 return JsonSerializer.SerializeToUtf8Bytes(new PageCountAnswer(doc.PageCount), ReadJson.Default.PageCountAnswer);
+            }
+
+            case LockFacts:
+            {
+                var a = JsonSerializer.Deserialize(r.Args, ReadJson.Default.LockFactsArgs)!;
+                return JsonSerializer.SerializeToUtf8Bytes(SourceLock.Facts(() => SharedRead.Open(a.Path), a.ReadWith, a.Passwords), ReadJson.Default.LockFacts);
             }
 
             default:

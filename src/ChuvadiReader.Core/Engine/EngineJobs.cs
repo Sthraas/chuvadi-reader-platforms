@@ -118,6 +118,9 @@ public sealed record TextSearchArgs(string Path, string Query, bool CaseSensitiv
 
 public sealed record PathJobArgs(string Path);
 
+/// <summary>D-239 2: a tab's lock read from its own copy (the request's bytes), when the file on disk is no longer the one opened.</summary>
+public sealed record LockFactsJobArgs(string? ReadWith, List<string> Passwords);
+
 public sealed record YesNo(bool Yes);
 
 /// <summary>Mark's and Protect's save: what is drawn on each page, flattened into the source. With
@@ -138,6 +141,8 @@ public sealed record NoAnswer(bool Done = true);
 [JsonSerializable(typeof(MarkArgs))]
 [JsonSerializable(typeof(TextSearchArgs))]
 [JsonSerializable(typeof(PathJobArgs))]
+[JsonSerializable(typeof(LockFactsJobArgs))]
+[JsonSerializable(typeof(LockFacts))]
 [JsonSerializable(typeof(YesNo))]
 [JsonSerializable(typeof(List<RedactService.RedactSearchMatch>))]
 [JsonSerializable(typeof(List<int>))]
@@ -183,7 +188,7 @@ public static class EngineJobs
         Compose = "compose", MergeFiles = "merge-files", Impose = "impose",
         Protect = "protect", Unprotect = "unprotect", Export = "export", Sign = "sign", Redact = "redact", Stamp = "stamp",
         Recover = "recover", Outline = "outline", Mark = "mark",
-        RedactSearch = "redact-search", Tagged = "tagged", SourceSearch = "source-search";
+        RedactSearch = "redact-search", Tagged = "tagged", SourceSearch = "source-search", LockFacts = "lock-facts";
 
     /// <summary>App side: runs job <paramref name="name"/> in its own engine; null when there is none (the caller then
     /// runs it itself).</summary>
@@ -244,6 +249,7 @@ public static class EngineJobs
             Export => RunExport(JsonSerializer.Deserialize(r.Args, JobJson.Default.ExportArgs)!),
             Sign => RunSign(JsonSerializer.Deserialize(r.Args, JobJson.Default.SignArgs)!),
             Redact => RunRedact(JsonSerializer.Deserialize(r.Args, JobJson.Default.RedactArgs)!),
+            LockFacts => RunLockFacts(JsonSerializer.Deserialize(r.Args, JobJson.Default.LockFactsJobArgs)!, input.ToArray()),
             RedactSearch => RunRedactSearch(JsonSerializer.Deserialize(r.Args, JobJson.Default.TextSearchArgs)!),
             Tagged => JsonSerializer.Serialize(new YesNo(new RedactService().IsTagged(JsonSerializer.Deserialize(r.Args, JobJson.Default.PathJobArgs)!.Path)), JobJson.Default.YesNo),
             SourceSearch => RunSourceSearch(JsonSerializer.Deserialize(r.Args, JobJson.Default.TextSearchArgs)!),
@@ -260,6 +266,9 @@ public static class EngineJobs
         };
         return Pack(JsonSerializer.SerializeToUtf8Bytes(new JobReply(result, JobState.Capture()), JobJson.Default.JobReply), data);
     }
+
+    private static string RunLockFacts(LockFactsJobArgs a, byte[] source) =>
+        JsonSerializer.Serialize(SourceLock.Facts(() => new MemoryStream(source, writable: false), a.ReadWith, a.Passwords), JobJson.Default.LockFacts);
 
     private static string RunRedactSearch(TextSearchArgs a) =>
         JsonSerializer.Serialize(new RedactService().SearchAsync(a.Path, a.Query, a.CaseSensitive, a.WholeWord, a.PageStart, a.PageEnd).GetAwaiter().GetResult().ToList(),
