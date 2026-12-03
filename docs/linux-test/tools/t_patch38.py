@@ -14,6 +14,12 @@
 #   parent    the app is killed -> the engine is gone within 2 s
 #   synth     every mkcrash.py file opens or is refused, the app and the other tab stay up
 #   scroll    big.pdf scrolled through: app and engine RSS sampled (BUG-20, the caps)
+#   vstall    (patch 40) a Word/Excel file that never delivers (the /tmp/chvd-stall pipes) is read in the engine: after
+#             the 30 s limit its tab says so; the app and the other tab stay
+#   vkill     (patch 40) the engine killed while a Word file opens -> the viewer's tab says the reader stopped; Try again
+#   job       (patch 41) Press on big.pdf; its job engine (Purpose "tool") is killed mid-job -> the card says it failed,
+#             the viewing engine and the pages are untouched
+#   sig41     (patch 41) the deep form-field file (B-42): the signature check runs in the engine, the app stays small
 # Usage: t_patch38.py <fixture dir: big.pdf, plain.pdf> <crash dir: mkcrash.py output> <part>
 import helpers as h, json, signal, shutil
 from lt_base import *
@@ -258,6 +264,53 @@ elif PART == "scroll":
         P("drawn pages kept at the end (BUG-20 says 24):", kept(), "| stand-ins:", a.js("return document.querySelectorAll('.rdesk .rpage .rpage-load').length"))
         a.js("document.querySelector('.rdesk').scrollTo(0,0); return 1"); time.sleep(4)
         P("back at the top: drawn pages kept", kept(), "| app RSS", rss(app), "| engine RSS", rss(engine_pid(a) or e))
+    finally: fin(a)
+elif PART in ("vstall", "vkill"):
+    a = mk(1)
+    try:
+        a.launch(); wait_engine(a, 20); open_tab(a, copy(PLAIN, "v-a.pdf"))
+        if PART == "vstall":
+            for f in ("/tmp/chvd-stall/slow.docx", "/tmp/chvd-stall/slow.xlsx"):
+                send_open(a, f); t0 = time.time()
+                dt, ui = wait_for(lambda: a.js("return [...document.querySelectorAll('.rstopped, .rempty, .verr, [class*=err]')].map(e=>e.innerText.replace(/\\s+/g,' ').trim()).filter(t=>t && !t.startsWith('Opening')).slice(0,2)"), 60, 0.5)
+                P(f"{os.path.basename(f)}: after {dt and round(dt,1)} s: {ui} | app alive {a.alive()} | engine {engine_pid(a)}")
+        else:
+            e = engine_pid(a); sig(e, signal.SIGSTOP)
+            D = copy(os.path.join(FX, "sample.docx") if os.path.exists(os.path.join(FX, "sample.docx")) else "/home/claude/mk/bl67w/link-out.docx", "v-doc.docx")
+            send_open(a, D); time.sleep(1.5); sig(e, signal.SIGKILL)
+            dt, ui = wait_for(lambda: stopped(a) or a.js("return [...document.querySelectorAll('.rempty, .verr')].map(e=>e.innerText.replace(/\\s+/g,' ').trim()).filter(t=>t).slice(0,2)"), 20, 0.2)
+            P(f"Word tab after the engine was killed: {dt and round(dt,2)} s: {ui}")
+            P("  buttons:", a.js("return [...document.querySelectorAll('.rstopped button, .rempty button')].map(b=>b.textContent.trim())"))
+            if click_text(a, ".rstopped button, .rempty button", "Try again"):
+                time.sleep(4); P("  after Try again:", a.js("return [...document.querySelectorAll('.rstopped, .rempty')].map(e=>e.innerText.slice(0,80))"), "| viewer text:", a.js("var v=document.querySelector('.docx-page, .dv-page, .viewer, .mdv-scroll'); return v ? v.innerText.slice(0,80) : null"))
+        switch(a, "v-a.pdf"); P("the PDF tab still works: pages", pages_drawn(a))
+    finally: fin(a)
+
+elif PART == "job":
+    a = mk(1)
+    try:
+        a.launch(); wait_engine(a, 20); B = copy(BIG, "j-big.pdf"); open_tab(a, B); view = engine_pid(a)
+        a.invoke("doc.press"); time.sleep(1.2)
+        a.js("var b=[...document.querySelectorAll('.rdlg-go')].find(b=>b.textContent.includes('Press')); b && b.click(); return 1")
+        dt, jobs = wait_for(lambda: [p for p, c in children(a.proc.pid) if p != view and ("ChuvadiReader.E" in c)], 15, 0.05)
+        P(f"job engines after {dt and round(dt,2)} s: {jobs} (viewing engine {view})")
+        if jobs:
+            sig(jobs[0], signal.SIGKILL); time.sleep(3)
+            P("  Press card:", a.js("var d=[...document.querySelectorAll('.rdlg')].pop(); return d ? d.innerText.replace(/\\s+/g,' ').trim().slice(-200) : null"))
+        P("viewing engine unchanged:", engine_pid(a) == view, "| pages:", pages_drawn(a), "| app alive:", a.alive())
+    finally: fin(a)
+
+elif PART == "sig41":
+    a = mk(1)
+    try:
+        a.launch(); wait_engine(a, 20); app = a.proc.pid; peak = {"a": 0, "e": 0}
+        send_open(a, os.path.join(CR, "k11-field-deep.pdf"))
+        for i in range(60):
+            time.sleep(0.25); peak["a"] = max(peak["a"], rss(app) or 0)
+            peak["e"] = max(peak["e"], max([rss(p) or 0 for p, c in children(app) if "ChuvadiReader.E" in c] or [0]))
+            if not a.alive(): break
+        P(f"k11 (B-42): app alive {a.alive()} rc {a.proc.poll()} | peak RSS app {peak['a']} MB, engines {peak['e']} MB")
+        if a.alive(): P("  signatures UI:", a.js("return [...document.querySelectorAll('.sigbadge, .rsig, [class*=sig]')].map(e=>e.innerText.trim()).filter(t=>t).slice(0,3)"))
     finally: fin(a)
 else:
     P("unknown part", PART)

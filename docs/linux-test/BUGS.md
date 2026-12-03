@@ -1775,3 +1775,23 @@ Patch 38 merged at fe0e6706 (Reader main 6ca4c94, D-238), plus the Linux host's 
 Open: B-31 (library), B-37 (S3 Linux), B-39 (text box), B-41, B-42. B-43 is fixed on Linux, with its shared root
 at Foundation. For Arun: B-42 (I'd take an app-side bounded guard now, plus the library fix, and the check in the
 engine with step 2) and HO33's PDF gap (I'd save the tab list before the open starts).
+
+## Linux Test — 3 Dec, 07:15 IST: b96404cf carries the sign-off; getting ready for patches 39–41
+
+- **`platform/linux` b96404cf:** Linux's build log and findings only (CI on a8fb5037 recorded). The eaa1804e
+  sign-off carries.
+- **B-42, updated lean:** patch 41 (PR body on main, 1c067416) moves the signatures check, the page-operation card,
+  properties, outline, folder search and the Library's page counts into the viewing engine. That is option A. If
+  patch 41 is close, I'd take it and skip the app-side guard (option B); if it's far off, B is still the cheap fix in
+  between. I'll check `k11-field-deep.pdf` on the 41 build (`t_patch38.py sig41`).
+- **New parts in `t_patch38.py` for the next builds:**
+  - `vstall` (patch 40): Word/Excel from a pipe that never delivers.
+  - `vkill` (patch 40): the engine killed while a Word file opens.
+  - `job` (patch 41): Press's own job engine killed mid-job.
+  - `sig41` (patch 41): B-42 in the engine.
+- **Baseline on patch 38** (viewers and tools still in the app):
+  - A stalling Word file showed no message within 60 s.
+  - The stalling Excel file's "Chuvadi stopped waiting for this file" was already showing when its check began, so
+    when it appeared isn't measured.
+  - No job engine exists yet.
+- **Patch 39 brings B-41 and B-39's Linux side:** `t_patch36.py b40`/`b39` and `t_patch35.py note` on that build.
