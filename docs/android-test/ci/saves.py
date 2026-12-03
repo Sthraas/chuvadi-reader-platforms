@@ -2212,6 +2212,134 @@ def sv32_print_range_and_owner():
             sh("input keyevent KEYCODE_BACK")
 
 
+def build_desk(name, n=3):
+    """Fresh app, one PDF open, Arrange, n shelf pages dragged onto Desk 1 (as SV-5 does). Returns the desk order."""
+    sh(f"pm clear {PKG}")
+    sh(f"am start -W -n {COMP}")
+    cdp.close()
+    cdp.connect(60)
+    cdp.wait("!!(window.Blazor && Blazor.navigateTo) && document.getElementById('app').children.length > 0", 60)
+    _wv[0] = None
+    push("doc-12p.pdf", name)
+    pick_open(name)
+    mode("Arrange")
+    cdp.wait("document.querySelectorAll('[data-shelf]').length >= 6", 40)
+    for idx in range(n):
+        st = cdp.js(BENCH)
+        if not st["shelfVisible"]:
+            tap_xy(st["shelfHead"]["x"], st["shelfHead"]["y"]) if st["shelfHead"] else tap("Shelf", sel=".rb, button")
+            time.sleep(1.5)
+            st = cdp.js(BENCH)
+        if not st["shelfVisible"] or not st["desk"]:
+            break
+        src = st["shelfVisible"][min(idx, len(st["shelfVisible"]) - 1)]
+        longdrag(to_screen(src["x"], src["y"]), to_screen(st["desk"]["x"], st["desk"]["y"] + st["desk"]["h"] * 0.3), lambda: cdp.js(BENCH)["order"] != st["order"])
+    return cdp.js(BENCH)["order"]
+
+
+def desk_menu(*names):
+    tap("More actions", "More desk actions", sel=".desk-more")
+    time.sleep(1.2)
+    items = cdp.js("[...document.querySelectorAll('.desk-menu button, .desk-menu select')].map(b => [(b.innerText || '').trim().slice(0, 40), b.disabled])") or []
+    hit = tap(*names, sel=".desk-menu button") if names else None
+    time.sleep(1.5)
+    return {"items": items, "hit": hit}
+
+
+def output_where(tag):
+    seen = sh("find /storage/emulated/0/ -type f -newer /data/local/tmp/at-mark 2>/dev/null | grep -v -E '/Android/|/ui\\.xml$|window_dump' | head -12").strip().splitlines()
+    private = sh("su 0 find /data/user/0/in.chuvadi.reader/cache/work /data/user/0/in.chuvadi.reader/files -type f -newer /data/local/tmp/at-mark 2>/dev/null | grep -v -E 'session|tabs|recent|\\.json$' | head -12").strip().splitlines()
+    return {"visible_to_the_person": seen, "only_inside_the_app": private, "says": says()}
+
+
+def sv33_desk_tools():
+    """Desk tools (first full pass): Scatter, Lift, Combine into one, and the shelf's Press card — where each output lands."""
+    order = build_desk("sv-desk.pdf", 3)
+    shot("sv33-desk")
+    if len(order) < 2:
+        R.check("SV-33 desk built with pages (drag from the shelf)", False, {"order": order})
+        return
+    # Scatter: split the desk into separate files
+    mark_time()
+    m = desk_menu("Scatter")
+    card = cdp.js("(() => { " + VIS + " const c = [...document.querySelectorAll('.chvd-card, [role=dialog], .modal')].filter(vis)[0]; if (!c) return null; const r = c.getBoundingClientRect();"
+                  " return {text: c.innerText.slice(0, 300), inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1, buttons: [...c.querySelectorAll('button')].filter(vis).map(b => [(b.innerText || b.getAttribute('aria-label') || '').trim().slice(0, 30), Math.round(b.getBoundingClientRect().height), b.disabled])}; })()")
+    shot("sv33-scatter-card")
+    go = tap("Scatter", sel=".chvd-card .footer button, [role=dialog] button, .modal button")
+    time.sleep(2)
+    q = page_op_ask("Scatter")
+    picker = None
+    xml = ui_dump()
+    if "documentsui" in xml:
+        picker = "folder" if "USE THIS FOLDER" in xml.upper() else "file"
+        sh("mkdir -p /sdcard/Download/at-scatter")
+        folder_picker("at-scatter") if picker == "folder" else save_picker()
+    time.sleep(6)
+    w = output_where("scatter")
+    shot("sv33-scatter-after")
+    R.check("SV-33a Scatter: card whole on screen, asks where (Android's picker), files land where the person can find them",
+            bool(go) and bool(w["visible_to_the_person"]) and not w["only_inside_the_app"],
+            {"menu": m, "card": card, "go": go, "question": q, "picker": picker, **w})
+    if in_picker():
+        sh("input keyevent KEYCODE_BACK")
+    # Lift: selected pages out
+    cdp.js("Blazor.navigateTo('/bench')")
+    time.sleep(1.5)
+    tap("Select all", "All", sel=".desk-sel")
+    time.sleep(1)
+    mark_time()
+    m = desk_menu("Lift")
+    q = page_op_ask("Lift")
+    picker = None
+    xml = ui_dump()
+    if "documentsui" in xml:
+        picker = "folder" if "USE THIS FOLDER" in xml.upper() else "file"
+        folder_picker("at-scatter") if picker == "folder" else save_picker()
+    time.sleep(6)
+    w = output_where("lift")
+    shot("sv33-lift-after")
+    R.check("SV-33b Lift (selected pages): asks where, the file lands where the person can find it",
+            bool(m["hit"]) and bool(w["visible_to_the_person"]) and not w["only_inside_the_app"], {"menu": m, "question": q, "picker": picker, **w})
+    if in_picker():
+        sh("input keyevent KEYCODE_BACK")
+    # Combine into one: needs two desks
+    cdp.js("Blazor.navigateTo('/bench')")
+    time.sleep(1.5)
+    add = tap("Add desk", sel="button")
+    time.sleep(1.5)
+    comb = find("Combine into one", sel="button")
+    hit = tap("Combine into one", sel="button") if comb and not comb.get("disabled") else None
+    time.sleep(2)
+    desks = cdp.js("document.querySelectorAll('.desk-drop').length")
+    shot("sv33-combine")
+    R.check("SV-33c Combine into one (recorded): with two desks it is offered and joins them",
+            "n/a (recorded)", {"add_desk": bool(add), "button": comb, "pressed": bool(hit), "desks_after": desks, "says": says()})
+    # Press from the shelf: card size and where the pressed file goes (AT-23's route)
+    st = cdp.js(BENCH)
+    if not st["shelfVisible"] and st["shelfHead"]:
+        tap_xy(st["shelfHead"]["x"], st["shelfHead"]["y"])
+        time.sleep(1.5)
+    tap("Press", sel=".shelf-ic")
+    time.sleep(2)
+    card = cdp.js("(() => { " + VIS + " const c = [...document.querySelectorAll('.chvd-card, [role=dialog], .modal')].filter(vis)[0]; if (!c) return null; const r = c.getBoundingClientRect();"
+                  " return {w: Math.round(r.width), h: Math.round(r.height), vw: innerWidth, vh: innerHeight, inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1, text: c.innerText.slice(0, 240),"
+                  " buttons: [...c.querySelectorAll('button')].filter(vis).map(b => [(b.innerText || b.getAttribute('aria-label') || '').trim().slice(0, 30), Math.round(b.getBoundingClientRect().height)])}; })()")
+    shot("sv33-press-card")
+    mark_time()
+    go = tap("Press →", "Press", sel=".chvd-card .footer button, .chvd-card button")
+    time.sleep(3)
+    if "documentsui" in ui_dump():
+        save_picker()
+    time.sleep(5)
+    w = output_where("press")
+    small = [b for b in (card or {}).get("buttons", []) if b[1] < 44]
+    R.check("SV-33d shelf › Press: the card fits on screen with ≥ 44 dp buttons, and the pressed file lands where the person can find it",
+            bool(card and card["inside"] and not small and w["visible_to_the_person"] and not w["only_inside_the_app"]), {"card": card, "go": go, **w})
+    if in_picker():
+        sh("input keyevent KEYCODE_BACK")
+    cdp.js("Blazor.navigateTo('/')")
+
+
 def r18_reset():
     """After the round 18 cases: a fresh app, so the regression runs with one tab at a time as in earlier rounds."""
     sh(f"pm clear {PKG}")
@@ -2291,7 +2419,7 @@ if R18:
     # Round 18 (patch 35): the new checks first, so they are covered whatever happens later in the run.
     CASES = [("SV-17", sv17_d205), ("SV-21", sv21_locked), ("SV-19", sv19_tamil_mark), ("SV-22", sv22_moved_or_changed), ("SV-18", sv18_back_cancel)] + ([("SV-23", sv23_b38_mark_password), ("SV-24", sv24_d225_assemble), ("SV-25", sv25_wt32), ("SV-26", sv26_d225_headers), ("SV-27", sv27_b40_hidden_sheet), ("SV-28", sv28_d227_open_session)] if R21 else []) + [("R18-reset", r18_reset)] + CASES + [("SV-20", sv20_desk_numbers), ("SV-20c", lambda: sv20_desk_numbers("Pg ", control=True))]
 if COVER:
-    CASES = [("SV-29", sv29_merge), ("SV-30", sv30_desk_first_look), ("SV-31", sv31_open_with_on_arrange), ("SV-32", sv32_print_range_and_owner)] + CASES
+    CASES = [("SV-29", sv29_merge), ("SV-30", sv30_desk_first_look), ("SV-31", sv31_open_with_on_arrange), ("SV-32", sv32_print_range_and_owner), ("SV-33", sv33_desk_tools)] + CASES
 if only:
     CASES = [c for c in CASES if c[0] in only]
 health("start")
