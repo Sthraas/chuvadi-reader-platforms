@@ -1341,3 +1341,14 @@ From `docs/linux/FINDINGS-PATCH38-FOR-FOUNDATION.md` on platform/linux.
   - desktop off against on 27 of 27 identical; locked mark and new-file lock with the engine on 33 of 33;
   - an idle preview with the engine on keeps one engine.
 - **Not here:** finding 4 (B-43, an escaped link on Windows) is in the Windows host, for the Windows chat.
+
+### 101. Patch 43, piece 4: Linux Test's B-42 (contained by the engine) and HO33 (a PDF still opening comes back held) (3 Dec)
+- **B-42, a deep form-field tree:**
+  - Linux Test's k11 (a field tree 100,000 levels deep, `tools/mkcrash.py`) took the app to 4–5 GB in the signature check and could crash it. That was on patch 38, where the check ran in the app.
+  - Since patch 41 (build log 85) the Reader's automatic check runs in the viewing engine. Here a 25,000-deep tree, which took the app's own check to 3.1 GB for Linux Test, is checked in the engine in 3.3 s: no stop, the app's heap and peak unchanged, the tab drawing afterwards.
+  - **Still open for hosts without an engine (Android, Mac, the portal):** the library's check still grows with depth. In the app here, a 10,000-deep tree allocates 576 MB (Linux Test measured 610). An app-side guard would be a workaround for a library gap (D-161), so this goes to the library chat as an ask: bound the field-tree walk in `SignatureReader` and stop its growth with depth (Linux Test's option C).
+  - Test: EngineMemoryTests' `A_deep_form_field_tree_is_checked_in_the_engine_and_the_app_stays_small` builds k11's shape itself.
+- **HO33, a PDF still opening when the app dies isn't offered at the next start:**
+  - `TabsService.OpenAsync` saved the tab list only after the open, so the "opening" mark pointed at a tab the list didn't have. Linux Test's option A: the list is saved once before the open starts. A PDF still opening now comes back held ("Chuvadi closed while opening this file last time…", with Open it anyway), as a viewer file already did.
+  - Test: Patch35FixesTests' `A_pdf_still_opening_when_the_app_dies_comes_back_held`, with an open that never finishes. Without the line the list comes back empty; with it the tab is held and not opened.
+- **Proof:** both solutions build with 0 warnings; 784 tests pass, 10 skipped.
