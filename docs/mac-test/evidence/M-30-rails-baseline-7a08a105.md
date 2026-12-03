@@ -107,3 +107,8 @@ One difference from v7 is left: the "park" move inside the window before the sce
 - rails passes a to e (every item, every mode), plus P29
 
 The fix passes only when P26, v7 and v9 act on the first click on 15-Intel, and every rails item acts on all three runners.
+
+### railse 47023497356 (pass e, with no park move before the first click)
+Again 50 of 50 items acted on the first click on all three runners. **The hunt stops here.** Three variants of pass e never reproduced M-30 inside the rails flow.
+The rails flow still differs from v7 in one way: before any click, it reads the window (screen capture, clipboard read, AX dumps). Whether that clears the state can't be told from these runs.
+P26 and m30 v7 and v9 reproduce M-30 reliably, so they are the check for the fix. Pass e stays as extra coverage only.

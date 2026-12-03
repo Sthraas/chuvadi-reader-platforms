@@ -29,7 +29,7 @@ Runs (one each, read before the next — no retries):
    - **Trigger found (run 47008403198):** a mouse drag in the app's *previous* launch. In the next launch, the first click on a rail item on 15-Intel only opens the rail. A drag in the same launch doesn't trigger it, and it never happens on 26 or 15.
      It fits M-29's mouse + touch twin pointers on that VM.
    - **The final check for Foundation's fix:** P26, plus the bisect's v7 and v9, which reproduce M-30 every time. The rails passes a to e then cover every item in every mode.
-     Pass e, a drag in an earlier launch followed by rail clicks, hasn't reproduced M-30 in the rails flow yet. One more variant, 47023497356, is running.
+     Pass e (a drag in an earlier launch, then rail clicks) didn't reproduce M-30 in the rails flow in three variants, so I stopped hunting there. P26, v7 and v9 reproduce it every time and are the real test.
    - This matters for the fix: Foundation's change must make the rail act on a click whatever the pointer's history. Option 2 (open on pointerenter, and act on a click or tap at once) does that.
 
 ## platform/mac a990a3d8 → a76ebbcd (patch 38 = engine step 1, Reader main 6ca4c94, D-238) — regression in progress
