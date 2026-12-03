@@ -1232,3 +1232,9 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
   - **(b) Ask the viewing engine, which already has the tab's file open**, for its lock. No bytes cross, and nothing is parsed twice. Needs one new viewing request and a change to how the save plans its lock.
   - **(c) Plan the lock inside each save job** (the bytes already go there). The Ui keeps calling as now, and the lock questions come back as the same exceptions. But the password checks ("is this the owner password") still need (a) or (b).
   - **Lean: (b).** It removes the last parse of a tab's file in the app with the least moved, and the questions stay where they are.
+
+### 93. Patch 42, piece 1: WT-35, the portal's Settings hide the desktop-only items (D-239 4) (3 Dec)
+- Web UI's proved diff, taken into the shared Ui unchanged: `docs/web-ui/proposal/web-ui-wt35-portal-hides-desktop-settings.patch` on platform/web-ui (9c3de784), 6 files.
+- Where processing is on a shared server (`Capabilities.ServerSide`: the portal), Settings leave out what belongs to the desktop app: kiosk, local sign-in and roles, the audit trail, crash drafts, and a diagnostics file on the Desktop. A new `PlatformText.HidesDesktopOnlySettings` decides it. Desktop and Android are unchanged.
+- Tests: Web UI's PortalWordingTests +5 (56).
+- Proof: both solutions build with 0 warnings; Web UI 56, Mobile Ui 16, Core's Settings and Platform tests pass.

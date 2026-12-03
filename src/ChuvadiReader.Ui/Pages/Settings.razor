@@ -20,7 +20,7 @@
 <div class="@(PhoneList ? "settings phone-list" : "settings")">
     <nav class="snav" aria-label="Settings sections">
         <h1 class="snav-title" tabindex="-1">Settings</h1>
-        @foreach (var s in Sections)
+        @foreach (var s in VisibleSections)
         {
             var on = s.Id == _active || (s.Id == "about" && _active == "licences");
             <button type="button" class="snav-item @(on ? "on" : null)" aria-current="@(on ? "page" : null)" @onclick="() => Show(s.Id)">
@@ -112,6 +112,16 @@
             "Versions · licences · data folder"),
     };
 
+    /// <summary>WT-35: the portal leaves out Kiosk, and its Account card is about the Sangam account.</summary>
+    private IEnumerable<Section> VisibleSections => ChuvadiReader.Ui.Components.Platform.PlatformText.HidesDesktopOnlySettings(Platform)
+        ? Sections.Where(s => s.Id != "kiosk").Select(s => s.Id switch
+          {
+              "account" => s with { Label = "Account", IsNew = false, Summary = "Sangam account · sign out" },
+              "saving" => s with { Summary = "When I press Save · name new files" },
+              _ => s,
+          })
+        : Sections;
+
     /// <summary>Optional deep link: /settings?section=reading.</summary>
     [SupplyParameterFromQuery(Name = "section")]
     public string? SectionQuery { get; set; }
@@ -130,7 +140,7 @@
 
     protected override void OnParametersSet()
     {
-        if (!string.IsNullOrEmpty(SectionQuery) && (Sections.Any(s => s.Id == SectionQuery) || SectionQuery == "licences"))
+        if (!string.IsNullOrEmpty(SectionQuery) && (VisibleSections.Any(s => s.Id == SectionQuery) || SectionQuery == "licences"))
         {
             _active = SectionQuery!;
         }

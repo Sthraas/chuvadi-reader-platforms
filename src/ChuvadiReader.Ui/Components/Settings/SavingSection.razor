@@ -37,9 +37,13 @@
         <SettingRow Label="Keep recent files list" Soon="true" SoonText="Always on in this version">
             <Segmented Options="OnOffOptions" Value="On" />
         </SettingRow>
-        <SettingRow Label="Autosave drafts" Hint="Recover unsaved marks after a crash" Soon="true">
-            <Toggle Value="false" />
-        </SettingRow>
+        @if (!ChuvadiReader.Ui.Components.Platform.PlatformText.HidesDesktopOnlySettings(Platform))
+        {
+            @* WT-35: crash drafts are kept on the device; the portal keeps nothing. *@
+            <SettingRow Label="Autosave drafts" Hint="Recover unsaved marks after a crash" Soon="true">
+                <Toggle Value="false" />
+            </SettingRow>
+        }
     </SettingsCard>
 </SettingsSection>
 
