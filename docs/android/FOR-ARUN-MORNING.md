@@ -4,7 +4,8 @@ Each item has the options, what each costs, and my lean. Nothing here blocks ton
 
 ## 0. AT-46: "Open with Chuvadi" while Arrange is showing puts a PDF on the shelf and refuses a .txt (Android Test, round 24) — **decided (D-240, 3 Dec): option (a)**
 
-Foundation's router gets an "opened" flag; Android passes it for Open with and Share once patch 43's contract lands.
+Foundation's router gets an "opened" flag; Android passes it for Open with and Share. **Built 4 Dec** on main 38c40fe
+(patch 43): `IncomingWay.Opened` from DocumentImport; device check 9 (PDF and .txt opened while Arrange shows go to the Reader).
 
 **Why.** Every host hands incoming files to Foundation's one router (`IncomingFiles`; the handoff notes call it the one
 route every host uses). When Arrange is showing, it sends them to the shelf: PDFs are added ("Added 1 file to the

@@ -1286,3 +1286,9 @@ green on both (the WebView gate fix held, 4/4); versionCode 96 on all four. On b
 passed; the PDF step stayed in the Reader because the one tap on Arrange, straight after the Open with that brought
 the Reader forward, didn't take. Test fix: `go_arrange` now tries up to three times and logs whether it found the
 button.
+
+**Run 97** ([47224975025](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/47224975025)): API 35
+green on both; versionCode 97 on all four. On API 36 the AT-46 .txt passed again; for the PDF, `go_arrange` found and
+tapped Arrange three times with no change. The cause is the test: it brought the .docx forward, and with a Word tab in
+front Arrange is greyed out by design (`ModeDisabledReason`: "convert to PDF first"). Test fix: bring the
+already-open share PDF forward instead. No app change.
