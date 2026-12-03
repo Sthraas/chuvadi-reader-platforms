@@ -2394,6 +2394,32 @@ def sv33_desk_tools():
     cdp.js("Blazor.navigateTo('/')")
 
 
+def sv34_desk_menu_landscape():
+    """AT-50 in landscape: can a finger reach the lower desk tools (Scatter, Lift, Bind desk) with the Shelf as it opens?"""
+    from lib import set_rotation, portrait_rotation
+    order = build_desk("sv-desk-l.pdf", 2)
+    set_rotation(1 - portrait_rotation())
+    time.sleep(3)
+    cdp.close()
+    cdp.connect(60)
+    _wv[0] = None
+    shot("sv34-landscape-desk")
+    out = {"order": order}
+    for name in ("Scatter", "Lift", "Bind desk"):
+        tap("More actions", "More desk actions", sel=".desk-more")
+        time.sleep(1.2)
+        out[name] = cdp.js(DM_REACH % json.dumps([name]))
+        shot("sv34-menu-" + name.split()[0].lower())
+        cdp.js("document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))")
+        sh("input keyevent KEYCODE_ESCAPE")
+        time.sleep(0.8)
+    set_rotation(portrait_rotation())
+    time.sleep(2)
+    ok = all((out[n] or {}).get("on_screen") and (out[n] or {}).get("on_top") == "the menu" for n in ("Scatter", "Lift", "Bind desk"))
+    R.check("SV-34 (AT-50) landscape: Scatter, Lift and Bind desk in the desk ⋯ menu are on screen and not covered", ok, out)
+    cdp.js("Blazor.navigateTo('/')")
+
+
 def r18_reset():
     """After the round 18 cases: a fresh app, so the regression runs with one tab at a time as in earlier rounds."""
     sh(f"pm clear {PKG}")
@@ -2473,7 +2499,7 @@ if R18:
     # Round 18 (patch 35): the new checks first, so they are covered whatever happens later in the run.
     CASES = [("SV-17", sv17_d205), ("SV-21", sv21_locked), ("SV-19", sv19_tamil_mark), ("SV-22", sv22_moved_or_changed), ("SV-18", sv18_back_cancel)] + ([("SV-23", sv23_b38_mark_password), ("SV-24", sv24_d225_assemble), ("SV-25", sv25_wt32), ("SV-26", sv26_d225_headers), ("SV-27", sv27_b40_hidden_sheet), ("SV-28", sv28_d227_open_session)] if R21 else []) + [("R18-reset", r18_reset)] + CASES + [("SV-20", sv20_desk_numbers), ("SV-20c", lambda: sv20_desk_numbers("Pg ", control=True))]
 if COVER:
-    CASES = [("SV-29", sv29_merge), ("SV-30", sv30_desk_first_look), ("SV-31", sv31_open_with_on_arrange), ("SV-32", sv32_print_range_and_owner), ("SV-33", sv33_desk_tools)] + CASES
+    CASES = [("SV-29", sv29_merge), ("SV-30", sv30_desk_first_look), ("SV-31", sv31_open_with_on_arrange), ("SV-32", sv32_print_range_and_owner), ("SV-33", sv33_desk_tools), ("SV-34", sv34_desk_menu_landscape)] + CASES
 if only:
     CASES = [c for c in CASES if c[0] in only]
 health("start")
