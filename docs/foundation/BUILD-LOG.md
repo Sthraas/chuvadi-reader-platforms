@@ -1391,3 +1391,12 @@ From `docs/linux/FINDINGS-PATCH38-FOR-FOUNDATION.md` on platform/linux.
 - **Proof:**
   - the full suite three times in a row: 788 pass, 10 skipped, none failed;
   - without the Cancel the 36b test still fails (the next file waited 3,235 ms; the sheet draws in 4,025 ms).
+
+### 104. Patch 43, piece 7: AT-50, Arrange's desk menu is a bottom sheet on the phone and tablet (D-245) (4 Dec)
+- **Arun chose (b):** on the phone and tablet, a desk's ⋯ opens its actions as a bottom sheet, the shared `PhoneSheet` the phone's other menus use. It has the desk's name as its title, Done, the grab handle and a tap on the scrim to close (and Android's Back, as before), and a body that scrolls.
+- **Same items, every one reachable:** the same 24 items with their 44 px rows and their held and disabled states. The items are written once (a Razor template) and shown in the sheet on touch shells or in the menu on desktop. Desktop's menu is unchanged.
+- The tablet's sheet is centred and at most 560 px wide.
+- **New proof `tools/PixelProof/desk-menu-sheet.js`:** it opens the first desk's ⋯ and, for each item, scrolls it into view and checks it is on screen, not covered and at least 44 px tall.
+  - Before (patch 43 piece 6): phone portrait 14 of 24 reachable, phone landscape 4 of 24, tablet portrait 23 of 24, tablet landscape 24 of 24 but no sheet, as AT-50 found.
+  - After: a bottom sheet with 24 of 24 reachable at 44 px in all four; desktop's menu as before.
+- **Proof:** both solutions build with 0 warnings; 788 tests pass, 10 skipped.

@@ -254,7 +254,9 @@
                     </div>
                     @if (_deskMenu == deskId)
                     {
-                        <div class="desk-menu">
+                        @* AT-50 (D-245): the same items; on the phone and tablet a bottom sheet over the Shelf, as the
+                           phone's other menus, scrolling, every item reachable; on desktop the menu as before. *@
+                        RenderFragment deskItems = @<text>
                             <button @onclick="() => OpenDeskInReader(deskId)" disabled="@(_busy || desk.IsEmpty)"><Icon Name="reader" Size="13" /> Open in Reader</button>
                             @if (!LibraryHolds.RedactionHeld)   @* D-198: redaction is hidden until the next update *@
                             {
@@ -330,7 +332,17 @@
                                     <button class="desk-menu-tpl" @onclick="() => ApplyDeskTemplate(deskId, t)" disabled="@_busy" title="Apply &quot;@t.Name&quot; settings to this desk">@t.Name</button>
                                 }
                             }
-                        </div>
+                        </text>;
+                        @if (TouchDesks)
+                        {
+                            <ChuvadiReader.Ui.Components.Platform.Phone.PhoneSheet Title="@DeskSheetTitle(desk)" Action="Done" OnClose="CloseDeskMenu">
+                                <div class="desk-menu desk-menu-sheet">@deskItems</div>
+                            </ChuvadiReader.Ui.Components.Platform.Phone.PhoneSheet>
+                        }
+                        else
+                        {
+                            <div class="desk-menu">@deskItems</div>
+                        }
                     }
                     @if (_deskPalette == deskId)
                     {
@@ -1222,6 +1234,11 @@
     private string? _resultPath;
 
     private Guid? _deskMenu;
+
+    /// <summary>AT-50: the desk's actions sheet is titled with the desk's name.</summary>
+    private static string DeskSheetTitle(Desk desk) => string.IsNullOrWhiteSpace(desk.Name) ? "Desk" : desk.Name;
+
+    private void CloseDeskMenu() => _deskMenu = null;
     private bool _sessionMenu;
     private List<DeskTemplateDto> _templates = new();
     private int _perRow = 1;
