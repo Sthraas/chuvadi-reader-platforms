@@ -72,3 +72,8 @@ collection (`[Collection("Engine")]`) and start real engines, crash and memory-b
 2-core runner can push the answer past 1.5 s. Suggest putting `SingleInstanceTests` in the same collection as the
 engine tests (so they don't run side by side), or giving the tests a longer wait than the app's. The app's own 1.5 s
 is not in question: nothing else runs beside it at start.
+
+### 6, update (D-240 2, 3 Dec)
+Arun's D-240 (2) has the running copy wait 5–6 s instead of 1–1.5 s, with the fix for a listener that can stop for
+good. That should also end this flake (it missed a 1.5 s answer beside the engine tests); I'll check it when that
+patch reaches Linux. Finding 3 (the Windows crash test missing the dying line) recurred on push `4977b938`.
