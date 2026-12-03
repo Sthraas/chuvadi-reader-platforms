@@ -2247,6 +2247,9 @@ def desk_menu(*names):
         cdp.js("((ns) => { const b = [...document.querySelectorAll('.desk-menu button')].find(e => ns.some(n => (e.innerText || '').trim().toLowerCase().startsWith(n.toLowerCase()))); if (b) b.scrollIntoView({block: 'center'}); })(%s)" % json.dumps(list(names)))
         time.sleep(0.8)
         hit = tap(*names, sel=".desk-menu button")
+        if not hit:
+            # R24f/g: the finger tap found nothing (the menu runs below the fold or closes on scroll); press it from the page
+            hit = cdp.js("((ns) => { const b = [...document.querySelectorAll('.desk-menu button')].find(e => ns.some(n => (e.innerText || '').trim().toLowerCase().startsWith(n.toLowerCase()))); if (!b || b.disabled) return null; b.click(); return {js: (b.innerText || '').trim()}; })(%s)" % json.dumps(list(names)))
     time.sleep(1.5)
     return {"items": items, "hit": hit}
 
@@ -2315,10 +2318,15 @@ def sv33_desk_tools():
     comb = find("Combine into one", sel="button")
     hit = tap("Combine into one", sel="button") if comb and not comb.get("disabled") else None
     time.sleep(2)
+    cq = cdp.js("(() => { const c = document.querySelector('.closeq, .pageopq'); return c ? c.innerText.slice(0, 300) : null; })()")
+    if cq:
+        shot("sv33-combine-question")
+        tap("Continue", "Combine", "OK", "Yes", sel=".closeq button, .pageopq button")
+        time.sleep(2)
     desks = cdp.js("document.querySelectorAll('.desk-drop').length")
     shot("sv33-combine")
     R.check("SV-33c Combine into one (recorded): with two desks it is offered and joins them",
-            "n/a (recorded)", {"add_desk": bool(add), "button": comb, "pressed": bool(hit), "desks_after": desks, "says": says()})
+            "n/a (recorded)", {"add_desk": bool(add), "button": comb, "pressed": bool(hit), "question": cq, "desks_after": cdp.js("document.querySelectorAll('.desk-drop').length"), "says": says()})
     # Press from the shelf: card size and where the pressed file goes (AT-23's route)
     st = cdp.js(BENCH)
     if not st["shelfVisible"] and st["shelfHead"]:
