@@ -528,3 +528,6 @@ Sign-off unchanged (4219487e). Decisions for Arun: `DECISIONS-FOR-ARUN.md` (WT-3
 | Note | the clean-up race with a 1.5 s wait now reports "told 0 of 5": the page had already gone to "Your documents were closed" on its own before the probe's reload, so the reload lands past it — not a miss (`w2_timing_probe.py`) |
 
 **Sign-off:** moved to **1c00a328**. Open: WT-29, WT-33 (Low); WT-35, WT-36, WT-37 (Medium, decision 3).
+
+## 3 Dec 2026 — `platform/web` @ **6efdff68** (W-2's page takes Web UI's words, N-5; Web step 54) — **signed off**
+One sentence changed in `GatewayRelay.cs` ("Chuvadi's reader stopped for you." / "…stopped answering for you, so the portal ended it."). Build 0 warnings; Web 234/234; `check-package.sh` PASS. `w2_words_probe.py` × 3: the page shows the new words, they are true (uploads gone; Start again works); `worker_lost.py` 9/9 × 3; `worker_crash.py` 12/12 × 3; `cleanup_race.py` no wait 5/5 × 3, told every round; `flows.py` 12/12 × 3; `w2_quiet_probe.py` 2/2 × 3. The rest carries from 1c00a328 (nothing else changed). **Sign-off moved to 6efdff68.**

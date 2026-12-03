@@ -1,5 +1,7 @@
 # Web — what remains for a Phase 1 sign-off (Web Test chat)
 
+> **3 Dec 2026 (morning) — signed off on `platform/web` 6efdff68** (W-2's page with Web UI's words; one sentence changed from 1c00a328, re-checked in three engines).
+
 > **3 Dec 2026 (later) — signed off on `platform/web` 1c00a328 (W-2).** WT-28 is fixed: a person whose worker dies is told "Your documents were closed" and can start again, in three engines; deliberate stops say nothing; the regression is clean. Open: WT-29, WT-33 (Low); WT-35, WT-36, WT-37 (Medium, decision 3).
 
 > **3 Dec 2026 — signed off on `platform/web` 1492a5b1 (patch 38, engine step 1).** Nothing changes on the portal, as claimed: no engine process starts, and the full regression is clean in three engines (M-27 in four). WT-34 and WT-30 stay fixed. Open: WT-28, WT-29, WT-33 (Low); WT-35, WT-36, WT-37 (Medium, found overnight, older than the sign-off — whether they hold it is decision 3 in `DECISIONS-FOR-ARUN.md`; my lean: no).
@@ -21,9 +23,9 @@
 
 > **Updated 18 Nov 2026, 05:30 IST** — head **0e971fa3** (patches 32 and 33; signed before on 21665a3 and 95c44b01). The section below supersedes everything after it.
 
-## Phase 1 sign-off for Web — signed off on 1c00a328 (3 Dec 2026), with the limits below
-(History: 21665a3 → 95c44b01 → 0e971fa3; withdrawn 1 Dec for WT-34, which was in every head since Open session… reached the portal; restored on 4219487e; moved to 1492a5b1 and then 1c00a328 on 3 Dec.)
-**Web Test's finding:** on `platform/web` 1c00a328 (earlier 21665a3, 95c44b01, 0e971fa3, 4219487e, 1492a5b1) the Web portal does what Phase 1 asks, in Chrome, Firefox and WebKit, with marks also checked on WebKit 17.4. Every bug I raised is fixed and re-verified: **WT-01 to WT-27, M-27, LIB-1, LIB-2 — fixed and re-verified.** Open, both Low and not blocking: **WT-28** (a reload within a second of a worker crash needs a second reload; Web) and **WT-29** (wording on the page-operation card; Foundation). Results table: `RESULTS.md`, 17 Nov (and 16 Nov on 3f80768 for design and speed).
+## Phase 1 sign-off for Web — signed off on 6efdff68 (3 Dec 2026), with the limits below
+(History: 21665a3 → 95c44b01 → 0e971fa3; withdrawn 1 Dec for WT-34, which was in every head since Open session… reached the portal; restored on 4219487e; moved to 1492a5b1, 1c00a328 and 6efdff68 on 3 Dec.)
+**Web Test's finding:** on `platform/web` 6efdff68 (earlier 21665a3, 95c44b01, 0e971fa3, 4219487e, 1492a5b1, 1c00a328) the Web portal does what Phase 1 asks, in Chrome, Firefox and WebKit, with marks also checked on WebKit 17.4. Every bug I raised is fixed and re-verified: **WT-01 to WT-27, M-27, LIB-1, LIB-2 — fixed and re-verified.** Open, both Low and not blocking: **WT-28** (a reload within a second of a worker crash needs a second reload; Web) and **WT-29** (wording on the page-operation card; Foundation). Results table: `RESULTS.md`, 17 Nov (and 16 Nov on 3f80768 for design and speed).
 
 **What the sign-off rests on**
 - Build from clean, 0 warnings, all tests pass, package holds only .NET / ASP.NET Core and the product's own assemblies.
