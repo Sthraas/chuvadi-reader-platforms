@@ -1,20 +1,20 @@
-# Patch 43: for Arun to open (after patch 42)
+# Patch 43: for Arun to open (complete)
 
-Stacked on patch 42 (then 41, 40 and 39, all unchanged). Until those merge, compare against patch 42's branch; once they have merged, open it against main.
+Complete and proved. Based on Reader main c3d8452 (patches 39–42 merged, PRs #33–#36), brought in with a plain merge, so it opens against main as it is.
 
 **Compare link for the PR (against main):**
 https://github.com/arunshivab/chuvadi-reader/compare/main...platform-foundation-43
 
-**Patch 43 on its own (review):**
-https://github.com/arunshivab/chuvadi-reader/compare/platform-foundation-42...platform-foundation-43
 
 **Title:**
 
-    Patch 43: D-240 (NEW-1 hand-over, AT-46 "opened") and the other chats' shared-code items (Mobile UI H-35/H-34/H-36, Linux's engine findings, Linux Test's B-42 and HO33)
+    Patch 43: D-240 (NEW-1 hand-over, AT-46 "opened"), D-245 (AT-50 desk menu sheet) and the other chats' shared-code items (Mobile UI H-35/H-34/H-36, Linux's engine findings, Linux Test's B-42 and HO33)
 
 **Description:**
 
-    D-240 and the shared-code items the other chats sent on 3 Dec. Build log sections 98 to 103.
+    D-240, D-245 and the shared-code items the other chats sent on 3 Dec. Build log sections 98 to 104.
+
+    - AT-50 (D-245): on the phone and tablet, Arrange's desk ⋯ menu opens as a bottom sheet, as the phone's other menus do: the desk's name, Done, the handle, a scrolling body, every one of its 24 items reachable at 44 px in portrait and landscape. Desktop keeps its menu.
 
     - NEW-1 hand-over (D-240 2): a second launch's file is taken by a busy running copy within 5–6 s (was 1–1.5 s) instead of a second window opening; the listener can no longer stop for good (a hand-over slower than its 2 s read used to end it, and every later launch then opened its own window); one log line per launch ("Chuvadi launch: handed over 2 files to the running copy in 31 ms"), Windows writing it to its error log.
     - AT-46 (D-240 4): a new platform-contract flag, IncomingWay. Files the person opened with Chuvadi (Open with, Share, a launch with files, a second launch) always open as documents, whatever screen is showing; a drop on Arrange still goes to the shelf. Windows and the kit pass it; the other hosts' one-line changes are listed in docs/foundation/SINGLE-INSTANCE.md.
@@ -29,9 +29,9 @@ https://github.com/arunshivab/chuvadi-reader/compare/platform-foundation-42...pl
     - Linux Test's B-42: the deep form-field file is checked in the engine since patch 41; proved here with the app's memory unchanged. Hosts without an engine still need the library's fix (asked of the library chat; an app-side guard would be a D-161 workaround).
     - Linux Test's HO33: a PDF still opening when the app dies now comes back held at the next start, as a viewer file does (the tab list is saved before the open starts).
 
-    Proof (Linux bench): both solutions 0 warnings; 788 tests pass, 10 skipped, full runs clean three times on the work branch and twice on this branch (new: EngineMemoryTests 3 against the real engine, the 36a test, the HO33 test, SingleInstanceTests +4 for NEW-1 and AT-46, each checked to fail without its fix); trimmed probe 61 of 61, the same 17 trim notes. Mobile UI's backorder.py and markrefuse.py run here on the preview: before (patch 42) Excel Find's Back went Home and the phone's Save as said nothing; after, 5/5 and 4/4. Without the Cancel the next file waited 3,260 ms; with it under 2 s. Desktop engine off against on 27 of 27 identical; locked mark and new-file lock with the engine on 33/33.
+    Proof (Linux bench, on this branch): both solutions 0 warnings; 788 tests pass, 10 skipped, full runs clean twice here and three times on the work branch (new: EngineMemoryTests 3 against the real engine, the 36a test, the HO33 test, SingleInstanceTests +4 for NEW-1 and AT-46, each checked to fail without its fix); trimmed probe 61 of 61, the same 17 trim notes. Mobile UI's backorder.py and markrefuse.py run here on the preview: before (patch 42) Excel Find's Back went Home and the phone's Save as said nothing; after, 5/5 and 4/4 (tablet 4/4). Desk menu (new proof): before, phone portrait 14 of 24 items reachable, landscape 4 of 24, tablet portrait 23 of 24; after, a bottom sheet with 24 of 24 at 44 px in all four, desktop's menu unchanged. Without the Cancel the next file waited 3,260 ms; with it under 2 s. Desktop engine off against on 26 of 27 identical (Home's animated chart, 29 sub-pixels, as on earlier runs); locked mark and new-file lock with the engine on 33/33.
 
-**Still to come in this patch:** AT-50 (Arrange's desk ⋯ menu runs off the screen on the phone and tablet), once the coordinator has chosen between (a) a capped, scrolling menu, (b) a bottom sheet on touch shells (Android Test's and Foundation's lean) and (c) grouped submenus.
+**For Android Test:** AT-47, AT-48 (patch 42) and AT-50 are ready for their next round; `tools/PixelProof/touch-targets.js` and `desk-menu-sheet.js` measure the same controls in the preview.
 
 **For the other chats (from the coordinator):**
 - Android: in `DocumentImport`, `_incoming.Receive([local], IncomingWay.Opened)`. One line; Open with and Share then open the file even on Arrange (AT-46).
