@@ -518,3 +518,9 @@ Patch 43 (not on Reader main yet; build log 101 there) proves Linux Test's B-42,
 - **CI on `544264ec`:** the Web workflow passed. The platforms workflow failed on Windows only, twice (once re-run), in two shared tests; Linux, Linux ARM and macOS passed. For the Foundation, Web changed neither:
   - `EngineJobTests.The_apps_state_crosses_to_a_job_and_what_it_adds_comes_back` (line 111, `Assert.True` on `NewFileLock.MadeHere("/x/copy.pdf", …)`), failing in 1 ms both times: likely a Windows path difference, a Unix-style `/x/…` path taken as `C:\x\…` on one side and not the other, so not a timing flake.
   - `SingleInstanceTests.A_launch_while_the_running_copy_is_still_starting_waits_for_it` (`Standalone`, expected `HandedOver`): the hand-over timing family that patch 43's piece 5 lengthens.
+
+### 57. Patch 43 (PR 37, D-246) on the portal — 4 Dec
+- Took `platform/foundation-pr43` @ `3286c0fe` (Reader main `38c40fe`, which holds 39 to 42 as well): `git merge --no-ff -X theirs`; `src` and `tests` are Reader main's to the byte, and the merge touched no Web file.
+- In it: NEW-1's hand-over waits 5 to 6 s (desktop single instance), AT-46 (files opened with Chuvadi open as documents), AT-50 (Arrange's desk menu a bottom sheet on the phone), Mobile UI's H-34 to H-36, Linux's engine findings, B-42 (contained where there is an engine; a library ask for hosts without one, the portal among them: step 55) and HO33.
+- Whole solution 0 warnings; all tests pass (Reader 538 + 10 skipped, Hosting 178, WebUi 56, MobileUi 16, Web 235). The browser set and Sangam: TEST-PLAN's run log, 4 Dec (patch 43).
+- Patch 43 doesn't touch `EngineJobTests`, so the Windows CI failure noted in step 56 (a Unix-style path in a shared test) is expected to stay until the Foundation changes it.
