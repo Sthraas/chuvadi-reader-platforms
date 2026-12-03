@@ -2303,6 +2303,15 @@ def sv33_desk_tools():
     """Desk tools (first full pass): Scatter, Lift, Combine into one, and the shelf's Press card — where each output lands."""
     order = build_desk("sv-desk.pdf", 3)
     shot("sv33-desk")
+    time.sleep(3)
+    th = cdp.js("(() => { const pick = sel => [...document.querySelectorAll(sel)].filter(e => e.getBoundingClientRect().width > 0);"
+                " const desk = pick('.desk-drop img, .desk-drop canvas, .desk-drop svg'), shelf = pick('[data-shelf] img, [data-shelf] canvas, [data-shelf] svg');"
+                " const kind = a => a.reduce((m, e) => (m[e.tagName] = (m[e.tagName] || 0) + 1, m), {});"
+                " const loaded = a => a.filter(e => e.tagName !== 'IMG' || (e.complete && e.naturalWidth > 0)).length;"
+                " return {desk: kind(desk), desk_loaded: loaded(desk), desk_n: desk.length, shelf: kind(shelf), shelf_loaded: loaded(shelf), shelf_n: shelf.length,"
+                " sizes: desk.slice(0, 3).map(e => e.tagName === 'IMG' ? [e.naturalWidth, e.naturalHeight] : null)}; })()")
+    R.check("SV-35 D-226 shelf and desk thumbnails are small raster images, every one painted",
+            bool(th and th["desk_n"] and th["desk_n"] == th["desk_loaded"] and th["shelf_n"] == th["shelf_loaded"] and set(th["desk"]) == {"IMG"}), th)
     if len(order) < 2:
         R.check("SV-33 desk built with pages (drag from the shelf)", False, {"order": order})
         return
