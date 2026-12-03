@@ -3,6 +3,10 @@
 What I did overnight, and what needs your word. Each decision has options and my lean; nothing here is built
 until you choose.
 
+**In short:** patch 38 merged, CI green, touch checks unchanged (652 pass at the four sizes after tonight's fixes). Four Android-test bugs that touch Mobile UI:
+AT-47 and AT-48 fixed in my files; AT-42 found and fixed in Foundation's file (H-35, with Foundation); AT-37 not
+reproduced. Patch 39 tried ahead: one gap found (H-36, with Foundation). Two small decisions below.
+
 ## Needs your decision
 
 ### M-1. Phone Arrange's ⋮ sheet: where "Open session…" sits (D-227)
@@ -51,9 +55,16 @@ the top bar. You haven't said yes or no to this.
   (turned.py 13 / 13), long-press drag and pinch (checks.py, gestures.py, pinchmarks.py), page operations and
   Arrange questions all pass at the four sizes. Memory before/after stays with the Windows chat's script.
 
-Still mine, not urgent: `closework.py` leaves an empty extra desk behind on the host (a test tidy-up only).
 - **AT-47** (Android test, tablet landscape: two Arrange shelf tools 43 px) — fixed in my mobile.css (a fixed 44 px
   minimum; the preview's Chrome drew them 44, the tablet's font 43, which is why my own audit missed it).
 - **AT-48** (Android test, phone: the Press card's controls 14–34 px) — fixed in my mobile.css for all of Arrange's own
   dialogs (Press, page numbers, Interleave, Watermark, Header & footer, Properties): every control a 44 px box,
   drawn as before. Android test lists AT-47 and AT-48 as "with Foundation for patch 42" — both are mine and done.
+
+## With Foundation (diffs, pros and cons in FOR-FOUNDATION.md)
+- `proposal/mobile-ui-hooks-19.patch` = **H-35** (every Reader command redraws the Reader: AT-42, and the phone's
+  route to D-214's Excel switch) + **H-34** (feature list, D-214).
+- `proposal/for-pr39/H36-back-closes-a-viewers-find.patch` — **H-36**, to fold into patch 39 (AT-44 for a viewer's Find).
+
+## Still mine, not urgent
+- `closework.py` leaves an empty extra desk behind on the preview host (a test tidy-up only).

@@ -971,3 +971,4 @@ Evidence:
 - AT-47 and AT-48 are marked "with Foundation for patch 42" in Android test's list; both are in my mobile.css, so
   nothing for Foundation (told the coordinator).
 - D-239 (07:38 IST): nothing addressed to Mobile UI. Patch 39 still not announced.
+- Full touch suite after AT-47 + AT-48, fresh hosts, hooks-19: 19 scripts at the four sizes, 652 checks pass, 0 fail.
