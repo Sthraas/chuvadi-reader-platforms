@@ -141,7 +141,7 @@ with sync_playwright() as p:
             page.wait_for_selector("button.fc-btn.primary:text-is('Continue')", timeout=8000)
         except Exception:  # noqa: BLE001 - nothing in the file to lose: no question
             return
-        asked.append(page.locator(".closeq").first.inner_text().replace("\n", " ")[:160])
+        asked.append(page.locator(".closeq").first.inner_text().replace("\n", " ")[:600])
         page.click("button.fc-btn.primary:text-is('Continue')")
 
     # 3. merge two uploads -> download
@@ -185,8 +185,28 @@ with sync_playwright() as p:
     check("split to folder downloads one zip of every page",
           d.suggested_filename.endswith(".zip") and len(downloads) == 1 and len(pdfs) == len(names) >= 2,
           "%s, %d download(s), %d entries" % (d.suggested_filename, len(downloads), len(names)))
-    check("page operations ask first, naming what the new file won't keep (D-198), and Continue goes on",
-          len(asked) == 2 and all("will not have" in a or "won't have" in a or "layer" in a for a in asked), str(asked))
+    # AT-45 (patch 42): the question comes only when a file would lose something. The sample is plain (no bookmarks,
+    # labels, links, layers, forms or tags), so Merge and Split above went straight on.
+    check("page operations on plain files go straight on, with no question (AT-45)", asked == [], str(asked))
+
+    # ... and a file with a bookmark is still asked about, by name, and Continue goes on (D-198).
+    from pdfs import bookmarked_pdf
+    marked = os.path.join(out, "bookmarked.pdf")
+    bookmarked_pdf(marked)
+    page.goto(base + "/split")
+    with page.expect_file_chooser(timeout=15000) as fc:
+        page.click("text=Choose file")
+    fc.value.set_files(marked)
+    page.wait_for_selector("button.tbtn-go:not([disabled])", timeout=30000)
+    try:
+        with page.expect_download(timeout=60000) as dl:
+            go_and_answer()
+        got = dl.value.suggested_filename
+    except Exception as ex:  # noqa: BLE001
+        got = "no download: " + str(ex)[:60]
+    check("a file with a bookmark is asked about first, naming it and what it won't keep (D-198), and Continue goes on",
+          len(asked) == 1 and "bookmarked.pdf" in asked[0] and "bookmarks" in asked[0]
+          and got.endswith(".zip"), "%s | %s" % ([a[:220] for a in asked], got))
 
     check("no console errors", not errors, "; ".join(errors[:3]))
     sign_out(ctx, base)

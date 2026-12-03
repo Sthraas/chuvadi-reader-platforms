@@ -17,6 +17,25 @@ def large_format_pdf(path):
     open(path, "wb").write(data)
 
 
+def bookmarked_pdf(path):
+    """Two pages and one bookmark to page 1: a file a page operation's new file would lose something from (D-198, AT-45)."""
+    objs = [b"<< /Type /Catalog /Pages 2 0 R /Outlines 6 0 R /PageMode /UseOutlines >>",
+            b"<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 5 0 R >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 5 0 R >>",
+            b"<< /Length 17 >>\nstream\n0 0 m 100 100 l S\nendstream",
+            b"<< /Type /Outlines /First 7 0 R /Last 7 0 R /Count 1 >>",
+            b"<< /Title (Chapter one) /Parent 6 0 R /Dest [3 0 R /Fit] >>"]
+    data, offsets = b"%PDF-1.7\n", []
+    for n, o in enumerate(objs, 1):
+        offsets.append(len(data))
+        data += b"%d 0 obj\n" % n + o + b"\nendobj\n"
+    xref = len(data)
+    data += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1) + b"".join(b"%010d 00000 n \n" % o for o in offsets)
+    data += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
+    open(path, "wb").write(data)
+
+
 def sign_in_as(ctx, base, name):
     """Development sign-in for a browser context: a person of this run only, named by cookie.
 
