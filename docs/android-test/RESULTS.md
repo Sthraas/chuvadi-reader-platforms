@@ -374,6 +374,11 @@ stays out); Open with / Share now also take text/plain, text/markdown, text/x-ma
 | Combine into one | — (one desk on the phone) | offered with two desks; asks the D-198 question listing "none of what is left out" (AT-45, decided) |
 | Press (from the shelf) | **writes** `Documents/Chuvadi Documents/Compressed/sv-desk-pressed.pdf`, visible in Files; card controls 14–34 px (**AT-48**) | card not found by my script |
 
+## Round 24n (run 47068460491): patch 38 bb6a487 — AT-50 in landscape (SV-34)
+| Check | Phone 36 landscape | Tablet 36 landscape |
+|---|---|---|
+| desk ⋯ menu: Scatter, Lift, Bind desk on screen and not covered | **FAIL**: menu 109 → 1308 on a 360 px screen; all three below the screen | **FAIL**: menu 119 → 1318 on a 744 px screen; all three below the screen |
+
 ## Round 24m (run 47055342496): patch 38 bb6a487 — F-14b on the phone, function suite on phone-36 and phone-35
 | Check | Phone 36 | Phone 35 (donor WebView 133) |
 |---|---|---|

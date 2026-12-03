@@ -112,7 +112,13 @@ Every other card on the phone meets the 44 dp rule. The card itself fits on scre
   - Scatter writes 3 single-page files to `Documents/Chuvadi Documents/Scattered`;
   - Lift and Combine go through Android's save picker to `Download/sv-desk-lift.pdf` and `Download/Combined.pdf`.
 
-  But nothing tells the person to close the Shelf, and in landscape the Shelf is a side panel (not measured yet).
+  But nothing tells the person to close the Shelf.
+
+**R24n, landscape (both devices):** the menu is 1,200 css px tall.
+- **Tablet:** 119 → 1318 on a 744 px screen. Scatter is at y 944, Lift at 1036, Bind desk at 1082, all below the screen.
+- **Phone:** 109 → 1308 on a 360 px screen.
+
+Here nothing covers them; they are simply off the screen. Screenshot: `screenshots/r24/tablet-landscape-desk-menu-off-screen.png`. So in landscape these tools can't be reached on either device. That makes the fix (a scrolling menu capped to the screen, or a bottom sheet) needed in every orientation.
 
 **Expected:** every item reachable with a finger, above the Shelf.
 **Fix options:**
