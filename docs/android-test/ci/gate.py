@@ -9,7 +9,7 @@ import re
 import sys
 import time
 
-from lib import PKG, Results, adb, component, screencap, sh, ui_dump
+from lib import PKG, Results, adb, component, dismiss_system_dialogs, screencap, sh, ui_dump
 
 OUT = sys.argv[1]
 R = Results(OUT, "gate")
@@ -20,6 +20,11 @@ adb("logcat", "-c")
 sh(f"am start -W -n {component()}")
 time.sleep(8)
 xml = ui_dump()
+if "isn't responding" in xml:            # emulator noise (R24i tablet: "Pixel Launcher isn't responding") → Wait, look again
+    dismiss_system_dialogs()
+    sh(f"am start -W -n {component()}")
+    time.sleep(5)
+    xml = ui_dump()
 screencap(os.path.join(OUT, f"gate-webview-{major}.png"))
 open(os.path.join(OUT, "gate-ui.xml"), "w").write(xml)
 texts = re.findall(r'text="([^"]+)"', xml)

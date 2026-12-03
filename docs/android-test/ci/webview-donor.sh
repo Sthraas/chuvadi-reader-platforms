@@ -5,6 +5,13 @@
 set -uo pipefail
 OUT="$1"; mkdir -p "$OUT"
 adb root >/dev/null 2>&1; sleep 2; adb wait-for-device
+# R24i: right after adb restarts as root, shell commands came back empty and nothing was pulled. Wait until the
+# shell answers and the package manager knows the WebView.
+for _ in $(seq 1 60); do
+  if [ -n "$(adb shell id 2>/dev/null | tr -d '\r')" ] && [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] \
+     && adb shell pm path com.google.android.webview 2>/dev/null | grep -q package:; then break; fi
+  sleep 3
+done
 adb shell dumpsys webviewupdate > "$OUT/webviewupdate-36.txt"
 for p in com.google.android.trichromelibrary com.google.android.webview; do
   i=0
@@ -23,3 +30,4 @@ adb shell pm list libraries > "$OUT/libraries-36.txt"
 # Packages, for the record.
 adb shell pm list packages -f --show-versioncode | grep -i -E "webview|trichrome" > "$OUT/packages-36.txt"
 ls -la "$OUT"
+ls "$OUT"/*.apk >/dev/null 2>&1 || { echo "no WebView .apk pulled"; exit 1; }
