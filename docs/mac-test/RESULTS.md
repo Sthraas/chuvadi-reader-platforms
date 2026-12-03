@@ -18,8 +18,16 @@ Runs (one each, read before the next — no retries):
    - Option B: Intel Macs are left out of the sign-off.
    - Option C: the sign-off waits until someone lends an Intel Mac.
    - Lean: **A**. The VM is where both bugs showed, and both have their own checks there, so A is honest without blocking the release.
-2. **Patch 38 (engine step 1) regression:** shared is clean, with no change on any runner (see the patch 38 section). all, p36, rails and m30 are still running. Nothing to decide here.
-3. **M-30:** still open, waiting for Foundation's rail fix (option 2). A diagnostic run (46970427604) is finding the exact trigger, so the fix and the check cover it.
+2. **Patch 38 (engine step 1): the regression is clean on all three Macs, with no change.** shared, all, p36 and rails were all run. Nothing to decide here.
+4. **Mac chat's item 0, the right-click menu:** Mac Test checked it independently on all three Macs, and it is harmless.
+   - Option a: leave it.
+   - Option b: suppress it on desktop.
+   - Option c: a Chuvadi right-click menu of our own.
+   - Mac Test leans **a**, the same as the Mac chat. It is the Mac's own menu, Copy and Speech work on selected text, and the Find field gets the normal text-field menu people expect. Option c is a design question for later, not a fix.
+3. **M-30:** still open, waiting for Foundation's rail fix (option 2).
+   - Overnight I ruled out several triggers. On a freshly opened sheet every rail item acts on one click on 15-Intel, and it still does after Find is used. Only P26's full flow shows the miss, in 5 of 5 runs.
+   - The next suspect is the drag in P26's earlier launches. The VM turns a drag into twin mouse + touch pointers (M-29), which may leave hover broken afterwards. Run 47008403198 tests this.
+   - This matters for the fix: Foundation's change must make the rail act on a click whatever the pointer's history. Option 2 (open on pointerenter, and act on a click or tap at once) does that.
 
 ## platform/mac a990a3d8 → a76ebbcd (patch 38 = engine step 1, Reader main 6ca4c94, D-238) — regression in progress
 
@@ -33,7 +41,10 @@ a76ebbcd adds only smoke-mode reporting (MacSmoke.cs, used only when the smoke s
 - **all** (46985118796, a990a3d8): macOS 26 had 21 passes, 9 info and 2 fails. The 2 fails are T4.6 and T4.9, both known harness items on 26. macOS 15 and 15-Intel each had 14 passes and 3 info, with no fails.
   T2 startup: every launch drew its first frame, and the page showed in every launch. T5.10 quit cleanly on all three. **No change.**
 - **p36** (46989674518, a76ebbcd): **passes on all three runners**. B-38, B-39, B-40, D-225 (1) and (2), and WT-32 behave as they did on 40e92a94 and a8dcea36.
-- **rails** (46994775467, a76ebbcd): running. **m30** (46999392816) is queued.
+- **rails** (46994775467, a76ebbcd): the rails case acted on the first click 200 of 200 times on all three runners, and P29 passed on all three. P26 fails on 15-Intel only, which is M-30 (known, open).
+- **Right-click** (new case, 47003979771): it confirms the Mac chat's finding. On the PDF page, left bar, tab strip, rails, status line and an Excel cell, a right-click shows WebKit's menu: Cut, Copy and Paste (greyed out when nothing is selected) and Speech. In the Find field it shows the usual Mac text-field menu: Cut/Copy/Paste, Share…, Spelling and Grammar, Substitutions, Speech, and AutoFill (Contact…, Passwords…, Credit Card…). Nothing on any surface can lose work (no Reload, Back, Inspect or Open Link). Esc closes the menu, and ⌘K works afterwards on all three runners.
+- **Verdict for patch 38: the regression is clean on macOS 26, 15 and 15-Intel, with no change from patch 37.** The only failure is the known M-30, which is waiting for Foundation's rail fix (D-236).
+- 786c58b6 (Mac build log) is docs only and needs no re-test.
 - a441034c and 94ff48e6 (Mac: right-click menu evidence, a decision item, the M-25 smoke phase) change only docs and .github, so they need no re-test.
 - 233b5cb6 (Mac smoke: a screenshot for the right-click menu) changes only .github, so it needs no re-test.
 

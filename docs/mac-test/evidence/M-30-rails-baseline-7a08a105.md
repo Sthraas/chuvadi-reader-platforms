@@ -52,3 +52,23 @@ Next: suite `m30` (bisect) opens formats.xlsx fresh for each variant, then press
 - Find typed, then a smooth hand-like move to the rail
 - P26's three Finds
 - nothing first, again
+
+## Patch 38 (a76ebbcd): rails 46994775467 and bisect 47003979771
+
+- **rails**:
+  - The rails case acted on the first click 200 of 200 times on each runner.
+  - P29 passed on all three runners.
+  - P26 fails on 15-Intel only, which is the 5th of 5 P26 runs to fail there. The first click only opened the rail, and the second click didn't act either.
+- **Bisect, round 1**: every variant acted on the first click on all three runners, including 15-Intel. The variants were:
+  - nothing done first (done twice)
+  - ⌘F, then Escape
+  - Find, typed, with Return
+  - Find, typed, without Return
+  - Find, typed, then a click on the sheet
+  - Find, typed, then a smooth move
+  - P26's three Finds
+
+  So Find on the sheet is **not** the trigger either.
+- Before the sheet, P26 does two other things in earlier launches: it draws a mark by dragging on a rotated page and saves it, then does the same on a control copy.
+  M-29 showed that on the 15-Intel VM a drag arrives as mouse + touch twin pointers. If one of those drags leaves the VM's pointer in a touch-like state, that would explain M-30.
+  **Round 2 (7de9feea, run 47008403198)** tests that with three variants: a drag in an earlier launch, a drag on the sheet itself, and P26's two marked-and-saved launches, then its Finds.
