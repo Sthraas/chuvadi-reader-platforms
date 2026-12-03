@@ -803,3 +803,9 @@ D-244; `git diff` of src, tests and global.json is empty). No Mac code needed ch
 every file tool into an engine where the host has one; the Mac registers none, so `EngineJobRunner` returns null and
 each tool runs in the app as before, as PDF reading already did. Run 47201227874 (code a7ce881), as pushed, built on
 `xcode-27`: **0 failed on macos-26, macos-15, macos-15-intel and xcode-27**; zip handed out.
+
+### 2026-12-04 (later) — patch 43
+Rebased onto `platform/foundation-pr43` 3286c0f — the same source tree as Reader main 38c40fe (PR #37, D-246; includes
+patches 39–42; `git diff` of src, tests and global.json is empty). No Mac code needed changing. Run 47211594644 (code
+4a42528), as pushed, built on `xcode-27`: **0 failed on macos-26, macos-15, macos-15-intel and xcode-27**; zip handed
+out.
