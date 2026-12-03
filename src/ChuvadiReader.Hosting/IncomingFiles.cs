@@ -33,7 +33,7 @@ public sealed class IncomingFiles
             ready.Ready += Release;
         }
 
-        instance.FilesReceived += files => Receive(files);
+        instance.FilesReceived += files => Receive(files, IncomingWay.Opened);   // AT-46: another launch asked to open them
     }
 
     /// <summary>Raised after files were delivered (or an empty hand-over arrived), so the host can
@@ -47,7 +47,10 @@ public sealed class IncomingFiles
              .ToArray();
 
     /// <summary>Routes <paramref name="paths"/>. Returns how many were accepted.</summary>
-    public int Receive(IEnumerable<string> paths)
+    /// <param name="paths">The files, in order.</param>
+    /// <param name="way">AT-46 (D-240 4): how they came. <see cref="IncomingWay.Opened"/> always opens them as documents;
+    /// <see cref="IncomingWay.Dropped"/> (the default) puts PDFs on Arrange's shelf while Arrange is showing.</param>
+    public int Receive(IEnumerable<string> paths, IncomingWay way = IncomingWay.Dropped)
     {
         var files = Supported(paths);
         bool early;
@@ -72,7 +75,7 @@ public sealed class IncomingFiles
             return files.Count;
         }
 
-        Deliver(files);
+        Deliver(files, way);
         return files.Count;
     }
 
@@ -92,11 +95,11 @@ public sealed class IncomingFiles
         }
     }
 
-    private void Deliver(IReadOnlyList<string> files)
+    private void Deliver(IReadOnlyList<string> files, IncomingWay way)
     {
         if (files.Count > 0)
         {
-            if (_bench.IsBenchActive)
+            if (way == IncomingWay.Dropped && _bench.IsBenchActive)
             {
                 _bench.Drop(files);
             }

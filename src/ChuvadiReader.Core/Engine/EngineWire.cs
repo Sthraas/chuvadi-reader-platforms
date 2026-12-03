@@ -38,6 +38,10 @@ public static class EngineWire
     /// <summary>Step 3, piece 2: a writing job by name (<see cref="EngineJobs"/>), in a short-lived engine of its own.</summary>
     public const byte RunJob = 21;
 
+    /// <summary>Linux 36b: stop the document's running render (its tab closed). A control frame: read at once, beside the
+    /// request being answered, and never answered itself, so requests and answers stay in step.</summary>
+    public const byte Cancel = 22;
+
     /// <summary>The first byte of <see cref="LoadWorkbook"/>'s answer: the whole model follows, or the layout only (the
     /// cells stay in the engine under <see cref="WorkbookLayout.Id"/>).</summary>
     public const byte WholeModel = (byte)'W', LayoutOnly = (byte)'L';

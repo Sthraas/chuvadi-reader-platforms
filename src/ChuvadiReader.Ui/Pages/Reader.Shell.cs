@@ -432,9 +432,15 @@ public partial class Reader
             Shell.SetActivity(tab.IsLoading ? $"Opening {tab.FileName}…" : null);
         }
 
-        Shell.SetDocumentMenu(DocumentMenuItems(tab).ToList());
-        Shell.RegisterCommands(this, ReaderCommands(tab).ToList());
+        // H-35: these run from outside the Reader too (the phone's ⋮ sheet and floating button, a shortcut through the
+        // shell, a native menu bar), where nothing redraws the Reader by itself: what a command changes (a card, a
+        // refusal on the Marks card, "Saved → …") would wait for the next redraw. So each redraws after it runs.
+        Shell.SetDocumentMenu(DocumentMenuItems(tab).Select(Redrawing).ToList());
+        Shell.RegisterCommands(this, ReaderCommands(tab).Select(Redrawing).ToList());
     }
+
+    /// <summary>H-35: the command, then a redraw of the Reader.</summary>
+    private ShellCommand Redrawing(ShellCommand c) => c with { Run = async () => { await c.Run(); await InvokeAsync(StateHasChanged); } };
 
     private async Task CounterGoAsync(int target)
     {
@@ -723,7 +729,7 @@ public partial class Reader
     /// </summary>
     private bool OnBackRequested()
     {
-        if (!_measureOn && _card is null && !_findOpen)
+        if (!_measureOn && _card is null && !_findOpen && !_viewerFindOpen)   // H-36: a viewer's Find bar too
         {
             return false;
         }
@@ -733,6 +739,10 @@ public partial class Reader
             if (_findOpen && !_measureOn && _card is null)
             {
                 CloseFind();   // AT-44: the Find bar is what's on top; the next Back goes Home (D-234)
+            }
+            else if (_viewerFindOpen && !_measureOn && _card is null)
+            {
+                CloseViewerFind();   // H-36: the same for Find in a Word, Excel, text or web file
             }
             else if (_measureOn)
             {
