@@ -531,3 +531,15 @@ Sign-off unchanged (4219487e). Decisions for Arun: `DECISIONS-FOR-ARUN.md` (WT-3
 
 ## 3 Dec 2026 — `platform/web` @ **6efdff68** (W-2's page takes Web UI's words, N-5; Web step 54) — **signed off**
 One sentence changed in `GatewayRelay.cs` ("Chuvadi's reader stopped for you." / "…stopped answering for you, so the portal ended it."). Build 0 warnings; Web 234/234; `check-package.sh` PASS. `w2_words_probe.py` × 3: the page shows the new words, they are true (uploads gone; Start again works); `worker_lost.py` 9/9 × 3; `worker_crash.py` 12/12 × 3; `cleanup_race.py` no wait 5/5 × 3, told every round; `flows.py` 12/12 × 3; `w2_quiet_probe.py` 2/2 × 3. The rest carries from 1c00a328 (nothing else changed). **Sign-off moved to 6efdff68.**
+
+## 4 Dec — pre-check: platform/web 6efdff68 + platform/foundation-pr42 bd89b7c9 (local test merge, NOT Web's build)
+
+Coordinator asked for Reader main c3d8452 (patches 39–42) to be taken in. `origin/main` in the platforms repo has unrelated history to the platform branches, so it cannot be merged into platform/web-test; Reader code reaches the portal through platform/foundation → platform/web. As a dry run I merged foundation-pr42 onto platform/web locally (no conflicts).
+
+- Build 0 warnings; Web.Tests 234/234; check-package PASS.
+- No engine process starts on the portal (count 0), even with "every file tool in an engine" (engine steps 2–3).
+- flows × chromium/firefox/webkit: 11/12 each. The one miss is D-198: under AT-45 (pr42 piece 3) the question is asked only when the file would lose something, and the flows fixture loses nothing. That is a spec change; the probe needs updating.
+- p36 chromium: 9/14. All 5 misses are B-40 pager checks that assume the counter numbers every sheet; B-41 now counts only shown sheets ("sheet / 2"), and Next is correctly disabled on the last shown sheet. Spec change; the probe needs updating.
+- d223 7/7; session_path (WT-34) 12/12.
+
+Not a sign-off. The full re-test runs on Web's own build of patches 39–42 when it lands. The sign-off stays on 6efdff68.
