@@ -1271,3 +1271,12 @@ API 35 green; AT-46 itself works on both API 36 devices (Arrange → Reader, a n
 check was wrong: on the phone, Arrange shows no tab strip, so the count read 0; and placed first, the extra tabs moved
 "start in Read mode" and AT-07's name list. Fixed in the test: AT-46 is now section 9, at the end, counting tabs in the
 Reader before going to Arrange. No app change.
+
+**Run 95** ([47217008135](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/47217008135)): tablets green
+(API 36 52/52, AT-46 both files pass). Two test faults, no app change:
+- Phone API 36: the AT-46 PDF step started on Home (split screen leaves the app there, and Home has no Read button),
+  so it never reached Arrange. The .txt step passed. Fix: when not in the Reader, Open with the already-open .docx
+  first (AT-12 focuses its tab, no tab added).
+- Phone API 35, WebView gate: System UI's own ANR dialog came up four times on that emulator and swallowed the tap on
+  "Update Android System WebView". Fix: up to three tries, each clearing the dialog, finding the button again and
+  waiting up to 10 s for another app in front.

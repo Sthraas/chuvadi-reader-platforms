@@ -1343,7 +1343,12 @@ for name in (AT46_PDF, AT46_TXT):
 for name, mime in ((AT46_PDF, "application/pdf"), (AT46_TXT, "text/plain")):
     r0 = safe_state()
     if not (r0.get("route") or "").startswith("/reader"):
-        r0 = go_read()
+        # Run 95, phone: split screen left the app on Home, which has no Read button. Open with a document that is
+        # already open brings its tab forward (AT-12, checked above), so the Reader shows with no tab added.
+        am_as_shell("start", "-a", "android.intent.action.VIEW", "-d", str(media_uri(DOCX)), "-t",
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "-p", PKG,
+                    "--grant-read-uri-permission")
+        r0 = wait_for(lambda s: (s.get("route") or "").startswith("/reader") and s.get("tab") == DOCX, 30, "the Reader")
     a = go_arrange()
     u = media_uri(name)
     am_as_shell("start", "-a", "android.intent.action.VIEW", "-d", str(u), "-t", mime, "-p", PKG, "--grant-read-uri-permission")

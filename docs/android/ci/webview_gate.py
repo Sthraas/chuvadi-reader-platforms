@@ -78,15 +78,31 @@ check("old WebView: the update screen shows instead of the Reader",
       {"webview": version, "texts": t[:12]})
 
 pid0 = adb("shell", "pidof", PKG).strip()
-m = re.search(r'text="Update Android System WebView"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
-if m:
+# Run 95 (phone API 35): System UI's own ANR dialog came up four times on that emulator, and the one tap landed while
+# it did, so the app stayed in front. Each try now clears such a dialog first (dump), finds the button again, taps,
+# and waits up to 10 s for another app to come to the front; up to three tries.
+m, went = None, PKG
+for attempt in range(3):
+    xml = dump()
+    m = re.search(r'text="Update Android System WebView"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
+    if not m:
+        went = resumed()
+        if went not in (None, PKG):
+            break
+        continue
     x1, y1, x2, y2 = map(int, m.groups())
     adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
-time.sleep(5)
-went = resumed()
+    for _ in range(10):
+        time.sleep(1)
+        went = resumed()
+        if went not in (None, PKG):
+            break
+    if went not in (None, PKG):
+        break
+    print(f"update button try {attempt + 1}: still {went}; again")
 shot("w2-after-update-button")
 check("the update button leads out of the app (Google Play or its web page)",
-      bool(m) and went not in (None, PKG), {"resumed": went})
+      went not in (None, PKG), {"resumed": went, "button": bool(m)})
 
 adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
 time.sleep(4)
