@@ -374,6 +374,15 @@ stays out); Open with / Share now also take text/plain, text/markdown, text/x-ma
 | Combine into one | — (one desk on the phone) | offered with two desks; asks the D-198 question listing "none of what is left out" (AT-45, decided) |
 | Press (from the shelf) | **writes** `Documents/Chuvadi Documents/Compressed/sv-desk-pressed.pdf`, visible in Files; card controls 14–34 px (**AT-48**) | card not found by my script |
 
+## Round 24m (run 47055342496): patch 38 bb6a487 — F-14b on the phone, function suite on phone-36 and phone-35
+| Check | Phone 36 | Phone 35 (donor WebView 133) |
+|---|---|---|
+| F-14b (AT-29) a sideways swipe to page 4, then turn at once: page 4 in landscape and back in portrait | **PASS** | **PASS** |
+| Function suite | **21 of 21** (+ F-11a/b recorded via SV-6) | **21 of 21** |
+| R-10 (now counting only the app's own crashes) | PASS | PASS |
+
+F-14b had never been tested on the phone before this round. The old step tapped a "Next page" button, which the phone doesn't have, so the page never moved. It now swipes, as F-02 does. AT-29 is not present on the phone.
+
 ## Round 24k–l (runs 47032315168, 47043564454): patch 38 bb6a487 — desk tools by touch (AT-50)
 | Tool | Phone 36 | Tablet 36 |
 |---|---|---|
