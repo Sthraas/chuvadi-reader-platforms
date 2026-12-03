@@ -662,3 +662,16 @@ Branches checked: `platform/foundation-pr` 5e63202, `platform/foundation` e2fb8c
 - **Check-in 3 (08:15 IST):** Reader main still 6ca4c94; patch 42 is being built on `platform/foundation` (0ed2fe5, pieces 1–4), not merged yet. `platform/web` 6efdff6 took N-5's words ("Chuvadi's reader stopped for you"); Web Test (f6f6bcd) checked them and moved its sign-off.
   - **Early check of WT-35 in patch 42:** piece 1 (b9c367e) carries my diff exactly (`git apply -R --check` succeeds). I ran `wt35.py` on `platform/foundation` 0ed2fe5 in three browsers × four profiles. All ten Settings pages match what I proved, apart from the date (clock) and piece 4's own new hint under "Name new files" ("Each tool says what it did: -edited, -stamped, …"), which isn't WT-35's. No console errors. I'll re-run once patch 42 is merged.
 - **Check-in 4, the last overnight (09:50 IST):** Reader main still 6ca4c94; patch 42 isn't merged. `platform/foundation-pr42` is now out for review (it carries WT-35), `platform/foundation` is at 98e87de, `platform/mobile-ui` at 94c4862 and `main` at a9d0639. Web (6efdff6) and Web Test (f6f6bcd) haven't moved; nothing new for the portal UI. No more check-ins scheduled; when patch 42 is merged I'll take it, re-run `wt35.py` and the portal sweep.
+
+## 2026-12-04 — session 39 (coordinator 02:27: patches 39–42 merged into Reader main c3d8452, D-241 to D-244; take main, build, check, log)
+- **Branches:** Reader main c3d8452 (fetched read-only), `platform/foundation` 33e57c6, `platform/foundation-pr43` (new), `platform/web` 6efdff6, `platform/web-test` f6f6bcd, `platform/mobile-ui` b17895d, `main` 9f5c31f.
+- **Merge:** `platform/foundation` 98e87de ("PR text for patch 42") has exactly c3d8452's code, so I merged it. As with patch 38, the two histories split, giving 11 conflicts. I took the Foundation's files as they are for `src`, `tests`, `ci`, `global.json`, `tools/PixelProof`, `tools/StartupProbe`, `docs/foundation` and the solution file, and kept my preview in the solution. Shared code is **byte-identical to Reader main c3d8452**; this branch's own folders (`.github`, `docs/design-handoff`, `docs/web-ui`, my preview) are untouched.
+- **Build and tests:** `-warnaserror` 0 warnings. Tests 537 + 16 + 56 + 170 = **779 pass**, 0 fail, 10 skipped (the Foundation's).
+- **Checks** (Chromium, Firefox, WebKit):
+  - **D-239 / WT-35:** all ten Settings pages on four profiles match my overnight early check (dates aside), and the Windows profile is as before.
+  - **Portal sweep against patch 38:** 63 screens, no text differences (clock aside). Pixels differ only on the nine Settings screens (D-239's leaner list and Account page, as designed) and the known Chromium chip sliver.
+  - **Drop overlay:** 6 of 6, no console errors.
+  - **Sessions:** on the phone, Save session… at Sign out and ⋮ › Open session… (44 px) restore the desk. Desktop's Ctrl K is as before.
+- **Still open, N-1:** the phone's Excel footer still runs off the screen whenever a held-feature note shows (360, 390 and 412 px; tablet and desktop fit). My diff still applies and waits for Arun.
+- **Note:** my preview registers no engine, so engine steps 2 and 3 are seen here only as unchanged screens. The portal's engine use is Web's (N-2).
+- **For Web Test:** re-test on this head once Web takes c3d8452.
