@@ -90,3 +90,9 @@ It has only been seen on GitHub's Intel VM, with synthetic CGEvent drags. Whethe
 
 **For Foundation's option-2 fix:** the rail must act on a click or tap however the pointer arrives, including a touch-type pointer with no hover before it.
 **For the check:** the rails case has a new pass e (311b2295). Before each scene, pass e does a drag in an earlier launch. Run 47013640276 (suite railse, pass e only, on the current app) lists which items miss today.
+
+### railse 47013640276 (pass e: a drag in an earlier launch, then a 1.5 s rest and a click; no AX read)
+50 of 50 items acted on the first click on all three runners, 15-Intel included. So the earlier-launch drag alone, with this click method, did not reproduce M-30.
+v7 differs in two ways. It read the AX tree between the move and the click, as P26 does. It also clicked straight away, with no "park" move inside the window first.
+Pass e now clicks P26's way, with the rest and the AX read (dcbe4684), in run 47018642410.
+If that still doesn't reproduce M-30, the check falls back to P26 itself and the bisect's v7 and v9, which do reproduce it. Those stay in the final check either way.
