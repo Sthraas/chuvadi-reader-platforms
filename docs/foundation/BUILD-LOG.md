@@ -1238,3 +1238,13 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
 - Where processing is on a shared server (`Capabilities.ServerSide`: the portal), Settings leave out what belongs to the desktop app: kiosk, local sign-in and roles, the audit trail, crash drafts, and a diagnostics file on the Desktop. A new `PlatformText.HidesDesktopOnlySettings` decides it. Desktop and Android are unchanged.
 - Tests: Web UI's PortalWordingTests +5 (56).
 - Proof: both solutions build with 0 warnings; Web UI 56, Mobile Ui 16, Core's Settings and Platform tests pass.
+
+### 94. Patch 42, piece 2: AT-47 and AT-48, Arrange's touch targets (3 Dec)
+- **AT-47:** the shelf tools ("Collapse all", "Interleave") are `min-height: 44px` in the tablet shell (and the phone's).
+- **AT-48:** Arrange's cards meet the phone's 44 px rule, as the other cards do (AT-25): the close button, Light / Balanced / Strong, the foot's buttons, and "change…" for the folder with a 44 px hit area. That is the Press card, and Numbering, Export and Scatter, which share its parts.
+- All in `mobile.css`, scoped to the tablet and phone shells; desktop is unchanged.
+- **New proof `tools/PixelProof/touch-targets.js`:**
+  - **tablet landscape** measures every shelf tool;
+  - **phone** opens the Shelf with a tap, opens a file's Press card and measures its controls.
+  - Before: tablet 0 of 2 (18 px in the preview, 43 on the device), phone 0 of 6. These are AT-48's own numbers: Close 26, the strengths 29, "change…" 14, Press → 34.
+  - After: tablet 2 of 2 and phone 6 of 6 at 44 px. The card still fits the phone (412 × 915).
