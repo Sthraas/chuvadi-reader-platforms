@@ -32,6 +32,12 @@ public static class EngineWire
     /// workbook the engine keeps open; and letting it go.</summary>
     public const byte SheetRows = 15, SheetFind = 16, SheetColumn = 17, WorkbookText = 18, CloseWorkbook = 19;
 
+    /// <summary>Step 3, piece 1: a small reader by name (<see cref="EngineReads"/>).</summary>
+    public const byte RunReader = 20;
+
+    /// <summary>Step 3, piece 2: a writing job by name (<see cref="EngineJobs"/>), in a short-lived engine of its own.</summary>
+    public const byte RunJob = 21;
+
     /// <summary>The first byte of <see cref="LoadWorkbook"/>'s answer: the whole model follows, or the layout only (the
     /// cells stay in the engine under <see cref="WorkbookLayout.Id"/>).</summary>
     public const byte WholeModel = (byte)'W', LayoutOnly = (byte)'L';
@@ -44,6 +50,10 @@ public static class EngineWire
 
     /// <summary>The largest frame either side accepts (a drawn page is at most a few MB; images by address).</summary>
     public const int MaxFrame = 256 * 1024 * 1024;
+
+    /// <summary>The largest frame a writing job's engine may send back: a bound file, as large as the app itself could
+    /// hold it (step 3, piece 3).</summary>
+    public static readonly int MaxJobFrame = Array.MaxLength;
 
     public static void Write(Stream s, byte code, ReadOnlySpan<byte> payload)
     {
@@ -62,12 +72,20 @@ public static class EngineWire
         (T)(JsonSerializer.Deserialize(payload, typeof(T), EngineJson.Default) ?? throw new InvalidDataException("Empty engine message."));
 
     /// <summary>Null at the end of the stream (the other side has gone).</summary>
-    public static (byte Code, byte[] Payload)? Read(Stream s)
+    public static (byte Code, byte[] Payload)? Read(Stream s) => Read(s, MaxFrame);
+
+    /// <summary>As <see cref="Read(Stream)"/>, accepting frames up to <paramref name="max"/> bytes.</summary>
+    public static (byte Code, byte[] Payload)? Read(Stream s, int max) => Read(s, _ => max);
+
+    /// <summary>As <see cref="Read(Stream)"/>, accepting frames up to the size <paramref name="maxFor"/> gives for the
+    /// frame's code (a writing job may carry a whole file).</summary>
+    public static (byte Code, byte[] Payload)? Read(Stream s, Func<byte, int> maxFor)
     {
         Span<byte> head = stackalloc byte[5];
         if (!Fill(s, head)) return null;
         var n = BinaryPrimitives.ReadInt32LittleEndian(head[1..]);
-        if (n < 0 || n > MaxFrame) throw new InvalidDataException($"Engine frame of {n} bytes refused.");
+        var max = maxFor(head[0]);
+        if (n < 0 || n > max) throw new InvalidDataException($"Engine frame of {n} bytes refused.");
         var payload = new byte[n];
         if (!Fill(s, payload)) return null;
         return (head[0], payload);

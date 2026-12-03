@@ -71,6 +71,14 @@ public sealed class EngineViews(IPdfReader reader) : IViewEngine
         Ask(EngineWire.SanitizeHtml, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new MarkupRequest(html, allowRemoteImages, highlight), EngineJson.Default.MarkupRequest),
             EngineJson.Default.HtmlSanitizeResult, null, null, cancellationToken);
 
+    public byte[]? Read(ReadRequest request, CancellationToken cancellationToken = default)
+    {
+        if (Engine is not { } engine) return null;
+        var path = request.Passwords.Keys.FirstOrDefault();
+        return engine.SendAsync(EngineWire.RunReader, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(request, ReadJson.Default.ReadRequest),
+            EngineLimits.Open, path is null ? null : Path.GetFileName(path), cancellationToken).GetAwaiter().GetResult();
+    }
+
     private T? Ask<T>(byte op, byte[] request, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type, string? fileName, string? path, CancellationToken cancellationToken)
         where T : class
     {

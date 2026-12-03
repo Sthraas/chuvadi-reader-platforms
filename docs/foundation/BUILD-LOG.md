@@ -1084,3 +1084,151 @@ See `docs/foundation/PAGE-IMAGES.md` for the design, the hooks per host and the 
 - **Excel grid proof 26 of 26** three ways: in the app, with the engine whole, and with the engine by range.
 - **Proof:** both solutions build with 0 warnings; 738 tests pass, 10 skipped; trimmed probe 60 of 60, the same 17 trim notes.
 - **Engine step 2 is complete on Linux, in the bench:** Word, Excel (whole and by range), text, Markdown and HTML are all read in the engine. For Windows: section 70's steps with a Word document, a workbook and a Markdown file open. A Windows-side large workbook check would be welcome (a sheet of 200,000 cells, the design's 100 MB case): it should open through the engine by range.
+
+### 85. Engine step 3, piece 1: the small readers in the engine (D-202) (3 Dec)
+- **The small readers run in the viewing engine:**
+  - document properties;
+  - the outline (a tab's bookmarks, and an Arrange source's);
+  - the signatures check (with the default options; anything else is checked in the app);
+  - what a page operation leaves out (the card before Bind, Merge and Split);
+  - folder search (each file);
+  - the Library's page count for each file.
+- **How:** one generic request, `RunReader`, names the reader and carries its arguments as JSON with the passwords already given for its files in this run, so a locked file the person unlocked is read there too. The engine runs the same Core code and sends the answer back (`EngineReads`, `ReadJson`). Each service takes the engine where the kit has one and runs itself where there is none (other hosts, or `CHVD_NO_ENGINE=1`).
+- **Tests: EngineReadTests (6), against the real engine.**
+  - rich.pdf (bookmarks, labels, language), layered.pdf, the signed F08 and inherited-cropbox.pdf: properties, outline, signatures and the page-operation check identical to the app's own.
+  - Folder search and the page count identical.
+  - A locked file read with the password given in the app.
+- **Proofs with the engine on:** library holds 13 of 13 (the page-operation card), new-file lock 22 of 22.
+- **Proof:** both solutions build with 0 warnings; 744 tests pass, 10 skipped.
+- **Next in step 3:** the writing jobs (Arrange's Bind, Combine, Lift and Scatter, Merge, Split, Stamp, Flatten, Press, Password, Sign, Redact, Export) in a short-lived engine per job (D-202 A2).
+  - **Design point:** a job needs the app's in-memory state: the passwords given, the lock chosen for a set of files (D-223) and the files made here. A job also adds to it.
+  - **Plan:** each job carries a snapshot in and brings back what it added. The library's `EncryptionOptions` inside a lock is sent as its parts (passwords, permissions, algorithm) and rebuilt.
+
+### 86. Engine step 3, piece 2: Press, Flatten, Merge, Extract and Split in a short-lived engine per job (D-202 A2) (3 Dec)
+- **Each writing job gets an engine of its own:**
+  - `EngineJobRunner` starts it with the viewing engine's limits and ends it when the job is done, so a hostile file stops only its job's engine, and viewing never waits behind a job.
+  - One request, `RunJob`, names the job and carries its arguments as JSON. The engine runs the same Core code. With no engine (other hosts, or `CHVD_NO_ENGINE=1`) the job runs in the app, as before.
+- **So far:** Press (Make smaller), Flatten, and Merge, Extract and Split (Tools).
+- **The app's state goes with the job and comes back (`JobState`):**
+  - the passwords given (BUG-19), the lock chosen for a set of files and the files made here (D-223);
+  - what the job adds (a working copy's passwords, say) is merged back.
+  - A lock crosses as its parts (`LockWire`): the passwords, the algorithm, metadata, and the permissions as the actions they grant. They are read back from the /P mask with the library's own `PermissionMask`, so the engine's `WithPermissions` writes the same mask.
+- **Refusals cross as themselves:** a job the file's permissions forbid is the same exception, with the same message, as in the app.
+- **Tests: EngineJobTests (7), against the real engine:**
+  - Press and Flatten write a file byte for byte the app's own;
+  - Merge with a locked file keeps the lock as in the app;
+  - Split and Extract write the same pages;
+  - a refused Extract is the same exception;
+  - a lock and the app's state cross and come back the same.
+- **Proofs with the engine on:** new-file lock 22 of 22; desktop 27 of 27 identical with the engine off and on.
+- **Proof:** both solutions build with 0 warnings; 751 tests pass, 10 skipped; trimmed probe 61 of 61 (the job engine added), the same 17 trim notes.
+- **Next in step 3:** Arrange's Bind, Combine, Lift and Scatter; Stamp; Password; Sign; Redact; Export, each as a job the same way.
+
+### 87. Engine step 3, piece 3: Arrange's Bind, Lift, Combine, N-up and Booklet in a job's engine (D-202 A2) (3 Dec)
+- **Arrange's composer runs each composition in a short-lived engine of its own:**
+  - composing a desk's pages (Bind, Lift, Bind all, and each desk of Combine);
+  - writing pages straight to a file (one page out, the working copy);
+  - merging the bound desks into one file (Combine);
+  - N-up and Booklet.
+  The watermark, header and footer, numbering and bookmarks are then laid on the composed bytes in the app, as before. They work on the app's own composed file; a source's bookmarks are already read in the engine (section 85).
+- **The composed bytes come back over the wire, not through a file:**
+  - Compose in the app never writes a locked source's pages to disk (only blanks and pictures go to scratch), and the job keeps it so.
+  - A job's reply is now `[head length][the reply as JSON][the job's bytes]`, as a drawn page is sent.
+  - The viewing engine's frames stay at 256 MB at most. A job's engine may send up to the largest array .NET allows, so any desk the app could bind in memory itself binds in a job too.
+- **Platform contract kept:** a job's engine now starts with Purpose `"tool"`, the contract's name for it (it said `"job"`).
+- **Tests: EngineJobTests +3 (10), against the real engine:**
+  - a desk with a turned page, a coloured blank, a cropped page and margins, made A4, composes to bytes identical to the app's own;
+  - a locked source's pages are written locked, opening only with its password, in the app and in the job;
+  - Combine, N-up and Booklet write files byte for byte the app's own.
+- **Proofs with the engine on:** new-file lock 22 of 22, library holds, close-guard Arrange and Arrange comes back: 60 checks, 0 failures. Two engines run at once during a Bind: the viewing engine and the job's.
+- **Proof:** both solutions build with 0 warnings; 754 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes.
+- **Next in step 3:** Stamp, Password, Sign, Redact and Export as jobs.
+
+### 88. Engine step 3, piece 4: Password, Export, Sign and Redact in a job's engine (D-202 A2) (3 Dec)
+- **Now in a short-lived engine per job:**
+  - setting a password and removing it;
+  - exporting pages as pictures;
+  - signing with a certificate file (the .pfx is opened there too);
+  - redaction, boxes and patterns in one pass.
+- **How they cross:**
+  - a signature's time zone in its serialized form, so the local zone and a custom one arrive the same;
+  - a redaction pattern as its regex, options, time-out and pages. A pattern with a validator (none today: the Redact page's patterns have none) is applied in the app.
+- **Failures in a job's engine are now the exceptions the tool throws in the app**, so the Ui says them as before:
+  - a wrong or missing password is the library's own `PdfPasswordRequiredException`. Before this, Merge (piece 2) said "The password is wrong." where the app says "One of the files is locked with a password…";
+  - a tool's own sentence (`InvalidOperationException`) stays one;
+  - any other failure stays not one, so Merge says "Merge failed: …" as in the app.
+  The viewing engine's mapping is unchanged.
+- **Job counting:** a refused or failed job counts as run in its engine.
+- **Tests: EngineJobTests +5 (15), against the real engine:**
+  - a password set with print and copy off grants the same actions;
+  - a removed password writes the app's own bytes;
+  - a refused removal is the same exception and message, and a wrong password is the library's exception, in both;
+  - a wrong password in Merge is the library's exception;
+  - Export's pictures are byte for byte the app's;
+  - Redact with a box and a pattern writes the app's own file;
+  - a signature with a box, reason, place and a custom time zone verifies with the same signer, and a wrong .pfx password says the same.
+- **Proofs with the engine on:**
+  - signature box: place, then cover over the engine-signed copy, the same as before;
+  - locked mark 11 of 11.
+  Two engines run at once while signing.
+- **Proof:** both solutions build with 0 warnings; 759 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes.
+- **Next in step 3:** Stamp (its source is the tab's bytes in memory, so the job takes bytes in as well as out).
+
+### 89. Engine step 3, piece 5: Stamp in a job's engine; a job's request carries bytes (D-202 A2) (3 Dec)
+- **A tab's Stamp (watermark, and header and footer when the library's hold lifts, D-225) is laid in a short-lived engine of its own:**
+  - its source is the tab's bytes in memory, read through its lock (D-207). They go with the request, and the stamped bytes come back locked the same way;
+  - nothing is written to disk on the way, as in the app.
+- **A job's request now carries bytes as its reply does:** `[head length][the request as JSON][the bytes]`.
+  - The engine accepts a `RunJob` frame up to the largest array .NET allows, and every other frame still at 256 MB at most.
+  - `IJobEngine.RunJob` takes the bytes (Core and Hosting both changed; no other host implements it).
+- **The app's culture goes with a stamp**, so a header's date reads as it does in the app.
+- **Tests: EngineJobTests +1 (16):** a locked tab's watermark laid in the engine gives the same text as the app's, and the result opens only with the tab's password. (The footer waits for the library in both.)
+- **Proofs with the engine on:** new-file lock, library holds, close-guard Arrange, Arrange comes back and locked mark: 71 checks, 0 failures.
+- **Proof:** both solutions build with 0 warnings; 760 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes.
+
+### 90. Engine step 3, piece 6: Recovery and the bookmark editor's save in a job's engine (D-202 A2) (3 Dec)
+- **Recovery** ("Try to repair (new copy)", "Try recovery") repairs a damaged file in a short-lived engine of its own. That is where a damaged file most needs to be kept away from the app. The result card, and the refusal "This file couldn't be repaired. Nothing was saved.", are as before.
+- **The bookmark editor's save** writes the tab's bookmarks into its source (its bytes in memory, through its lock, D-207) in a job's engine. The new `OutlineService.WriteThrough` holds the read-write-lock steps the Reader page did itself.
+  - **Shared Ui:** Reader.razor now calls it (one line) and injects the job engine (for the coordinator: no change to what anyone sees).
+- **Measure stays as it is:** it only reads, through the page's session, which is already the engine's.
+- **Tests: EngineJobTests +2 (18), against the real engine:**
+  - a file with its trailer cut off is repaired to the app's own bytes and result, and a hopeless file is refused with the same message;
+  - bookmarks written through a locked tab's lock give the app's own outline, and the file still opens only with its password.
+- **Proofs with the engine on:**
+  - locked mark 11 of 11;
+  - desktop off against on: 25 of 27 identical. Home differs by 31 sub-pixels in the animated library chart, and Library by a 2-pixel sliver at the search box's edge. The same content is seen side by side; the home one has come and gone since section 84.
+- **Proof:** both solutions build with 0 warnings; 762 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes.
+
+### 91. Engine step 3, piece 7: Mark's save and Protect's save in a job's engine (D-202 A2) (3 Dec)
+- **Found while taking stock of what still opens a file in the app:** Mark's save (Save and Save as from Mark) and Protect's save flatten what was drawn into the source through `RedactService.FlattenAsync` / `FlattenToFileAsync`. Those are the most used saves, and they now run in a short-lived engine per save:
+  - **Mark:** the tab's bytes go with the request and come back flattened, with the same lock (D-207). Nothing is written to disk on the way.
+  - **Protect:** the source is read and the file written there.
+- **What crosses:** each page's redaction boxes, text boxes, pictures (their bytes) and shapes. A freehand line's points are value tuples, so the job's JSON now includes fields.
+- **"Nothing to save — …"** is still said in the app before any job starts.
+- **Tests: EngineJobTests +1 (19):** a locked tab with a redaction, a text box, a picture, a rectangle and a freehand line flattens in the engine to the app's own document (compared opened with its password). It still opens only with that password. The same drawing into a plain file writes the app's own bytes, and the refusal is the same.
+- **Proofs with the engine on:** locked mark (its Save as is Mark's save) 11 of 11, new-file lock 22 of 22. Two engines run at once while saving.
+- **Proof:** both solutions build with 0 warnings; 763 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes.
+- **Still read in the app (next piece):**
+  - the Redact page's text search and "is this file tagged" check;
+  - Arrange's search in a source;
+  - a tab's save reading its source's lock (`TabSave`: which password, may it change).
+
+### 92. Engine step 3, piece 8: Redact's search, the tagged check and Arrange's search in a job's engine (D-202 A2) (3 Dec)
+- **These readers run in a job's engine, not the viewing engine:**
+  - the Redact page's text search;
+  - its "is this file tagged" check;
+  - Arrange's search in a source.
+  A search can take a while on a long file. The viewing engine answers one request at a time, so a search there would hold up the pages being drawn; in a job's own engine it doesn't. A file that can't be read is still "not tagged", as in the app.
+- `BenchService` takes the job engine (an optional last constructor argument; the kit's registration fills it).
+- **Tests: EngineJobTests +2 (21):**
+  - Redact's search for three queries (plain, case and whole word, nothing found) gives the app's own matches, boxes and snippets;
+  - the tagged check agrees;
+  - Arrange's source search gives the app's pages.
+- **Proofs with the engine on:** library holds, close-guard Arrange and Arrange comes back: 38 checks, 0 failures.
+- **Proof:** both solutions build with 0 warnings; 765 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes.
+  - `SingleInstanceTests.Second_launch_hands_its_files_to_the_running_copy` failed once under the full suite's load ("Standalone" where "HandedOver" was expected). It passed 17 of 17 three times on its own right after. Noted as a timing flake to watch; this piece doesn't touch it.
+- **One thing still read in the app, for Arun's decision:** before a tab's save, `TabSave` opens the tab's source bytes to read its lock (which password opened it, whether it may change, the lock to keep). That parses the file's trailer and encryption dictionary, not its pages. Options:
+  - **(a) Leave it in the app.** Small, and it reads only the lock. But a hostile cross-reference table is still parsed in the app.
+  - **(b) Ask the viewing engine, which already has the tab's file open**, for its lock. No bytes cross, and nothing is parsed twice. Needs one new viewing request and a change to how the save plans its lock.
+  - **(c) Plan the lock inside each save job** (the bytes already go there). The Ui keeps calling as now, and the lock questions come back as the same exceptions. But the password checks ("is this the owner password") still need (a) or (b).
+  - **Lean: (b).** It removes the last parse of a tab's file in the app with the least moved, and the questions stay where they are.

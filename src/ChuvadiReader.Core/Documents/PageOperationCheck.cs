@@ -25,6 +25,11 @@ public static class PageOperationCheck
 
     /// <summary>What a page operation would leave out of this file. A file that cannot be read here (missing,
     /// damaged, needs a password) is reported with nothing found: the operation itself says what is wrong.</summary>
+    /// <summary>Step 3 (D-202): <see cref="Inspect(string)"/> in the engine where the host has one.</summary>
+    public static PageOperationFile Inspect(string path, ChuvadiReader.Core.Engine.IViewEngine? engine) =>
+        ChuvadiReader.Core.Engine.EngineReads.Ask(engine, ChuvadiReader.Core.Engine.EngineReads.PageOperation, new ChuvadiReader.Core.Engine.PathArgs(path),
+            ChuvadiReader.Core.Engine.ReadJson.Default.PathArgs, ChuvadiReader.Core.Engine.ReadJson.Default.PageOperationFile, [path]) ?? Inspect(path);
+
     public static PageOperationFile Inspect(string path)
     {
         string name = Path.GetFileName(path);

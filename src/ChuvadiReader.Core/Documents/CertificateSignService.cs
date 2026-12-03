@@ -74,6 +74,11 @@ public sealed record CertificateSummary(
 /// </summary>
 public sealed class CertificateSignService
 {
+    private readonly ChuvadiReader.Core.Engine.IJobEngine? _jobs;
+
+    /// <param name="jobs">Step 3 (D-202 A2): where the kit has one, the file is signed in a short-lived engine of its own.</param>
+    public CertificateSignService(ChuvadiReader.Core.Engine.IJobEngine? jobs = null) => _jobs = jobs;
+
     /// <summary>True since chuvadi-pdf 3.31.2.</summary>
     public static bool IsAvailable => true;
 
@@ -125,6 +130,14 @@ public sealed class CertificateSignService
         CertificateSignOptions? options = null,
         CancellationToken ct = default)
     {
+        if (_jobs is not null && await Task.Run(() => ChuvadiReader.Core.Engine.EngineJobs.Ask(_jobs, ChuvadiReader.Core.Engine.EngineJobs.Sign,
+                new ChuvadiReader.Core.Engine.SignArgs(sourcePath, outputPath, pfxPath, pfxPassword, options?.Reason, options?.Location, options?.ContactInfo, options?.FieldName,
+                    options?.SigningTime, options?.Box, options?.TimeZone?.ToSerializedString(), options is not null),
+                ChuvadiReader.Core.Engine.JobJson.Default.SignArgs, ChuvadiReader.Core.Engine.JobJson.Default.NoAnswer, Path.GetFileName(sourcePath), ct), ct).ConfigureAwait(false) is not null)
+        {
+            return;   // signed in a job's engine
+        }
+
         var (leaf, others) = LoadPfx(pfxPath, pfxPassword);
         try
         {

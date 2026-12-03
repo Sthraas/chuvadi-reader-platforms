@@ -2771,7 +2771,7 @@
             bool into = target == path;
             var (source, saveLock) = await Task.Run(() => TabSave.Prepare(tab, intoSource: into));
             if (into) await WriteBack.CheckSourceOrThrowAsync(path);   // P-11: nothing written if it changed
-            var bytes = await Task.Run(() => SourceLock.Lock(_outline.Write(SourceLock.Plain(source, saveLock.OpenPassword), tree), saveLock));
+            var bytes = await Task.Run(() => _outline.WriteThrough(source, saveLock, tree));   // step 3: in a job's engine
             if (into)
             {
                 await Tabs.ReloadActiveAsync(() =>
@@ -3827,8 +3827,14 @@
         public double height { get; set; }
     }
 
+    [Inject] private ChuvadiReader.Core.Engine.IViewEngine? ViewEngine { get; set; }
+
+    [Inject] private ChuvadiReader.Core.Engine.IJobEngine? Jobs { get; set; }
+
     protected override async Task OnInitializedAsync()
     {
+        _outline.Engine = ViewEngine;   // step 3 (D-202): the tab's bookmarks are read in the engine
+        _outline.Jobs = Jobs;           // and written in a job's
         Tabs.Changed += OnTabsChanged;
         OpenDoc.Requested += OnOpenRequestedLive;
         Lifecycle.BackRequested += OnBackRequested;

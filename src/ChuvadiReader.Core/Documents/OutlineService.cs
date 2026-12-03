@@ -47,8 +47,34 @@ public sealed class OutlineService
     /// <summary>Reads the outline of a file into an editable tree.</summary>
     public IReadOnlyList<BookmarkNode> Read(string path)
     {
+        if (ChuvadiReader.Core.Engine.EngineReads.Ask(Engine, ChuvadiReader.Core.Engine.EngineReads.Outline, new ChuvadiReader.Core.Engine.PathArgs(path),
+                ChuvadiReader.Core.Engine.ReadJson.Default.PathArgs, ChuvadiReader.Core.Engine.ReadJson.Default.ListBookmarkNode, [path]) is { } remote)
+        {
+            return remote;   // step 3 (D-202): read in the engine
+        }
+
         using var doc = PdfFiles.Open(path);
         return Read(doc);
+    }
+
+    /// <summary>Step 3 (D-202): where the outline is read when the host has the engine (null reads it here).</summary>
+    public ChuvadiReader.Core.Engine.IViewEngine? Engine { get; set; }
+
+    /// <summary>Step 3 (D-202 A2): where a tab's bookmarks are written when the host has a job engine (null writes them here).</summary>
+    public ChuvadiReader.Core.Engine.IJobEngine? Jobs { get; set; }
+
+    /// <summary>Writes <paramref name="nodes"/> into a tab's <paramref name="source"/> through its lock (D-207): read with
+    /// the lock's open password in memory, returned with the same lock. In a job's engine where the host has one.</summary>
+    public byte[] WriteThrough(byte[] source, SaveLock saveLock, IReadOnlyList<BookmarkNode> nodes)
+    {
+        if (ChuvadiReader.Core.Engine.EngineJobs.AskWithData(Jobs, ChuvadiReader.Core.Engine.EngineJobs.Outline,
+                new ChuvadiReader.Core.Engine.OutlineArgs(ChuvadiReader.Core.Engine.LockWire.From(saveLock), [.. nodes]),
+                ChuvadiReader.Core.Engine.JobJson.Default.OutlineArgs, ChuvadiReader.Core.Engine.JobJson.Default.NoAnswer, null, default, source) is { } written)
+        {
+            return written.Data;
+        }
+
+        return SourceLock.Lock(Write(SourceLock.Plain(source, saveLock.OpenPassword), nodes), saveLock);
     }
 
     /// <summary>Writes <paramref name="nodes"/> as the outline of <paramref name="srcBytes"/>,
