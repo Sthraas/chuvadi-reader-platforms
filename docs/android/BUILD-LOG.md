@@ -1247,3 +1247,8 @@ tablet API 36 50/50, API 35 WebView gate 4/4 on both; Release versionCode 92 on 
   anywhere else; it goes when Mobile UI merges main. Told to the coordinator.
 - Android still has no engine host (`NoParseEngineHost`), so engine steps 2 and 3 run their in-app path here, as before.
 - Composition: Debug `-warnaserror` 0 warnings, 0 errors; MobileUi.Tests 16/16, Hosting.Tests 170/170.
+
+**Run 93** ([47202090163](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/47202090163), head
+d0c0900, main c3d8452 + Mobile UI b17895d): all green on all four emulators. Phone API 36 48/48 platform checks,
+tablet API 36 50/50, API 35 WebView gate 4/4 on both, gestures 11/11 and 13/13; Release versionCode 93 on every
+device. This is the build for the Test chats' re-test.
