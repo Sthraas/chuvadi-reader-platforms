@@ -807,7 +807,8 @@ through it."
   the checklist below first stayed on run 46990851134's package. **Update 3 Dec 05:55 UTC:** Linux re-ran it
   (run 47014428000, attempt 2): the unit tests passed and both x64 packages were built and checked, with the same
   127/129 UI pass (36a, 36b). The checklist below now uses that package, which has the B-37 fix. The sign-off is
-  carried to dcdad459 (docs only: Linux's morning note).
+  carried to dcdad459 (docs only: Linux's morning note) and 4977b938 (docs and the man page's UNSAVED WORK section;
+  the app is unchanged).
 
 ## Arun's check — Linux c0bff359 (patch 38, files read in the engine; B-37 fixed)
 

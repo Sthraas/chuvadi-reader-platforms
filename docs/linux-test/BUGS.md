@@ -1829,3 +1829,16 @@ engine with step 2) and HO33's PDF gap (I'd save the tab list before the open st
   `1494d5e136729160019f1a2035069f5ba21f358792b9be9e8d0e9c4bb27200be` (hashed by streaming the artifact, kept until
   3 Mar 2027). Arun's checklist in RESULTS.md now uses it, so his laptop check includes the B-37 fix.
 - No new bugs. Open: B-31, B-39, B-41, B-42, the HO33 PDF gap (S4).
+
+## Linux Test — 3 Dec 19:10 UTC: 4977b938 (build log 74, D-240), sign-off carried
+
+- `platform/linux` 4977b938 changes docs and one packaged file, the man page `chuvadi-reader.1`, which gains an
+  UNSAVED WORK section (sign-outs the desktop can't hold: a power button set to power off at once, `systemctl
+  poweroff`, the app ended by force). The app itself is unchanged from c0bff359, so the sign-off is carried.
+  The new page renders with `nroff -man -ww` with no warnings, and the section reads as written.
+- E-1 (the engine's hard memory cap through `RLIMIT_DATA`) is measured by Linux and proposed to Foundation as a diff;
+  it isn't in this push. I'll run `t_patch38.py mem` and the bomb again when it lands.
+- D-240 settles my open items: **B-42** and the **HO33 PDF gap** go as I leaned and Foundation has both in patch 43;
+  **B-37 option C** is a yes once the secure printing design is done. Nothing for Arun from Linux Test now except
+  ec348f0c.
+- Arun's checklist stays on run 47014428000 (c0bff359). The man page isn't in that package; it changes nothing to try.
