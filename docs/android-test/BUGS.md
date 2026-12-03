@@ -33,7 +33,7 @@ run [42518447149](https://github.com/Sthraas/chuvadi-reader-platforms/actions/ru
   - New automatic check SV-27b from round 23: SheetOne 1 / 2, Next → SheetThree 2 / 2, Previous → 1 / 2. It will fail until the patch lands; that is expected, not a new bug.
 
 ## For Arun's decision (logged overnight 3 Dec, Android Test)
-### AT-46 · S3 · Foundation (shared Ui, incoming files) · **open, needs a decision** (R24 + R24b, phone and tablet, 6 of 6) — "Open with Chuvadi" while Arrange is showing doesn't open the file
+### AT-46 · S3 · Foundation (shared Ui, incoming files) · **open, fix decided** (3 Dec: option (a), Open with and Share always open the file as a document; waits on patch 43's "opened" contract) (R24 + R24b, phone and tablet, 6 of 6) — "Open with Chuvadi" while Arrange is showing doesn't open the file
 **Steps:** open Arrange. From another app (Files, a mail attachment) choose Open with › Chuvadi on a PDF, then on a .txt.
 **Seen:**
 - the PDF goes onto the shelf ("Added 1 file to the shelf.") and no tab opens;
@@ -103,7 +103,7 @@ Every other card on the phone meets the 44 dp rule. The card itself fits on scre
 **Fix:** the phone's 44 px rule for card buttons and chips (as `.closeq .fc-btn` got for AT-25) applied to the Press card, with "change…" given a 44 px hit area.
 **Same on the phone's Scatter card (R24j):** Close 26 px, "change…" 14 px, Scatter → 34 px. Probably every desk-tool card shares these styles.
 
-## AT-50 · **S2** · Foundation / Mobile UI (desk ⋯ menu) · **open** (R24h–l, tablet portrait 4 of 4, phone 2 of 2; raised to S2 in R24l: on the phone these tools can't be reached at all) — the desk's ⋯ menu is taller than the screen; on the tablet its lower half sits under the Shelf, so Scatter, Export, Lift and Bind desk can't be reached by touch
+## AT-50 · **S2** · Foundation / Mobile UI (desk ⋯ menu) · **open, fix decided** (D-245, 4 Dec: option (b), the desk menu becomes a bottom sheet on the phone and tablet; Foundation, patch 43) (R24h–l, tablet portrait 4 of 4, phone 2 of 2; raised to S2 in R24l: on the phone these tools can't be reached at all) — the desk's ⋯ menu is taller than the screen; on the tablet its lower half sits under the Shelf, so Scatter, Export, Lift and Bind desk can't be reached by touch
 **Steps:** tablet API 36 portrait, Arrange with the Shelf open (as it opens by default), a desk with pages, tap the desk's ⋯.
 **Seen:** the menu runs from y 119 to y 1318 css px on a 1224 px screen (24 items). Everything from "Duplicate desk" down is behind the Shelf sheet (`elementFromPoint` on Scatter and Lift gives `pgn` / `bench-shelf`) or below the screen. That includes Image, Blank page, Reverse, Sort, Impose, Number pages, Size, Watermark, Header / footer, Scatter, Export, Lift, Bind desk, Delete. Screenshot: `screenshots/r24/tablet-desk-menu-under-shelf.png`. On the phone the same menu (117 → 1316 on an 839 px screen) also runs off the bottom. I haven't yet checked whether it can be scrolled there; my script pressed Scatter from the page, and Scatter itself works (R24j).
 **R24l, by touch only (as a person would):**

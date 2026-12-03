@@ -374,6 +374,22 @@ stays out); Open with / Share now also take text/plain, text/markdown, text/x-ma
 | Combine into one | — (one desk on the phone) | offered with two desks; asks the D-198 question listing "none of what is left out" (AT-45, decided) |
 | Press (from the shelf) | **writes** `Documents/Chuvadi Documents/Compressed/sv-desk-pressed.pdf`, visible in Files; card controls 14–34 px (**AT-48**) | card not found by my script |
 
+## Round 25 (run 47183852900): platform/android 06a3ff3 — D-240 (versionCode from the run number, working-copy tidy) on patch 38 + P-12; all four emulators (D-239)
+| Area | Phone 36 | Phone 35 | Tablet 36 | Tablet 35 |
+|---|---|---|---|---|
+| **R-08** update from round 24's patch 38 build, incl. **R-08f** versionCode 1 → 81 and **R-08g** tidy log ("Working copies: removed 0, kept 2"), Recent and tabs kept | 7 of 7 | 7 of 7 | 7 of 7 | 7 of 7 |
+| D-07 window | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 |
+| Design | 42 of 42 | 42 of 42 | 29 of 30 (AT-47) | 29 of 30 (AT-47) |
+| Function | 21 of 21 | 21 of 21 | 21 of 21 | 21 of 21 |
+| Drift | 8 of 9 (AT-44) | 8 of 9 (AT-44) | 8 of 9 (AT-44) | 7 of 9 (AT-37, AT-44) |
+| Saves: known open | AT-42, AT-43, AT-46, AT-50, B-41 | same | AT-43, AT-46, AT-50, B-41 | same |
+| Saves: new | **SV-12a pinch out didn't zoom** (page 388 px before and after) | same | — | — |
+| AT-13 cold open | PASS | PASS | PASS | PASS |
+| Update screen on stock WebView 124 (API 35) | — | PASS | — | PASS |
+| App crashes / ANR | 0 | 0 | 0 | 0 |
+
+SV-12a: first failure in eight phone rounds. It may be one of my new cover cases (SV-29–35 run first now) leaving the app in a state where the fingers land on something else. Round 26 will show whether it repeats; I'll file it only if it's the app.
+
 ## Round 24n (run 47068460491): patch 38 bb6a487 — AT-50 in landscape (SV-34)
 | Check | Phone 36 landscape | Tablet 36 landscape |
 |---|---|---|

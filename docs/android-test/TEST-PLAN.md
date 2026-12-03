@@ -113,6 +113,8 @@ after the UI was ready are reported separately as upper bounds.
 | R-10 | No crash / ANR / console error over the whole run (logcat FATAL, ANR, chromium console errors) |
 
 ## Re-tests waiting for the patch after engine step 1
+- From the next build with patches 39–42 (Reader main c3d8452): P-12 and AT-44 Back (DR-8, plus a sheet and a card open), AT-47 and AT-48 (design touch targets, SV-33d), AT-45 (Merge, Split and Bind of plain files go straight to the picker), D-226 thumbnails (SV-35: shelf and desk thumbnails are painted raster images).
+- Patch 43: AT-50 desk menu as a bottom sheet (SV-33, SV-34: every item reachable by touch, portrait and landscape, Shelf open); AT-46 (SV-31).
 - AT-45 (a): Merge, Split and Bind of plain files go straight to the picker; a file with something to lose (form, links, outline) still asks.
 - AT-47, AT-48 (patch 42): shelf tools and the phone Press card at least 44 px.
 - D-239: every patch round also runs on phone-35 and tablet-35 with the donor WebView (`"api35_full": true`).
