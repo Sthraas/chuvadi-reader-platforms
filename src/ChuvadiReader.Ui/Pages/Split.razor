@@ -215,7 +215,7 @@
             {
                 var n = await Tools.SplitToFolderAsync(_sourcePath, dir);
                 if (n > 0) await WriteBack.DeliverOrThrowAsync(dir);
-                _status = $"Wrote {n} files to {PathLabels.Describe(dir)}.";
+                _status = $"Saved {n} files → {PathLabels.Describe(dir)}";   // D-232
             }
             catch (Exception ex)
             {
@@ -246,7 +246,7 @@
                 await Tools.ExtractRangeAsync(_sourcePath, outPath, from - 1, to - from + 1);
                 await WriteBack.DeliverOrThrowAsync(outPath);
                 _resultPath = outPath;
-                _status = $"Saved pages {from}–{to} to {System.IO.Path.GetFileName(outPath)}.";
+                _status = $"Saved → {System.IO.Path.GetFileName(outPath)} · pages {from}–{to}";   // D-232
             }
             catch (Exception ex)
             {

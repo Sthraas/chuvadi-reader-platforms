@@ -123,6 +123,12 @@ public sealed class SignatureCheckOptions
 /// </summary>
 public sealed class SignatureCheckService
 {
+    private readonly ChuvadiReader.Core.Engine.IViewEngine? _engine;
+
+    /// <param name="engine">Step 3 (D-202): the signatures are checked in the engine where the host has one (with the
+    /// default options; anything else is checked here).</param>
+    public SignatureCheckService(ChuvadiReader.Core.Engine.IViewEngine? engine = null) => _engine = engine;
+
     private static readonly Lazy<IReadOnlyList<ChuvadiX509>> SystemRoots = new(LoadSystemRoots);
 
     public Task<SignatureCheckReport> CheckAsync(
@@ -135,6 +141,12 @@ public sealed class SignatureCheckService
     /// <summary>Synchronous core of <see cref="CheckAsync"/>.</summary>
     public SignatureCheckReport Check(string pdfPath, string? password = null, SignatureCheckOptions? options = null, CancellationToken ct = default)
     {
+        if (options is null && ChuvadiReader.Core.Engine.EngineReads.Ask(_engine, ChuvadiReader.Core.Engine.EngineReads.Signatures, new ChuvadiReader.Core.Engine.SignatureArgs(pdfPath, password),
+                ChuvadiReader.Core.Engine.ReadJson.Default.SignatureArgs, ChuvadiReader.Core.Engine.ReadJson.Default.SignatureCheckReport, [pdfPath], ct) is { } remote)
+        {
+            return remote;
+        }
+
         options ??= new SignatureCheckOptions();
         try
         {

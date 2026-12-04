@@ -55,6 +55,36 @@ public class Patch35FixesTests
     }
 
     [Fact]
+    public async Task A_pdf_still_opening_when_the_app_dies_comes_back_held()
+    {
+        // HO33 (Linux Test): the open never finishes (the app dies during it); the tab was saved before it started.
+        var storage = new MemoryStorage();
+        var path = TestPdf.TextPage("Still opening");
+        var first = new TabsService(new NeverOpens(), storage);
+        using var stop = new CancellationTokenSource();
+        var opening = first.OpenAsync(path, "opening.pdf", DocumentFormat.Pdf, stop.Token);
+        await Task.Delay(300);
+        Assert.False(opening.IsCompleted);   // the app "dies" here: nothing after the open runs
+
+        var next = new TabsService(new ChuvadiPdfReader(), storage);
+        await next.RestoreAsync();
+        var held = Assert.Single(next.Tabs);
+        Assert.Equal(path, held.Path);
+        Assert.True(held.HeldAfterCrash);
+        Assert.Null(held.Session);
+        stop.Cancel();
+    }
+
+    private sealed class NeverOpens : IPdfReader
+    {
+        public async Task<IPdfSession> OpenAsync(string path, string fileName, string? password = null, CancellationToken cancellationToken = default, bool transparentBackground = false)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
+            throw new InvalidOperationException("never");
+        }
+    }
+
+    [Fact]
     public async Task A_failed_repair_writes_nothing()
     {
         var folder = Path.Combine(Path.GetTempPath(), "chvd-rec-" + Guid.NewGuid().ToString("N"));
@@ -123,7 +153,7 @@ public class TextNotHeldTests
     {
         var src = File.ReadAllBytes(TestPdf.BlankPage(300, 200));
         var texts = new Dictionary<int, PageText> { [0] = new(0, new[] { new TextAnno(0.1, 0.1, 0.8, 0.3, "Test தமிழ் 😀", "Helvetica", false, false, 12, "#000000", "left", 0, 1.2) }) };
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => new RedactService().FlattenAsync(src, SaveLock.None,
+        var ex = await Assert.ThrowsAsync<TextNotHeldException>(() => new RedactService().FlattenAsync(src, SaveLock.None,
             new Dictionary<int, PageRedaction>(), "#000000", texts, new Dictionary<int, PageImage>(), new Dictionary<int, PageShape>()));
         Assert.Contains("😀", ex.Message);
     }
@@ -133,7 +163,7 @@ public class TextNotHeldTests
     {
         var src = File.ReadAllBytes(TestPdf.BlankPage(300, 200));
         var st = new StampService();
-        Assert.Throws<InvalidOperationException>(() => st.ApplyWatermark(src, new DeskWatermark { Text = "DRAFT வரைவு" }, new[] { 0 }));
+        Assert.Throws<TextNotHeldException>(() => st.ApplyWatermark(src, new DeskWatermark { Text = "DRAFT வரைவு" }, new[] { 0 }));
         Assert.NotEqual(src, st.ApplyWatermark(src, new DeskWatermark { Text = "BROUILLON é" }, new[] { 0 }));
     }
 }

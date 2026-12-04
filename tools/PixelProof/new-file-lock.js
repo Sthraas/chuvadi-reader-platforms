@@ -23,7 +23,7 @@ const text = (file) => execFileSync('pdftotext', ['-layout', file, '-'], { stdio
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
   const errs = []; p.on('pageerror', e => errs.push(String(e)));
   const choice = () => p.evaluate(() => { const c = document.querySelector('.choiceq'); return c ? { title: c.querySelector('.closeq-title').textContent.trim(), text: c.querySelector('.closeq-text').textContent.replace(/\s+/g, ' ').trim(), options: [...c.querySelectorAll('.choiceq-option')].map(x => ({ label: x.querySelector('b').textContent.trim(), detail: (x.querySelector('.choiceq-detail')?.textContent || '').trim() })), focus: document.activeElement && document.activeElement.textContent.trim() } : null; });
-  const status = () => p.evaluate(() => document.body.innerText.match(/(Combined|Bound) [^\n]*→ [^\n]*/)?.[0] || '');
+  const status = () => p.evaluate(() => document.body.innerText.match(/Saved → [^\n]*/)?.[0] || '');
   const continueOps = async () => { if (await p.locator('.pageopq').count()) { await p.locator('.pageopq button', { hasText: 'Continue' }).click(); await p.waitForTimeout(400); } };
   const waitChoice = () => p.waitForSelector('.choiceq', { timeout: 10000 }).catch(() => { });
 
@@ -51,8 +51,8 @@ const text = (file) => execFileSync('pdftotext', ['-layout', file, '-'], { stdio
   await combine(); await continueOps(); await waitChoice();
   check(!!(await choice()), 'asked again on the next Combine (the answer is for one operation)');
   await p.locator('.choiceq-option', { hasText: `The lock of ${bn}` }).click(); await p.waitForTimeout(3000);
-  const st = await status(); const out = saved((st.split('→ ')[1] || '').trim());
-  check(/Combined 2 desks/.test(st) && !!out, 'picking a lock combines the desks', st);
+  const st = await status(); const out = saved(((st.split('→ ')[1] || '').split(' · ')[0]).trim());
+  check(/^Saved → \S+\.pdf · 2 desks combined/.test(st) && !!out, 'picking a lock combines the desks', st);
   if (out) {
     check(spawnSync('qpdf', ['--requires-password', out]).status === 0, 'the combined file needs a password');
     check(opens(out, 'b-pw') && !opens(out, 'a-pw'), 'it opens with the chosen lock\'s password, not the other');
@@ -72,12 +72,12 @@ const text = (file) => execFileSync('pdftotext', ['-layout', file, '-'], { stdio
   await footBtn.click({ force: true }); await p.waitForTimeout(600);   // a press reaches an aria-disabled button, as it does for a person
   check(!(await p.locator('.modal-scrim').count()) && /Headers and footers come back with the next update\./.test(await p.evaluate(() => document.body.innerText)), 'a press says it, and no editor opens');
   const boundAfter = async (click) => {
-    await p.evaluate(() => { window.__lastStatus = document.body.innerText.match(/(Combined|Bound) [^\n]*→ [^\n]*/g)?.join('|') || ''; });
+    await p.evaluate(() => { window.__lastStatus = document.body.innerText.match(/Saved → [^\n]*/g)?.join('|') || ''; });
     await click();
-    await p.waitForFunction(() => { const m = document.body.innerText.match(/Bound [^\n]*→ [^\n]*/g); return m && document.body.innerText.match(/(Combined|Bound) [^\n]*→ [^\n]*/g).join('|') !== window.__lastStatus; }, null, { timeout: 15000 }).catch(() => { });
+    await p.waitForFunction(() => { const m = document.body.innerText.match(/Saved → [^\n]*/g); return m && document.body.innerText.match(/Saved → [^\n]*/g).join('|') !== window.__lastStatus; }, null, { timeout: 15000 }).catch(() => { });
     await p.waitForTimeout(500);
-    const st = await p.evaluate(() => document.body.innerText.match(/Bound [^\n]*→ [^\n]*/)?.[0] || '');
-    return saved((st.split('→ ')[1] || '').trim());
+    const st = await p.evaluate(() => document.body.innerText.match(/Saved → [^\n]*/)?.[0] || '');
+    return saved(((st.split('→ ')[1] || '').split(' · ')[0]).trim());
   };
   const f = await boundAfter(async () => { await p.locator('.bt-bind').nth(nDesks - 1).click(); await p.waitForTimeout(400); await continueOps(); });
   check(!(await choice()), 'Bind does not ask about two page numbers (only the numbering is written)');
@@ -102,8 +102,8 @@ const text = (file) => execFileSync('pdftotext', ['-layout', file, '-'], { stdio
     check(!(await pw()), 'the right one closes the card');
     if (await p.locator('.pageopq').count()) { await p.locator('.pageopq button', { hasText: 'Continue' }).click(); await p.waitForTimeout(600); }
     await p.waitForTimeout(2500);
-    const st = await p.evaluate(() => document.body.innerText.match(/Bound [^\n]*→ [^\n]*/)?.[0] || '');
-    check(/Bound/.test(st), 'then the desk binds', st);
+    const st = await p.evaluate(() => document.body.innerText.match(/Saved → [^\n]*/)?.[0] || '');
+    check(/^Saved → \S+\.pdf/.test(st), 'then the desk binds (D-232: Saved → its file)', st);
   }
 
   check(errs.length === 0, 'no script errors', errs.join(' | '));

@@ -21,10 +21,16 @@ var builder = WebApplication.CreateBuilder(args);
 // session's components the moment its browser closes instead of keeping them registered for minutes.
 builder.Services.AddRazorComponents().AddInteractiveServerComponents(o => o.DisconnectedCircuitRetentionPeriod = TimeSpan.Zero);
 builder.Services.AddChuvadiReader(AppStateLifetime.Process);
+var lifecycle = new PreviewLifecycle();
+builder.Services.AddSingleton<ChuvadiReader.Platform.IAppLifecycle>(lifecycle);   // D-234 proof
 // Engine step 1, piece 5: CHVD_PREVIEW_ENGINE=<folder of ChuvadiReader.Engine> reads files in the engine, as the
 // Windows and Linux hosts do, so every proof can be run with the engine on and compared with it off.
 if (Environment.GetEnvironmentVariable("CHVD_PREVIEW_ENGINE") is { Length: > 0 } engineFolder)
     builder.Services.AddSingleton<ChuvadiReader.Platform.IParseEngineHost>(new ChuvadiReader.Hosting.Engine.ProcessParseEngineHost(engineFolder));
+// D-202 B1 proof: CHVD_PREVIEW_WHOLE_MODEL_BYTES makes every workbook larger than that stay in the engine, by range.
+if (long.TryParse(Environment.GetEnvironmentVariable("CHVD_PREVIEW_WHOLE_MODEL_BYTES"), out var wholeModel))
+    builder.Services.AddSingleton<ChuvadiReader.Core.Engine.IViewEngine>(sp =>
+        new ChuvadiReader.Hosting.Engine.EngineViews(sp.GetRequiredService<ChuvadiReader.Core.Reader.IPdfReader>()) { WholeModelLimit = wholeModel });
 builder.Services.AddSingleton<IAppStorage, MemoryStorage>();
 builder.Services.AddSingleton<IFilePicker, FixturePicker>();
 builder.Services.AddSingleton<IImageClipboard, NoClipboard>();
@@ -118,6 +124,9 @@ foreach (var extra in (Environment.GetEnvironmentVariable("CHVD_OPEN") ?? "").Sp
 {
     first = await tabs.OpenAsync(extra, Path.GetFileName(extra), DocumentFormatExtensions.FromPath(extra));
 }
+
+// POST /__preview/back: the Android Back gesture, as the host raises it (D-234, AT-44).
+app.MapPost("/__preview/back", () => Results.Ok(new { took = lifecycle.Back(), backs = lifecycle.BackCount, homes = lifecycle.HomeCount }));
 
 // POST /__preview/open?path=…: open a real file while the app runs, as a host's Open does (the Linux fresh-open check).
 app.MapPost("/__preview/open", async (string path) =>

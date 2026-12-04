@@ -1450,3 +1450,9 @@ export function focusQuery(sel) {
     if (!el) return;
     try { el.focus({ preventScroll: true }); el.select(); } catch { }
 }
+
+// B-39 (A): before a file dialog, a Mark text box being typed in lets go of the focus, so it doesn't come back to it.
+export function blurTyping() {
+    const a = document.activeElement;
+    if (a && a.classList && a.classList.contains('mk-ta')) { try { a.blur(); } catch { } }
+}

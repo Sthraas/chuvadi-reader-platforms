@@ -33,14 +33,18 @@ public sealed class BenchService
     private string _baselineSig = "";   // structural signature of that state
     private bool _restoring;            // true while applying a snapshot, to suppress re-recording
     private readonly ChuvadiReader.Core.Documents.StampService _stamp;
+    private readonly ChuvadiReader.Core.Engine.IJobEngine? _jobs;
     private readonly IAppPaths? _paths;
     private readonly ISessionSources _sessionSources;
     private readonly ChuvadiReader.Core.Documents.OutlineService _outline = new();
 
     public const int MaxDesks = 30;
 
-    public BenchService(IPdfReader reader, BenchComposer composer, ChuvadiReader.Core.Documents.ExportService export, IAppPaths? paths = null, SessionService? sessions = null, ISessionSources? sessionSources = null)
+    public BenchService(IPdfReader reader, BenchComposer composer, ChuvadiReader.Core.Documents.ExportService export, IAppPaths? paths = null, SessionService? sessions = null, ISessionSources? sessionSources = null,
+        ChuvadiReader.Core.Engine.IViewEngine? viewEngine = null, ChuvadiReader.Core.Engine.IJobEngine? jobs = null)
     {
+        _jobs = jobs;
+        _outline.Engine = viewEngine;   // step 3 (D-202): a source's bookmarks are read in the engine
         _paths = paths;
         _sessionSources = sessionSources ?? new OwnSessionSources();
         _sessions = sessions;
@@ -491,7 +495,7 @@ public sealed class BenchService
                                                     && string.Equals(s.Path, path, StringComparison.OrdinalIgnoreCase));
         if (existing is null)
         {
-            var session = await _reader.OpenAsync(path, fileName, PdfPasswords.For(path), ct).ConfigureAwait(false);   // BUG-19
+            var session = await OpenForShelfAsync(path, fileName, ct).ConfigureAwait(false);   // BUG-19, D-207
             _sources.Add(new BenchSource
             {
                 Index = (_sources.Count == 0 ? 0 : _sources.Max(s => s.Index) + 1),
@@ -503,6 +507,57 @@ public sealed class BenchService
 
         EnsureDesk();
         Raise();
+    }
+
+    /// <summary>D-207 (BUG-19, Windows Test re-test 2 Dec): encryption is never a restriction. The shelf opens a file
+    /// with the password already given for it in this run (in its tab or any tool); when none is known, it asks
+    /// (<see cref="OpenPasswordAsk"/>), again after a wrong one, and the password given is then used by every tool.
+    /// Cancelled, or with no one to ask, the file stays off the shelf with <see cref="NeedsPasswordException"/>.</summary>
+    private async Task<IPdfSession> OpenForShelfAsync(string path, string fileName, CancellationToken ct)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                return await _reader.OpenAsync(path, fileName, PdfPasswords.For(path), ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is Chuvadi.Pdf.Primitives.PdfPasswordRequiredException or ChuvadiReader.Core.Engine.PasswordNeededException)
+            {
+                if (attempt > 0 || OpenPasswordAsk is not { } ask) throw new NeedsPasswordException(fileName);
+                string? error = null;
+                while (true)
+                {
+                    var typed = await ask(new PasswordQuestion("Password", OpenPasswordText(fileName), error)).ConfigureAwait(false);
+                    if (typed is null) throw new NeedsPasswordException(fileName);
+                    if (await TryRememberAsync(path, typed, ct).ConfigureAwait(false)) break;   // known now: opened with it
+                    error = TabsService.WrongPassword;
+                }
+            }
+        }
+    }
+
+    private static Task<bool> TryRememberAsync(string path, string password, CancellationToken ct) => Task.Run(() =>
+    {
+        // Read shared (another program may hold the file); null means a wrong password: asked again, saying so.
+        var kind = ChuvadiReader.Core.Documents.SourceLock.Kind(SharedRead.AllBytes(path), password);
+        if (kind is null) return false;
+        var owner = kind == Chuvadi.Pdf.Encryption.PdfPasswordKind.Owner;
+        PdfPasswords.Remember(path, owner ? null : password, owner ? password : null);
+        return true;
+    }, ct);
+
+    /// <summary>The question the shelf asks for a file whose password isn't known yet.</summary>
+    public static string OpenPasswordText(string fileName) =>
+        $"{fileName} is locked with a password. Enter it to put its pages on the shelf.";
+
+    /// <summary>Set by the layout to the shell's password card (D-207). Returns the password typed, or null on Cancel.</summary>
+    public Func<PasswordQuestion, Task<string?>>? OpenPasswordAsk { get; set; }
+
+    /// <summary>A file left off the shelf because its password wasn't given.</summary>
+    public sealed class NeedsPasswordException(string fileName)
+        : Exception($"{fileName} wasn't added: it needs its password.")
+    {
+        public string FileName { get; } = fileName;
     }
 
     /// <summary>Find-or-add a source by (file name, path) and return its stable index.
@@ -597,12 +652,26 @@ public sealed class BenchService
     {
         var s = _sources.FirstOrDefault(x => x.Index == sourceIndex);
         if (s is null || string.IsNullOrWhiteSpace(query)) return System.Array.Empty<int>();
+        if (_jobs is not null && await Task.Run(() => ChuvadiReader.Core.Engine.EngineJobs.Ask(_jobs, ChuvadiReader.Core.Engine.EngineJobs.SourceSearch,
+                new ChuvadiReader.Core.Engine.TextSearchArgs(s.Path, query, false, false, null, null, s.PageCount),
+                ChuvadiReader.Core.Engine.JobJson.Default.TextSearchArgs, ChuvadiReader.Core.Engine.JobJson.Default.ListInt32, s.FileName, ct), ct).ConfigureAwait(false) is { } found)
+        {
+            return found.ToArray();   // step 3, piece 8: searched in a job's engine, so viewing never waits behind it
+        }
+
+        return await SearchPages(s.Path, query, s.PageCount, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>The pages of <paramref name="path"/> (below <paramref name="pageCount"/>) where <paramref name="query"/>
+    /// appears, in order; the same in the app and in a job's engine.</summary>
+    public static async Task<int[]> SearchPages(string path, string query, int pageCount, CancellationToken ct)
+    {
         var pages = new SortedSet<int>();
         var opts = new Chuvadi.Pdf.Rendering.DisplayList.SearchOptions { CaseSensitive = false, WholeWord = false };
-        using var doc = PdfFiles.Open(s.Path);
+        using var doc = PdfFiles.Open(path);
         await foreach (var m in Chuvadi.Pdf.Rendering.DisplayList.DocumentSearch.SearchAsync(doc, query, opts, ct).WithCancellation(ct))
         {
-            if (m.PageNumber >= 0 && m.PageNumber < s.PageCount) pages.Add(m.PageNumber);
+            if (m.PageNumber >= 0 && m.PageNumber < pageCount) pages.Add(m.PageNumber);
         }
         return pages.ToArray();
     }
@@ -643,14 +712,21 @@ public sealed class BenchService
             return false;
         }
 
-        return source.Session.TryGetRenderedSvg(pageIndex, out svg);
+        return source.Session.TryGetThumbnail(pageIndex, ThumbPixels, out svg);
     }
 
     public Task<string> RenderSourceThumbAsync(int sourceIndex, int pageIndex, CancellationToken ct = default)
     {
         var source = _sources.First(s => s.Index == sourceIndex);
-        return source.Session.RenderPageSvgAsync(pageIndex, ct);
+        return source.Session.RenderThumbnailAsync(pageIndex, ThumbPixels, ct);
     }
+
+    /// <summary>D-226 (BUG-25): the shelf's and desks' thumbnails are small pictures, this many pixels on their longest
+    /// side: sharp at twice the largest shelf size (104 × 147 px) and the desk's (84 px wide).</summary>
+    public const int ThumbPixels = 300;
+
+    /// <summary>D-226: Crop and Compare show one page large; they get a larger picture.</summary>
+    public const int LargeThumbPixels = 1200;
 
     // ── desks ─────────────────────────────────────────────────────────────────
 
@@ -997,7 +1073,10 @@ public sealed class BenchService
 
     // ── desk-page thumbnails ────────────────────────────────────────────────────
 
-    public bool TryGetThumb(BenchPage page, out string svg)
+    public bool TryGetThumb(BenchPage page, out string svg) => TryGetThumb(page, large: false, out svg);
+
+    /// <summary>A desk page's thumbnail if drawn; <paramref name="large"/> for Crop and Compare (D-226).</summary>
+    public bool TryGetThumb(BenchPage page, bool large, out string svg)
     {
         if (page.IsBlank)
         {
@@ -1012,13 +1091,13 @@ public sealed class BenchService
             return false;
         }
 
-        return source.Session.TryGetRenderedSvg(page.OriginalIndex, out svg);
+        return source.Session.TryGetThumbnail(page.OriginalIndex, large ? LargeThumbPixels : ThumbPixels, out svg);
     }
 
-    public Task<string> RenderThumbAsync(BenchPage page, CancellationToken ct = default)
+    public Task<string> RenderThumbAsync(BenchPage page, CancellationToken ct = default, bool large = false)
     {
         var source = _sources.First(s => s.Index == page.SourceIndex);
-        return source.Session.RenderPageSvgAsync(page.OriginalIndex, ct);
+        return source.Session.RenderThumbnailAsync(page.OriginalIndex, large ? LargeThumbPixels : ThumbPixels, ct);
     }
 
     // ── selection (global across desks) ─────────────────────────────────────────
@@ -1411,7 +1490,12 @@ public sealed class BenchService
         bytes = ApplyNumbering(bytes, desk, desk.Pages);
         bytes = ApplyBookmarks(bytes, desk, desk.Pages);
         ChuvadiReader.Core.Documents.NewFileLock.WriteBytes(outputPath, bytes, newLock, ScratchFiles.IsWorkingCopy(_paths, outputPath));
+        LastWriteNote = newLock.NewOwnerPassword ? ChuvadiReader.Core.Documents.SourceLock.NewOwnerNote : null;   // B-39 (D-210)
     }
+
+    /// <summary>B-39 (D-207, D-210): what the last Bind's file should be told with, on its own line under "Bound →":
+    /// that the copy opens with the same password and its permissions password is new. Null when there's nothing to say.</summary>
+    public string? LastWriteNote { get; private set; }
 
     private static ChuvadiReader.Core.Documents.SaveLock NewFileLockFor(IEnumerable<BenchPage> pages) =>
         ChuvadiReader.Core.Documents.NewFileLock.For(BenchComposer.SourcesOf(pages));
@@ -1728,7 +1812,7 @@ public sealed class BenchService
         {
             return _stamp.ApplyHeaderFooter(bytes, hf, pageIdx, filePath, DateTimeOffset.Now);
         }
-        catch
+        catch (Exception ex) when (ex is not ChuvadiReader.Core.Documents.TextNotHeldException)   // AT-39: a refusal is said, never swallowed
         {
             return bytes; // never let a footer failure block the bind
         }
@@ -1772,7 +1856,7 @@ public sealed class BenchService
         {
             return _stamp.ApplyNumbering(bytes, num, composed.Count);
         }
-        catch
+        catch (Exception ex) when (ex is not ChuvadiReader.Core.Documents.TextNotHeldException)   // AT-39: a refusal is said, never swallowed
         {
             return bytes; // numbering must never block the bind
         }
@@ -1892,7 +1976,7 @@ public sealed class BenchService
                     throw new FileNotFoundException(sd.FileName);
                 }
 
-                var pdfSession = await _reader.OpenAsync(open, Path.GetFileName(sd.FileName), PdfPasswords.For(open), ct).ConfigureAwait(false);   // BUG-19
+                var pdfSession = await OpenForShelfAsync(open, Path.GetFileName(sd.FileName), ct).ConfigureAwait(false);   // BUG-19, D-207: asks if not known
                 var src = new BenchSource
                 {
                     Index = _sources.Count == 0 ? 0 : _sources.Max(s => s.Index) + 1,

@@ -69,6 +69,16 @@ public static class NewFileLock
     private static readonly ConcurrentDictionary<string, (string? Open, string? Owner)> Made =
         new(OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Step 3 (D-202): the locks chosen (D-223) and the files made here, for a job in a short-lived engine.</summary>
+    internal static (Dictionary<string, SaveLock> Chosen, Dictionary<string, (string? Open, string? Owner)> Made) Snapshot() => (new(Chosen), new(Made));
+
+    /// <summary>Step 3: what a job chose or made comes back here.</summary>
+    internal static void Merge(IEnumerable<KeyValuePair<string, SaveLock>> chosen, IEnumerable<KeyValuePair<string, (string? Open, string? Owner)>> made)
+    {
+        foreach (var (k, v) in chosen) Chosen[k] = v;
+        foreach (var (k, v) in made) Made[k] = v;
+    }
+
     /// <summary>The lock a new file from <paramref name="path"/> gets; null when the file has no lock.</summary>
     public static SaveLock? Of(string path)
     {

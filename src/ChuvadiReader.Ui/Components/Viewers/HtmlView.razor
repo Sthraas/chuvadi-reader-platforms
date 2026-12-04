@@ -83,6 +83,8 @@
     private SourceLines? _src;
     private int? _loadedCodePage;
 
+    private ChuvadiReader.Core.Engine.IViewEngine? Engine => Services.GetService(typeof(ChuvadiReader.Core.Engine.IViewEngine)) as ChuvadiReader.Core.Engine.IViewEngine;
+
     private TextViewService Service =>
         Services.GetService(typeof(TextViewService)) as TextViewService ?? new TextViewService();
 
@@ -162,9 +164,10 @@
         var allow = _allowRemote;
         var q = _query;
         var css = BaseCss(_scale);
+        var engine = Engine;
         var (result, srcdoc) = await Task.Run(() =>
         {
-            var r = HtmlSanitizer.Sanitize(text, allow, q);
+            var r = engine?.SanitizeHtml(text, allow, q) ?? HtmlSanitizer.Sanitize(text, allow, q);   // D-207: in the engine
             return (r, HtmlSanitizer.BuildSrcDoc(r.BodyHtml, allow, css, r.Title));
         });
         _result = result;

@@ -197,6 +197,7 @@ public abstract class ViewerBase : ComponentBase, IAsyncDisposable
     protected static (string Text, string? Detail) Describe(Exception ex, string what) => ex switch
     {
         DocumentViewException dve => (dve.Message, dve.InnerException?.Message),
+        Core.Engine.EngineStoppedException stop => (Core.Engine.EngineStop.From(stop).Text, Core.Engine.EngineStop.From(stop).Detail),   // D-202 step 2
         IOException or UnauthorizedAccessException => (Core.Reader.TabsService.CantRead, ex.Message),
         _ => ($"This file is damaged or isn't {what} Chuvadi can read.", ex.Message),
     };

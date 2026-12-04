@@ -50,7 +50,7 @@
                                                                OpenLabel="@(IsPortal ? "Upload" : "Open")" OpenIcon="@(IsPortal ? "upload" : "folder")"
                                                                MenuFooter="@(Platform.Chrome.AccountMenu ? PortalMenuFooter : null)"
                                                                StatusSlot="_statusSlot">
-            <CascadingValue Value="_statusSlot" IsFixed="true">@Body</CascadingValue>
+            <CascadingValue Value="_statusSlot" IsFixed="true">@PageBody</CascadingValue>
         </ChuvadiReader.Ui.Components.Platform.Phone.PhoneShell>
     }
     else
@@ -210,7 +210,7 @@
         </nav>
 
         <main class="content">
-            <CascadingValue Value="_statusSlot" IsFixed="true">@Body</CascadingValue>
+            <CascadingValue Value="_statusSlot" IsFixed="true">@PageBody</CascadingValue>
         </main>
     </div>
 
@@ -477,6 +477,30 @@
 </div>
 
 @code {
+    // AR59 (Windows Test re-test, 2 Dec): an error in a page (a click on Arrange's shelf, say) stopped the whole
+    // interface: Blazor's red strip, the clock frozen, nothing answering, and nothing in the error log. The page is
+    // now held in an error boundary: only it is replaced, by a plain message with a way back; the side bar, the
+    // tabs and every open file stay, and the error goes to the host's error log through the framework's logger.
+    private ErrorBoundary? _pageBoundary;
+
+    private RenderFragment PageBody => @<ErrorBoundary @ref="_pageBoundary">
+        <ChildContent>@Body</ChildContent>
+        <ErrorContent>
+            <div class="pagefail" role="alert">
+                <Icon Name="warning" Size="40" />
+                <div class="pagefail-t">Something went wrong on this page.</div>
+                <div class="pagefail-sub">Your open files and unsaved changes are kept. The error was written to Chuvadi's error log.</div>
+                <button class="pagefail-btn" @onclick="RecoverPage">Go back to Home</button>
+            </div>
+        </ErrorContent>
+    </ErrorBoundary>;
+
+    private void RecoverPage()
+    {
+        Go("/");
+        _pageBoundary?.Recover();
+    }
+
     private static readonly (DocMode Mode, string Icon, string Label, string Key)[] _modeDefs =
     {
         (DocMode.Read, "reading-mode", "Read", "1"),
@@ -926,7 +950,9 @@
         Shell.PageOperationAskHandler = AskAboutPageOpAsync;
         Shell.ChoiceAskHandler = AskChoiceAsync;
         Shell.PasswordAskHandler = AskPasswordAsync;
+        Bench.OpenPasswordAsk = AskPasswordAsync;   // D-207: the shelf asks with the same card
         Life.BackRequested += OnBackOnQuestion;   // subscribed before the shells', so a question is answered first
+        Life.HomeRequested += OnHomeRequested;    // D-234: the Back nobody took
         Theme.Changed += OnThemeChanged;
         Win.StateChanged += OnWinChanged;
         Tabs.Changed += OnTabsChanged;
@@ -951,6 +977,18 @@
 
     // ── where are we ──────────────────────────────────────────────────────
     private string Path => "/" + Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].TrimEnd('/');
+
+    /// <summary>D-234 (AT-40): Back that nothing on screen took. From any page it goes Home (a Settings section goes to
+    /// Settings); on Home it answers false, so the host leaves the app (asking first about unsaved work).</summary>
+    private bool OnHomeRequested()
+    {
+        if (IsAt("/")) return false;
+        // A Settings section (settings?section=…, the phone's section page) goes back to the list, as the phone's own
+        // Back button does; everything else goes Home.
+        var to = IsAt("/settings") && Nav.Uri.Contains("section=", StringComparison.OrdinalIgnoreCase) ? "/settings" : "/";
+        _ = InvokeAsync(() => Go(to));
+        return true;
+    }
 
     private bool IsAt(string p) => p == "/" ? Path == "/" : Path.StartsWith(p, StringComparison.OrdinalIgnoreCase);
 
@@ -986,6 +1024,7 @@
 
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
     {
+        _pageBoundary?.Recover();   // AR59: going to another page leaves the failed one behind
         _docMenuOpen = false;
         if (!OnDocView)
         {
@@ -1062,9 +1101,17 @@
             .ToList();
         foreach (var t in ordered)
         {
+            // BUG-19 (D-207): the password given in the tab goes with it, even if no tool noted it yet.
+            if (!string.IsNullOrEmpty(t.Password) || !string.IsNullOrEmpty(t.OwnerPassword))
+                ChuvadiReader.Core.Documents.PdfPasswords.Remember(t.Path, t.Password, t.OwnerPassword);
+            if (_shelfDeclined.Contains(t.Path)) continue;   // asked once and cancelled: not asked again each time
             try
             {
                 await Bench.AddSourceAsync(t.Path, t.FileName);
+            }
+            catch (BenchService.NeedsPasswordException)
+            {
+                _shelfDeclined.Add(t.Path);   // the person cancelled; Add file brings it, asking again
             }
             catch (Exception ex)
             {
@@ -1072,6 +1119,8 @@
             }
         }
     }
+
+    private readonly HashSet<string> _shelfDeclined = new(StringComparer.Ordinal);
 
     private async Task FindNow()
     {
@@ -1495,8 +1544,10 @@
         if (Shell.PageOperationAskHandler == AskAboutPageOpAsync) Shell.PageOperationAskHandler = null;
         if (Shell.ChoiceAskHandler == AskChoiceAsync) Shell.ChoiceAskHandler = null;
         if (Shell.PasswordAskHandler == AskPasswordAsync) Shell.PasswordAskHandler = null;
+        if (Bench.OpenPasswordAsk == AskPasswordAsync) Bench.OpenPasswordAsk = null;
         _pwAnswer?.TrySetResult(null);
         Life.BackRequested -= OnBackOnQuestion;
+        Life.HomeRequested -= OnHomeRequested;
         _choiceAnswer?.TrySetResult(null);
         _pageOpAnswer?.TrySetResult(false);
         Theme.Changed -= OnThemeChanged;

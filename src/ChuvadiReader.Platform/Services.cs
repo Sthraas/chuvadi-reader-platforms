@@ -269,6 +269,14 @@ public interface IAppLifecycle
     /// a card or a drawer). When nobody does, the host performs its default (leave the app).
     /// </summary>
     event Func<bool>? BackRequested;
+
+    /// <summary>
+    /// D-234 (AT-40, with Android's P-12): the Back nothing on screen took (raised after <see cref="BackRequested"/>
+    /// when no handler consumed it). The Ui goes Home (a Settings section to Settings) and returns true; on Home it
+    /// returns false and the host leaves, asking first about unsaved work (<see cref="IUnsavedWork"/>). A host never
+    /// walks the web view's history. Hosts without a Back gesture never raise it.
+    /// </summary>
+    event Func<bool>? HomeRequested { add { } remove { } }
 }
 
 /// <summary>

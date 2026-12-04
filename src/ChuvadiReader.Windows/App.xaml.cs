@@ -37,7 +37,7 @@ public partial class App : Application
 
         // Single instance (W-A, F-1): a launch while Chuvadi runs hands its files to the running copy
         // and exits here, before building anything. The first launch pays only for one named mutex.
-        _instance = DesktopSingleInstance.Claim(e.Args, beforeHandOff: WpfForeground.AllowAnyProcess);
+        _instance = DesktopSingleInstance.Claim(e.Args, beforeHandOff: WpfForeground.AllowAnyProcess, log: LogText);   // NEW-1: one line per launch
         if (_instance.Role == InstanceRole.HandedOver)
         {
             Shutdown();
@@ -85,6 +85,7 @@ public partial class App : Application
 
             // Every Core service, registered once for all hosts (ChuvadiReader.Hosting).
             services.AddChuvadiReader(AppStateLifetime.Process);
+            services.AddLogging(b => Microsoft.Extensions.Logging.LoggingBuilderExtensions.AddProvider(b, new ChuvadiReader.Hosting.ErrorLogProvider(LogText)));   // AR59: a page component's error reaches the error log too
 
             // Windows implementations of the platform seams.
             services.AddSingleton<IAppStorage>(storage);
@@ -120,7 +121,7 @@ public partial class App : Application
             // all go through one router; each opens in its own tab once the Ui has rendered.
             var incoming = Services.GetRequiredService<IncomingFiles>();
             incoming.Delivered += BringToFront;
-            incoming.Receive(e.Args);
+            incoming.Receive(e.Args, ChuvadiReader.Platform.IncomingWay.Opened);   // AT-46: a launch with files opens them
             var instance = _instance;
             Services.GetRequiredService<IAppReadySignal>().Ready += () => instance.StartListening(RunOnUi);
 
@@ -250,7 +251,10 @@ public partial class App : Application
     private static bool _started;
 
     /// <summary>Adds the error to the log (kept to about 1 MB; the newest entries are at the end).</summary>
-    private static void Log(Exception ex)
+    private static void Log(Exception ex) => LogText(ex.ToString());
+
+    /// <summary>Adds a line to the error log (AR59: also the page's own errors and its browser process stopping).</summary>
+    internal static void LogText(string text)
     {
         try
         {
@@ -260,7 +264,7 @@ public partial class App : Application
                 File.Delete(LogPath);
             }
 
-            File.AppendAllText(LogPath, DateTimeOffset.Now + Environment.NewLine + ex + Environment.NewLine + Environment.NewLine);
+            File.AppendAllText(LogPath, DateTimeOffset.Now + Environment.NewLine + text + Environment.NewLine + Environment.NewLine);
         }
         catch
         {

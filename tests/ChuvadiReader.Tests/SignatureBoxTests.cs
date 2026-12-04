@@ -122,6 +122,21 @@ public sealed class SignatureBoxTests
     }
 
     [Fact]
+    public async Task A_box_with_letters_the_fonts_cant_hold_is_refused_and_nothing_is_written()   // D-210 in D-228
+    {
+        var outp = TestPdf.TempOutput();
+        var e = await Assert.ThrowsAsync<TextNotHeldException>(() => new CertificateSignService().SignWithPfxAsync(Pdf(1), outp, Pfx("A. Shiva"), "pw",
+            new CertificateSignOptions { Reason = "ஒப்புதல்", Box = new SignatureBox(0, SignatureBox.DefaultSpot, ShowReason: true) }));
+        Assert.StartsWith("These letters can't be saved into the file yet:", e.Message);
+        Assert.False(File.Exists(outp) && new FileInfo(outp).Length > 0);
+
+        // Not shown in the box, it isn't drawn, so it isn't refused (the reason is only stored in the signature).
+        await new CertificateSignService().SignWithPfxAsync(Pdf(1), outp, Pfx("A. Shiva"), "pw",
+            new CertificateSignOptions { Reason = "ஒப்புதல்", Box = new SignatureBox(0, SignatureBox.DefaultSpot, ShowReason: false) });
+        Assert.True(new FileInfo(outp).Length > 0);
+    }
+
+    [Fact]
     public async Task Without_a_box_signing_stays_invisible()
     {
         var outp = TestPdf.TempOutput();

@@ -25,14 +25,33 @@ public sealed class BenchComposer
     private sealed record Resolved(string Path, int Index, int Rotation);
 
     private readonly IAppPaths? _paths;
+    private readonly ChuvadiReader.Core.Engine.IJobEngine? _jobs;
 
     /// <param name="paths">Host folders; intermediate files go to its working folder (system temp when null).</param>
-    public BenchComposer(IAppPaths? paths = null) => _paths = paths;
+    /// <param name="jobs">Step 3, piece 3 (D-202 A2): where the kit has one, each composition runs in a short-lived engine
+    /// of its own, so a hostile source stops that engine, not the app.</param>
+    public BenchComposer(IAppPaths? paths = null, ChuvadiReader.Core.Engine.IJobEngine? jobs = null)
+    {
+        _paths = paths;
+        _jobs = jobs;
+    }
+
+    private ChuvadiReader.Core.Engine.ComposeArgs ComposeJob(IReadOnlyList<BenchPage> pages, string? normalizeSize, string? output, bool working) =>
+        new([.. pages], normalizeSize, ScratchFiles.Folder(_paths), output, working);
+
+    private static string? FileOf(IEnumerable<BenchPage> pages) =>
+        SourcesOf(pages).FirstOrDefault(p => !string.IsNullOrEmpty(p)) is { } first ? Path.GetFileName(first) : null;
 
     /// <param name="working">The file is one the app works from (D-223: its passwords are noted).</param>
     public Task ComposeToFileAsync(IReadOnlyList<BenchPage> pages, string outputPath, CancellationToken ct = default, string? normalizeSize = null, bool working = false)
         => Task.Run(async () =>
         {
+            if (ChuvadiReader.Core.Engine.EngineJobs.Ask(_jobs, ChuvadiReader.Core.Engine.EngineJobs.Compose, ComposeJob(pages, normalizeSize, outputPath, working),
+                    ChuvadiReader.Core.Engine.JobJson.Default.ComposeArgs, ChuvadiReader.Core.Engine.JobJson.Default.NoAnswer, FileOf(pages), ct) is not null)
+            {
+                return;   // written in a job's engine
+            }
+
             var newLock = NewFileLock.For(SourcesOf(pages));   // D-223
             var bytes = await ComposeAsync(pages, ct, normalizeSize).ConfigureAwait(false);
             NewFileLock.WriteBytes(outputPath, bytes, newLock, working);
@@ -46,6 +65,13 @@ public sealed class BenchComposer
     /// (preserving each input's pages as-is). Used to combine every desk into a single PDF.</summary>
     public async Task MergeFilesAsync(IReadOnlyList<string> inputPaths, string outputPath, CancellationToken ct = default)
     {
+        if (_jobs is not null && await Task.Run(() => ChuvadiReader.Core.Engine.EngineJobs.Ask(_jobs, ChuvadiReader.Core.Engine.EngineJobs.MergeFiles,
+                new ChuvadiReader.Core.Engine.MergeArgs([.. inputPaths], outputPath), ChuvadiReader.Core.Engine.JobJson.Default.MergeArgs,
+                ChuvadiReader.Core.Engine.JobJson.Default.NoAnswer, inputPaths.Count > 0 ? Path.GetFileName(inputPaths[0]) : null, ct), ct).ConfigureAwait(false) is not null)
+        {
+            return;   // written in a job's engine
+        }
+
         var newLock = await Task.Run(() => NewFileLock.For(inputPaths), ct).ConfigureAwait(false);   // D-223
         var docs = new List<PdfDocument>(inputPaths.Count);
         try
@@ -68,6 +94,7 @@ public sealed class BenchComposer
         double sheetW, double sheetH, double gutter, double margin, CancellationToken ct = default)
         => Task.Run(() =>
         {
+            if (InJob(inputPath, outputPath, rows, cols, sheetW, sheetH, gutter, margin, booklet: false, ct)) return;
             rows = Math.Max(1, rows); cols = Math.Max(1, cols);
             var newLock = NewFileLock.For([inputPath]);   // D-223
             using var src = PdfFiles.Open(inputPath);
@@ -100,6 +127,7 @@ public sealed class BenchComposer
         double sheetW, double sheetH, double gutter, double margin, CancellationToken ct = default)
         => Task.Run(() =>
         {
+            if (InJob(inputPath, outputPath, 1, 2, sheetW, sheetH, gutter, margin, booklet: true, ct)) return;
             var newLock = NewFileLock.For([inputPath]);   // D-223
             using var src = PdfFiles.Open(inputPath);
             int n = src.PageCount;
@@ -130,6 +158,12 @@ public sealed class BenchComposer
             NewFileLock.Write(outputPath, fs => pc.Write(fs), newLock, working: true);   // the new desk's source
         }, ct);
 
+    /// <summary>Step 3, piece 3: N-up or booklet in a job's engine; false when there is none here.</summary>
+    private bool InJob(string input, string output, int rows, int cols, double sheetW, double sheetH, double gutter, double margin, bool booklet, CancellationToken ct) =>
+        ChuvadiReader.Core.Engine.EngineJobs.Ask(_jobs, ChuvadiReader.Core.Engine.EngineJobs.Impose,
+            new ChuvadiReader.Core.Engine.ImposeArgs(input, output, rows, cols, sheetW, sheetH, gutter, margin, booklet, ScratchFiles.Folder(_paths)),
+            ChuvadiReader.Core.Engine.JobJson.Default.ImposeArgs, ChuvadiReader.Core.Engine.JobJson.Default.NoAnswer, Path.GetFileName(input), ct) is not null;
+
     private static void PlaceCell(PageComposer pc, PdfDocument src, int pageIndex, int realCount,
         double x, double bottom, double w, double h)
     {
@@ -153,6 +187,13 @@ public sealed class BenchComposer
         if (pages.Count == 0)
         {
             throw new InvalidOperationException("There are no pages to compose.");
+        }
+
+        if (_jobs is not null && await Task.Run(() => ChuvadiReader.Core.Engine.EngineJobs.AskWithData(_jobs, ChuvadiReader.Core.Engine.EngineJobs.Compose,
+                ComposeJob(pages, normalizeSize, null, false), ChuvadiReader.Core.Engine.JobJson.Default.ComposeArgs,
+                ChuvadiReader.Core.Engine.JobJson.Default.NoAnswer, FileOf(pages), ct), ct).ConfigureAwait(false) is { } composed)
+        {
+            return composed.Data;   // composed in a job's engine
         }
 
         var tempFiles = new List<string>();
@@ -222,7 +263,10 @@ public sealed class BenchComposer
 
                 var total = running;
 
-                var combined = docs.Count == 1
+                // B-39 (D-207): one locked source was taken as its file's bytes, still encrypted, and every step after
+                // (page by page, crop, size, margins) opened them without the password: "This PDF is encrypted". The
+                // opened document is written out instead; Bind puts the source's lock back on the result (D-223).
+                var combined = docs.Count == 1 && docs[0].Encryption is null
                     ? await File.ReadAllBytesAsync(sourceOrder[0], ct).ConfigureAwait(false)
                     : MergeToBytes(docs);
 

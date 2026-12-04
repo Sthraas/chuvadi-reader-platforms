@@ -2,6 +2,7 @@
 @implements IAsyncDisposable
 @inject IPdfReader PdfReader
 @inject IFilePicker Picker
+@inject PreferencesService Prefs
 @inject RedactService RedactSvc
 @inject RedactRequestService Handoff
 @inject OpenDocumentService OpenDoc
@@ -677,9 +678,14 @@ else
         if (acceptAll) SetAllAccepted(true);
         if (!HasAnythingToRedact) return;
 
-        var suggested = System.IO.Path.GetFileNameWithoutExtension(_path) + "-redacted.pdf";
+        var suggested = NewFileNames.Suggest(_path, NewFileNames.Redacted, Prefs.Naming);   // PS13
         var output = await Picker.PickSavePdfAsync(suggested);
         if (string.IsNullOrWhiteSpace(output)) return;
+        if (NewFileNames.RefusedAsSource(Prefs.Naming, _path!, output!))
+        {
+            _status = NewFileNames.ChooseAnother; _statusErr = true; _savedPath = null;   // D-239 1
+            return;
+        }
 
         _saving = true; _status = null; _savedPath = null; _statusErr = false;
         StateHasChanged();

@@ -23,7 +23,15 @@ public sealed class StampService
     private readonly IAppPaths? _paths;
 
     /// <param name="paths">Host folders; intermediate files go to its working folder (system temp when null).</param>
-    public StampService(IAppPaths? paths = null) => _paths = paths;
+    private readonly ChuvadiReader.Core.Engine.IJobEngine? _jobs;
+
+    /// <param name="paths">Host folders.</param>
+    /// <param name="jobs">Step 3 (D-202 A2): where the kit has one, a tab's stamp is laid in a short-lived engine of its own.</param>
+    public StampService(IAppPaths? paths = null, ChuvadiReader.Core.Engine.IJobEngine? jobs = null)
+    {
+        _paths = paths;
+        _jobs = jobs;
+    }
 
     /// <summary>Stamp a text watermark onto the given pages. Returns the input unchanged
     /// when there is nothing to do.</summary>
@@ -215,6 +223,13 @@ public sealed class StampService
         DeskWatermark? wm, DeskHeaderFooter? hf,
         string filePath, CancellationToken ct = default) => Task.Run(() =>
     {
+        if (ChuvadiReader.Core.Engine.EngineJobs.AskWithData(_jobs, ChuvadiReader.Core.Engine.EngineJobs.Stamp, new ChuvadiReader.Core.Engine.StampArgs(ChuvadiReader.Core.Engine.LockWire.From(saveLock), wm, hf, filePath,
+                System.Globalization.CultureInfo.CurrentCulture.Name),
+                ChuvadiReader.Core.Engine.JobJson.Default.StampArgs, ChuvadiReader.Core.Engine.JobJson.Default.NoAnswer, Path.GetFileName(filePath), ct, source) is { } stamped)
+        {
+            return stamped.Data;   // laid in a job's engine, with the same lock
+        }
+
         var plain = SourceLock.Plain(source, saveLock.OpenPassword);
         var bytes = plain;
         int total;

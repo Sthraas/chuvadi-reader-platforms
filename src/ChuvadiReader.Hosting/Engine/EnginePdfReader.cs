@@ -65,12 +65,14 @@ public sealed class EngineSession : IPdfSession
     private readonly PageImages _images;
     private readonly string _owner;
     private readonly ConcurrentDictionary<int, (string Svg, string[] Tokens)> _pages = new();
+    private readonly ConcurrentDictionary<(int Page, int Max), (string Svg, string[] Tokens)> _thumbs = new();   // D-226
     private readonly Dictionary<string, bool> _layerChanges = new(StringComparer.Ordinal);
     private int _id;
     private int _openedOn = -1;
     private int _focus;
     private int _generation;
     private bool _closed;
+    private readonly CancellationTokenSource _closing = new();   // CR21: closing the tab stops its waiting requests
     private EngineStoppedException? _stoppedHere;
 
     internal EngineSession(EngineConnection engine, OpenRequest request, PageImages images, string owner)
@@ -124,9 +126,12 @@ public sealed class EngineSession : IPdfSession
 
     private async Task<byte[]> SendAsync(byte op, byte[] payload, TimeSpan limit, CancellationToken ct)
     {
+        // CR21: a request still waiting for its turn when the tab closes is dropped, never sent; nor does a closed tab
+        // open its file again on a new engine.
+        using var both = CancellationTokenSource.CreateLinkedTokenSource(ct, _closing.Token);
         try
         {
-            return await _engine.SendAsync(op, payload, limit, _request.FileName, ct, _request.Path).ConfigureAwait(false);
+            return await _engine.SendAsync(op, payload, limit, _request.FileName, both.Token, _request.Path).ConfigureAwait(false);
         }
         catch (EngineStoppedException ex) when (ex.Reason != "memory")
         {
@@ -150,20 +155,11 @@ public sealed class EngineSession : IPdfSession
     public async Task<string> RenderPageSvgAsync(int pageNumber, CancellationToken cancellationToken = default)
     {
         if (_pages.TryGetValue(pageNumber, out var cached)) return cached.Svg;
+        if (_closed) return string.Empty;   // as the in-app session: a closed document draws nothing
         var generation = _generation;
         await EnsureOpenAsync(cancellationToken).ConfigureAwait(false);
         var payload = await SendAsync(EngineWire.Render, Json(new PageRequest(_id, pageNumber)), EngineLimits.Render, cancellationToken).ConfigureAwait(false);
-        var (head, images) = EngineWire.UnpackPage(payload);
-
-        // The page's images go into the app's own store, under this tab's owner, and the page points at them there:
-        // the app's image address (D-158) serves them as before.
-        var svg = head.Svg;
-        var tokens = new string[head.Images.Length];
-        for (var i = 0; i < head.Images.Length; i++)
-        {
-            tokens[i] = _images.Add(_owner, images[i]);
-            svg = svg.Replace(PageImages.AddressOf(head.Images[i].Token), PageImages.AddressOf(tokens[i]), StringComparison.Ordinal);
-        }
+        var (svg, tokens) = TakeImages(payload);
 
         if (generation != _generation || _closed)
         {
@@ -172,7 +168,55 @@ public sealed class EngineSession : IPdfSession
         }
 
         _pages[pageNumber] = (svg, tokens);
-        KeepNear(_focus);
+        KeepNear(pageNumber);   // as the app's own reader: the pages near the one just drawn, so it is never the one dropped
+        return svg;
+    }
+
+    /// <summary>The page's images go into the app's own store, under this tab's owner, and the page points at them
+    /// there: the app's image address (D-158) serves them as before.</summary>
+    private (string Svg, string[] Tokens) TakeImages(byte[] payload)
+    {
+        var (head, images) = EngineWire.UnpackPage(payload);
+        Interlocked.Add(ref _received, payload.LongLength);   // 36c: what this document's pages brought into the app
+        var svg = head.Svg;
+        var tokens = new string[head.Images.Length];
+        for (var i = 0; i < head.Images.Length; i++)
+        {
+            tokens[i] = _images.Add(_owner, images[i]);
+            svg = svg.Replace(PageImages.AddressOf(head.Images[i].Token), PageImages.AddressOf(tokens[i]), StringComparison.Ordinal);
+        }
+
+        return (svg, tokens);
+    }
+
+    public bool TryGetThumbnail(int pageNumber, int maxPixels, out string svg)
+    {
+        if (_thumbs.TryGetValue((pageNumber, maxPixels), out var t))
+        {
+            svg = t.Svg;
+            return true;
+        }
+
+        svg = string.Empty;
+        return false;
+    }
+
+    /// <summary>D-226: drawn in the engine too, so a hostile file on Arrange's shelf stops only the engine.</summary>
+    public async Task<string> RenderThumbnailAsync(int pageNumber, int maxPixels, CancellationToken cancellationToken = default)
+    {
+        if (_thumbs.TryGetValue((pageNumber, maxPixels), out var cached)) return cached.Svg;
+        if (_closed) return string.Empty;
+        var generation = _generation;
+        await EnsureOpenAsync(cancellationToken).ConfigureAwait(false);
+        var payload = await SendAsync(EngineWire.Thumbnail, Json(new ThumbnailRequest(_id, pageNumber, maxPixels)), EngineLimits.Render, cancellationToken).ConfigureAwait(false);
+        var (svg, tokens) = TakeImages(payload);
+        if (generation != _generation || _closed)
+        {
+            foreach (var t in tokens) _images.Remove(t);
+            return svg;
+        }
+
+        _thumbs[(pageNumber, maxPixels)] = (svg, tokens);
         return svg;
     }
 
@@ -206,6 +250,12 @@ public sealed class EngineSession : IPdfSession
         foreach (var key in _pages.Keys.ToList())
         {
             if (_pages.TryRemove(key, out var gone))
+                foreach (var t in gone.Tokens) _images.Remove(t);
+        }
+
+        foreach (var key in _thumbs.Keys.ToList())
+        {
+            if (_thumbs.TryRemove(key, out var gone))
                 foreach (var t in gone.Tokens) _images.Remove(t);
         }
     }
@@ -243,9 +293,23 @@ public sealed class EngineSession : IPdfSession
     {
         if (_closed) return;
         _closed = true;
+        try { _closing.Cancel(); } catch (ObjectDisposedException) { }
         ClearPages();
-        if (_openedOn == _engine.Generation) _engine.Post(EngineWire.Close, Json(new IdRequest(_id)));
+        if (_openedOn == _engine.Generation)
+        {
+            _engine.Cancel(_id);   // Linux 36b: a page still being drawn stops now, so the next file doesn't wait for it
+            _engine.Post(EngineWire.Close, Json(new IdRequest(_id)));
+        }
+
+        // Linux 36c: the engine gives its own memory back; the app keeps what the pages brought over the wire (their
+        // text and pictures, now garbage) until something collects. A heavy close asks for the same relief as the
+        // app's own reader, so the app's heap is collected and the host's trim runs after it.
+        ChuvadiReader.Core.Reader.ReaderMemory.AfterClose(Interlocked.Read(ref _received), 0);
     }
+
+    /// <summary>36c: bytes this document's pages and thumbnails brought into the app (its pictures arrive as their own
+    /// bytes, not as text inside the drawing, so this is about what the app held for them).</summary>
+    private long _received;
 
     private static IReadOnlyList<PdfLayerInfo> ToInfo(LayerDto[] layers) =>
         layers.Select(l => new PdfLayerInfo(l.Id, l.Name, l.IsVisibleByDefault, l.IsVisible, l.IsLocked, l.Intents, l.GroupCount)).ToList();

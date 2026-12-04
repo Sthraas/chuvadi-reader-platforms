@@ -94,11 +94,12 @@ export function scrollToSection(el, index) {
 }
 
 // Virtualized lines: jump near the line by arithmetic, then settle on the real element once rendered.
-export function scrollToLine(el, line, approxPx, center) {
+export function scrollToLine(el, line, approxPx, center, row) {
     if (!el) return;
     const page = el.firstElementChild;
     const pad = page ? page.offsetTop + (parseFloat(getComputedStyle(page).paddingTop) || 0) : 0;
-    el.scrollTop = Math.max(0, (line - 1) * approxPx + pad - (center ? el.clientHeight / 2 : 0));
+    // CR21: a very long line is shown as several rows; the jump is by row, the settle by the line's first row.
+    el.scrollTop = Math.max(0, ((row || line) - 1) * approxPx + pad - (center ? el.clientHeight / 2 : 0));
     let tries = 0;
     const settle = () => {
         const t = el.querySelector(`[data-ln="${line | 0}"]`);

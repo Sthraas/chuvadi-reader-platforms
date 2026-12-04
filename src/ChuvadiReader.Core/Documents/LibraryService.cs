@@ -31,8 +31,12 @@ public sealed class LibraryService : IDisposable
     private FileSystemWatcher? _watcher;
     private System.Threading.Timer? _debounce;
 
-    public LibraryService(SaveFolderService saveFolders, CategoryService categories)
+    private readonly ChuvadiReader.Core.Engine.IViewEngine? _engine;
+
+    /// <param name="engine">Step 3 (D-202): each file's page count is read in the engine where the host has one.</param>
+    public LibraryService(SaveFolderService saveFolders, CategoryService categories, ChuvadiReader.Core.Engine.IViewEngine? engine = null)
     {
+        _engine = engine;
         _saveFolders = saveFolders;
         _categories = categories;
         _saveFolders.Changed += OnBaseFolderChanged;
@@ -122,8 +126,17 @@ public sealed class LibraryService : IDisposable
 
             try
             {
-                using var doc = await PdfFiles.OpenAsync(entry.Path, ct).ConfigureAwait(false);
-                entry.Pages = doc.PageCount;
+                var path = entry.Path;
+                if (_engine is { } engine && await Task.Run(() => ChuvadiReader.Core.Engine.EngineReads.Ask(engine, ChuvadiReader.Core.Engine.EngineReads.PageCount,
+                        new ChuvadiReader.Core.Engine.PathArgs(path), ChuvadiReader.Core.Engine.ReadJson.Default.PathArgs, ChuvadiReader.Core.Engine.ReadJson.Default.PageCountAnswer, [path], ct), ct).ConfigureAwait(false) is { } remote)
+                {
+                    entry.Pages = remote.Pages;
+                }
+                else
+                {
+                    using var doc = await PdfFiles.OpenAsync(path, ct).ConfigureAwait(false);
+                    entry.Pages = doc.PageCount;
+                }
             }
             catch
             {

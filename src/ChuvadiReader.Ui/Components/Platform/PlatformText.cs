@@ -68,6 +68,10 @@ public static class PlatformText
     /// tap and its card shows the reason in place of its fields.</summary>
     public static bool ReasonOnTap(IPlatformInfo platform) => platform.Input.HasFlag(InputKinds.Touch);
 
+    /// <summary>WT-35: settings that belong to the desktop app (kiosk, local sign-in and roles, the audit trail, crash
+    /// drafts, a diagnostics file on the Desktop) are left out where processing is on a shared server (the portal).</summary>
+    public static bool HidesDesktopOnlySettings(IPlatformInfo platform) => platform.Capabilities.ServerSide;
+
     /// <summary>D-206: on the portal Arrange's desks end with the session (the app's data folder is the session's
     /// own, deleted at Sign out), so its question at Sign out offers a download instead of D-203's keep. Desktop
     /// and Android keep D-203.</summary>

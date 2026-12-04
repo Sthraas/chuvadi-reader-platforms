@@ -34,7 +34,11 @@
         <SettingRow Label="Keyboard shortcuts"><RowButton OnClick="OpenShortcuts">Open</RowButton></SettingRow>
         <SettingRow Label="What’s new" Soon="true"><RowButton>Open</RowButton></SettingRow>
         <SettingRow Label="Licences" Hint="Licence agreement and third-party notices"><RowButton OnClick="OpenLicences">Open</RowButton></SettingRow>
-        <SettingRow Label="Send diagnostics file" Hint="Saved to Desktop — you choose who gets it" Soon="true"><RowButton>Create…</RowButton></SettingRow>
+        @if (!ChuvadiReader.Ui.Components.Platform.PlatformText.HidesDesktopOnlySettings(Platform))
+        {
+            @* WT-35: a diagnostics file on the Desktop is the desktop app's. *@
+            <SettingRow Label="Send diagnostics file" Hint="Saved to Desktop — you choose who gets it" Soon="true"><RowButton>Create…</RowButton></SettingRow>
+        }
     </SettingsCard>
 </SettingsSection>
 

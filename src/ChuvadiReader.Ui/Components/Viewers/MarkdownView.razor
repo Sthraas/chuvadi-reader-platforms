@@ -53,6 +53,8 @@
     private SourceLines? _src;
     private int? _loadedCodePage;
 
+    private ChuvadiReader.Core.Engine.IViewEngine? Engine => Services.GetService(typeof(ChuvadiReader.Core.Engine.IViewEngine)) as ChuvadiReader.Core.Engine.IViewEngine;
+
     private TextViewService Service =>
         Services.GetService(typeof(TextViewService)) as TextViewService ?? new TextViewService();
 
@@ -109,7 +111,7 @@
             var (doc, render) = await Task.Run(() =>
             {
                 var d = svc.Load(path, codePage);
-                return (d, MarkdownRenderer.Render(d.Text, allow));
+                return (d, Engine?.RenderMarkdown(d.Text, allow) ?? MarkdownRenderer.Render(d.Text, allow));   // D-207: in the engine
             });
             if (v != _version || Disposed) return;
             _doc = doc;
@@ -142,7 +144,8 @@
         if (_doc is null) return;
         _allowRemote = true;
         var text = _doc.Text;
-        Apply(await Task.Run(() => MarkdownRenderer.Render(text, allowRemoteImages: true)));
+        var engine = Engine;
+        Apply(await Task.Run(() => engine?.RenderMarkdown(text, true) ?? MarkdownRenderer.Render(text, allowRemoteImages: true)));
     }
 
     private string StatusText()

@@ -83,13 +83,13 @@ Tested on Linux with a deliberately frozen primary: the hand-off normally comple
 | Piece | Where | What |
 |---|---|---|
 | `IAppInstance` | `ChuvadiReader.Platform/AppInstance.cs` | `FilesReceived` (UI thread; an empty list means "come to the front"). Kit default `NoAppInstance` |
-| `IncomingFiles` | `ChuvadiReader.Hosting/IncomingFiles.cs` (registered by the kit) | One router for command line, hand-over, drop, macOS open-file and Android intents: only existing, openable files; Bench shelf when the Bench is open, else one Reader tab each, in order; holds files until the first render (`IAppReadySignal.IsReady`, new); `Delivered` event → bring the window forward |
+| `IncomingFiles` | `ChuvadiReader.Hosting/IncomingFiles.cs` (registered by the kit) | One router for command line, hand-over, drop, macOS open-file and Android intents: only existing, openable files; Bench shelf when the Bench is open, else one Reader tab each, in order; holds files until the first render (`IAppReadySignal.IsReady`, new); `Delivered` event → bring the window forward . **AT-46 (D-240 4):** `Receive(paths, IncomingWay way = IncomingWay.Dropped)`: `Opened` (Open with, Share, Finder or file-manager open, a launch with files, a second launch's hand-over) always opens Reader tabs, whatever screen is showing; `Dropped` (the default) keeps the shelf rule on Arrange |
 | `DesktopSingleInstance` | `ChuvadiReader.Hosting/Desktop/DesktopSingleInstance.cs` | `Claim(args)` → `Primary` / `HandedOver` / `Standalone`; `ClaimAsync` (same, on a background thread); `StartListening(runOnUi)` after the first paint; `ActivationToken` (Wayland) |
 | `InstanceChannel` | `…/Desktop/InstanceChannel.cs` | Windows named pipe (current user only) / Unix socket; versioned, length-prefixed message (≤ 64 files, ≤ 64 KB, full paths only, + activation token); reply byte. Loaded only when a hand-over happens or the running copy starts listening |
 
 ### Windows (built)
 - `App.OnStartup`: `Claim(e.Args, beforeHandOff: AllowSetForegroundWindow(any))` first; `HandedOver` → `Shutdown()` before building anything. Registers the instance as `IAppInstance`; routes `e.Args` (**Windows now opens the file it is started with**); listens after the first render; `Delivered` restores and activates the window.
-- `RunOnUi`: `Dispatcher.InvokeAsync`, waits `UiWait` (1.0 s), aborts if not started — so a frozen UI never takes the files late (F-1).
+- `RunOnUi`: `Dispatcher.InvokeAsync`, waits `UiWait` (5 s since D-240 (2), NEW-1; was 1.0 s), aborts if not started — so a frozen UI never takes the files late (F-1). The new launch waits `AckWait` (6 s; was 1.5 s).
 - `MainWindow.OnFileDrop`: through the router — **every dropped file opens in its own tab** (approved).
 
 ### Tests (13, `SingleInstanceTests`)
@@ -123,3 +123,33 @@ ready.Ready += () => instance.StartListening(RunOnGtkMainLoop);
 
 ## For the Android chat
 - `singleTask` already delivers new intents; call `IncomingFiles.Receive(localPaths)` from `DocumentImport` (or keep its own routing — the rules are the same).
+
+
+## NEW-1 (D-240 2, 3 Dec)
+
+- **Waits:** the running copy waits up to 5 s for its window to take a hand-over (`UiWait`), and the new launch up to 6 s for its answer (`AckWait`), so a busy running copy still takes the file instead of a second window opening. A frozen copy still never takes it late.
+- **The listener keeps serving:** only the app's own shutdown ends it. A hand-over that takes longer than its 2 s read, a broken client, or an error while delivering is logged and the listener goes on. Before, a read time-out was taken for the shutdown, and from then on every launch opened its own window.
+- **One log line per launch:** `Claim(args, appId, beforeHandOff, log)` and `ClaimAsync(…, log)` write `LaunchLine` to the host's log, for example "Chuvadi launch: handed over 2 files to the running copy in 31 ms". A first launch writes it off the start-up path. The listener logs a failed hand-over and a socket it can't open.
+- **Hosts:** Windows passes its error log (`App.LogText`). Linux passes its own (`Program`'s error log) to `ClaimAsync`.
+
+## AT-46 (D-240 4, 3 Dec): how a file came decides where it goes
+
+`IncomingWay` (platform contract) is passed to `IncomingFiles.Receive`:
+
+| Way | Where it goes |
+|---|---|
+| `Opened` | Always a Reader tab, whatever screen is showing (a .txt, .md or web file too) |
+| `Dropped` (default) | Arrange's shelf while Arrange is showing (PDFs), otherwise a Reader tab, as before |
+
+What each host passes:
+
+| Host | Call | Way |
+|---|---|---|
+| The kit | A second launch's hand-over (`IAppInstance.FilesReceived`) | `Opened` (done in the kit) |
+| Windows | The launch's own files (`App.OnStartup`) | `Opened` (done) |
+| Windows | A drop on the window (`MainWindow`) | `Dropped` (unchanged) |
+| Android | `DocumentImport` (Open with, Share, VIEW and SEND intents) | `Opened`: `_incoming.Receive([local], IncomingWay.Opened)` |
+| Linux | `Program`'s launch files | `Opened` |
+| Linux | `GtkHost.FilesDropped` | `Dropped` (unchanged) |
+| Mac | `MacFileArrivals` (Finder open, open-URL) | `Opened` |
+| Mac | A drop on the window, if routed through the kit | `Dropped` |

@@ -8,7 +8,12 @@ namespace ChuvadiReader.Core.Documents;
 /// <param name="FileName">The file's name.</param>
 /// <param name="Lost">What the file holds that the result will not have, in words ("bookmarks", "page labels").</param>
 /// <param name="HasLayers">The file has layers, whose hidden ones may show in the result.</param>
-public sealed record PageOperationFile(string FileName, IReadOnlyList<string> Lost, bool HasLayers);
+public sealed record PageOperationFile(string FileName, IReadOnlyList<string> Lost, bool HasLayers)
+{
+    /// <summary>AT-45 (D-239): the file would lose something (a thing named in <see cref="Lost"/>, or hidden layers
+    /// that may show); only then is the D-198 question asked.</summary>
+    public bool LosesSomething => Lost.Count > 0 || HasLayers;
+}
 
 /// <summary>D-198, until the Reader is on Pdf 3.35.1 (library advisory, OPS-02 and OPS-03): the library's page
 /// operations (merge, extract, reorder, rotate: everything Arrange, Merge and Split write) drop a file's bookmarks,
@@ -25,6 +30,11 @@ public static class PageOperationCheck
 
     /// <summary>What a page operation would leave out of this file. A file that cannot be read here (missing,
     /// damaged, needs a password) is reported with nothing found: the operation itself says what is wrong.</summary>
+    /// <summary>Step 3 (D-202): <see cref="Inspect(string)"/> in the engine where the host has one.</summary>
+    public static PageOperationFile Inspect(string path, ChuvadiReader.Core.Engine.IViewEngine? engine) =>
+        ChuvadiReader.Core.Engine.EngineReads.Ask(engine, ChuvadiReader.Core.Engine.EngineReads.PageOperation, new ChuvadiReader.Core.Engine.PathArgs(path),
+            ChuvadiReader.Core.Engine.ReadJson.Default.PathArgs, ChuvadiReader.Core.Engine.ReadJson.Default.PageOperationFile, [path]) ?? Inspect(path);
+
     public static PageOperationFile Inspect(string path)
     {
         string name = Path.GetFileName(path);

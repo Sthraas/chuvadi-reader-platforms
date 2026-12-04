@@ -16,6 +16,7 @@ public sealed partial class EngineServer
     private readonly PageImages _images = new();
     private readonly ChuvadiPdfReader _reader;
     private readonly Dictionary<int, IPdfSession> _sessions = new();
+    private readonly Dictionary<int, Documents.WorkbookView> _books = new();   // D-202 B1: too large to send whole
     private readonly bool _tests;
     private readonly List<byte[]> _held = new();
     private int _nextId;
@@ -28,10 +29,43 @@ public sealed partial class EngineServer
         _reader = new ChuvadiPdfReader(_images, new FixedOwner(Owner));
     }
 
-    /// <summary>Answers requests from <paramref name="input"/> until it ends or a Quit arrives.</summary>
+    // Linux 36b: the render being answered, so a Cancel for its document stops it.
+    private readonly object _running = new();
+    private int _runningId = -1;
+    private CancellationTokenSource? _runningCancel;
+
+    /// <summary>Answers requests from <paramref name="input"/> until it ends or a Quit arrives. One at a time, in order,
+    /// as always; a reading thread beside it acts on a <see cref="EngineWire.Cancel"/> at once (Linux 36b).</summary>
     public void Serve(Stream input, Stream output)
     {
-        while (EngineWire.Read(input) is { } frame)
+        // Not disposed: the reading thread may still be completing it as the worker leaves on a Quit (it is garbage once
+        // both are done).
+        var queue = new System.Collections.Concurrent.BlockingCollection<(byte Code, byte[] Payload)>();
+        var reading = new Thread(() =>
+        {
+            try
+            {
+                while (EngineWire.Read(input, code => code == EngineWire.RunJob ? EngineWire.MaxJobFrame : EngineWire.MaxFrame) is { } frame)
+                {
+                    if (frame.Code == EngineWire.Cancel)
+                    {
+                        CancelRunning(EngineWire.Read<IdRequest>(frame.Payload).Id);
+                        continue;
+                    }
+
+                    queue.Add(frame);
+                    if (frame.Code == EngineWire.Quit) break;
+                }
+            }
+            catch (Exception) { /* the input broke: the app is gone */ }
+            finally
+            {
+                try { queue.CompleteAdding(); } catch (Exception) { /* already complete */ }
+            }
+        }) { IsBackground = true, Name = "engine input" };
+        reading.Start();
+
+        foreach (var frame in queue.GetConsumingEnumerable())
         {
             if (frame.Code == EngineWire.Quit) break;
             byte status;
@@ -58,6 +92,37 @@ public sealed partial class EngineServer
         _sessions.Clear();
     }
 
+    private CancellationTokenSource Running(int id)
+    {
+        var cancel = new CancellationTokenSource();
+        lock (_running)
+        {
+            _runningId = id;
+            _runningCancel = cancel;
+        }
+
+        return cancel;
+    }
+
+    private void NotRunning()
+    {
+        lock (_running)
+        {
+            _runningId = -1;
+            _runningCancel = null;
+        }
+    }
+
+    /// <summary>Linux 36b: the document's tab closed; its render, if it is the one being drawn, stops now, as the app's
+    /// own reader drops a closed document's render (D-152), so the next file need not wait for it.</summary>
+    private void CancelRunning(int id)
+    {
+        lock (_running)
+        {
+            if (_runningId == id) _runningCancel?.Cancel();
+        }
+    }
+
     private byte[] Answer(byte op, byte[] payload)
     {
         switch (op)
@@ -75,10 +140,84 @@ public sealed partial class EngineServer
                     LayersOf(session), session.CanToggleLayers, session.RenderGeneration));
             }
 
-            case EngineWire.Render:
+            case EngineWire.LoadWord:
             {
-                var r = EngineWire.Read<PageRequest>(payload);
-                var svg = Session(r.Id).RenderPageSvgAsync(r.Page).GetAwaiter().GetResult();
+                // Engine step 2: read here with the app's own reader and limits; the model goes back as JSON.
+                var r = EngineWire.Read<WordRequest>(payload);
+                var view = Documents.DocxViewService.ReadHere(r.Path, r.Password, r.ServerSide, CancellationToken.None);
+                return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(view, EngineJson.Default.WordView);
+            }
+
+            case EngineWire.LoadWorkbook:
+            {
+                var r = EngineWire.Read<WorkbookRequest>(payload);
+                var service = new Documents.XlsxViewService
+                {
+                    Culture = r.Culture is null ? null : System.Globalization.CultureInfo.GetCultureInfo(r.Culture),
+                };
+                var loaded = service.Load(r.Path, r.Password);
+                var whole = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(loaded, EngineJson.Default.WorkbookView);
+                if (whole.Length <= r.MaxBytes) return [EngineWire.WholeModel, .. whole];
+
+                // D-202 B1: too large to send whole. The workbook stays here; its layout goes, and the app asks for the
+                // rows it shows.
+                var id = ++_nextId;
+                _books[id] = loaded;
+                var layout = loaded with
+                {
+                    Sheets = loaded.Sheets.Select(s => s with { Cells = [], CellCount = s.CellCount, CellLastRow = s.CellLastRow, CellLastCol = s.CellLastCol }).ToList(),
+                };
+                return [EngineWire.LayoutOnly, .. System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new WorkbookLayout(id, layout), EngineJson.Default.WorkbookLayout)];
+            }
+
+            case EngineWire.LoadText:
+            {
+                var r = EngineWire.Read<TextRequest>(payload);
+                var doc = new Documents.TextViewService(r.MaxBytes).Load(r.Path, r.CodePage);
+                return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(doc with { Lines = [] }, EngineJson.Default.TextDocument);   // the app splits the lines
+            }
+
+            case EngineWire.RenderMarkdown:
+            {
+                var r = EngineWire.Read<MarkupRequest>(payload);
+                return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(Documents.MarkdownRenderer.Render(r.Text, r.AllowRemoteImages), EngineJson.Default.MarkdownRenderResult);
+            }
+
+            case EngineWire.SanitizeHtml:
+            {
+                var r = EngineWire.Read<MarkupRequest>(payload);
+                return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(Documents.HtmlSanitizer.Sanitize(r.Text, r.AllowRemoteImages, r.Highlight), EngineJson.Default.HtmlSanitizeResult);
+            }
+
+            case EngineWire.RunJob:
+                return EngineJobs.Run(payload);
+
+            case EngineWire.RunReader:
+                return EngineReads.Run(System.Text.Json.JsonSerializer.Deserialize(payload, ReadJson.Default.ReadRequest)!);
+
+            case EngineWire.Render:
+            case EngineWire.Thumbnail:
+            {
+                string svg;
+                if (op == EngineWire.Thumbnail)
+                {
+                    var t = EngineWire.Read<ThumbnailRequest>(payload);
+                    svg = Session(t.Id).RenderThumbnailAsync(t.Page, t.MaxPixels).GetAwaiter().GetResult();   // D-226
+                }
+                else
+                {
+                    var r = EngineWire.Read<PageRequest>(payload);
+                    using var cancel = Running(r.Id);
+                    try
+                    {
+                        svg = Session(r.Id).RenderPageSvgAsync(r.Page, cancel.Token).GetAwaiter().GetResult();
+                    }
+                    finally
+                    {
+                        NotRunning();
+                    }
+                }
+
                 var parts = new List<ImagePart>();
                 var bytes = new List<byte[]>();
                 foreach (var token in ImageTokens(svg))
@@ -112,6 +251,36 @@ public sealed partial class EngineServer
                 return Json(new LayersReply(LayersOf(s), s.RenderGeneration));
             }
 
+            case EngineWire.SheetRows:
+            {
+                var r = EngineWire.Read<SheetRequest>(payload);
+                var cells = Book(r.Id).Sheets[r.Sheet].CellsInRows(r.From, r.To);
+                return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new CellList([.. cells]), EngineJson.Default.CellList);
+            }
+
+            case EngineWire.SheetFind:
+            {
+                var r = EngineWire.Read<SheetRequest>(payload);
+                var hits = Book(r.Id).Sheets[r.Sheet].FindCells(r.Query ?? string.Empty);
+                var flat = new int[hits.Count * 2];
+                for (var i = 0; i < hits.Count; i++) (flat[2 * i], flat[2 * i + 1]) = hits[i];
+                return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new HitList(flat), EngineJson.Default.HitList);
+            }
+
+            case EngineWire.SheetColumn:
+            {
+                var r = EngineWire.Read<SheetRequest>(payload);
+                var cells = Book(r.Id).Sheets[r.Sheet].Cells.Where(c => c.Col == r.From).Take(Math.Max(1, r.To));
+                return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new CellList([.. cells]), EngineJson.Default.CellList);
+            }
+
+            case EngineWire.WorkbookText:
+                return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new TextAnswer(Book(EngineWire.Read<IdRequest>(payload).Id).ToText()), EngineJson.Default.TextAnswer);
+
+            case EngineWire.CloseWorkbook:
+                _books.Remove(EngineWire.Read<IdRequest>(payload).Id);
+                return [];
+
             case EngineWire.Close:
             {
                 var id = EngineWire.Read<IdRequest>(payload).Id;
@@ -142,13 +311,26 @@ public sealed partial class EngineServer
         ImageAddress().Matches(svg).Select(m => m.Groups[1].Value).Distinct(StringComparer.Ordinal);
 
     /// <summary>How a failure is told to the app, so it says it as it does today.</summary>
+    private Documents.WorkbookView Book(int id) =>
+        _books.TryGetValue(id, out var b) ? b : throw new InvalidOperationException("That workbook isn't open in the engine.");
+
     public static ErrorReply Describe(Exception ex) => ex switch
     {
         Chuvadi.Pdf.Primitives.PdfPasswordRequiredException p => new("password", ex.Message, p.PasswordSupplied),
+        Documents.DocumentViewException v => new("view", ex.Message, Reason: v.Reason.ToString()),   // step 2: as the viewer knows it
+        // Step 3: the tools' own refusals come back as the same exceptions, so the Ui says them as before.
+        Documents.LockNeedsPasswordException l => new("lock", ex.Message, Reason: l.Need.ToString()),
+        Documents.AssembleNeedsOwnerException a => new("assemble", ex.Message, Reason: a.FileName),
+        Documents.TextNotHeldException => new("textnotheld", ex.Message),
+        Documents.PasswordRemovalRefusedException => new("passwordremoval", ex.Message),
+        Documents.LockChoiceNeededException => new("lockchoice", ex.Message),
+        Reader.SourceChangedException sc => new("sourcechanged", ex.Message, Reason: sc.Missing ? "missing" : "changed"),
         Chuvadi.Pdf.Primitives.PdfParseException or Chuvadi.Pdf.Primitives.PdfCorruptionException => new("damaged", ex.Message),
         FileNotFoundException or DirectoryNotFoundException => new("notfound", ex.Message),
         IOException or UnauthorizedAccessException => new("io", ex.Message),
         OutOfMemoryException or InsufficientExecutionStackException => new("memory", ex.Message),
+        OperationCanceledException => new("cancelled", ex.Message),   // Linux 36b: its tab closed while it was drawn
+        InvalidOperationException => new("invalid", ex.Message),   // step 3: a tool's sentence, said as it is
         _ => new("failed", ex.Message),
     };
 

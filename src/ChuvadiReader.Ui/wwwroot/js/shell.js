@@ -4,6 +4,8 @@
 let ref = null;
 let handler = null;
 
+// NEW-4: these still reach the app while a text box has focus.
+const APP_KEYS_WHILE_TYPING = new Set(['Ctrl S', 'Ctrl Shift S', 'Ctrl O', 'Ctrl P']);
 const READER_OWNED = new Set(['Ctrl F', 'Ctrl Z', 'Ctrl W', 'Ctrl Shift W', 'Ctrl Alt W', 'Ctrl Tab', 'Ctrl Shift Tab',
     'Ctrl =', 'Ctrl +', 'Ctrl -', 'Ctrl _', 'Ctrl 0', 'Escape', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown',
     'PageUp', 'PageDown', 'Home', 'End', ' ']);
@@ -87,7 +89,20 @@ export function init(dotnetRef) {
         if (!c) return;
         if (radioKey(e)) return;
         if (c === 'Ctrl K') { e.preventDefault(); e.stopPropagation(); expectTyping(); ref.invokeMethodAsync('OnShellKey', c); return; }
-        if (editing) return;
+        if (editing) {
+            // NEW-4 (Windows Test re-test, 2 Dec): in a text box the app's own Save, Save as, Open and Print were
+            // swallowed. They go to the app now; the field's value is handed over first (a field bound on "change"
+            // would otherwise keep what was typed to itself until it lost focus).
+            if (APP_KEYS_WHILE_TYPING.has(c) && tag !== 'SELECT') {
+                e.preventDefault();
+                try { t.dispatchEvent(new Event('change', { bubbles: true })); } catch { }
+                ref.invokeMethodAsync('OnShellKey', c);
+                return;
+            }
+            // NEW-4: Escape in a Mark text box lets go of it (the box stays, selected); the page's keys work again.
+            if (c === 'Escape' && t.classList && t.classList.contains('mk-ta')) { try { t.blur(); } catch { } return; }
+            return;
+        }
         if (typeAheadKey(e)) return;   // BUG-02 / BUG-10
         if (c === 'Ctrl B') expectTyping();   // the new bookmark's name field is on its way
         // AT-17: a selected text box takes plain typing — the key goes into the box (the caret is moved there before
@@ -109,6 +124,7 @@ export function init(dotnetRef) {
     document.addEventListener('keydown', handler, true);
     if (!wheel) { wheel = tabWheel; document.addEventListener('wheel', wheel, { passive: false }); }
     watchTabs();
+    watchRails();
     // ST15 (D-214): below 760 px the opened side bar floats over the page; the layout hears when the window is
     // that narrow, so a pick can close it. Nothing is sent while the window is wider.
     if (!narrow && window.matchMedia) {
@@ -161,4 +177,22 @@ export function dispose() {
     document.removeEventListener('focusin', typeAheadFocus, true);
     typeAhead = null;
     handler = null; ref = null; wheel = null; tabWatch = null; lastActive = null; narrow = null; narrowChange = null;
+}
+
+// M-30 (D-236, option 2): a side rail opens when the pointer comes onto it (mouse, pen or touch), not only on :hover,
+// which some Macs (the macOS 15 Intel VM) didn't report until a first click; so a click or tap on an item acts at once.
+// The rail closes when the pointer leaves it. One listener for every rail on every page.
+let railsOn = false;
+function watchRails() {
+    if (railsOn) return;
+    railsOn = true;
+    const railOf = n => (n && n.closest ? n.closest('.srail') : null);
+    document.addEventListener('pointerover', e => {
+        const r = railOf(e.target);
+        if (r && !r.classList.contains('open')) r.classList.add('open');
+    }, true);
+    document.addEventListener('pointerout', e => {
+        const r = railOf(e.target);
+        if (r && !r.contains(e.relatedTarget)) r.classList.remove('open');
+    }, true);
 }

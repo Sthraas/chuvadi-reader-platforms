@@ -231,6 +231,9 @@ public sealed class TabsService : IDisposable
         Active = tab;
         Changed?.Invoke();
 
+        // HO33 (Linux Test): the tab list is saved before the open starts, so a file still opening when the app dies is
+        // in the list its "opening" mark points at, and comes back held at the next start (a PDF as a viewer file does).
+        await PersistAsync(ct).ConfigureAwait(false);
         await EnsureLoadedAsync(tab, ct).ConfigureAwait(false);
         if (ReferenceEquals(Active, tab))
         {

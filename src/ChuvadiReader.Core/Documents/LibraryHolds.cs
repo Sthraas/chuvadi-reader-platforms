@@ -83,6 +83,10 @@ public static class LibraryHolds
     public static void CheckTextHeld(IEnumerable<string?> texts)
     {
         var all = string.Concat(texts.Where(t => !string.IsNullOrEmpty(t)));
-        if (TextNotHeld(all) is { } refusal) throw new InvalidOperationException(refusal);
+        if (TextNotHeld(all) is { } refusal) throw new TextNotHeldException(refusal);
     }
 }
+
+/// <summary>AT-39: text the file can't hold was refused. Never swallowed: a save says it and writes nothing, rather
+/// than writing the file without the text.</summary>
+public sealed class TextNotHeldException(string message) : InvalidOperationException(message);

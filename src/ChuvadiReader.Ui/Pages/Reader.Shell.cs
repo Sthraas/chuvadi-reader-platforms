@@ -432,9 +432,15 @@ public partial class Reader
             Shell.SetActivity(tab.IsLoading ? $"Opening {tab.FileName}…" : null);
         }
 
-        Shell.SetDocumentMenu(DocumentMenuItems(tab).ToList());
-        Shell.RegisterCommands(this, ReaderCommands(tab).ToList());
+        // H-35: these run from outside the Reader too (the phone's ⋮ sheet and floating button, a shortcut through the
+        // shell, a native menu bar), where nothing redraws the Reader by itself: what a command changes (a card, a
+        // refusal on the Marks card, "Saved → …") would wait for the next redraw. So each redraws after it runs.
+        Shell.SetDocumentMenu(DocumentMenuItems(tab).Select(Redrawing).ToList());
+        Shell.RegisterCommands(this, ReaderCommands(tab).Select(Redrawing).ToList());
     }
+
+    /// <summary>H-35: the command, then a redraw of the Reader.</summary>
+    private ShellCommand Redrawing(ShellCommand c) => c with { Run = async () => { await c.Run(); await InvokeAsync(StateHasChanged); } };
 
     private async Task CounterGoAsync(int target)
     {
@@ -511,7 +517,7 @@ public partial class Reader
 
         if (tab.Format.IsViewOnly())
         {
-            yield return new("v.find", "Find in this file", "Read", "find-in-page", null, () => { OpenViewerFind(); return Task.CompletedTask; });
+            yield return new("v.find", "Find in this file", "Read", "find-in-page", null, OpenViewerFind);
             yield return new("v.copy", "Copy all text", "Read", "copy", null, CopyAllViewerText);
             yield return new("v.outline", "Outline", "Read", "outline", null, () => { TogglePagesDrawer(); return Task.CompletedTask; }, _viewerOutline.Count == 0 ? "No headings in this file" : null);
             yield return new("v.view", "View options", "View", "sliders", null, () => { ToggleCard("view"); return Task.CompletedTask; });
@@ -723,14 +729,22 @@ public partial class Reader
     /// </summary>
     private bool OnBackRequested()
     {
-        if (!_measureOn && _card is null)
+        if (!_measureOn && _card is null && !_findOpen && !_viewerFindOpen)   // H-36: a viewer's Find bar too
         {
             return false;
         }
 
         _ = InvokeAsync(() =>
         {
-            if (_measureOn)
+            if (_findOpen && !_measureOn && _card is null)
+            {
+                CloseFind();   // AT-44: the Find bar is what's on top; the next Back goes Home (D-234)
+            }
+            else if (_viewerFindOpen && !_measureOn && _card is null)
+            {
+                CloseViewerFind();   // H-36: the same for Find in a Word, Excel, text or web file
+            }
+            else if (_measureOn)
             {
                 CloseMeasure();
             }
@@ -893,9 +907,10 @@ public partial class Reader
             return;
         }
 
+        CertificateSummary who;
         try
         {
-            var who = CertSign.InspectPfx(_certPath, _certPwd);
+            who = CertSign.InspectPfx(_certPath, _certPwd);
             _certSummary = $"{who.SubjectName} · issued by {who.IssuerName}";
         }
         catch (Exception ex)
@@ -904,9 +919,21 @@ public partial class Reader
             return;
         }
 
-        var output = await Picker.PickSavePdfAsync(System.IO.Path.GetFileNameWithoutExtension(source) + " (signed).pdf");
+        // PR19 (D-236): an expired certificate (or one not valid yet) is said first; the person may sign anyway.
+        if (who.ValidityQuestion() is { } validity && await Shell.AskChoiceAsync(validity) != 0)
+        {
+            return;
+        }
+
+        var output = await Picker.PickSavePdfAsync(NewFileNames.Suggest(source, NewFileNames.Signed, Prefs.Naming)   /* PS13 */);
         if (string.IsNullOrEmpty(output))
         {
+            return;
+        }
+
+        if (NewFileNames.RefusedAsSource(Prefs.Naming, source, output))
+        {
+            Shell.Notify(NewFileNames.ChooseAnother, isError: true);   // D-239 1: never onto the file being signed
             return;
         }
 
@@ -1472,10 +1499,33 @@ public partial class Reader
         }
     }
 
-    private void OpenViewerFind()
+    private async Task OpenViewerFind()
     {
+        // RD39 (D-236): words selected on the page fill Find and are looked for at once.
+        if (await SelectionForFind() is { } sel)
+        {
+            _viewerFindInput = sel;
+            _viewerFind = sel;
+        }
+
         _viewerFindOpen = true;
         _focusViewerFind = true;
+    }
+
+    /// <summary>RD39 (D-236): the words selected on the page, read before Find takes the focus (the selection goes when
+    /// the box is focused). One line of up to 200 characters; null when nothing (or too much) is selected.</summary>
+    private async Task<string?> SelectionForFind()
+    {
+        if (_js is null) return null;
+        try
+        {
+            var s = (await _js.InvokeAsync<string?>("selectedText"))?.Trim();
+            return string.IsNullOrEmpty(s) || s.Length > 200 || s.Contains('\n') || s.Contains('\r') ? null : s;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private void CloseViewerFind()
@@ -1531,7 +1581,7 @@ public partial class Reader
     {
         if (Tab is { } t && t.Format.IsViewOnly())
         {
-            OpenViewerFind();
+            await OpenViewerFind();
             StateHasChanged();
             return;
         }

@@ -13,6 +13,13 @@ public sealed record FlattenInfo(int PageCount, bool IsXfa);
 /// </summary>
 public sealed class FlattenService
 {
+    /// <summary>Step 3 (D-202 A2): the flatten runs in a job's engine where the host has one.</summary>
+    public ChuvadiReader.Core.Engine.IJobEngine? Jobs { get; init; }
+
+    public FlattenService() { }
+
+    public FlattenService(ChuvadiReader.Core.Engine.IJobEngine? jobs) => Jobs = jobs;
+
     /// <summary>Opens the file just far enough to report page count and whether it is an XFA form,
     /// so the Ui can show a hint (e.g. on a Certificate of Incorporation).</summary>
     public FlattenInfo Probe(string sourcePath)
@@ -33,6 +40,12 @@ public sealed class FlattenService
         => Task.Run(() =>
         {
             ct.ThrowIfCancellationRequested();
+            if (ChuvadiReader.Core.Engine.EngineJobs.Ask(Jobs, ChuvadiReader.Core.Engine.EngineJobs.Flatten, new ChuvadiReader.Core.Engine.FlattenArgs(sourcePath, outputPath, (int)kinds),
+                    ChuvadiReader.Core.Engine.JobJson.Default.FlattenArgs, ChuvadiReader.Core.Engine.JobJson.Default.NoAnswer, Path.GetFileName(sourcePath), ct) is not null)
+            {
+                return;   // step 3 (D-202 A2): done in a job's engine
+            }
+
             var newLock = NewFileLock.For([sourcePath], assembles: false);   // D-223: the flattened file keeps the source's lock
             using var src = PdfFiles.Open(sourcePath);
             NewFileLock.Write(outputPath, fs => AnnotationFlattener.Flatten(fs, src, new AnnotationFlattenOptions { Kinds = kinds }), newLock);

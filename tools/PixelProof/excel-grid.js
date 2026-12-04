@@ -42,7 +42,14 @@ const port = process.argv[2];
     await p.fill('.tb-pg-box', '4'); await p.press('.tb-pg-box', 'Enter'); await p.waitForTimeout(600);
     check('B-40 typing a hidden sheet\'s number leaves the view and the number where they were', JSON.stringify(await tabs()) === JSON.stringify(onSecond) && (await num()) === n2, `${await tabs()} ${await num()}`);
     await p.click(prev); await p.waitForTimeout(500);
-    check('B-40 ‹ still moves between shown sheets', (await num()) === '1', await num()); }
+    check('B-40 ‹ still moves between shown sheets', (await num()) === '1', await num());
+    // B-41 (D-234): the counter counts the sheets on show ("1 / 2", not "1 / 4"); with the switch on, all of them.
+    const total = () => p.evaluate(() => document.querySelector('.tb-pg-total')?.textContent.replace(/[^0-9]/g, ''));
+    check('B-41 with hidden sheets off the counter counts the 2 on show', (await total()) === '2', await total());
+    await p.click('.srail-view .rb[aria-label^="Show hidden rows"], .srail-view button:has-text("Show hidden rows")').catch(() => {}); await p.waitForTimeout(600);
+    check('B-41 with the switch on it counts all 4', (await total()) === '4', await total());
+    await p.click('.srail-view .rb[aria-label^="Show hidden rows"], .srail-view button:has-text("Show hidden rows")').catch(() => {}); await p.waitForTimeout(600);
+    check('B-41 and back to 2 with it off', (await total()) === '2', await total()); }
 
   // The value bar, with the link.
   await p.click('.xv-cell[data-a="A13"]');
