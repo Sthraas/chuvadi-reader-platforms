@@ -174,6 +174,34 @@ public interface IEngineProcess : IDisposable
     void Kill();
 }
 
+/// <summary>
+/// W-10 (D-247 (b)): where a host keeps the appearance settings (theme, interface size, motion, reading and Arrange
+/// layout; the list is <c>ChuvadiReader.Core.Storage.AppearanceSettings.Keys</c>), when not with the rest of the app's
+/// state. The portal keeps them only in the person's own browser, nothing on the server; the desktop apps keep them
+/// with everything else (<see cref="NoAppearanceStorage"/>). Names, folders, recent files and paths never come here.
+/// </summary>
+/// <remarks>The kit can ask before the page's scripts are reachable (a settings page loaded first): answer null then
+/// (the defaults show), never throw.</remarks>
+public interface IAppearanceStorage
+{
+    /// <summary>True where this host keeps appearance settings here, apart from the app's state.</summary>
+    bool KeepsAppearance { get; }
+
+    Task<string?> GetAsync(string key, CancellationToken ct = default);
+
+    Task SetAsync(string key, string value, CancellationToken ct = default);
+}
+
+/// <summary>Default: appearance settings stay with the rest of the app's state.</summary>
+public sealed class NoAppearanceStorage : IAppearanceStorage
+{
+    public bool KeepsAppearance => false;
+
+    public Task<string?> GetAsync(string key, CancellationToken ct = default) => Task.FromResult<string?>(null);
+
+    public Task SetAsync(string key, string value, CancellationToken ct = default) => Task.CompletedTask;
+}
+
 /// <summary>Default: no engine; files are read in the app (hosts before their engine step).</summary>
 public sealed class NoParseEngineHost : IParseEngineHost
 {
