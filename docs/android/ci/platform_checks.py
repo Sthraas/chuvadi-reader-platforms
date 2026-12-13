@@ -16,7 +16,8 @@ app produced. Screenshots and raw evidence go to the results folder.
   7. Back: closes an open card; on the phone closes a sheet (key and edge gesture); otherwise steps
      back through the app's screens and finally leaves the app; relaunch → same process, same tab
   7f. Encoding picker (D-191) by touch: a Windows-1252 .txt by Open with, Document menu → Text encoding…, UTF-8,
-     Automatic, Back closes the card; D-205: .md and .html by Open with, .md by Share, shared text answered in words
+     Automatic, Back closes the card; D-205: .md and .html by Open with, .md by Share, shared text answered in words;
+     AT-31: a Share without read access says so
   7g. AT-34, AT-35 (tablet): Save into an opened document that is unchanged (goes in, twice), replaced at the same
      size (nothing written, Foundation's sentence, Save as; P-11: the working copy untouched too), deleted (Foundation's
      sentence, no exception text)
@@ -1106,6 +1107,35 @@ check("sharing a link or text (no file) says Chuvadi opens files, and opens no t
       bool(msg) and SHARED_TEXT_MSG in msg and (safe_state().get("tabs") or 0) == tabs0 and resumed() == PKG,
       {"message": msg, "tabs": [tabs0, safe_state().get("tabs")]})
 
+
+# AT-31: a Share whose sender gave no read access (no FLAG_GRANT_READ_URI_PERMISSION; here the shell) says why, not
+# "couldn't open that file", opens no tab, and leaves no empty working folder.
+def read_msgs():
+    try:
+        return cdp.evaluate("[...document.querySelectorAll('.msg .msg-t')].map(e => e.textContent).join(' | ')")
+    except SystemExit:
+        return None
+
+
+AT31_PDF = "chuvadi-at31.pdf"   # never opened before, so no earlier link or copy can stand in for the read
+subprocess.run([sys.executable, os.path.join(HERE, "make-test-pdf.py"), os.path.join(OUT, AT31_PDF), "1"], check=True)
+adb("push", os.path.join(OUT, AT31_PDF), f"/sdcard/Download/{AT31_PDF}")
+tabs0 = safe_state().get("tabs") or 0
+open_before = adb("shell", f"run-as {PKG} sh -c 'ls cache/work/open 2>/dev/null | wc -l'").strip()
+am_as_shell("start", "-a", "android.intent.action.SEND", "-t", "application/pdf", "--eu", "android.intent.extra.STREAM",
+            str(media_uri(AT31_PDF)), "-p", PKG)
+NO_ACCESS_MSG = "the app that sent it didn't give access"
+msg = None
+for _ in range(15):
+    time.sleep(1)
+    msg = read_msgs()
+    if msg and NO_ACCESS_MSG in msg:
+        break
+open_after = adb("shell", f"run-as {PKG} sh -c 'ls cache/work/open 2>/dev/null | wc -l'").strip()
+shot("p11k-share-no-access")
+check("AT-31: a Share without read access says the sender didn't give access, opens no tab, leaves no working folder",
+      bool(msg) and NO_ACCESS_MSG in msg and (safe_state().get("tabs") or 0) == tabs0 and open_after == open_before,
+      {"message": msg, "tabs": [tabs0, safe_state().get("tabs")], "open/": [open_before, open_after]})
 
 # ── 7g. AT-34, AT-35 (BUG-23, BUG-24 on Android): Save into a picked document that changed or went away ──
 # The tablet only: the phone has no Save into the file (Save as only). Files go in by Open with with a write grant,

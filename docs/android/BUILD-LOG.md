@@ -1292,3 +1292,23 @@ green on both; versionCode 97 on all four. On API 36 the AT-46 .txt passed again
 tapped Arrange three times with no change. The cause is the test: it brought the .docx forward, and with a Word tab in
 front Arrange is greyed out by design (`ModeDisabledReason`: "convert to PDF first"). Test fix: bring the
 already-open share PDF forward instead. No app change.
+
+**Run 98** ([47228645809](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/47228645809), head
+c4243d8, 4 Dec): all green on all four emulators, AT-46 included (PDF and .txt opened while Arrange shows go to the
+Reader). This was the build for the Test chats' patch-43 re-test.
+
+## Pick-up after the pause, 13 Dec 23:30 IST (coordinator 23:10)
+
+- Reader main is still 38c40fe (patch 43); FOUNDATION_REF stays `platform/foundation-pr43` 3286c0f.
+- **Mobile UI 55f656e** has merged patch 43 (edebe60) and merges into 3286c0f with no conflicts, so the recorded
+  `mobile.css` resolution is **gone** (`MOBILEUI_RESOLVED` and `integration/resolved/` removed). The composition is
+  again Foundation + Mobile UI + the Android host, nothing else.
+- **AT-31 fixed (host, option (a), Android Test's recommendation):** `DocumentLinks.CopyFrom` lets a
+  `SecurityException` through instead of returning null, and `Import` removes the new empty working folder before
+  passing it on. A Share whose sender gave no read access now shows the sentence `DocumentImport` already had ("Chuvadi
+  couldn't read that file: the app that sent it didn't give access.") in place of "Chuvadi couldn't open that file."
+  New device check in 7f: a never-opened PDF shared by the shell with no grant gives that sentence, no tab, and no new
+  `cache/work/open` folder.
+- The workspace was reset during the pause (no SDK or .NET here now), so CI is the build and test for this push.
+- Android Test: round 27 (314fe1d) ran on 5144077; no new Android-owned findings since round 25. Still open for
+  Android: AT-31 (now fixed, needs their re-test).

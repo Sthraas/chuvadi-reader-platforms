@@ -269,7 +269,18 @@ public sealed class DocumentLinks
         }
 
         var target = Path.Combine(NewWorkingFolder("open"), name);
-        if (CopyFrom(resolver, uri, target) is not { } imported)
+        Fingerprint? imported;
+        try
+        {
+            imported = CopyFrom(resolver, uri, target);
+        }
+        catch (Java.Lang.SecurityException)
+        {
+            TryDeleteFolder(Path.GetDirectoryName(target)!);   // AT-31: no empty working folder left behind
+            throw;
+        }
+
+        if (imported is null)
         {
             TryDeleteFolder(Path.GetDirectoryName(target)!);
             return null;
@@ -315,6 +326,13 @@ public sealed class DocumentLinks
             catch (IOException)
             {
                 // Best effort: a stray partial copy is never linked, so nothing opens it.
+            }
+
+            // AT-31: no read access is told to the person with its own reason (DocumentImport's catch), not as
+            // "couldn't open that file"; so it goes on up. A read that fails for other reasons is still a null.
+            if (ex is Java.Lang.SecurityException)
+            {
+                throw;
             }
 
             return null;
