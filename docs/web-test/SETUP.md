@@ -59,6 +59,12 @@ Development sign-in in scripts: `pdfs.sign_in_as(context, base, name)` sets the 
 
 ## 5. Known harness quirks (not product faults)
 
+- **Sangam back-channel address:** a fresh Sangam database has no back-channel address for the portal's app, so back-channel sign-out never happens and `sangam_signin.py` fails its back-channel check (17/18). `env/start-sangam.sh` now sets it (`apps.back_channel_logout_uri = http://localhost:5600/backchannel-logout`). Found 13 Dec after a container replacement.
+- **Runner names:** the repo's `env/queue-*.sh` use `/tmp/queue.txt`, `/tmp/queue.idx`, `/tmp/queue.log` and need `PUB` and `OUT` set: `PUB=/tmp/pubNN OUT=/tmp/outNN bash /tmp/queue-go.sh 100000`.
+- **Clean restore (WT-39):** while GHSA-rqwp-67g9-2w53 is unfixed in Ui, add `-p:NuGetAudit=false` to build/test/publish on the command line (test only; no file change).
+- **.NET workloads:** after installing the SDK, run `dotnet workload update --version 10.0.403` from outside the repo, or the build fails with MSB4242.
+- **Memory:** don't run extra portals (6097/6098) beside the queue; on 4 Dec that ran the sandbox out of memory and the kernel killed Sangam.
+
 - **OBS-1:** Firefox under Playwright sometimes never reports "load" for a later page in the same context; the page is fine. Shows as `Page.goto` time-outs (1–3 of 16 M-27 cases, some `comeback.py` runs).
 - Headless WebKit can't run the two print checks in `verify_fixes.py` (WT-02); covered by manual M-2.
 - The View rail expands on hover and can cover the Tools rail: move the mouse away before clicking tools.

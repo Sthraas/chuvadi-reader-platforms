@@ -17,4 +17,9 @@ cd /tmp/sangam-pub && ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://
   Sangam__Clients__chuvadi__ClientId=chuvadi-portal Sangam__Clients__chuvadi__Kind=application \
   Sangam__Clients__chuvadi__BaseUrl=http://localhost:5600/ Sangam__Clients__chuvadi__Secret=$S \
   setsid nohup dotnet Sangam.Identity.Server.dll > /tmp/sangam.log 2>&1 &
-for i in $(seq 1 60); do curl -s -o /dev/null http://localhost:5100/.well-known/openid-configuration && { echo "Sangam up"; exit 0; }; sleep 0.5; done; echo "Sangam NOT up"; tail -20 /tmp/sangam.log
+for i in $(seq 1 60); do curl -s -o /dev/null http://localhost:5100/.well-known/openid-configuration && break; sleep 0.5; done
+curl -s -o /dev/null http://localhost:5100/.well-known/openid-configuration || { echo "Sangam NOT up"; tail -20 /tmp/sangam.log; exit 1; }
+# The portal's back-channel address is not part of Sangam's client settings: set it once, or sangam_signin's
+# "signing out on Sangam ends the portal tab (back-channel)" fails (seen 13 Dec on a fresh database).
+PGPASSWORD=sangam_dev psql -h 127.0.0.1 -U sangam_identity -d sangam_identity -Atqc "update apps set back_channel_logout_uri='http://localhost:5600/backchannel-logout' where client_id='chuvadi-portal'"
+echo "Sangam up"
