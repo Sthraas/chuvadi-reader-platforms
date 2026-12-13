@@ -1415,3 +1415,11 @@ From `docs/linux/FINDINGS-PATCH38-FOR-FOUNDATION.md` on platform/linux.
   - Users weren't affected (a job's paths are already full), but Windows CI went red.
 - **The fix (Windows' one line):** `Made[Path.GetFullPath(k)] = v` in `Merge`, keyed as `MadeHere` and `WriteBytes` key them.
 - **Proof:** the Hosting tests 178 of 178, NewFileLockTests 11 of 11.
+
+### 107. Patch 44, piece 2: Microsoft.AspNetCore.Components.Web 10.0.16, for a new high-severity advisory (13 Dec)
+- **Every build now fails at restore** (here, and on every chat's CI): NuGet's audit flags `Microsoft.Extensions.Validation` 10.0.0 with GHSA-rqwp-67g9-2w53 (an ASP.NET Core denial of service, high), and the repo treats audit warnings as errors (NU1903).
+  - The package comes in through `Microsoft.AspNetCore.Components.Web` 10.0.0 (the Ui), by way of `Components.Forms`.
+  - Checked with NuGet's own audit: 10.0.0 and 10.0.15 are flagged; 10.0.16 is not.
+- **The fix:** the Ui's `Microsoft.AspNetCore.Components.Web` goes from 10.0.0 to 10.0.16, a patch in the same .NET 10 line (no new package, no external).
+  - The Windows host keeps its `Components.WebView` 10.0.15 pin beside `WebView.Wpf` 10.0.130. It now resolves through the Ui's 10.0.16 without a warning.
+- **Proof:** both solutions build with 0 warnings; 788 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes.
