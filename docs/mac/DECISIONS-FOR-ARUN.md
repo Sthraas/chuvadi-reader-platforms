@@ -23,7 +23,9 @@ macOS cannot cap one child's memory, and on the Mac the .NET start-up code overw
 - b. No runtime cap; the app watches the engine's memory and ends it over the limit (short overshoot possible).
 - c. Both: a generous baked cap (about 2 GB) as a backstop, and the watched limit for the engine.
 - d. A separate engine program with its own start-up code (loses "nothing extra to ship").
-**Lean: c.** Needed before engine step 4 on the Mac.
+**Lean: c.** Needed before engine step 4 on the Mac. **Evidence, 14 Dec** (D-198 note §0b): a 1536 MB cap baked into
+the app is honoured — the engine refuses a large allocation cleanly and keeps running — and the whole app smoke
+passed with the app itself under that cap; without a baked cap the kit's memory proof is not caught.
 
 ## ~~2. How the Mac app reaches people~~ — already decided (coordinator, 6 Nov; README "Decisions")
 Direct download, signed and notarised, not sandboxed; App Store later. Still needed: the Apple Developer account

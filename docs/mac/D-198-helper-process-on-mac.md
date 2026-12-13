@@ -26,6 +26,32 @@ on Mono, Release build (AOT) as handed out.
 | Hang | Ended by the parent's own clock exactly at the limit (3.1 s for a 3 s limit). |
 | Idle child memory | 26–27 MB on Intel; Apple silicon reported ~107 MB (`Process.WorkingSet64`; to recheck with the physical footprint). |
 
+## 0b. The Mac engine host with the kit's own crash proofs (13–14 Dec)
+`src/ChuvadiReader.Mac/Platform/MacParseEngineHost.cs` (C1: the app's own program with `--chvd-engine`, the kit's
+`EngineServer` on inherited pipes, on a 16 MB thread) — **off unless `CHVD_MAC_ENGINE=1`**. The smoke runs the kit's
+test requests through the kit's own `EngineConnection` (`Platform/MacEngineProbe.cs`). Runs 49150045781 (macos-26,
+macos-15, xcode-27) and 49155481649 (trial: 16 MB default stack + 1536 MB baked heap cap; macos-26):
+
+| Proof | Result |
+|---|---|
+| Engine starts and answers | first answer 93–502 ms (macOS 15 fastest), then 0 ms |
+| Stack overflow (`TestCrash` 1) | engine ends, kit reports "stopped", app stays up, new engine answers |
+| FailFast (`TestCrash` 0) | same |
+| Request past its time limit (`TestSpin`) | ended at the limit (0.8–1.0 s for 0.8 s), "time", new engine answers |
+| Restarts after repeated deaths | the kit's back-off works: next engine after 5 s, 20 s, 60 s |
+| Memory, no runtime cap | `TestAllocate` 1800 MB **answered**: the kit's request touches one byte per MB, so the footprint the host watches stays small. Only a runtime heap cap catches it. |
+| Memory, 1536 MB cap baked into the app | refused at the cap as a clean out-of-memory, kit reports "memory", **the same engine answers next** (0 ms). The whole smoke, with the app itself capped at 1536 MB, passed (0 failed). |
+| Deep stack on the thread pool (`TestDepth`, as the reader's render worker runs) | **crashes already at 4 MB**, with or without `System.Threading.DefaultStackSize` = 16 MB in the app: **Mono does not honour that setting**. |
+
+**What this means**
+1. The baked heap cap is the way the Mac gets the kit's memory behaviour; the footprint watch stays as a backstop for
+   memory the cap does not count. Strengthens option c in DECISIONS-FOR-ARUN item 1; the value (1536 MB, D-219's
+   hard limit, tried here) applies to the app as well.
+2. **For Foundation:** on Mono the thread pool's stack cannot be raised by runtime config. The reader's render work
+   runs on the pool (the comment on `TestDepth` says so), so on the Mac (and likely Android) a deep page can overflow
+   a pool thread even inside the engine. The engine needs its parsing on its own threads with a stated stack (the
+   design's own words, section 3), not on the pool.
+
 **What this changes in the design for the Mac**
 1. The wire is an inherited anonymous pipe pair (or a Unix socket). Never the child's console.
 2. **No per-engine heap cap from the environment.** Choices, for Foundation and Arun:
