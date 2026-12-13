@@ -1437,3 +1437,8 @@ From `docs/linux/FINDINGS-PATCH38-FOR-FOUNDATION.md` on platform/linux.
   - Test hook `EngineWire.TestNativeAllocate` (64 MB `malloc` blocks, test engines only).
 - **Linux's measurement:** the engine's peak `VmData` on the heaviest UI steps is 786 MB without the cap, 823 MB with it, about half the cap, every step the same.
 - **Proof:** new test `On_Linux_memory_outside_the_heap_is_refused_under_the_hard_cap_and_the_engine_stays_up` (the engine's `/proc/<pid>/limits` shows 1610612736; 2 GB outside the heap is refused as "memory"; the same engine answers after). Hosting tests 179 of 179; Platforms solution 0 warnings.
+
+### 110. Patch 44, piece 5: the phone's Excel footer fits beside a held-feature note (Web UI N-1) (13 Dec)
+- **The fault:** on the phone, the Excel footer's Grid / As printed switch ran off the screen beside a "comes back with the next update" note (D-200) or the pictures note. The switch has nothing to switch yet (As printed waits for the Layout library).
+- **The change (Web UI's diff, `docs/web-ui/proposal/web-ui-phone-excel-footer-fits.patch`):** one shell.css rule, `html[data-shell="phone"] .xv-mode { display: none; }`. It outranks the viewer's scoped `.xv-mode[b-…]` rule (one more element in the selector). Desktop, tablet and the portal on a wide screen are unchanged.
+- **Proof:** Web UI's before/after in WebKit (`docs/web-ui/screenshots/webkit-phone-excel-footer-before-after.png`); a shared Ui change, so the coordinator is told.
