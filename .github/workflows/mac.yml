@@ -21,6 +21,11 @@ on:
         description: 'Runners that test the built app (a JSON list).'
         required: false
         default: '["macos-26","macos-15","macos-15-intel","xcode-27"]'
+      mac_engine:
+        description: 'D-202 C1 trial: run every smoke phase with the Mac engine host on (CHVD_MAC_ENGINE=1). Off by default.'
+        type: boolean
+        required: false
+        default: false
       compare_old_build:
         description: 'Diagnosis only: build the old way (macos-26, Xcode 26.6, workload set 10.0.401) to tell the SDK from the macOS when a check differs. Nothing is handed out.'
         type: boolean
@@ -289,6 +294,7 @@ jobs:
       - name: Smoke run (files, menu bar, window, quit)
         if: ${{ !cancelled() }}
         run: |
+          if [ "${{ inputs.mac_engine }}" = "true" ]; then export CHVD_MAC_ENGINE=1; fi
           .github/scripts/mac-smoke.sh "$APP" 2>&1 | tee smoke-checks.txt
           RC=${PIPESTATUS[0]}
           {
@@ -320,6 +326,7 @@ jobs:
             smoke-engine.log
             smoke-right-click.log
             smoke-m25.log
+            smoke-enginehost.log
             right-click.txt
             right-click.png
             *.ips

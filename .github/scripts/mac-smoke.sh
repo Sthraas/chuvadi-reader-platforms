@@ -17,6 +17,9 @@
 # Every check runs; the script fails at the end if any failed. Log: smoke-files.log.
 set -u
 APP="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+# D-202 C1: CHVD_MAC_ENGINE=1 in the runner's environment runs every phase with the Mac engine host on.
+ENGINE_ARGS=()
+if [ "${CHVD_MAC_ENGINE:-}" = "1" ]; then ENGINE_ARGS=(--env CHVD_MAC_ENGINE=1); echo "== engine host ON for every launch"; fi
 LOG="$PWD/smoke-files.log"
 BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")
 EXE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist")
@@ -128,7 +131,7 @@ PICKS="five-pages.pdf notes.md plain.txt page.html letter.docx table.xlsx large-
 PICK_ENV=$(for f in $PICKS; do printf '%s;' "$DOCS/$f"; done)
 rm -f "$LOG"
 LOGDIR="$HOME/Library/Logs/Chuvadi"; rm -rf "$LOGDIR"
-open -n --env CHUVADI_SMOKE=1 --env CHUVADI_SMOKE_LOGFILL=1 --env "CHUVADI_SMOKE_PRINTFIT=$DOCS/turned.pdf" --env "CHUVADI_SMOKE_PICK=$PICK_ENV" --stdout "$LOG" --stderr "$LOG" -a "$APP"
+open -n ${ENGINE_ARGS[@]+"${ENGINE_ARGS[@]}"} --env CHUVADI_SMOKE=1 --env CHUVADI_SMOKE_LOGFILL=1 --env "CHUVADI_SMOKE_PRINTFIT=$DOCS/turned.pdf" --env "CHUVADI_SMOKE_PICK=$PICK_ENV" --stdout "$LOG" --stderr "$LOG" -a "$APP"
 wait_for 'CHUVADI tabs 7: ' 170 || true
 sleep 3   # the last Ui report comes 1.5 s after the tab
 # M-26: a page shown landscape is drawn whole on a landscape sheet (the print renderer's own drawing, into a bitmap).
@@ -216,7 +219,7 @@ native_watch() {
 wcrep() { ls "$HOME/Library/Logs/DiagnosticReports" /Library/Logs/DiagnosticReports 2>/dev/null | grep -c "WebContent" || true; }
 wc_before=$(wcrep)
 rm -f "$LOG"; rm -rf "$LOGDIR"
-open -n --env CHUVADI_SMOKE=1 \
+open -n ${ENGINE_ARGS[@]+"${ENGINE_ARGS[@]}"} --env CHUVADI_SMOKE=1 \
   --env "CHUVADI_SMOKE_STEPS=click:Settings;click:Appearance;native:kill-webcontent;wait;wait;native:ax-press:Appearance;wait;wait" \
   --stdout "$LOG" --stderr "$LOG" -a "$APP"
 native_watch 180 &
@@ -256,7 +259,7 @@ sleep 2
 # panel. Same order here on a fresh launch; if the first ⌘O opens nothing, a second ⌘O says whether a second press works.
 cp "$DOCS/five-pages.pdf" "$DOCS/m25a.pdf"; cp "$DOCS/five-pages.pdf" "$DOCS/m25b.pdf"
 rm -f "$LOG"
-open -n --env CHUVADI_SMOKE=1 --env "CHUVADI_SMOKE_PICK=$DOCS/m25a.pdf;$DOCS/m25b.pdf" \
+open -n ${ENGINE_ARGS[@]+"${ENGINE_ARGS[@]}"} --env CHUVADI_SMOKE=1 --env "CHUVADI_SMOKE_PICK=$DOCS/m25a.pdf;$DOCS/m25b.pdf" \
   --env "CHUVADI_SMOKE_STEPS=wait;native:cmd-k;native:escape;native:cmd-o;wait;native:cmd-o;wait" \
   --stdout "$LOG" --stderr "$LOG" -a "$APP"
 native_watch 120 &
@@ -278,7 +281,7 @@ sleep 2
 for k in k1 k2 k3 locked; do cp "$DOCS/five-pages.pdf" "$DOCS/$k.pdf"; done   # names no other phase opens
 chmod 000 "$DOCS/locked.pdf"   # M-14: an unreadable file — the Ui shows .NET's own message for it
 rm -f "$LOG"
-open -n --env CHUVADI_SMOKE=1 --env "CHUVADI_SMOKE_PICK=$DOCS/k1.pdf;$DOCS/k2.pdf;$DOCS/k3.pdf;$DOCS/locked.pdf" \
+open -n ${ENGINE_ARGS[@]+"${ENGINE_ARGS[@]}"} --env CHUVADI_SMOKE=1 --env "CHUVADI_SMOKE_PICK=$DOCS/k1.pdf;$DOCS/k2.pdf;$DOCS/k3.pdf;$DOCS/locked.pdf" \
   --env "CHUVADI_SMOKE_STEPS=native:cmd-o;wait;pick;native:ctrl-cmd-f;native:escape;native:cmd-o;wait;pick;wait;native:ctrl-tab;native:ctrl-shift-tab;native:cmd-1" \
   --stdout "$LOG" --stderr "$LOG" -a "$APP"
 native_watch 180 &
@@ -315,7 +318,7 @@ sleep 2
 MANY="$RUNNER_TEMP/smoke-many"; rm -rf "$MANY"; mkdir -p "$MANY"
 for i in 01 02 03 04 05 06 07 08 09 10; do cp "$DOCS/five-pages.pdf" "$MANY/many$i.pdf"; done
 rm -f "$LOG"
-open -n --env CHUVADI_SMOKE=1 --env "CHUVADI_SMOKE_STEPS=wait;wait;wait;wait;wait;wait;pinch:1.5;pinch:0.5" --stdout "$LOG" --stderr "$LOG" \
+open -n ${ENGINE_ARGS[@]+"${ENGINE_ARGS[@]}"} --env CHUVADI_SMOKE=1 --env "CHUVADI_SMOKE_STEPS=wait;wait;wait;wait;wait;wait;pinch:1.5;pinch:0.5" --stdout "$LOG" --stderr "$LOG" \
   -a "$APP" "$MANY/many01.pdf" "$MANY/many02.pdf" "$MANY/many03.pdf" "$MANY/many04.pdf"
 all_tabs() { local last; last=$(grep -E "CHUVADI tabs [0-9]+: " "$LOG" | tail -1); for i in "$@"; do [[ "$last" == *"many$i.pdf"* ]] || return 1; done; }
 end=$((SECONDS + 90)); until all_tabs 01 02 03 04 || [ $SECONDS -ge $end ]; do sleep 0.5; done
@@ -348,7 +351,7 @@ sleep 2
 for k in t1 t2; do cp "$DOCS/five-pages.pdf" "$DOCS/$k.pdf"; done
 rm -f "$LOG"
 # Both files at once, as Mac Test hands them over (the shared race this hit is fixed in Foundation's patch 25).
-open -n --env CHUVADI_SMOKE=1 --env "CHUVADI_SMOKE_STEPS=wait;wait;unfocus;native:ctrl-tab;native:ctrl-shift-tab;native:cmd-1" \
+open -n ${ENGINE_ARGS[@]+"${ENGINE_ARGS[@]}"} --env CHUVADI_SMOKE=1 --env "CHUVADI_SMOKE_STEPS=wait;wait;unfocus;native:ctrl-tab;native:ctrl-shift-tab;native:cmd-1" \
   --stdout "$LOG" --stderr "$LOG" -a "$APP" "$DOCS/t1.pdf" "$DOCS/t2.pdf"
 native_watch 180 &
 NW=$!
@@ -376,7 +379,7 @@ sleep 2
 st() { grep -E "CHUVADI step $1 [a-z]+: route=" "$LOG" | tail -1; }
 sv() { st "$1" | sed -E 's/.* strip=("[^"]*"|-).*/\1/'; }
 rm -f "$LOG"
-open -n --env CHUVADI_SMOKE=1 --env "CHUVADI_SMOKE_STEPS=wait;native:cmd-f;native:escape;native:ctrl-tab" \
+open -n ${ENGINE_ARGS[@]+"${ENGINE_ARGS[@]}"} --env CHUVADI_SMOKE=1 --env "CHUVADI_SMOKE_STEPS=wait;native:cmd-f;native:escape;native:ctrl-tab" \
   --stdout "$LOG" --stderr "$LOG" -a "$APP" "$DOCS/table.xlsx"
 native_watch 120 &
 NW=$!
@@ -396,9 +399,9 @@ sleep 2
 stall_probe() {   # $1 label, $2 extra env (or empty)
   rm -f "$LOG"
   if [ -n "$2" ]; then
-    open -n --env CHUVADI_SMOKE=1 --env "$2" --env "CHUVADI_SMOKE_STEPS=wait;native:click-page;wait;wait" --stdout "$LOG" --stderr "$LOG" -a "$APP" "$DOCS/k1.pdf"
+    open -n ${ENGINE_ARGS[@]+"${ENGINE_ARGS[@]}"} --env CHUVADI_SMOKE=1 --env "$2" --env "CHUVADI_SMOKE_STEPS=wait;native:click-page;wait;wait" --stdout "$LOG" --stderr "$LOG" -a "$APP" "$DOCS/k1.pdf"
   else
-    open -n --env CHUVADI_SMOKE=1 --env "CHUVADI_SMOKE_STEPS=wait;native:click-page;wait;wait" --stdout "$LOG" --stderr "$LOG" -a "$APP" "$DOCS/k1.pdf"
+    open -n ${ENGINE_ARGS[@]+"${ENGINE_ARGS[@]}"} --env CHUVADI_SMOKE=1 --env "CHUVADI_SMOKE_STEPS=wait;native:click-page;wait;wait" --stdout "$LOG" --stderr "$LOG" -a "$APP" "$DOCS/k1.pdf"
   fi
   native_watch 90 &
   local nw=$!
@@ -422,7 +425,7 @@ stall_probe "with the pinch recognizer" "" pinch
 
 # --- A real right-click on a PDF page: which menu macOS shows, and the app answers again after Esc closes it -----
 rm -f "$LOG"
-open -n --env CHUVADI_SMOKE=1 --env "CHUVADI_SMOKE_STEPS=wait;native:right-click-page;wait;wait" --stdout "$LOG" --stderr "$LOG" -a "$APP" "$DOCS/k1.pdf"
+open -n ${ENGINE_ARGS[@]+"${ENGINE_ARGS[@]}"} --env CHUVADI_SMOKE=1 --env "CHUVADI_SMOKE_STEPS=wait;native:right-click-page;wait;wait" --stdout "$LOG" --stderr "$LOG" -a "$APP" "$DOCS/k1.pdf"
 native_watch 90 > "$PWD/right-click.txt" &
 NW=$!
 wait_for 'CHUVADI steps done' 90 && pass "after a real right-click on a PDF page and Esc the app still answers" \
@@ -438,7 +441,7 @@ sleep 2
 # A real mouse click on the page → real ⌃Tab, ⌃⇧Tab, ⌘2, ⌘1; then Mark: Rectangle on the first tab (a PDF, zoomed to
 # fit) and a 120×80 drag — the shape must be where the pointer was.
 rm -f "$LOG"
-open -n --env CHUVADI_SMOKE=1 \
+open -n ${ENGINE_ARGS[@]+"${ENGINE_ARGS[@]}"} --env CHUVADI_SMOKE=1 \
   --env "CHUVADI_SMOKE_STEPS=wait;native:click-page;native:ctrl-tab;native:ctrl-shift-tab;native:cmd-2;native:cmd-1;cmd:Mark: Rectangle;markdrag;wait;native:cmd-q;closeq:Cancel;closewindow;closeq:Cancel;native:cmd-q;closeq:Discard" \
   --stdout "$LOG" --stderr "$LOG" -a "$APP" "$DOCS/k1.pdf"
 native_watch 240 &
@@ -492,7 +495,7 @@ qpdf --encrypt user1 own1 256 -- "$DOCS/five-pages.pdf" "$DOCS/aes256.pdf"
 qpdf --allow-weak-crypto --encrypt user1 own1 40 -- "$DOCS/five-pages.pdf" "$DOCS/rc4.pdf"
 rm -f "$LOG"; rm -rf "$LOGDIR"
 STEPS="jserror;pick;pw:wrong;pw:user1;native:ctrl-cmd-f;native:escape;mode:2;click:Document;native:escape;native:cmd-k;native:escape;click:Library;click:Settings;pick;pw:user1"
-open -n --env CHUVADI_SMOKE=1 --env "CHUVADI_SMOKE_PICK=$DOCS/aes256.pdf;$DOCS/rc4.pdf" --env "CHUVADI_SMOKE_STEPS=$STEPS" \
+open -n ${ENGINE_ARGS[@]+"${ENGINE_ARGS[@]}"} --env CHUVADI_SMOKE=1 --env "CHUVADI_SMOKE_PICK=$DOCS/aes256.pdf;$DOCS/rc4.pdf" --env "CHUVADI_SMOKE_STEPS=$STEPS" \
   --stdout "$LOG" --stderr "$LOG" -a "$APP"
 native_watch 300 &
 WATCH=$!
@@ -526,7 +529,7 @@ sleep 2
 
 # --- M-02 (a): launched with a file (tabs saved by the run above come back first; the file is added) ---------------------------------------------------------------
 rm -f "$LOG"
-open -n --env CHUVADI_SMOKE=1 --stdout "$LOG" --stderr "$LOG" -a "$APP" "$DOCS/one.pdf"
+open -n ${ENGINE_ARGS[@]+"${ENGINE_ARGS[@]}"} --env CHUVADI_SMOKE=1 --stdout "$LOG" --stderr "$LOG" -a "$APP" "$DOCS/one.pdf"
 if wait_for 'CHUVADI tabs [0-9]+: (.*, )?one\.pdf$' 90; then pass "M-02 a file given at launch opens as a tab"; else fail "M-02 launch file did not open"; fi
 
 # --- M-02 (b): two more files while running — same process, two more tabs ----------------------------
@@ -615,7 +618,7 @@ grep -hE 'CHUVADI (quit|quit-window|quit-exception)' "$LOG" "$PWD/smoke-steps.lo
 # overflow, a hang ended by the parent's clock. Checks: the child starts and answers over a pipe; the rest is a report.
 before_ips=$(ls "${REPORTS[@]}" 2>/dev/null | grep -c "^$EXE" || true)
 LOG="$PWD/smoke-engine.log"; : > "$LOG"
-open -n --env CHUVADI_SMOKE=1 --env CHUVADI_SMOKE_ENGINE=1 --stdout "$LOG" --stderr "$LOG" -a "$APP"
+open -n ${ENGINE_ARGS[@]+"${ENGINE_ARGS[@]}"} --env CHUVADI_SMOKE=1 --env CHUVADI_SMOKE_ENGINE=1 --stdout "$LOG" --stderr "$LOG" -a "$APP"
 wait_for 'CHUVADI engine-probe done' 420 || fail "D-198 engine probes did not finish"
 echo "--- engine probes"
 grep -E "CHUVADI engine-probe" "$LOG" | sed -E 's/^.*CHUVADI engine-probe //; s/[0-9-]+ [0-9:.]+ [A-Za-z.]+\[[0-9:]+\] //' | grep -vE "alloc [0-9]+MB rss=[0-9]+MB$" | cut -c1-300
@@ -639,6 +642,19 @@ except Exception as x:
     print("  report not readable:", x)
 PYEOF
 done; done
+
+# --- D-202 C1: the kit's crash proofs against the Mac engine host (on for this launch only) ---------------------
+LOG="$PWD/smoke-enginehost.log"; : > "$LOG"
+open -n --env CHUVADI_SMOKE=1 --env CHUVADI_SMOKE_ENGINEHOST=1 --env CHVD_MAC_ENGINE=1 --stdout "$LOG" --stderr "$LOG" -a "$APP"
+wait_for 'CHUVADI enginehost done' 300 || fail "engine host proofs did not finish"
+echo "--- engine host proofs"; grep -E "CHUVADI (enginehost|engine-start|engine-over-limit)" "$LOG" | sed -E 's/^.*CHUVADI //' | cut -c1-200
+eh() { grep -qE "CHUVADI enginehost $1" "$LOG"; }
+eh "ping: answered" && eh "ping-again: answered" && pass "D-202 the Mac engine host starts an engine and it answers" || fail "D-202 the Mac engine host's engine did not answer"
+eh "overflow: stopped reason=stopped" && eh "after-overflow: answered" && pass "D-202 a stack overflow ends the engine, the app stays up and a new engine answers" || fail "D-202 stack overflow in the engine not handled as the kit expects"
+eh "spin-over-limit: stopped reason=time" && eh "after-spin: answered" && pass "D-202 a request past its time limit ends the engine and a new one answers" || fail "D-202 time limit in the engine not handled as the kit expects"
+eh "allocate-1800MB: stopped reason=memory" && eh "after-allocate: answered" && pass "D-202 memory past the cap ends the engine (watched by the host) and a new one answers" || fail "D-202 memory past the cap not handled as the kit expects"
+quit_app || fail "engine host run did not quit"
+sleep 2
 
 echo "== ${#FAILED[@]} failed"
 for f in ${FAILED[@]+"${FAILED[@]}"}; do echo " - $f"; done

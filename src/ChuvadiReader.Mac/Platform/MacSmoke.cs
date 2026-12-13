@@ -339,6 +339,12 @@ internal static class MacSmoke
             });
         }
 
+        // D-202 C1: the kit's crash proofs against the Mac engine host (CHUVADI_SMOKE_ENGINEHOST=1, with CHVD_MAC_ENGINE=1).
+        if (Environment.GetEnvironmentVariable("CHUVADI_SMOKE_ENGINEHOST") == "1")
+        {
+            new Thread(MacEngineProbe.Run) { IsBackground = true, Name = "engine-host-probe" }.Start();
+        }
+
         // D-198 proof: start this app's own program as a child and report (CHUVADI_SMOKE_ENGINE=1).
         if (Environment.GetEnvironmentVariable("CHUVADI_SMOKE_ENGINE") == "1")
         {
