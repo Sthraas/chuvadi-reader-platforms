@@ -96,6 +96,21 @@ runs in the app's own process, and a phone has far less memory. Foundation has s
 **Lean: (a)** now, with (b) kept to plan. I've no evidence yet of how a phone behaves; Android Test's k11 run would
 settle it.
 
+## 7. A security advisory stops every build at restore (found 13 Dec, run 99) — Foundation's file, P-13
+
+**What.** During the pause, GHSA-rqwp-67g9-2w53 (high) was published against Microsoft.Extensions.Validation 10.0.0 to
+10.0.15, which the Blazor package Components.Web 10.0.0 brings in. With `-warnaserror`, NuGet's audit makes it an
+error, so main 38c40fe no longer builds as it stands (Android run 99; the desktop hosts will hit it too). 10.0.16
+(8 Dec) is clean.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Ui.csproj: Components.Web 10.0.0 → 10.0.16 (P-13)** | Fixes it at the source for every host; one line | A patch-level move of the Blazor packages; every host's CI should run |
+| (b) Pin only Validation 10.0.16 | Smallest move | A second Microsoft package kept in step by hand |
+| (c) Silence the warning | Nothing moves | Hides a real advisory — not offered |
+
+**Lean: (a).** Android's composition applies P-13 meanwhile, so Android stays testable; Foundation takes it for main.
+
 ## Information only (no decision needed)
 - **GitHub's runners moved to Ubuntu 26.04** (the handover's watch item). CI is green on it; I'm keeping
   `ubuntu-latest` and will pin `ubuntu-24.04` only if something breaks.

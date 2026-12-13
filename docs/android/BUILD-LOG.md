@@ -1312,3 +1312,11 @@ Reader). This was the build for the Test chats' patch-43 re-test.
 - The workspace was reset during the pause (no SDK or .NET here now), so CI is the build and test for this push.
 - Android Test: round 27 (314fe1d) ran on 5144077; no new Android-owned findings since round 25. Still open for
   Android: AT-31 (now fixed, needs their re-test).
+
+**Run 99** ([49142037843](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/49142037843), head
+bea8d13): **red at restore, not from this push.** `NU1903` (as error) on Microsoft.Extensions.Validation 10.0.0,
+GHSA-rqwp-67g9-2w53 (high), published during the pause; every Validation version 10.0.0 to 10.0.15 is flagged on
+nuget.org and 10.0.16 (8 Dec) is clean. It comes in through Ui's Components.Web 10.0.0 (→ Components.Forms →
+Validation), so main 38c40fe as it stands no longer builds on any host. **P-13** proposes Components.Web 10.0.16 in
+Ui.csproj (EXISTING-FILE-PROPOSAL.md, options and lean); the composition applies it until Foundation takes it.
+Logged for Arun as FOR-ARUN-MORNING item 7.

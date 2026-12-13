@@ -296,3 +296,23 @@ navigation lives in the Ui's scope), so it needs this hook.
 - Composition (+ Mobile UI f4f6ad6): Android Debug 0 warnings; Core 497 (+10), Hosting 103, MobileUi 16, WebUi 51.
 - Device check 7 now requires, with files open: one Back goes Home, the next leaves from Home (after the Arrange
   question), and no more than 3 presses in all. See the build log for the run.
+
+## P-13 · `src/ChuvadiReader.Ui/ChuvadiReader.Ui.csproj`: Microsoft.AspNetCore.Components.Web 10.0.0 → 10.0.16 (13 Dec)
+
+**Why.** Run 99 (13 Dec) failed at restore on the unchanged main 38c40fe: `NU1903: Package
+'Microsoft.Extensions.Validation' 10.0.0 has a known high severity vulnerability, GHSA-rqwp-67g9-2w53`, raised as an
+error by `-warnaserror` in `ChuvadiReader.Hosting` and `ChuvadiReader.Android`. The advisory went out during the pause;
+nuget.org flags every Validation version from 10.0.0 to 10.0.15, and 10.0.16 (8 Dec) is clean. Validation comes in
+through Components.Web → Components.Forms, so it reaches every host, not only Android (Windows' Components.WebView
+10.0.15 is in the same range; Ui's higher reference wins once bumped).
+
+**Patch.** `docs/android/proposal/P-13-components-web-10.0.16.patch` (one line plus a comment). The Android composition
+applies it until Foundation takes it.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Bump Components.Web to 10.0.16 in Ui.csproj** | Fixes the advisory for every host at the source; one line | Moves the Blazor packages a patch level (10.0.0 → 10.0.16); every host's CI should run |
+| (b) Pin only Microsoft.Extensions.Validation 10.0.16 (a direct reference in Ui.csproj) | Smallest version movement | A second Microsoft package to keep in step by hand; the comment says Components.Web is the one allowed |
+| (c) Suppress NU1903 | Nothing moves | Hides a real high-severity advisory; a workaround — not offered |
+
+**Lean: (a).** Foundation's to take into the next combined patch; Windows and Linux CI should confirm.

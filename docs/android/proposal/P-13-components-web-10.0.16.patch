@@ -1,0 +1,14 @@
+diff --git a/src/ChuvadiReader.Ui/ChuvadiReader.Ui.csproj b/src/ChuvadiReader.Ui/ChuvadiReader.Ui.csproj
+index da0e16ee..39c4c303 100644
+--- a/src/ChuvadiReader.Ui/ChuvadiReader.Ui.csproj
++++ b/src/ChuvadiReader.Ui/ChuvadiReader.Ui.csproj
+@@ -5,7 +5,8 @@
+   <ItemGroup>
+     <SupportedPlatform Include="browser" />
+     <!-- The Blazor framework itself — the one allowed Microsoft package. -->
+-    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.0" />
++    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.16" />
++    <!-- 10.0.16 (8 Dec 2026): brings Microsoft.Extensions.Validation 10.0.16; 10.0.0 to 10.0.15 carry GHSA-rqwp-67g9-2w53 (high), which NuGet audit turns into NU1903 errors under -warnaserror. -->
+   </ItemGroup>
+   <ItemGroup>
+     <ProjectReference Include="..\ChuvadiReader.Core\ChuvadiReader.Core.csproj" />
