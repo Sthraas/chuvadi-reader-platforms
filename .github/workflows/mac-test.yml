@@ -245,17 +245,18 @@ jobs:
           "$RUNNER_TEMP/macdrive" displays --max || true
       - name: Tools (testing only)
         run: |
-          # macOS 15 Intel: Homebrew dropped Intel bottles (Sept 2026) and poppler's source build fails there, so qpdf is
-          # installed on its own and poppler's few commands are stood in for by tests/mac/pdfshim.py (pypdf), test-side only.
+          # macOS 15 Intel: Homebrew dropped Intel bottles (Sept 2026) and poppler's source build fails there, so on x86_64
+          # qpdf and poppler's few commands are stood in for by tests/mac/qpdfshim.py (pikepdf) and pdfshim.py (pypdf), test-side only.
           if [ "$(uname -m)" = "x86_64" ] || ! (brew install qpdf poppler >/dev/null 2>&1 || brew install qpdf poppler); then
-            brew list qpdf >/dev/null 2>&1 || brew install qpdf
-            python3 -m pip install --break-system-packages --quiet pypdf || { python3 -m ensurepip --upgrade >/dev/null 2>&1; python3 -m pip install --break-system-packages --quiet pypdf; } || python3 -m pip install --user --quiet pypdf
-            python3 -c 'import pypdf; print("pypdf", pypdf.__version__)'
+            python3 -m pip install --break-system-packages --quiet pypdf pikepdf || { python3 -m ensurepip --upgrade >/dev/null 2>&1; python3 -m pip install --break-system-packages --quiet pypdf pikepdf; } || python3 -m pip install --user --quiet pypdf pikepdf
+            python3 -c 'import pypdf, pikepdf; print("pypdf", pypdf.__version__, "pikepdf", pikepdf.__version__)'
             mkdir -p "$RUNNER_TEMP/pdfshim"
             for t in pdffonts pdfimages pdftotext pdfinfo pdftoppm; do
               printf '#!/bin/bash\nexec %s %s %s "$@"\n' "$(command -v python3)" "$PWD/harness/tests/mac/pdfshim.py" "$t" > "$RUNNER_TEMP/pdfshim/$t"
               chmod +x "$RUNNER_TEMP/pdfshim/$t"
             done
+            printf '#!/bin/bash\nexec %s %s "$@"\n' "$(command -v python3)" "$PWD/harness/tests/mac/qpdfshim.py" > "$RUNNER_TEMP/pdfshim/qpdf"
+            chmod +x "$RUNNER_TEMP/pdfshim/qpdf"
             echo "$RUNNER_TEMP/pdfshim" >> "$GITHUB_PATH"
             export PATH="$RUNNER_TEMP/pdfshim:$PATH"
             echo "poppler not installable here: pdfshim stands in"
