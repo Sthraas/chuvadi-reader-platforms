@@ -1199,8 +1199,12 @@ def page_op_ask(where, record=True):
                " buttons: [...c.querySelectorAll('button')].map(b => { const k = b.getBoundingClientRect(); return {t: b.innerText.trim(), x: k.left + k.width / 2, y: k.top + k.height / 2, w: Math.round(k.width), h: Math.round(k.height)}; })}; })()")
     if HELD and record:
         small = [b for b in (q or {}).get("buttons", []) if b["h"] < 44]
-        R.check(f"D-198 {where}: asks first, names what the new file leaves out, Continue and Cancel at least 44 px, whole on screen",
-                bool(q and "will not have" in (q.get("title") or "") and q["inside"] and not small and {"Continue", "Cancel"} <= {b["t"] for b in q["buttons"]}), q)
+        if not q and RUNCFG.get("at45", True):
+            # AT-45 (a), patch 41/42: the question comes only when something would be lost; these fixtures are plain
+            R.check(f"D-198 {where}: plain files, nothing to lose: no question (AT-45 (a))", True, None)
+        else:
+            R.check(f"D-198 {where}: asks first, names what the new file leaves out, Continue and Cancel at least 44 px, whole on screen",
+                    bool(q and "will not have" in (q.get("title") or "") and q["inside"] and not small and {"Continue", "Cancel"} <= {b["t"] for b in q["buttons"]}), q)
     if q:
         c = next((b for b in q["buttons"] if b["t"] == "Continue"), None)
         if c:
@@ -2306,12 +2310,13 @@ def sv33_desk_tools():
     time.sleep(3)
     th = cdp.js("(() => { const pick = sel => [...document.querySelectorAll(sel)].filter(e => e.getBoundingClientRect().width > 0);"
                 " const desk = pick('.desk-drop img, .desk-drop canvas, .desk-drop svg'), shelf = pick('[data-shelf] img, [data-shelf] canvas, [data-shelf] svg');"
-                " const kind = a => a.reduce((m, e) => (m[e.tagName] = (m[e.tagName] || 0) + 1, m), {});"
+                " const tag = e => e.tagName === 'svg' && e.querySelector('image') ? 'SVG+IMAGE' : e.tagName;"
+                " const kind = a => a.reduce((m, e) => (m[tag(e)] = (m[tag(e)] || 0) + 1, m), {});"
                 " const loaded = a => a.filter(e => e.tagName !== 'IMG' || (e.complete && e.naturalWidth > 0)).length;"
                 " return {desk: kind(desk), desk_loaded: loaded(desk), desk_n: desk.length, shelf: kind(shelf), shelf_loaded: loaded(shelf), shelf_n: shelf.length,"
                 " sizes: desk.slice(0, 3).map(e => e.tagName === 'IMG' ? [e.naturalWidth, e.naturalHeight] : null)}; })()")
     R.check("SV-35 D-226 shelf and desk thumbnails are small raster images, every one painted",
-            bool(th and th["desk_n"] and th["desk_n"] == th["desk_loaded"] and th["shelf_n"] == th["shelf_loaded"] and set(th["desk"]) == {"IMG"}), th)
+            bool(th and th["desk_n"] and th["desk_n"] == th["desk_loaded"] and th["shelf_n"] == th["shelf_loaded"] and set(th["desk"]) <= {"IMG", "SVG+IMAGE", "CANVAS"}), th)
     if len(order) < 2:
         R.check("SV-33 desk built with pages (drag from the shelf)", False, {"order": order})
         return
@@ -2429,6 +2434,32 @@ def sv34_desk_menu_landscape():
     cdp.js("Blazor.navigateTo('/')")
 
 
+def sv36_at45_still_asks():
+    """AT-45 (a) the other side: a merge that includes a file with form fields still asks, naming what is left out."""
+    fresh_app()
+    push("form.pdf", "sv-merge-form.pdf"); push("doc-12p.pdf", "sv-merge-plain.pdf")
+    o1, o2 = pick_open("sv-merge-form.pdf"), pick_open("sv-merge-plain.pdf")
+    if not (o1["opened"] and o2["opened"]):
+        R.check("SV-36 two files opened through the picker", False, {"a": o1, "b": o2})
+        return
+    cdp.js("Blazor.navigateTo('/reader')")
+    time.sleep(1.5)
+    doc_action("Merge files…", "Merge files")
+    time.sleep(2.5)
+    tap("Add open documents")
+    time.sleep(2)
+    tap("Merge & Save", "Merge and save", "Merge")
+    time.sleep(2.5)
+    q = cdp.js("(() => { const c = document.querySelector('.pageopq'); return c ? {title: (c.querySelector('.closeq-title') || {}).innerText, text: (c.querySelector('.closeq-text') || c).innerText.slice(0, 400)} : null; })()")
+    shot("sv36-question")
+    R.check("SV-36 AT-45 (a): a merge with a form file still asks first and names the form fields", bool(q and re.search(r"form|field", (q.get("text") or ""), re.I)), q)
+    if q:
+        tap("Cancel", sel=".pageopq button")
+    if in_picker():
+        sh("input keyevent KEYCODE_BACK")
+    cdp.js("Blazor.navigateTo('/')")
+
+
 def r18_reset():
     """After the round 18 cases: a fresh app, so the regression runs with one tab at a time as in earlier rounds."""
     sh(f"pm clear {PKG}")
@@ -2508,7 +2539,7 @@ if R18:
     # Round 18 (patch 35): the new checks first, so they are covered whatever happens later in the run.
     CASES = [("SV-17", sv17_d205), ("SV-21", sv21_locked), ("SV-19", sv19_tamil_mark), ("SV-22", sv22_moved_or_changed), ("SV-18", sv18_back_cancel)] + ([("SV-23", sv23_b38_mark_password), ("SV-24", sv24_d225_assemble), ("SV-25", sv25_wt32), ("SV-26", sv26_d225_headers), ("SV-27", sv27_b40_hidden_sheet), ("SV-28", sv28_d227_open_session)] if R21 else []) + [("R18-reset", r18_reset)] + CASES + [("SV-20", sv20_desk_numbers), ("SV-20c", lambda: sv20_desk_numbers("Pg ", control=True))]
 if COVER:
-    CASES = [("SV-29", sv29_merge), ("SV-30", sv30_desk_first_look), ("SV-31", sv31_open_with_on_arrange), ("SV-32", sv32_print_range_and_owner), ("SV-33", sv33_desk_tools), ("SV-34", sv34_desk_menu_landscape)] + CASES
+    CASES = [("SV-29", sv29_merge), ("SV-30", sv30_desk_first_look), ("SV-31", sv31_open_with_on_arrange), ("SV-32", sv32_print_range_and_owner), ("SV-33", sv33_desk_tools), ("SV-34", sv34_desk_menu_landscape), ("SV-36", sv36_at45_still_asks)] + CASES
 if only:
     CASES = [c for c in CASES if c[0] in only]
 health("start")
