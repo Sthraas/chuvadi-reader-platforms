@@ -1460,3 +1460,8 @@ Checked each against the code as it is now:
 - **The fault (Linux Test's B-46):** Press with its job engine killed mid-job ended 2 runs in 7 with "Press failed: One or more errors occurred. (Broken pipe)". The engine died while the app was still writing the request (Press sends the whole file, so the window is wide). The write failed first, and `exchange.Result` rethrew its AggregateException to the card.
 - **The change:** `EngineConnection.SendAsync` reads the answer only when the exchange completed successfully. A faulted one goes the way of a death: the engine is ended, the stop is counted (so the usual back-off applies), and `EngineStoppedException("stopped")` carries the file's name. The faulted task's error is observed, so it never surfaces as an unobserved task exception later.
 - **Proof:** new `EngineFaultedExchangeTests.A_request_whose_write_fails_is_an_engine_stop` (an engine whose input says "Broken pipe" before anything else notices). It fails without the change ("not an exact match") and passes with it. Hosting tests 180 of 180.
+
+### 113. Patch 44, piece 8: the E-1 test finds its own engine (13 Dec)
+- **Found while proving piece 7:** `On_Linux_memory_outside_the_heap_is_refused_under_the_hard_cap_and_the_engine_stays_up` (piece 4) failed 1 full run in 5. It took the newest engine of the test process. The other engine test classes (Excel, Word, Text, Job, Lock, Read) run beside it and start their own engines, so it sometimes read theirs.
+- **The change (test only):** the test's host gets a unique `CHVD_TEST_MARK`, and the test reads the limits of the engine whose `/proc/<pid>/environ` carries it.
+- **Proof:** Hosting tests 180 of 180 on 5 full runs in a row.
