@@ -35,7 +35,8 @@ public static partial class Program
 
     /// <summary>Windows: no fault dialog and no error-reporting round (a dying process was held 5–7 s while it ran,
     /// section 12). Linux: the kernel ends the engine the moment the app dies (PR_SET_PDEATHSIG), and an engine whose
-    /// app has already gone ends at once.</summary>
+    /// app has already gone ends at once; and the whole process is capped (RLIMIT_DATA, E-1/D-240), as the Windows job
+    /// object caps it: memory a library takes outside .NET counts too.</summary>
     private static void Quieten()
     {
         try
@@ -54,6 +55,15 @@ public static partial class Program
                 if (int.TryParse(Environment.GetEnvironmentVariable("CHVD_ENGINE_PARENT"), out var parent) && getppid() != parent)
                 {
                     Environment.Exit(3);   // the app died before the line above took effect
+                }
+
+                // E-1 (D-240): D-219's hard cap on everything the engine reserves (heap, native, stacks). A request
+                // past it fails as "memory" and the engine stays up. Measured: 786 MB at most on the heaviest UI steps.
+                if (ulong.TryParse(Environment.GetEnvironmentVariable("CHVD_ENGINE_HARD_LIMIT"), out var hard) && hard > 0)
+                {
+                    const int RLIMIT_DATA = 2;
+                    var limit = new RLimit { Current = hard, Max = hard };
+                    _ = setrlimit(RLIMIT_DATA, ref limit);
                 }
             }
         }
@@ -74,4 +84,14 @@ public static partial class Program
 
     [LibraryImport("libc")]
     private static partial int getppid();
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RLimit
+    {
+        public ulong Current;
+        public ulong Max;
+    }
+
+    [LibraryImport("libc", SetLastError = true)]
+    private static partial int setrlimit(int resource, ref RLimit limit);
 }

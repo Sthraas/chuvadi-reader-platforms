@@ -48,7 +48,7 @@ public static class EngineWire
 
     /// <summary>Testing only: recurse this deep on a thread-pool thread (proves the 16 MB stacks); allocate this
     /// many MB and hold it (proves the heap cap); spin this many ms (proves the time limit).</summary>
-    public const byte TestDepth = 60, TestAllocate = 61, TestSpin = 62, TestCrash = 63;
+    public const byte TestDepth = 60, TestAllocate = 61, TestSpin = 62, TestCrash = 63, TestNativeAllocate = 64;
 
     public const byte Ok = 0x80, Failed = 0x81;
 
