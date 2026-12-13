@@ -1408,3 +1408,10 @@ From `docs/linux/FINDINGS-PATCH38-FOR-FOUNDATION.md` on platform/linux.
   - with the engine on: locked mark, new-file lock and library holds 46 of 46;
   - the desk menu sheet (AT-50) 5 of 5.
 - **Open on Foundation's side:** nothing. Pdf 3.37.0 (D-240 3) will bring the held library items in one move. The B-42 library ask for hosts without an engine stands.
+
+### 106. Patch 44, piece 1: a job's "made here" entries are keyed as they're looked up (Windows CI) (13 Dec)
+- **Found by the Windows chat:** `EngineJobTests.The_apps_state_crosses_to_a_job_and_what_it_adds_comes_back` failed on Windows only.
+  - `NewFileLock.Merge` (the state a job's engine sends back, step 3) stored the "made here" entries under the path as given, while `MadeHere` looks them up with `Path.GetFullPath`. The test's `/x/copy.pdf` is `C:\x\copy.pdf` on Windows.
+  - Users weren't affected (a job's paths are already full), but Windows CI went red.
+- **The fix (Windows' one line):** `Made[Path.GetFullPath(k)] = v` in `Merge`, keyed as `MadeHere` and `WriteBytes` key them.
+- **Proof:** the Hosting tests 178 of 178, NewFileLockTests 11 of 11.
