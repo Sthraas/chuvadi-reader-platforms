@@ -543,3 +543,10 @@ Coordinator asked for Reader main c3d8452 (patches 39–42) to be taken in. `ori
 - d223 7/7; session_path (WT-34) 12/12.
 
 Not a sign-off. The full re-test runs on Web's own build of patches 39–42 when it lands. The sign-off stays on 6efdff68.
+
+## 4 Dec — Web's build of patches 39–42 (544264ec): what was found before the container was lost
+Run on 4 Dec; the container was replaced before the results were pushed, so the probes and logs are gone and these are re-run on 80948c0a. Recorded from the session: build 0 warnings; Web 235/235; Hosting 170 with one flaky failure in 6 runs (the shared-test family Web flagged); check-package PASS; no engine process on the portal. Web's flows 13/13 × Chrome, Firefox, WebKit. **WT-35 fixed** (12/12 × 3 browsers, desktop and phone). B-41 / D-232 needed probe updates (p36 32/32 × 3 after). D-226: Arrange thumbnails are 212×300 PNGs (~24.5 KB) instead of full vector pages. AT-47: shelf tools 18 → 44 px on tablet and phone. M-30: the rail opens as the pointer comes on and the first click acts (× 3). Found **WT-38**. Regression queue reached 97/115 with only known items (arrange_signout's `sample.pdf` test nit; a Firefox reload_tabs measurement that didn't load; an office_limits/WebKit miss and a Sangam stop caused by my own side portals running the sandbox out of memory, both clean on re-run).
+
+## 13 Dec — platform/web 80948c0a (patch 43, Reader main 38c40fe), fresh container
+- Clean build **fails: WT-39** (NU1903, GHSA-rqwp-67g9-2w53). With `-p:NuGetAudit=false` on the command line: 0 warnings; Reader 538 (+10 skipped), Hosting 178, WebUi 56, MobileUi 16, Web 235 — same as Web's step 57. Published `/tmp/pub29`; check-package PASS.
+- Portal re-test in progress (environment being rebuilt).

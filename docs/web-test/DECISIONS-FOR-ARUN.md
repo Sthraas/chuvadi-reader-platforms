@@ -38,3 +38,8 @@ All three are older than the signed head (4219487e) and none puts files or secur
 
 ## 4. W-12 — the words on the new "Your documents were closed" page (3 Dec 2026)
 Web wrote them (the design gave none): "Your documents were closed. The portal's reader for you stopped. Your open documents were closed, and changes you hadn't saved or downloaded are lost. You are still signed in; upload your files again to go on." — Start again. I checked them against what happens (`w2_words_probe.py`, three engines): the uploads really are gone, Start again gives a working portal, and the page comes by itself within a second of the worker dying. **Settled 3 Dec:** Web UI sent its words (N-5, "Chuvadi's reader stopped for you."), on 6efdff68 and checked true in three engines.
+
+## Settled 13 Dec — D-247 (platforms main aafd696)
+- **WT-36 / W-10 → (b):** appearance settings are kept in the person's browser; the footer says "Saved in this browser". Re-test on Web's next build.
+- **W-11:** a session ends after 30 min idle or 8 h. Re-test on Web's next build (short-limit portal for idle; the 8 h cap via its setting).
+- Items 1–3 above: item 1 (WT-35) is done by Web in 544264ec (verified 4 Dec); item 2 is D-247; item 3 (does WT-35/36/37 hold the sign-off) — my lean stays **no**.
