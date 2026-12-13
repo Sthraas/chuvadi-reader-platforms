@@ -138,7 +138,16 @@ elif PART in ("crash", "again"):
             if rnd == 1: send_open(a, B)
             else: click_text(a, ".rstopped button", "Try again")
             time.sleep(1.5); sig(e, signal.SIGKILL); t0 = time.time()
-            dt, bar = wait_for(lambda: stopped(a), 15)
+            dt, bar = wait_for(lambda: stopped(a), 3)
+            # Since CR21 (patch 39) only the file being read is blamed: a request still waiting its turn opens again
+            # quietly on the new engine. Kill each new engine until B's own request is the one cut (at most 3 more).
+            extra = 0
+            while not bar and extra < 3:
+                e2 = wait_engine(a, 10, other_than=e)
+                if not e2: break
+                sig(e2, signal.SIGKILL); e = e2; extra += 1; t0 = time.time()
+                dt, bar = wait_for(lambda: stopped(a), 5)
+            P(f"  extra kills before the bar: {extra}")
             P(f"  bar after {dt and round(dt,2)} s:", bar, "| active tab:", active(a))
             P("  buttons:", a.js("return [...document.querySelectorAll('.rstopped button')].map(b=>b.textContent.trim())"))
             a.shot(f"bar-round{rnd}")

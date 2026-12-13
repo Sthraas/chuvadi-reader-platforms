@@ -1940,3 +1940,42 @@ to any request in principle; Windows has the same code.
 - **C. Leave it.** Against: a raw system message on screen.
 
 **Lean: A.**
+
+## Linux Test — 13 Dec, after the pause: 43616ff7 (docs), D-247, and a new build blocker
+
+- **Where things stand.** Reader main is still 38c40fe (patch 43). `platform/linux` is 43616ff7: on top of 08950d89 it
+  adds only Linux's finding 7 (two engine tests fail on every Windows run) and the page-process recovery notes, so the
+  08950d89 sign-off is carried to 43616ff7 and Arun's checklist stays on run 47216230328.
+- **D-247 (platforms main aafd696):** B-44 A (Try again for Word, Excel and text tabs), B-45 B (the app reads viewer
+  bytes with a cancel, the engine parses them), B-46 A (a faulted exchange counts as an engine stop). All three go to
+  Foundation in patch 44; I'll re-test them with `t_patch38.py vkill`, `vstall`, the stuck-read probe (a PDF and a
+  damaged .docx opened during a stall and after closing the stuck tab) and `job` run 7 times.
+- **My workspace was reset during the pause.** The tools here survived; the builds, fixtures and earlier outputs did
+  not. Rebuilt: .NET SDK 10.0.114, mutter, xdotool, wmctrl, cupsd, GTK 4 and WebKitGTK 6 dev files; `/tmp/chvd-stall`
+  (`fixtures/stalled-source.sh make`, plus `slow.docx`); the crash files (`mkcrash.py`); the engine fixtures from
+  `fixtures/rot4.pdf` (plain 4 pages, big 400). A `-p:UiTest=true` build of 43616ff7 passes `t_patch38.py engine`,
+  `crash` and `again`. Full regression baselines will be re-made on the next Linux build.
+- **`t_patch38.py crash`/`again` changed:** after the kill, if no bar comes in 3 s, each new engine is killed until the
+  file's own request is the one cut (CR21 blames only the file being read). Today none was needed: 0 extra kills.
+
+### B-47 (S2 for the build, nil for users; shared → Foundation, and every platform): NuGet audit now fails the build
+
+**What.** A fresh `dotnet publish src/ChuvadiReader.Linux` of 43616ff7 (unchanged code) now stops at restore:
+`error NU1903: Warning As Error: Package 'Microsoft.Extensions.Validation' 10.0.0 has a known high severity
+vulnerability, GHSA-rqwp-67g9-2w53`. NuGet's vulnerability feed added it on 12 Dec: affected [10.0.0, 10.0.16), fixed
+in 10.0.16. It comes in transitively: ChuvadiReader.Ui → `Microsoft.AspNetCore.Components.Web` 10.0.0 →
+`Components.Forms` 10.0.0 → `Microsoft.Extensions.Validation` 10.0.0; Linux pins `Components.WebView` 10.0.0 and
+`TreatWarningsAsErrors`. Windows pins WebView 10.0.15, also inside the range. The app never uses Forms validation (no
+EditForm, validator or AddValidation anywhere in `src`), so users aren't exposed; but **every new push will fail CI and
+every fresh build** until it's handled. 10.0.16 of all three packages is on nuget.org. My own test builds pass
+`-p:WarningsNotAsErrors=NU1903` on the command line (nothing changed in the repo; same packages as CI's last build).
+
+- **A. Move the ASP.NET Components packages to 10.0.16** (Components.Web in Ui, Components.WebView on Linux, WebView
+  and WebView.Wpf on Windows, and the CI feed). For: the real fix; picks up the other servicing fixes too. Against:
+  touches every platform's project and needs one CI round on each.
+- **B. Pin `Microsoft.Extensions.Validation` 10.0.16 directly in ChuvadiReader.Ui.** For: one line, everyone at once.
+  Against: a package we don't use, pinned by hand; has to be removed when A happens.
+- **C. Suppress this advisory** (`NuGetAuditSuppress` for GHSA-rqwp-67g9-2w53) since nothing uses the code. For: no
+  package change. Against: hides a high-severity notice; an auditor would ask why.
+
+**Lean: A**, with B only if A can't make the next patch. Not C.
