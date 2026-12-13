@@ -59,14 +59,14 @@ public class EngineProfileTests
         host.Environment["CHVD_TEST_MARK"] = mark;
         using var reader = new EnginePdfReader(host, new PageImages(), new Owner());
         await Task.Delay(TimeSpan.FromSeconds(2));
-        Assert.Null(EngineOf(mark));   // nothing yet
+        if (OperatingSystem.IsLinux()) Assert.Null(EngineOf(mark));   // nothing yet (only Linux can tell this engine from the other tests' beside it)
 
         using var session = await reader.OpenAsync(Pdf(), "p.pdf");
         Assert.Equal(1, session.Document.PageCount);
-        var pid = EngineOf(mark);
-        Assert.NotNull(pid);
         if (OperatingSystem.IsLinux())
         {
+            var pid = EngineOf(mark);
+            Assert.NotNull(pid);
             var environ = File.ReadAllText($"/proc/{pid}/environ").Split('\0');
             Assert.Contains("DOTNET_GCHeapHardLimit=" + (768L << 20).ToString("x"), environ);
             var limits = File.ReadAllLines($"/proc/{pid}/limits").Single(l => l.StartsWith("Max data size", StringComparison.Ordinal));
@@ -78,7 +78,6 @@ public class EngineProfileTests
         System.Diagnostics.Process.GetProcessesByName("ChuvadiReader.Engine")
             .Where(p =>
             {
-                if (!OperatingSystem.IsLinux()) return true;
                 try { return File.ReadAllText($"/proc/{p.Id}/environ").Split('\0').Contains("CHVD_TEST_MARK=" + mark); }
                 catch { return false; }
             })
