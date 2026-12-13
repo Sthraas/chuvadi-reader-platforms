@@ -829,3 +829,7 @@ out.
   - Run 49162708802 (engine on for every phase, both trial patches): **macos-26 and macos-15 0 failed**; on macos-26
     the engine was started 23 times across the phases (21 viewing, 2 tool), i.e. PDFs and file tools really went
     through it. macos-15-intel: see the next entry.
+  - macos-15-intel (same run): **0 failed** with the engine on for every phase; engine first answer 740 ms; memory
+    refused at the baked cap and the engine kept running. So the engine-on smoke is green on all three runners tried.
+- Foundation's `platform/foundation` now pins `Components.Web` 10.0.16 (patch 44, not merged yet), which ends NU1903.
+  A trial run tries patch 44's diff against patch 43 on the runner (`docs/mac/trial-patch-44.patch`, runner only).
