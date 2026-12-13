@@ -1320,3 +1320,8 @@ nuget.org and 10.0.16 (8 Dec) is clean. It comes in through Ui's Components.Web 
 Validation), so main 38c40fe as it stands no longer builds on any host. **P-13** proposes Components.Web 10.0.16 in
 Ui.csproj (EXISTING-FILE-PROPOSAL.md, options and lean); the composition applies it until Foundation takes it.
 Logged for Arun as FOR-ARUN-MORNING item 7.
+
+**Run 100** ([49151824267](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/49151824267), head
+897f99d, P-13 applied): the build job failed twice before restore, in `dotnet workload install`: nuget.org answered
+500 ("Operation could not be completed within the specified time", "Server encountered an internal error"). Not our
+change; retrying at the next check-in.
