@@ -809,3 +809,23 @@ Rebased onto `platform/foundation-pr43` 3286c0f — the same source tree as Read
 patches 39–42; `git diff` of src, tests and global.json is empty). No Mac code needed changing. Run 47211594644 (code
 4a42528), as pushed, built on `xcode-27`: **0 failed on macos-26, macos-15, macos-15-intel and xcode-27**; zip handed
 out.
+
+### 2026-12-13/14 — shared build blocker NU1903; Mac engine host (D-202 C1, step 4 groundwork, off by default)
+- **NU1903 (shared, every host):** since GitHub advisory GHSA-rqwp-67g9-2w53, restore fails with warnings-as-errors:
+  `ChuvadiReader.Ui` pins `Microsoft.AspNetCore.Components.Web` 10.0.0 → `Components.Forms` → `Microsoft.Extensions.Validation`
+  10.0.0. Every 10.0.x up to 10.0.15 is affected; 10.0.16 (8 Dec) is clean. Patch for Foundation:
+  `docs/mac/foundation/NU1903-components-web-10.0.16.patch`. The Mac branch as pushed does not build until it lands;
+  runs below try it on the runner. Run 49142085522 failed at restore for this reason only.
+- **D-248:** the right-click menu stays (decision item 0 struck).
+- **Mac engine host** (`Platform/MacParseEngineHost.cs`, `Platform/MacEngineProbe.cs`, branch in `Program.Main`,
+  registered in `MauiProgram`; on only with `CHVD_MAC_ENGINE=1`). Smoke phase "engine host proofs" runs the kit's
+  crash proofs; workflow input `mac_engine` runs every phase with it on. Results in the D-198 note §0b.
+  - Run 49150045781 (NU1903 patch tried; macos-26, macos-15, xcode-27): all smoke phases pass with the engine off;
+    engine proofs pass except memory (no runtime cap on the Mac; expected) — 1 failed each. Intel leg not read.
+  - Run 49155481649 (plus trial 16 MB default stack + 1536 MB baked heap cap; macos-26): **0 failed**, memory proof
+    passes with the baked cap; Mono ignores `System.Threading.DefaultStackSize` (pool still overflows at 4 MB).
+  - Run 49158694685 (engine on for every phase): 2 failed — my single-instance checks counted the engine as a second
+    app; they now count the app's own processes only (37bc28a).
+  - Run 49162708802 (engine on for every phase, both trial patches): **macos-26 and macos-15 0 failed**; on macos-26
+    the engine was started 23 times across the phases (21 viewing, 2 tool), i.e. PDFs and file tools really went
+    through it. macos-15-intel: see the next entry.
