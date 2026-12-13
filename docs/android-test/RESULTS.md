@@ -374,6 +374,10 @@ stays out); Open with / Share now also take text/plain, text/markdown, text/x-ma
 | Combine into one | — (one desk on the phone) | offered with two desks; asks the D-198 question listing "none of what is left out" (AT-45, decided) |
 | Press (from the shelf) | **writes** `Documents/Chuvadi Documents/Compressed/sv-desk-pressed.pdf`, visible in Files; card controls 14–34 px (**AT-48**) | card not found by my script |
 
+## Round 28 — not run yet (13 Dec): two build blockers, neither from the app's code
+1. **Run 49142153262** (platform/android c4243d8): restore failed with **NU1903**. `Microsoft.Extensions.Validation` 10.0.0 (brought in by `Microsoft.AspNetCore.Components.Web` 10.0.0) now has a high-severity advisory, GHSA-rqwp-67g9-2w53, and the build treats warnings as errors. Android's own CI failed the same way. Android's **P-13** (Components.Web 10.0.16) fixes it and is applied in its composition (platform/android 897f99d). It still has to reach Reader main for the other platforms.
+2. **Run 49153046115** (897f99d, with P-13), twice: `dotnet workload update` got HTTP 500 ("Operation could not be completed within the specified time") from the package feed. That is an outage on the feed's side; Android's own run 49151824267 hit the same. I'll re-run once the feed answers.
+
 ## Round 27 (run 47212240306): platform/android 5144077 — Reader main c3d8452 (patches 39–42) + Mobile UI b17895d + D-240; all four emulators
 (Round 26 on the patch-40-only build was cancelled once this one was pushed.)
 
