@@ -98,7 +98,10 @@ public sealed class EngineConnection : IDisposable
             }, CancellationToken.None);
 
             var first = await Task.WhenAny(exchange, dying, Task.Delay(limit, CancellationToken.None)).ConfigureAwait(false);
-            if (first == exchange && exchange.Result is { } answer)
+            // B-46 (D-247 A): an exchange that failed (the engine died while the request was still being written, so
+            // "Broken pipe") is an engine stop like any other, with the usual message and back-off, never the raw error.
+            _ = exchange.ContinueWith(static t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+            if (first == exchange && exchange.IsCompletedSuccessfully && exchange.Result is { } answer)
             {
                 if (answer.Code == EngineWire.Ok) return answer.Payload;
                 throw ToException(EngineWire.Read<ErrorReply>(answer.Payload), fileName, _limits.Purpose == "view");
