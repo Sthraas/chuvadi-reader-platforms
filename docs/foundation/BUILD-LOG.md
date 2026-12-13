@@ -1544,3 +1544,22 @@ Checked each against the code as it is now:
   - an oversized text file is refused before it is read whole.
   - The engine Word, Excel and text comparisons (the app's own output, byte for byte) still pass.
   - Hosting 200 of 200, twice; Core 538 of 538 (10 skipped); Platforms solution 0 warnings.
+
+### 118. Patch 44, piece 13: one click is one click on the macOS 15 Intel VM; the rail stays still under a touch (M-30, M-31, D-248 (a)) (14 Dec)
+- **The cause (Mac Test's event log, run 49157078211, `docs/mac-test/evidence/M-30-event-log-49157078211.md`):** on the 15-Intel VM one physical click arrives as a touch pointer plus a twin mouse pointer (M-29), and can deliver **two** `click` events (ids 1 and 161222398).
+  - A toggle such as "Show hidden rows, columns and sheets" goes on and straight back off.
+  - Patch 43's rail fix opened and closed the rail as designed; the touch lift's `pointerout` also closed it mid-click.
+  - macOS 26 and 15 deliver one mouse-only click. M-31 on 26 is very likely the same doubled click.
+- **The change (shared Ui, `shell.js` `watchRails`; D-248 (a)):**
+  - A touch hover makes no visible change: the rail opens on `pointerover` for a mouse or pen only.
+  - It closes when a mouse or pen leaves it, or on a press anywhere outside it, never on a touch lift.
+  - A second `click` on the same control within 400 ms **from a different pointer** is the twin's, and is dropped (capture phase, app-wide, so every toggle is covered: Wrap lines, Show source, Hand/Loupe, …).
+  - A real double-click comes from one pointer, and keyboard clicks have no pointer type, so neither is touched. Systems with one pointer per click never see a difference.
+  - The CSS `:hover` rules are unchanged. The tablet already keeps the rail's look under a finger (`mobile.css` 131–134), and on the VM the mouse move doesn't hover.
+- **Proof:** `tools/PixelProof/m30-rail-twin-click.mjs` replays Mac Test's three logs against the real `shell.js` in Chromium. The WebKit and Firefox builds aren't installed in this workspace; it runs them where they are.
+  - The 15-Intel miss log: before, the toggle flipped twice and ended off (fails, as on the VM); after, it acts once and stays on, and the rail doesn't move under the touch.
+  - The 15-Intel working log and the macOS 26 log: one toggle each, and the rail opens for the mouse.
+  - Controls: a real double-click on Zoom in zooms twice; a key press then a click both act; two pointers 450 ms apart both act; the mouse leaving closes the rail; a touch lift keeps it and a press outside closes it.
+  - 9 of 9 checks pass after the change; 3 of them fail without it.
+  - Platforms solution 0 warnings; Hosting 200 of 200.
+  - The live check is Mac Test's P26 and m30 variants on 15-Intel and 26.
