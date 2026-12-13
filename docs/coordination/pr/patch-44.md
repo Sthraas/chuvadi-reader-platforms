@@ -1,4 +1,4 @@
-The Windows CI fixes, a security bump every restore needs, D-247 and the other chats' shared-code items (13–14 Dec). Build log sections 106 to 118.
+The Windows CI fixes, a security bump every restore needs, D-247 and the other chats' shared-code items (13–14 Dec). Build log sections 106 to 119.
 
 - Windows CI (first): NewFileLock.Merge keys a job's "made here" entries by full path, as MadeHere looks them up (EngineJobTests failed on Windows only). The crash test checks the engine's "Stack overflow" line only where the runtime writes it; on the Windows runner it never reaches the error stream, and the notice ("stopped") and the reopen are checked everywhere.
 - Restore: Microsoft.AspNetCore.Components.Web 10.0.0 → 10.0.16. A new high-severity advisory on Microsoft.Extensions.Validation (GHSA-rqwp-67g9-2w53) failed every fresh restore (NU1903).
@@ -8,6 +8,7 @@ The Windows CI fixes, a security bump every restore needs, D-247 and the other c
 - W-13 (D-247 a): each host registers its engine's limits and start time (EngineProfile, on IParseEngineHost, the desktop's by default). EngineProfile.Portal: 768 MB heap under a 1 GB cap, started with the first document.
 - W-10 (D-247 b): IAppearanceStorage, a host seam. The portal can keep appearance settings (theme, interface size, motion, reading and Arrange layout, the Tamil greeting) only in the person's browser; everything else stays where it was. Web UI's Settings footer: "Saved in this browser" on the portal.
 - M-30 and M-31 (D-248 a): on the macOS 15 Intel VM one physical click arrived as a touch pointer plus a twin mouse pointer and could deliver two clicks, so a toggle (Show hidden rows, columns and sheets) went on and straight back off (Mac Test's event log, run 49157078211). A second click on the same control within 400 ms from a different pointer is now dropped; a real double-click (one pointer) and keyboard clicks are untouched. A touch hover no longer opens or closes the rail; it closes when a mouse leaves it or on a press outside.
+- CI: two tests that judged the runner rather than the code are fixed (the 36b test now measures the next file against the sheet's own draw time; the portal-profile test looks for its own engine on Linux only).
 - Linux 34f (WT-10): a Word or Excel file read in the engine keeps the system's own text under Details (Linux's diff).
 - Linux E-1 (D-240 1): on Linux the engine caps itself at D-219's 1.5 GB (RLIMIT_DATA), native memory included, as Windows' job object does (Linux's diff; measured peak 823 MB on the heaviest UI steps).
 - Web UI N-1: on the phone, Excel's Grid / As printed switch (nothing to switch yet) is hidden, so the footer fits beside a held-feature note (Web UI's diff).
