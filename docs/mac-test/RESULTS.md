@@ -74,6 +74,12 @@ The sign-off follows if everything passes on all three runners.
      Pass e (a drag in an earlier launch, then rail clicks) didn't reproduce M-30 in the rails flow in three variants, so I stopped hunting there. P26, v7 and v9 reproduce it every time and are the real test.
    - This matters for the fix: Foundation's change must make the rail act on a click whatever the pointer's history. Option 2 (open on pointerenter, and act on a click or tap at once) does that.
 
+5. **(13 Dec) M-30 is back with the fix, so the Mac sign-off is held. How should we go on?**
+   - Option a: Foundation refines the rail fix. Close the rail on `pointerout` only for a mouse, and don't make the open a visible change for touch taps (or act on `pointerup` for touch). Pro: a small change in one place, and it keeps option 2. Con: one more patch round.
+   - Option b: sign off now, with M-30 listed as a known issue on the 15-Intel VM. Pro: no wait. Con: it is a real miss on our only Intel runner, and we can't check a real Intel Mac (D-236).
+   - Option c: adopt the Info.plist key from D-234. Pro: already tried, and the key fixed the eye click on the VM. Con: it changes how all input reaches the app, and a full-suite run with it was never done.
+   - Lean: **a**, decided once the event-log run (49141913411) confirms the cause. I'll send Foundation the exact events.
+
 ## platform/mac a990a3d8 → a76ebbcd (patch 38 = engine step 1, Reader main 6ca4c94, D-238) — regression in progress
 
 platform/mac was rebased onto main: the patch 37 commits are now in its history under new hashes, and patch 38 sits on top.
