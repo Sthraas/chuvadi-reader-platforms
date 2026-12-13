@@ -1455,3 +1455,8 @@ Checked each against the code as it is now:
     - (c) Leave it red.
   - **Took (a)**, as Linux suggested ("or accepting the exit code as the notice on Windows" is the other half: (b), if the Windows chat wants it).
 - **Proof:** EngineClientTests 13 of 13 here; Windows CI on the next push is the real check.
+
+### 112. Patch 44, piece 7: a failed exchange is an engine stop (B-46, D-247 A) (13 Dec)
+- **The fault (Linux Test's B-46):** Press with its job engine killed mid-job ended 2 runs in 7 with "Press failed: One or more errors occurred. (Broken pipe)". The engine died while the app was still writing the request (Press sends the whole file, so the window is wide). The write failed first, and `exchange.Result` rethrew its AggregateException to the card.
+- **The change:** `EngineConnection.SendAsync` reads the answer only when the exchange completed successfully. A faulted one goes the way of a death: the engine is ended, the stop is counted (so the usual back-off applies), and `EngineStoppedException("stopped")` carries the file's name. The faulted task's error is observed, so it never surfaces as an unobserved task exception later.
+- **Proof:** new `EngineFaultedExchangeTests.A_request_whose_write_fails_is_an_engine_stop` (an engine whose input says "Broken pipe" before anything else notices). It fails without the change ("not an exact match") and passes with it. Hosting tests 180 of 180.
