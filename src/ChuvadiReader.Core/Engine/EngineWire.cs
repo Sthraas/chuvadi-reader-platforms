@@ -172,7 +172,7 @@ public sealed record TestRequest(int Amount);
 
 /// <summary>Why a request failed, by kind, so the app can say it as it does today: "password" (with Supplied),
 /// "damaged", "notfound", "io", "memory", "failed".</summary>
-public sealed record ErrorReply(string Kind, string Message, bool Supplied = false, string? Reason = null);
+public sealed record ErrorReply(string Kind, string Message, bool Supplied = false, string? Reason = null, string? Detail = null);
 
 /// <summary>Engine step 2: a Word document to read, with the password given and whether the limits are a shared server's.</summary>
 public sealed record WordRequest(string Path, string? Password, bool ServerSide);

@@ -1423,3 +1423,8 @@ From `docs/linux/FINDINGS-PATCH38-FOR-FOUNDATION.md` on platform/linux.
 - **The fix:** the Ui's `Microsoft.AspNetCore.Components.Web` goes from 10.0.0 to 10.0.16, a patch in the same .NET 10 line (no new package, no external).
   - The Windows host keeps its `Components.WebView` 10.0.15 pin beside `WebView.Wpf` 10.0.130. It now resolves through the Ui's 10.0.16 without a warning.
 - **Proof:** both solutions build with 0 warnings; 788 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes.
+
+### 108. Patch 44, piece 3: an engine-read file's view error keeps its Details (Linux 34f, WT-10) (13 Dec)
+- **The fault (Linux's 34f):** since engine step 2, Word and Excel files are read in the engine. A file that won't read shows the sentence, but the system's own text under **Details** is gone. The engine's view-error answer didn't carry the inner exception's message.
+- **The change (Linux's exact diff, `docs/linux/PROPOSAL-engine-view-error-details.md` on platform/linux):** `ErrorReply` gains an optional `Detail` (older answers still read); `EngineServer.Describe` fills it from the view error's inner exception; `EngineConnection.ToException` rebuilds the inner exception from it.
+- **Proof:** `EngineExcelTests.A_file_that_isnt_a_workbook_fails_as_it_does_in_the_app` now also compares the inner messages; the engine Word and Excel tests 15 of 15; Platforms solution builds with 0 warnings.
