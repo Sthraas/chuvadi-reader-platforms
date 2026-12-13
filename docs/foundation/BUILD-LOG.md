@@ -1563,3 +1563,12 @@ Checked each against the code as it is now:
   - 9 of 9 checks pass after the change; 3 of them fail without it.
   - Platforms solution 0 warnings; Hosting 200 of 200.
   - The live check is Mac Test's P26 and m30 variants on 15-Intel and 26.
+
+### 119. Patch 44, piece 14: two CI tests that judged the runner, not the code (14 Dec)
+- **Found on this branch's CI.** Everything else was green, including the two Windows fixes (pieces 1 and 6) on windows-latest.
+  - `EngineMemoryTests.Closing_a_heavy_drawing_mid_draw_lets_the_next_file_draw_at_once` (36b) failed twice, on ubuntu-latest and on windows-latest: "the sheet drew in 1874 / 1887 ms: too quick to show the wait". Faster runners draw the noise sheet in under the 2 s the test required before it starts.
+  - `EngineProfileTests.A_portal_engine_runs_under_the_portal_limits_from_its_first_document` (piece 9) failed on macOS: "nothing yet" found an engine. Off Linux the test can't tell its own engine from the other engine tests' running beside it.
+- **The change (tests only):**
+  - 36b: the sheet must take over 1 s, and the next file must draw within 2 s **and** within half the sheet's own draw time. Without the stop, the next file waits for most of the draw. The test still fails without the Cancel.
+  - The portal test looks for its own engine (by its marker) on Linux only. On other systems it checks that the first document opens under the portal profile.
+- **Proof:** Hosting 200 of 200, twice here; CI on the push is the real check.
