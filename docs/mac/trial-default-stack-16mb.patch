@@ -1,0 +1,14 @@
+diff --git a/src/ChuvadiReader.Mac/ChuvadiReader.Mac.csproj b/src/ChuvadiReader.Mac/ChuvadiReader.Mac.csproj
+index a33d8161..28f3da82 100644
+--- a/src/ChuvadiReader.Mac/ChuvadiReader.Mac.csproj
++++ b/src/ChuvadiReader.Mac/ChuvadiReader.Mac.csproj
+@@ -167,4 +167,9 @@
+     <ProjectReference Include="..\ChuvadiReader.Platform\ChuvadiReader.Platform.csproj" />
+     <ProjectReference Include="..\ChuvadiReader.Hosting\ChuvadiReader.Hosting.csproj" />
+   </ItemGroup>
++  <!-- TRIAL ONLY (docs/mac/trial-default-stack-16mb.patch): every thread the runtime makes, the thread pool's included,
++       gets 16 MB, as the engine program has on Windows and Linux (D-202). To prove whether Mono honours it. -->
++  <ItemGroup>
++    <RuntimeHostConfigurationOption Include="System.Threading.DefaultStackSize" Value="16777216" />
++  </ItemGroup>
+ </Project>
