@@ -43,3 +43,10 @@ Web wrote them (the design gave none): "Your documents were closed. The portal's
 - **WT-36 / W-10 → (b):** appearance settings are kept in the person's browser; the footer says "Saved in this browser". Re-test on Web's next build.
 - **W-11:** a session ends after 30 min idle or 8 h. Re-test on Web's next build (short-limit portal for idle; the 8 h cap via its setting).
 - Items 1–3 above: item 1 (WT-35) is done by Web in 544264ec (verified 4 Dec); item 2 is D-247; item 3 (does WT-35/36/37 hold the sign-off) — my lean stays **no**.
+
+## 5. Does WT-39 (clean build fails on a new advisory) hold the Web sign-off? — 14 Dec
+Everything 80948c0a claims passes and the regression is clean; only a clean build fails (NU1903 on `Microsoft.Extensions.Validation` 10.0.0 via the shared Ui). The running portal takes that DLL from the server's ASP.NET Core runtime, so a patched server is not exposed; the problem is that no one can build a release from a clean checkout.
+- **(a) Hold the sign-off until the Foundation moves the reference and `platform/web` builds clean** (then a short re-check). Pro: we never sign a head that can't be built as it stands; it's a one-line fix. Con: a sign-off waits on a package bump.
+- **(b) Sign off 80948c0a now with WT-39 as a named condition for release.** Pro: records that the behaviour is clean. Con: a signed head that doesn't build clean is easy to misread.
+- **(c) Treat WT-39 as a Foundation/CI matter outside the Web sign-off.** Pro: keeps the sign-off about the portal's behaviour. Con: it hits every platform and the portal is the internet-facing one.
+- **My lean: (a)**, and ask the Foundation for the bump now (it also applies to every platform that builds Ui).

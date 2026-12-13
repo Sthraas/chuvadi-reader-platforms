@@ -22,3 +22,13 @@ a["B2"] = "needle visible"; a["A5"] = "needle in hidden row"; a["C6"] = "needle 
 a.row_dimensions[5].hidden = True; a.column_dimensions["C"].hidden = True
 wb.create_sheet("Beta")["A1"] = "beta-first"; wb.create_sheet("Gamma")["A1"] = "gamma-first"; wb.save("/tmp/p29/sheets.xlsx")
 print("made /tmp/enc and /tmp/p29")
+
+# /tmp/p35 — session_path_probe.py (WT-34): an upload of person A's, a server-side PDF and picture person B must never reach
+import os, shutil
+from PIL import Image
+os.makedirs("/tmp/p35", exist_ok=True)
+from reportlab.pdfgen import canvas  # the probe looks for these words to tell whether a forbidden file opened
+for path, words in (("/tmp/p35/secret-of-a.pdf", "SECRET OF PERSON A"), ("/tmp/p35/server-side.pdf", "SERVER-SIDE PDF")):
+    cv = canvas.Canvas(path); cv.setFont("Helvetica-Bold", 36); cv.drawString(72, 700, words); cv.showPage(); cv.save()
+Image.new("RGB", (200, 120), (200, 60, 60)).save("/tmp/p35/server-pic.png")
+print("made /tmp/p35")
