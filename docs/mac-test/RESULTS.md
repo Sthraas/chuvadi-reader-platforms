@@ -43,6 +43,15 @@ The rails run on a7ce881a (47201577364) was already going and is allowed to fini
 - **Run 49141913411** tests this, running m30 and P26 with a test-side event log on the rails (`tests/mac/patches/m31-rail-event-log.patch`, never shipped). It will show the pointer type, and whether `click` arrives after `pointerup`.
 - **49141913411 never got to test: the build failed on restore (M-32).** A new NuGet advisory on Microsoft.Extensions.Validation 10.0.0 (NU1903, an error in Hosting and Mac) stops every build from 13 Dec, the Mac chat's too (49142085522 on 7b08ed84).
   The diagnostic runs again with NuGetAudit=false (test-side, diagnostic only) as **49145409734**.
+- **49145409734:**
+  - **macOS 26:** no miss. All 12 m30 variants act, and P26 passes.
+    The log of a working click is all `pointerType=mouse`: pointerover → mouseover → pointerdown → mousedown → pointerup → mouseup → click, with the rail open (w=210).
+  - **macOS 15:** the runner cancelled the job after 15 minutes, with no failed step.
+  - **15-Intel:** the job never reached the app. Its test-tools step spent 1.5 h on `brew install poppler` and then failed.
+    Homebrew dropped Intel bottles in Sept 2026, so it builds poppler from source, and the gobject-introspection build fails because python@3.15 has no pip.
+    That is a harness problem, not an app result.
+  - **Fix (9db1f6c1):** on x86_64, the harness installs qpdf alone and stands in for poppler's five commands with `tests/mac/pdfshim.py` (pypdf), test-side only.
+  - **Re-run:** 49157078211.
 - platform/mac moved to **7b08ed84**: Mac D-202 C1, engine step 4 groundwork, which is off unless CHVD_MAC_ENGINE=1. It won't build until M-32 is fixed. Re-test once a green build of it exists.
 
 platform/mac has been rebased onto main c3d8452. Its build, 47201227874, was still running at 21:00 UTC.
