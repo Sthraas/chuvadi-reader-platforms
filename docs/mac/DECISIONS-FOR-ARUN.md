@@ -3,7 +3,9 @@
 Open questions from the Mac chat, each with options and the Mac chat's lean. Strike or date an item when decided.
 Newest first.
 
-## 0. The right-click menu on a page — raised 3 Dec
+## ~~0. The right-click menu on a page~~ — decided: (a), D-248 (14 Dec). The Mac's own menu stays.
+
+### (as raised, 3 Dec)
 A real right-click on a PDF page shows WebKit's own menu: **Cut, Copy, Paste** (greyed with nothing selected) and
 **Speech ›**. No Reload, Back or Inspect, so nothing in it can lose work; Esc closes it and the app answers again
 (smoke, all four runners). Screenshots: `docs/mac/evidence/right-click-pdf-page-macos26.png`, `…-macos15intel.png`.
