@@ -700,3 +700,20 @@ Branches checked: `platform/foundation-pr` 5e63202, `platform/foundation` e2fb8c
 - **CI on 21f7cab (4 Dec):** Windows still failed on the Foundation's `EngineJobTests` path-key test. The macOS job also failed once, in `MemoryAfterCloseTests` (Foundation, memory timing).
 - **Found: NU1903.** A fresh restore of 38c40fe now fails on a new high-severity advisory for `Microsoft.Extensions.Validation` 10.0.0, through `Microsoft.AspNetCore.Components.Web` 10.0.0. The fix to 10.0.16 is proved: 788 tests pass and the audit is clean. Diff `proposal/foundation-nu1903-components-web-10.0.16.patch`; logged as N-6 (urgent).
 - **D-247 footer:** diff `proposal/web-ui-d247-settings-footer.patch`, checked in three browsers on four profiles (Windows unchanged), 793 tests pass. One honesty point logged as N-7.
+
+## 2026-12-14 — session 42 (check-in 01:00 IST)
+
+### 1. Where things stand
+- Reader main still 38c40fe. Platforms main 6bdaacef (D-248). `platform/foundation` a9333966: patch 44 pieces 1–12 plus PR text, not merged yet (M-30 to come).
+- Patch 44 takes three of my diffs as sent: piece 2 Components.Web 10.0.16 (N-6), piece 5 the phone's Excel footer (N-1), piece 10 the D-247 Settings footer (with the Foundation's IAppearanceStorage seam for Web).
+- CI on my a0bacaa8 (run 49143896048): fails at restore with NU1903 everywhere, as expected; it clears once patch 44 lands. The Foundation's own run on piece 12 (49149985249) has one macOS failure, `EngineProfileTests.A_portal_engine_runs_under_the_portal_limits_from_its_first_document` — theirs, noted for them.
+
+### 2. Dry run of patch 44 on the portal (scratch worktree, not pushed)
+- Merged foundation a9333966 into a0bacaa8; histories split again (conflicts in BUILD-LOG, DocxViewService, EngineWire, PortalWordingTests), so I took the Foundation's files exactly and re-added my preview line to the slnx. Shared code equal to foundation a9333966.
+- Restore clean **with the audit on**; build 0 warnings; tests 538 + 16 + 61 + 200 = **815 pass** (10 skipped, as before).
+- Settings footer (`test/settings_footer.py p44`): "Saved in this browser" on portal desktop, tablet and phone; Windows still "Changes save automatically"; 3 browsers, no errors.
+- Excel footer (new `test/xfoot.py`, kept in the repo): 6 fixtures × 4 profiles × 3 browsers = 72 runs, nothing off screen, no errors; Grid / As printed hidden on the phone only, shown on Windows.
+- The portal preview needed no change for the new IAppearanceStorage seam (builds and runs as is).
+
+### 3. Next
+- Take patch 44 the usual way when it is on Reader main; rebuild the portal sweep and drop-overlay checks into `test/`.

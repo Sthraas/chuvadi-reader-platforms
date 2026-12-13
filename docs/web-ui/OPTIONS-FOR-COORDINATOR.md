@@ -390,6 +390,7 @@ The exact diff is in HOOKS (`web-ui-d215-wording.patch`).
 ## For Arun's morning (logged overnight, 3 Dec) — each with options and my lean
 
 ### N-1. Phone, Excel: the footer runs off the screen when a "held" note shows (found 3 Dec on patch 38; since patch 33, D-200)
+**14 Dec: taken by the Foundation as my diff (patch 44 piece 5, commit 43592f2b). Dry run on foundation a9333966: nothing in the Excel footer runs off screen on any of the 6 .xlsx fixtures, 4 profiles, 3 browsers (72 runs, `test/xfoot.py`); the switch is hidden only on the phone.**
 On the phone, the bar under the sheet holds three things: the sheet tabs, a note ("Conditional colours return with the next update", or the pictures note), and the Grid / As printed switch. When a note shows, they don't fit:
 - The switch runs off the right edge (at 390 px it ends at 449 px), and "As printed" is cut.
 - The sheet tabs are squeezed to nothing.
@@ -459,6 +460,7 @@ Handed to the Foundation for patch 42 (HOOKS). N-5 (the wording on Web's "Your d
 ## After the pause (13 Dec) — for Arun
 
 ### N-6. Every fresh build now stops on a security advisory (NU1903) — urgent, Foundation
+**14 Dec: done — the Foundation took (a), 10.0.16, in patch 44 piece 2. Restore is clean with the audit on.**
 Since a GitHub advisory (GHSA-rqwp-67g9-2w53, high) now covers `Microsoft.Extensions.Validation` 10.0.0–10.0.15, `dotnet restore` of Reader main 38c40fe fails with error NU1903 on every branch. CI will go red everywhere as soon as it restores afresh.
 - **(a) Move `Microsoft.AspNetCore.Components.Web` to 10.0.16** (the first unflagged version, out 8 Dec). Pros: fixes the hole and the build, one line. Cons: a package update to re-test on every platform.
 - **(b) Turn the audit warning off for that package for now.** Pros: no package change. Cons: ships a known high-severity hole and hides the next one.

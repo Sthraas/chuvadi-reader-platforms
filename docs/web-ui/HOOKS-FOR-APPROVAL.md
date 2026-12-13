@@ -45,14 +45,14 @@ Measured (Chromium / Firefox / WebKit × portal desktop, tablet, phone and Windo
 
 **For Mobile UI:** `tools/mobile-ui/encnote.py` (on `platform/mobile-ui`) names the ⋮ row "Text encoding…" and will need the new name.
 
-## URGENT for the Foundation — every restore now fails: NU1903 on Microsoft.Extensions.Validation 10.0.0 (found 13 Dec)
+## Taken by the Foundation (patch 44 piece 2, commit 94f537d2, as sent; dry-run checked on foundation a9333966, 14 Dec) — every restore failed: NU1903 on Microsoft.Extensions.Validation 10.0.0 (found 13 Dec)
 **`proposal/foundation-nu1903-components-web-10.0.16.patch`**, against Reader main 38c40fe. One line in `Ui/ChuvadiReader.Ui.csproj`: `Microsoft.AspNetCore.Components.Web` 10.0.0 → **10.0.16**.
 
 Why: GitHub advisory GHSA-rqwp-67g9-2w53 (high severity) now covers `Microsoft.Extensions.Validation` 10.0.0 to 10.0.15, which comes in through `Microsoft.AspNetCore.Components.Web` 10.0.0. NuGet's audit turns it into **error NU1903** on `dotnet restore` (warnings are errors), so a fresh restore of Reader main 38c40fe fails. That hits every branch and every CI job that restores. The first version not flagged is 10.0.16 (published 8 Dec).
 
 Measured here: with the change, restore with the audit on is clean; `-warnaserror` 0 warnings; tests 538 + 16 + 56 + 178 = 788 pass, 10 skipped; `Microsoft.Extensions.Validation` resolves to 10.0.16. The other 10.0.0 pin (`Microsoft.Extensions.FileProviders.Abstractions` in Hosting) isn't flagged.
 
-## Still to apply — D-247 (W-10 (b)): the Settings footer says "Saved in this browser" on the portal (written 13 Dec)
+## Taken by the Foundation (patch 44 piece 10, commit 1905dd32, as sent; dry-run checked on foundation a9333966, 14 Dec) — D-247 (W-10 (b)): the Settings footer says "Saved in this browser" on the portal (written 13 Dec)
 **`proposal/web-ui-d247-settings-footer.patch`**, against Reader main 38c40fe (3 files, +15 −1):
 - `Ui/Components/Platform/PlatformText.cs`: `SettingsSaved(platform)` gives "Saved in this browser" on the portal and "Changes save automatically" everywhere else.
 - `Ui/Pages/Settings.razor`: the footer's second line uses it.
