@@ -5,7 +5,7 @@ namespace ChuvadiReader.Hosting.Engine;
 
 /// <summary>
 /// Engine step 3, piece 2 (D-202 A2): each writing job gets a short-lived engine of its own, with the same limits as
-/// the viewing engine, and the engine is ended when the job is done. So a hostile file stops only its job's engine,
+/// the viewing engine (the host's profile, W-13), and the engine is ended when the job is done. So a hostile file stops only its job's engine,
 /// and viewing never waits behind a job. With no engine (other hosts, or <c>CHVD_NO_ENGINE=1</c>) the job runs in the
 /// app, as before.
 /// </summary>
@@ -20,7 +20,7 @@ public sealed class EngineJobRunner(IParseEngineHost host) : IJobEngine
     public byte[]? RunJob(JobRequest request, ReadOnlyMemory<byte> data, string? fileName, CancellationToken cancellationToken)
     {
         if (!host.HasEngine) return null;
-        using var engine = new EngineConnection(host, EngineLimits.Desktop with { Purpose = "tool" });   // the platform contract's name for a writing job's engine
+        using var engine = new EngineConnection(host, host.Profile.Limits with { Purpose = "tool" });   // the platform contract's name for a writing job's engine
         var payload = EngineJobs.Pack(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(request, JobJson.Default.JobRequest), data.Span);
         Jobs++;   // refused or failed jobs ran there too
         return engine.SendAsync(EngineWire.RunJob, payload, JobLimit, fileName, cancellationToken).GetAwaiter().GetResult();
