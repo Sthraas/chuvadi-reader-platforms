@@ -317,7 +317,7 @@ public sealed partial class EngineServer
     public static ErrorReply Describe(Exception ex) => ex switch
     {
         Chuvadi.Pdf.Primitives.PdfPasswordRequiredException p => new("password", ex.Message, p.PasswordSupplied),
-        Documents.DocumentViewException v => new("view", ex.Message, Reason: v.Reason.ToString()),   // step 2: as the viewer knows it
+        Documents.DocumentViewException v => new("view", ex.Message, Reason: v.Reason.ToString(), Detail: v.InnerException?.Message),   // step 2: as the viewer knows it, with the system's own text for Details (WT-10)
         // Step 3: the tools' own refusals come back as the same exceptions, so the Ui says them as before.
         Documents.LockNeedsPasswordException l => new("lock", ex.Message, Reason: l.Need.ToString()),
         Documents.AssembleNeedsOwnerException a => new("assemble", ex.Message, Reason: a.FileName),

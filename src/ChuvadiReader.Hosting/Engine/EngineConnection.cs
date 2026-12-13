@@ -265,7 +265,8 @@ public sealed class EngineConnection : IDisposable
         "lockchoice" => new InvalidOperationException(e.Message),
         "sourcechanged" => new ChuvadiReader.Core.Reader.SourceChangedException(e.Reason == "missing", e.Message),
         "view" => new ChuvadiReader.Core.Documents.DocumentViewException(
-            Enum.TryParse<ChuvadiReader.Core.Documents.ViewErrorReason>(e.Reason, out var why) ? why : ChuvadiReader.Core.Documents.ViewErrorReason.Other, e.Message),
+            Enum.TryParse<ChuvadiReader.Core.Documents.ViewErrorReason>(e.Reason, out var why) ? why : ChuvadiReader.Core.Documents.ViewErrorReason.Other, e.Message,
+            e.Detail is null ? null : new Exception(e.Detail)),   // WT-10: the system's own text, shown under Details
         _ => new InvalidOperationException(e.Message),
     };
 

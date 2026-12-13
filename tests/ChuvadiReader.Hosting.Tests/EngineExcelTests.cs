@@ -108,5 +108,7 @@ public class EngineExcelTests
         var b = Assert.ThrowsAny<Exception>(() => new XlsxViewService(new EngineViews(reader)).Load(junk));
         Assert.Equal(a is DocumentViewException av ? av.Reason.ToString() : "other", b is DocumentViewException bv ? bv.Reason.ToString() : "other");
         Assert.Equal(a.Message, b.Message);
+        Assert.NotNull(a.InnerException);   // WT-10: the viewer shows this under Details
+        Assert.Equal(a.InnerException.Message, b.InnerException?.Message);
     }
 }
