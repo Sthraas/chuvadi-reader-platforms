@@ -108,6 +108,7 @@ public static class ChuvadiReaderServices
         Seam<IPageImageOwner, LocalPageImageOwner>(services, life);
         Seam<ISessionSources, OwnSessionSources>(services, life);   // WT-34: the portal registers its own
         Seam<IParseEngineHost, NoParseEngineHost>(services, life);   // D-202: a host with an engine registers its own
+        Seam<IAppearanceStorage, NoAppearanceStorage>(services, life);   // W-10: the portal keeps appearance in the browser
 
         // D-158: one page-image store per process, whatever the lifetime of the rest (the portal's endpoint reads it).
         Shared<PageImages>(services);

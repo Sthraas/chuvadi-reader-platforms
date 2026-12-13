@@ -1482,3 +1482,28 @@ Checked each against the code as it is now:
   - the portal starts none in 3 s;
   - a real portal engine starts with the first PDF, under `DOTNET_GCHeapHardLimit=30000000` and a 1073741824 data limit.
   - Hosting 184 of 184; Platforms solution 0 warnings.
+
+### 115. Patch 44, piece 10: a host seam for appearance settings kept only in the browser (W-10 (b), D-247) (13 Dec)
+- **Why (Web's W-10, Web Test's WT-36):** the portal has no server storage, so each visit started with default settings, while the footer said "Changes save automatically". Arun's (b): keep the appearance settings in the person's own browser, nothing on the server.
+- **The seam (platform contract):** `IAppearanceStorage { bool KeepsAppearance; GetAsync; SetAsync }`, with the kit's default `NoAppearanceStorage` (KeepsAppearance false). Desktop hosts change nothing.
+  - The contract says the store may be asked before the page's scripts are reachable (Settings loaded first); it answers null then, never throws.
+- **The kit:**
+  - `Core.Storage.AppearanceSettings` holds the one list of appearance keys: `theme`, `ui-scale`, `reduce-motion`, `reading.default-fit`, `page-stepper`, `bench.perRow`, `greeting.tamil`.
+  - `AppearanceSettings.Route` sends those keys to the host's appearance store, and only there, when it keeps one. Every other key stays in `IAppStorage` as before.
+  - `ThemeService` and `PreferencesService` take the seam as an optional second parameter.
+  - The kit registers the default seam (62 registrations).
+- **Left out of the list on purpose:**
+  - the greeting name (personal, and a shared computer's browser keeps it);
+  - folders, recent files and paths (never in a browser);
+  - how new files are named (a saving choice);
+  - the splash setting (the desktop host reads it before Blazor);
+  - the left bar's open/closed state (MainLayout reads `IAppStorage` directly).
+  - If the coordinator wants the name or the left bar in too, each is one more key.
+- **With it, Web UI's footer diff (`web-ui-d247-settings-footer.patch`, exact):** Settings says "Saved in this browser" on the portal and "Changes save automatically" elsewhere (`PlatformText.SettingsSaved`, keyed on `PlatformKind.Web` as Web UI wrote it).
+  - A thought for the coordinator: keying it on the seam (`KeepsAppearance`) would keep the words true on a portal build that hasn't registered its browser store yet. Lean: keep Web UI's as written, since Web registers the store with this patch.
+- **For Web:** register an `IAppearanceStorage` (a small browser-storage bridge, `KeepsAppearance => true`) in the portal's services. Nothing else is needed from the kit.
+- **Proof:**
+  - new `AppearanceStorageTests`, 4 of 4: appearance goes to the browser and nowhere else; a new visit reads it back; the desktop keeps everything in its state; the key list; a host-registered store reaches the services through DI.
+  - `TypedRegistrationTests` lists the new default.
+  - Web UI's `PortalWordingTests` 61 of 61.
+  - Hosting 188 of 188; Platforms solution 0 warnings; trimmed probe 62 of 62, the same 17 notes.
