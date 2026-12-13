@@ -19,6 +19,9 @@ set -u
 APP="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 # D-202 C1: CHVD_MAC_ENGINE=1 in the runner's environment runs every phase with the Mac engine host on.
 ENGINE_ARGS=()
+# The app's own processes, not its engines (the same program started with --chvd-engine…, D-202). Quit checks still
+# count every process: an engine must end with the app.
+app_pids() { ps -axo pid=,args= | grep -F "$APP/Contents/MacOS/$EXE" | grep -v -e "--chvd-engine" -e "grep" | awk '{print $1}'; }
 if [ "${CHVD_MAC_ENGINE:-}" = "1" ]; then ENGINE_ARGS=(--env CHVD_MAC_ENGINE=1); echo "== engine host ON for every launch"; fi
 LOG="$PWD/smoke-files.log"
 BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")
@@ -340,7 +343,7 @@ s=$(grep -E "CHUVADI step [0-9]+ wait: route=" "$LOG" | tail -1)
 [[ "$s" == *"reader=1"* && "$s" == *"errorbar=none"* ]] && pass "after ten overlapping opens the Ui lives" || fail "after overlapping opens: ${s:-no report}"
 grep -qE 'CHUVADI log (Error|Critical)|Collection was modified' "$LOG" && { fail "overlapping opens logged an error"; grep -E 'CHUVADI log (Error|Critical)' "$LOG" | head -2 | cut -c1-600; } \
   || pass "overlapping opens log no error"
-n=$(pgrep -f "$APP/Contents/MacOS/$EXE" | wc -l | tr -d ' ')
+n=$(app_pids | wc -l | tr -d ' ')
 [ "$n" = "1" ] && pass "still one process" || fail "overlapping opens: $n processes"
 cp "$LOG" "$PWD/smoke-many.log"
 quit_app || fail "many-files run did not quit"
@@ -410,7 +413,7 @@ stall_probe() {   # $1 label, $2 extra env (or empty)
   else
     fail "the app stopped answering after a real click on a PDF page ($1)"
     grep -E "CHUVADI (step|native-key)|clicked page" "$LOG" | sed -E 's/^.*CHUVADI //' | cut -c1-160 | tail -4
-    local apid; apid=$(pgrep -f "$APP/Contents/MacOS/$EXE" | head -1)
+    local apid; apid=$(app_pids | head -1)
     [ -n "$apid" ] && { echo "--- sample of the app ($1)"; sample "$apid" 3 2>/dev/null | sed -n '/Call graph:/,/Total number in stack/p' | head -80; }
     local wpid; wpid=$(pgrep -f com.apple.WebKit.WebContent | tail -1)
     [ -n "$wpid" ] && { echo "--- sample of WebKit's content process ($1)"; sample "$wpid" 3 2>/dev/null | sed -n '/Call graph:/,/Total number in stack/p' | head -50; }
@@ -449,7 +452,7 @@ NW=$!
 if ! wait_for 'CHUVADI (steps done|close-guard answer quit close=1)' 300; then
   fail "M-27 / D-190 steps did not finish"
   # What the app is doing when it stops answering: the main thread's stack, and WebKit's content process.
-  APID=$(pgrep -f "$APP/Contents/MacOS/$EXE" | head -1)
+  APID=$(app_pids | head -1)
   [ -n "$APID" ] && sample "$APID" 3 2>/dev/null | sed -n '/Call graph:/,/Total number in stack/p' | head -70
   WPID=$(pgrep -f com.apple.WebKit.WebContent | tail -1)
   [ -n "$WPID" ] && { echo "--- WebContent $WPID"; sample "$WPID" 3 2>/dev/null | sed -n '/Call graph:/,/Total number in stack/p' | head -45; }
@@ -535,7 +538,7 @@ if wait_for 'CHUVADI tabs [0-9]+: (.*, )?one\.pdf$' 90; then pass "M-02 a file g
 # --- M-02 (b): two more files while running — same process, two more tabs ----------------------------
 open -a "$APP" "$DOCS/two.pdf" "$DOCS/three.pdf"
 if wait_for 'CHUVADI tabs [0-9]+: .*one\.pdf, three\.pdf, two\.pdf$' 60; then pass "M-02 files opened while running become tabs"; else fail "M-02 running-app files did not open"; fi
-n=$(pgrep -f "$APP/Contents/MacOS/$EXE" | wc -l | tr -d ' ')
+n=$(app_pids | wc -l | tr -d ' ')
 [ "$n" = "1" ] && pass "single instance ($n process)" || fail "single instance: $n processes"
 sleep 4   # the menu is dumped 1.5 s after the tabs change
 
