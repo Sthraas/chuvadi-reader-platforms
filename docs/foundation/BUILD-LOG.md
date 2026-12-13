@@ -1400,3 +1400,18 @@ From `docs/linux/FINDINGS-PATCH38-FOR-FOUNDATION.md` on platform/linux.
   - Before (patch 43 piece 6): phone portrait 14 of 24 reachable, phone landscape 4 of 24, tablet portrait 23 of 24, tablet landscape 24 of 24 but no sheet, as AT-50 found.
   - After: a bottom sheet with 24 of 24 reachable at 44 px in all four; desktop's menu as before.
 - **Proof:** both solutions build with 0 warnings; 788 tests pass, 10 skipped.
+
+### 105. Took Reader main 38c40fe (patch 43 merged, PR #37, D-246) (4 Dec)
+- **Merged into platform/foundation with a plain merge** (9b81597b); it replaces c3d8452 and includes patches 39–43. The work branch's code (src, tests, tools, FEATURES.md, SINGLE-INSTANCE.md, global.json, the package versions) is identical to main's. What only this repo has is its own: the workflows, this log, the coordination and design-handoff docs, and the .gitignore rule for the D-228 proof's shots.
+- **Proof on main's code:**
+  - both solutions build with 0 warnings; 788 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes;
+  - with the engine on: locked mark, new-file lock and library holds 46 of 46;
+  - the desk menu sheet (AT-50) 5 of 5.
+- **Open on Foundation's side:** nothing. Pdf 3.37.0 (D-240 3) will bring the held library items in one move. The B-42 library ask for hosts without an engine stands.
+
+### 106. Patch 44, piece 1: a job's "made here" entries are keyed as they're looked up (Windows CI) (13 Dec)
+- **Found by the Windows chat:** `EngineJobTests.The_apps_state_crosses_to_a_job_and_what_it_adds_comes_back` failed on Windows only.
+  - `NewFileLock.Merge` (the state a job's engine sends back, step 3) stored the "made here" entries under the path as given, while `MadeHere` looks them up with `Path.GetFullPath`. The test's `/x/copy.pdf` is `C:\x\copy.pdf` on Windows.
+  - Users weren't affected (a job's paths are already full), but Windows CI went red.
+- **The fix (Windows' one line):** `Made[Path.GetFullPath(k)] = v` in `Merge`, keyed as `MadeHere` and `WriteBytes` key them.
+- **Proof:** the Hosting tests 178 of 178, NewFileLockTests 11 of 11.
