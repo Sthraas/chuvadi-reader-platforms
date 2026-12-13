@@ -19,7 +19,7 @@ internal static class MacEngineProbe
             var host = new MacParseEngineHost();
             host.EngineEnvironment["CHVD_ENGINE_TESTS"] = "1";
             MacSmoke.Log("enginehost has-engine=" + (host.HasEngine ? 1 : 0));
-            using var engine = new EngineConnection(host, EnginePdfReader.Desktop);
+            using var engine = new EngineConnection(host, EngineLimits.Desktop);
             Step(engine, "ping", EngineWire.Ping, null, 30_000);
             Step(engine, "ping-again", EngineWire.Ping, null, 30_000);
             Step(engine, "depth-4MB-pool", EngineWire.TestDepth, 4_000, 30_000);
