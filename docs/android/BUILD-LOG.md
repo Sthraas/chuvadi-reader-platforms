@@ -1339,3 +1339,8 @@ gestures 11/11 and 13/13, versionCode 101 on every device. This is the build for
   `IParseEngineHost.Profile` (Desktop by default; `EngineStartsWhen.FirstDocument` is noted for Android's engine step,
   D-221) and `IAppearanceStorage` (`NoAppearanceStorage`: appearance stays with the app's state, as on Android today).
 - Android Test: round 28 (7a5016f) was blocked by NU1903 and the feed outage; run 101 is the build to take.
+
+**Check-in, 14 Dec 04:00 IST.** Reader main still 38c40fe; Mobile UI 55f656e and Android Test 7a5016f unchanged.
+Patch 44 (unmerged) is now c48fed0 (pieces 13–14: one click is one click, the rail doesn't move under a touch, test
+flakes). Trial: `git merge-tree` of pr44 c48fed0 with Mobile UI 55f656e is clean, so once it merges the Android
+composition should be Foundation + Mobile UI + host with P-13 retired. Run 101 stays the current build.
