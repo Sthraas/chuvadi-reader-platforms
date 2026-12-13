@@ -54,10 +54,10 @@ Screenshots: `screenshots/r24/tablet-open-with-pdf-on-arrange-goes-to-shelf.png`
 
 **My lean: (a).** Probably Foundation's: the shared Ui decides where an incoming file goes. I haven't checked the Windows drop path, which may be where the shelf rule came from.
 
-### AT-47 · S4 · Foundation / Mobile UI (Arrange shelf) · **open, with Foundation for patch 42** (R24, tablet landscape, all 5 themes) — two new shelf tools are 43 px tall
+### AT-47 · **fixed (Mobile UI b17895d), verified R27 on both tablets**; close after round 28 — was: S4 · Foundation / Mobile UI (Arrange shelf) · **open, with Foundation for patch 42** (R24, tablet landscape, all 5 themes) — two new shelf tools are 43 px tall
 "Collapse all" (`shelf-tool`, 84.7 × 43) and "Interleave" ("Weave two files page-for-page…", 76.3 × 43) in landscape Arrange are under the 44 dp touch rule. Portrait and the phone pass. Screenshot: `screenshots/r24/tablet-landscape-arrange-shelf-tools-43px.png`. They are new with patch 38's Mobile UI or Foundation; round 23 had 30 of 30. **Fix:** `min-height: 44px` on `.shelf-tool` in the tablet shell.
 
-### AT-45 · S4 · Foundation (D-198 question) · **open, fix decided** (3 Dec: option (a), Merge, Split and Bind ask only when something would be lost) — was **needs a decision** (23c + 23d, phone and tablet, 4 of 4) — Merge asks "The new file will not have everything" even when every file says "none of what is left out"
+### AT-45 · **fixed in patches 41/42: no question for plain files (R27, all four)**; round 28's SV-36 checks a form file still asks — was: S4 · Foundation (D-198 question) · **open, fix decided** (3 Dec: option (a), Merge, Split and Bind ask only when something would be lost) — was **needs a decision** (23c + 23d, phone and tablet, 4 of 4) — Merge asks "The new file will not have everything" even when every file says "none of what is left out"
 **Steps:** Arrange › Merge files…, three plain PDFs (no forms, links, outline, layers), Merge & Save.
 **Seen:** the question comes up and lists each file as "none of what is left out" (`screenshots/r23c/tablet-merge-question-nothing-left-out.png`). Continue then works and the merged file is right.
 **Why it matters:** a warning that says nothing will be lost teaches people to tap Continue without reading, which is exactly what D-198 is there to prevent.
@@ -90,7 +90,7 @@ Both builds I installed for R-08 (a941cff and 3a1843f) say `versionCode=1`, `ver
 
 **My lean: (a).** It's Android's (host project). Not a Phase 1 blocker, but it has to be in place before the second store release.
 
-## AT-48 · S3 · Foundation / Mobile UI (Press card, phone) · **open, with Foundation for patch 42** (R24f + R24g, phone, 2 of 2) — the Press card's controls are 14–34 px tall on the phone
+## AT-48 · **fixed (Mobile UI b17895d), verified R27 on both phones**; close after round 28 — was: S3 · Foundation / Mobile UI (Press card, phone) · **open, with Foundation for patch 42** (R24f + R24g, phone, 2 of 2) — the Press card's controls are 14–34 px tall on the phone
 **Steps:** phone, Arrange, shelf › a file's Press button. Screenshot: `screenshots/r24/phone-press-card-small-targets.png`.
 **Seen (heights):**
 - Close: 26 px.
@@ -884,7 +884,7 @@ The sentence it already has for this case ("Chuvadi couldn't read that file: the
 
 Recommendation: (a).
 
-## AT-44 · S3 · Android host / Foundation (D-234 Back) · **open, fix decided** (D-236, 3 Dec: option (a), Back closes what is on top first, the next Back goes Home; Foundation, with P-12, in the patch after engine step 1) (R23 + R23b, tablet, 2 of 2; phone not measured yet) — Tablet: Back with the Find bar open leaves the document for Home instead of closing Find
+## AT-44 · **fixed in Reader main c3d8452 (patch 39), verified R27 on all four emulators**; close after round 28 — was: S3 · Android host / Foundation (D-234 Back) · **open, fix decided** (D-236, 3 Dec: option (a), Back closes what is on top first, the next Back goes Home; Foundation, with P-12, in the patch after engine step 1) (R23 + R23b, tablet, 2 of 2; phone not measured yet) — Tablet: Back with the Find bar open leaves the document for Home instead of closing Find
 **Steps:** open `drift-doc.pdf`, open Find, type "zephyrine", Enter (Find shows 1/1). Press Android Back.
 **Seen:** the app goes to Home; the document's Find bar is never closed first. Screenshots: `screenshots/r23/tablet-find-open-before-back.png` (before), `screenshots/r23/tablet-home-after-back-with-find.png` (after, from R23).
 **Expected:** Android's usual rule is that Back first closes whatever is open on top (a search bar, a sheet, a card), and only then moves between screens. D-234 says what Back does from the Reader; it doesn't say Find is skipped.

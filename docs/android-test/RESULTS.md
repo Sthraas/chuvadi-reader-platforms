@@ -374,6 +374,27 @@ stays out); Open with / Share now also take text/plain, text/markdown, text/x-ma
 | Combine into one | — (one desk on the phone) | offered with two desks; asks the D-198 question listing "none of what is left out" (AT-45, decided) |
 | Press (from the shelf) | **writes** `Documents/Chuvadi Documents/Compressed/sv-desk-pressed.pdf`, visible in Files; card controls 14–34 px (**AT-48**) | card not found by my script |
 
+## Round 27 (run 47212240306): platform/android 5144077 — Reader main c3d8452 (patches 39–42) + Mobile UI b17895d + D-240; all four emulators
+(Round 26 on the patch-40-only build was cancelled once this one was pushed.)
+
+| Area | Phone 36 | Phone 35 | Tablet 36 | Tablet 35 |
+|---|---|---|---|---|
+| **AT-44** Back with Find open (DR-8) | **PASS** | **PASS** | **PASS** | **PASS** |
+| AT-40 Back trail (SV-18a) | PASS | PASS | PASS | PASS |
+| **AT-47** shelf tools (design, landscape Arrange) | — | — | **PASS** (30 of 30) | **PASS** (30 of 30) |
+| **AT-48** phone Press card ≥ 44 (SV-33d) | **PASS** | **PASS** | — | — |
+| **AT-45** plain files: no question before Merge, Scatter, Lift, Split, Bind | **no question** (my D-198 checks still expected one) | same | same | same |
+| D-226 thumbnails (SV-35) | 3 desk + 3 shelf `svg`, all painted; my check only counted `img` (fixed for round 28) | same | same | same |
+| SV-12a pinch (failed in round 25) | PASS | PASS | — | — |
+| R-08 update from round 25's build (7 checks) | PASS | PASS | PASS | PASS |
+| D-07 window | PASS | PASS | PASS | PASS |
+| Design | 42 of 42 | 42 of 42 | 30 of 30 | 30 of 30 |
+| Function | 21 of 21 | 21 of 21 | 22 of 23 (F-03 counter read "2" once) | 23 of 23 |
+| Still open | AT-42, AT-43, AT-46, AT-50, B-41 | same | AT-43, AT-46, AT-50, B-41 | same + AT-37 (pages 3, 3, 3, 4, 5) |
+| App crashes | 0 | 0 | 0 | 0 |
+
+The tablet-36 save suite lost its emulator at SV-23 (adb `wait-for-device` timed out for every case after it), so SV-23 to SV-28 and the old regression cases didn't run there. That was the emulator, not the app: no app crash was recorded. Round 28 repeats them.
+
 ## Round 25 (run 47183852900): platform/android 06a3ff3 — D-240 (versionCode from the run number, working-copy tidy) on patch 38 + P-12; all four emulators (D-239)
 | Area | Phone 36 | Phone 35 | Tablet 36 | Tablet 35 |
 |---|---|---|---|---|
