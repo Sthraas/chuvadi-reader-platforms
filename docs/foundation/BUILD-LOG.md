@@ -1428,3 +1428,12 @@ From `docs/linux/FINDINGS-PATCH38-FOR-FOUNDATION.md` on platform/linux.
 - **The fault (Linux's 34f):** since engine step 2, Word and Excel files are read in the engine. A file that won't read shows the sentence, but the system's own text under **Details** is gone. The engine's view-error answer didn't carry the inner exception's message.
 - **The change (Linux's exact diff, `docs/linux/PROPOSAL-engine-view-error-details.md` on platform/linux):** `ErrorReply` gains an optional `Detail` (older answers still read); `EngineServer.Describe` fills it from the view error's inner exception; `EngineConnection.ToException` rebuilds the inner exception from it.
 - **Proof:** `EngineExcelTests.A_file_that_isnt_a_workbook_fails_as_it_does_in_the_app` now also compares the inner messages; the engine Word and Excel tests 15 of 15; Platforms solution builds with 0 warnings.
+
+### 109. Patch 44, piece 4: the Linux engine caps itself at D-219's 1.5 GB (E-1, D-240 1) (13 Dec)
+- **Why:** on Windows each engine sits in a job object capped at `EnginePdfReader.Desktop.HardLimitBytes` (1.5 GiB), native memory included. On Linux only the managed heap was capped, so memory a library takes outside .NET wasn't.
+- **The change (Linux's exact diff, `docs/linux/PROPOSAL-engine-hard-cap-linux.md` on platform/linux):**
+  - `ProcessParseEngineHost`: off Windows, passes `HardLimitBytes` to the engine as `CHVD_ENGINE_HARD_LIMIT` (the same number the job object uses).
+  - `ChuvadiReader.Engine/Program.cs`, Linux branch beside `PR_SET_PDEATHSIG`: `setrlimit(RLIMIT_DATA, limit, limit)`. A request past the cap fails as "memory" and the engine stays up. Mac keeps the heap cap only (it doesn't enforce `RLIMIT_DATA` this way).
+  - Test hook `EngineWire.TestNativeAllocate` (64 MB `malloc` blocks, test engines only).
+- **Linux's measurement:** the engine's peak `VmData` on the heaviest UI steps is 786 MB without the cap, 823 MB with it, about half the cap, every step the same.
+- **Proof:** new test `On_Linux_memory_outside_the_heap_is_refused_under_the_hard_cap_and_the_engine_stays_up` (the engine's `/proc/<pid>/limits` shows 1610612736; 2 GB outside the heap is refused as "memory"; the same engine answers after). Hosting tests 179 of 179; Platforms solution 0 warnings.

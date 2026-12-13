@@ -19,6 +19,7 @@ public sealed partial class EngineServer
     private readonly Dictionary<int, Documents.WorkbookView> _books = new();   // D-202 B1: too large to send whole
     private readonly bool _tests;
     private readonly List<byte[]> _held = new();
+    private readonly List<IntPtr> _nativeHeld = new();   // TestNativeAllocate: memory taken outside .NET, as a library's native code would
     private int _nextId;
 
     /// <param name="tests">Honour the testing requests (deep recursion, allocation, spin, crash). Only the tests and
@@ -288,7 +289,7 @@ public sealed partial class EngineServer
                 return [];
             }
 
-            case >= EngineWire.TestDepth and <= EngineWire.TestCrash when _tests:
+            case >= EngineWire.TestDepth and <= EngineWire.TestNativeAllocate when _tests:
                 return Test(op, EngineWire.Read<TestRequest>(payload).Amount);
             default:
                 throw new InvalidDataException($"Unknown engine request {op}.");
@@ -346,10 +347,23 @@ public sealed partial class EngineServer
                 for (var i = 0; i < amount; i++) _held.Add(GC.AllocateUninitializedArray<byte>(1024 * 1024));
                 foreach (var b in _held) b[0] = 1;
                 return [];
+            case EngineWire.TestNativeAllocate:
+                // E-1 (D-240): memory outside the managed heap, in 64 MB blocks, which the heap cap doesn't see. Under
+                // the Linux engine's RLIMIT_DATA a block past the cap is refused (malloc returns null), which .NET
+                // reports as OutOfMemoryException: the "memory" answer, and the engine stays up.
+                for (var i = 0; i < (amount + 63) / 64; i++)
+                {
+                    var block = System.Runtime.InteropServices.Marshal.AllocHGlobal(64 * 1024 * 1024);   // malloc on Linux
+                    System.Runtime.InteropServices.Marshal.WriteByte(block, 1);
+                    _nativeHeld.Add(block);
+                }
+
+                return [];
             case EngineWire.TestSpin:
                 var until = Environment.TickCount64 + amount;
                 while (Environment.TickCount64 < until) { }
                 return [];
+            case EngineWire.TestCrash:
             default:
                 if (amount == 0) Environment.FailFast("Engine test crash.");
                 Recurse(int.MaxValue);   // a real stack overflow: can't be caught; the process ends

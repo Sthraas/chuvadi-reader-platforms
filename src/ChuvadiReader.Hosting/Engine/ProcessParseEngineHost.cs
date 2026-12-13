@@ -40,6 +40,12 @@ public sealed partial class ProcessParseEngineHost : IParseEngineHost
         };
         // The runtime reads its settings as hex without "0x".
         if (start.HeapLimitBytes > 0) info.Environment["DOTNET_GCHeapHardLimit"] = start.HeapLimitBytes.ToString("x");
+        // E-1 (D-240): on Linux the engine sets its own hard cap (RLIMIT_DATA) from this; Windows uses a job object.
+        if (start.HardLimitBytes > 0 && !OperatingSystem.IsWindows())
+        {
+            info.Environment["CHVD_ENGINE_HARD_LIMIT"] = start.HardLimitBytes.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         info.Environment["CHVD_ENGINE_PARENT"] = System.Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture);
         foreach (var (k, v) in Environment) info.Environment[k] = v;
 
