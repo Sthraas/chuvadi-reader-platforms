@@ -374,9 +374,28 @@ stays out); Open with / Share now also take text/plain, text/markdown, text/x-ma
 | Combine into one | — (one desk on the phone) | offered with two desks; asks the D-198 question listing "none of what is left out" (AT-45, decided) |
 | Press (from the shelf) | **writes** `Documents/Chuvadi Documents/Compressed/sv-desk-pressed.pdf`, visible in Files; card controls 14–34 px (**AT-48**) | card not found by my script |
 
-## Round 28 — not run yet (13 Dec): two build blockers, neither from the app's code
-1. **Run 49142153262** (platform/android c4243d8): restore failed with **NU1903**. `Microsoft.Extensions.Validation` 10.0.0 (brought in by `Microsoft.AspNetCore.Components.Web` 10.0.0) now has a high-severity advisory, GHSA-rqwp-67g9-2w53, and the build treats warnings as errors. Android's own CI failed the same way. Android's **P-13** (Components.Web 10.0.16) fixes it and is applied in its composition (platform/android 897f99d). It still has to reach Reader main for the other platforms.
-2. **Run 49153046115** (897f99d, with P-13), twice: `dotnet workload update` got HTTP 500 ("Operation could not be completed within the specified time") from the package feed. That is an outage on the feed's side; Android's own run 49151824267 hit the same. I'll re-run once the feed answers.
+## Round 28 (run 49153046115, attempt 3): platform/android 897f99d — Reader main 38c40fe (patches 38–43) + Mobile UI 55f656e + P-13 + AT-31 + AT-46 + D-240; all four emulators
+The first attempts failed before any test: run 49142153262 on NU1903 (the GHSA-rqwp-67g9-2w53 advisory, fixed by Android's P-13), then two attempts on HTTP 500 from the package feed during the workload install (an outage; Android's CI hit it too). Attempt 3 built on 13 Dec 20:55 UTC.
+
+| Area | Phone 36 | Phone 35 | Tablet 36 | Tablet 35 |
+|---|---|---|---|---|
+| **AT-46** Open with while Arrange is showing (SV-31): PDF and .txt open as documents, nothing goes to the shelf | **PASS** | **PASS** | **PASS** | **PASS** |
+| **AT-50** desk menu is a bottom sheet ("Done", grabber); Lift reached by touch after swiping the sheet, saved through Android's picker to `Download/sv-desk-lift.pdf` | **works**; my check failed it only for the save's staging copy in `cache/work/save` (D-240's tidy handles those; check fixed) | same | sheet confirmed by screenshot; my portrait run reached Lift; landscape check didn't swipe the sheet (fixed, re-run 28b) | same |
+| D-226 thumbnails (SV-35): 3 desk + 3 shelf, raster images inside SVG, all painted | PASS | PASS | PASS | PASS |
+| AT-45 other side (SV-36): a merge with a form file still asks and names "its form fields" | PASS | PASS | PASS | PASS |
+| AT-44 Back with Find open (DR-8) | PASS | PASS | PASS | PASS |
+| AT-40 Back trail (SV-18a) | PASS | PASS | PASS | PASS |
+| AT-47 design touch targets | 42 of 42 | 42 of 42 | 30 of 30 | 30 of 30 |
+| R-08 update from round 27's build: versionCode 83 → 85, tidy line logged, Recent and tabs kept | 7 of 7 | 7 of 7 | 7 of 7 | 7 of 7 |
+| D-07 window | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 |
+| Function | 21 of 21 | 21 of 21 | 23 of 23 | 22 of 23 (F-12: my step didn't open the sheet before Back, so Back rightly went Home) |
+| Drift | 9 of 9 | 9 of 9 | 8 of 9 (AT-37: 3, 3, 3, 3, 4) | 8 of 9 (AT-37: 3, 4, 4, 4, 4) |
+| Still open in saves | AT-43 (SV-25) | AT-43 | (saves lost the device at SV-23) | (same) |
+| App crashes / ANR | 0 | 0 | 0 | 0 |
+
+**Both tablets lost the device at SV-23 again (third round running).** The emulator wasn't dead: its log shows adbd saying "timeout expired while flushing socket, closing" over and over. My own full verbose log capture (50 MB, mostly Wi-Fi and window-manager chatter) was jamming adb. It now takes Info and up only, without those tags, and round 28b re-runs the save suite on all four.
+
+Also seen: the SV-36 question lists every file, including those with "none of what is left out", above the one that loses its form fields. That is in line with AT-45 (a), which asks only when something would be lost. I've only noted it.
 
 ## Round 27 (run 47212240306): platform/android 5144077 — Reader main c3d8452 (patches 39–42) + Mobile UI b17895d + D-240; all four emulators
 (Round 26 on the patch-40-only build was cancelled once this one was pushed.)

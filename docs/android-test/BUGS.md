@@ -33,7 +33,7 @@ run [42518447149](https://github.com/Sthraas/chuvadi-reader-platforms/actions/ru
   - New automatic check SV-27b from round 23: SheetOne 1 / 2, Next → SheetThree 2 / 2, Previous → 1 / 2. It will fail until the patch lands; that is expected, not a new bug.
 
 ## For Arun's decision (logged overnight 3 Dec, Android Test)
-### AT-46 · S3 · Foundation (shared Ui, incoming files) · **open, fix decided** (3 Dec: option (a), Open with and Share always open the file as a document; waits on patch 43's "opened" contract) (R24 + R24b, phone and tablet, 6 of 6) — "Open with Chuvadi" while Arrange is showing doesn't open the file
+### AT-46 · **CLOSED (R28, all four): Open with on Arrange opens the file as a document** | S3 · Foundation (shared Ui, incoming files) · **open, fix decided** (3 Dec: option (a), Open with and Share always open the file as a document; waits on patch 43's "opened" contract) (R24 + R24b, phone and tablet, 6 of 6) — "Open with Chuvadi" while Arrange is showing doesn't open the file
 **Steps:** open Arrange. From another app (Files, a mail attachment) choose Open with › Chuvadi on a PDF, then on a .txt.
 **Seen:**
 - the PDF goes onto the shelf ("Added 1 file to the shelf.") and no tab opens;
@@ -54,10 +54,10 @@ Screenshots: `screenshots/r24/tablet-open-with-pdf-on-arrange-goes-to-shelf.png`
 
 **My lean: (a).** Probably Foundation's: the shared Ui decides where an incoming file goes. I haven't checked the Windows drop path, which may be where the shelf rule came from.
 
-### AT-47 · **fixed (Mobile UI b17895d), verified R27 on both tablets**; close after round 28 — was: S4 · Foundation / Mobile UI (Arrange shelf) · **open, with Foundation for patch 42** (R24, tablet landscape, all 5 themes) — two new shelf tools are 43 px tall
+### AT-47 · **CLOSED (R27 + R28, all four)** | **fixed (Mobile UI b17895d), verified R27 on both tablets**; close after round 28 — was: S4 · Foundation / Mobile UI (Arrange shelf) · **open, with Foundation for patch 42** (R24, tablet landscape, all 5 themes) — two new shelf tools are 43 px tall
 "Collapse all" (`shelf-tool`, 84.7 × 43) and "Interleave" ("Weave two files page-for-page…", 76.3 × 43) in landscape Arrange are under the 44 dp touch rule. Portrait and the phone pass. Screenshot: `screenshots/r24/tablet-landscape-arrange-shelf-tools-43px.png`. They are new with patch 38's Mobile UI or Foundation; round 23 had 30 of 30. **Fix:** `min-height: 44px` on `.shelf-tool` in the tablet shell.
 
-### AT-45 · **fixed in patches 41/42: no question for plain files (R27, all four)**; round 28's SV-36 checks a form file still asks — was: S4 · Foundation (D-198 question) · **open, fix decided** (3 Dec: option (a), Merge, Split and Bind ask only when something would be lost) — was **needs a decision** (23c + 23d, phone and tablet, 4 of 4) — Merge asks "The new file will not have everything" even when every file says "none of what is left out"
+### AT-45 · **CLOSED (R27 + R28, all four)** | **fixed in patches 41/42: no question for plain files (R27, all four)**; round 28's SV-36 checks a form file still asks — was: S4 · Foundation (D-198 question) · **open, fix decided** (3 Dec: option (a), Merge, Split and Bind ask only when something would be lost) — was **needs a decision** (23c + 23d, phone and tablet, 4 of 4) — Merge asks "The new file will not have everything" even when every file says "none of what is left out"
 **Steps:** Arrange › Merge files…, three plain PDFs (no forms, links, outline, layers), Merge & Save.
 **Seen:** the question comes up and lists each file as "none of what is left out" (`screenshots/r23c/tablet-merge-question-nothing-left-out.png`). Continue then works and the merged file is right.
 **Why it matters:** a warning that says nothing will be lost teaches people to tap Continue without reading, which is exactly what D-198 is there to prevent.
@@ -90,7 +90,7 @@ Both builds I installed for R-08 (a941cff and 3a1843f) say `versionCode=1`, `ver
 
 **My lean: (a).** It's Android's (host project). Not a Phase 1 blocker, but it has to be in place before the second store release.
 
-## AT-48 · **fixed (Mobile UI b17895d), verified R27 on both phones**; close after round 28 — was: S3 · Foundation / Mobile UI (Press card, phone) · **open, with Foundation for patch 42** (R24f + R24g, phone, 2 of 2) — the Press card's controls are 14–34 px tall on the phone
+## AT-48 · **CLOSED (R27 + R28, all four)** | **fixed (Mobile UI b17895d), verified R27 on both phones**; close after round 28 — was: S3 · Foundation / Mobile UI (Press card, phone) · **open, with Foundation for patch 42** (R24f + R24g, phone, 2 of 2) — the Press card's controls are 14–34 px tall on the phone
 **Steps:** phone, Arrange, shelf › a file's Press button. Screenshot: `screenshots/r24/phone-press-card-small-targets.png`.
 **Seen (heights):**
 - Close: 26 px.
@@ -103,7 +103,7 @@ Every other card on the phone meets the 44 dp rule. The card itself fits on scre
 **Fix:** the phone's 44 px rule for card buttons and chips (as `.closeq .fc-btn` got for AT-25) applied to the Press card, with "change…" given a 44 px hit area.
 **Same on the phone's Scatter card (R24j):** Close 26 px, "change…" 14 px, Scatter → 34 px. Probably every desk-tool card shares these styles.
 
-## AT-50 · **S2** · Foundation / Mobile UI (desk ⋯ menu) · **open, fix decided** (D-245, 4 Dec: option (b), the desk menu becomes a bottom sheet on the phone and tablet; Foundation, patch 43) (R24h–l, tablet portrait 4 of 4, phone 2 of 2; raised to S2 in R24l: on the phone these tools can't be reached at all) — the desk's ⋯ menu is taller than the screen; on the tablet its lower half sits under the Shelf, so Scatter, Export, Lift and Bind desk can't be reached by touch
+## AT-50 · **fixed in patch 43 (bottom sheet), verified R28 on the phone: Lift reached by touch and saved**; tablet landscape re-check in R28b | **S2** · Foundation / Mobile UI (desk ⋯ menu) · **open, fix decided** (D-245, 4 Dec: option (b), the desk menu becomes a bottom sheet on the phone and tablet; Foundation, patch 43) (R24h–l, tablet portrait 4 of 4, phone 2 of 2; raised to S2 in R24l: on the phone these tools can't be reached at all) — the desk's ⋯ menu is taller than the screen; on the tablet its lower half sits under the Shelf, so Scatter, Export, Lift and Bind desk can't be reached by touch
 **Steps:** tablet API 36 portrait, Arrange with the Shelf open (as it opens by default), a desk with pages, tap the desk's ⋯.
 **Seen:** the menu runs from y 119 to y 1318 css px on a 1224 px screen (24 items). Everything from "Duplicate desk" down is behind the Shelf sheet (`elementFromPoint` on Scatter and Lift gives `pgn` / `bench-shelf`) or below the screen. That includes Image, Blank page, Reverse, Sort, Impose, Number pages, Size, Watermark, Header / footer, Scatter, Export, Lift, Bind desk, Delete. Screenshot: `screenshots/r24/tablet-desk-menu-under-shelf.png`. On the phone the same menu (117 → 1316 on an 839 px screen) also runs off the bottom. I haven't yet checked whether it can be scrolled there; my script pressed Scatter from the page, and Scatter itself works (R24j).
 **R24l, by touch only (as a person would):**
@@ -884,7 +884,7 @@ The sentence it already has for this case ("Chuvadi couldn't read that file: the
 
 Recommendation: (a).
 
-## AT-44 · **fixed in Reader main c3d8452 (patch 39), verified R27 on all four emulators**; close after round 28 — was: S3 · Android host / Foundation (D-234 Back) · **open, fix decided** (D-236, 3 Dec: option (a), Back closes what is on top first, the next Back goes Home; Foundation, with P-12, in the patch after engine step 1) (R23 + R23b, tablet, 2 of 2; phone not measured yet) — Tablet: Back with the Find bar open leaves the document for Home instead of closing Find
+## AT-44 · **CLOSED (R27 + R28, all four)** | **fixed in Reader main c3d8452 (patch 39), verified R27 on all four emulators**; close after round 28 — was: S3 · Android host / Foundation (D-234 Back) · **open, fix decided** (D-236, 3 Dec: option (a), Back closes what is on top first, the next Back goes Home; Foundation, with P-12, in the patch after engine step 1) (R23 + R23b, tablet, 2 of 2; phone not measured yet) — Tablet: Back with the Find bar open leaves the document for Home instead of closing Find
 **Steps:** open `drift-doc.pdf`, open Find, type "zephyrine", Enter (Find shows 1/1). Press Android Back.
 **Seen:** the app goes to Home; the document's Find bar is never closed first. Screenshots: `screenshots/r23/tablet-find-open-before-back.png` (before), `screenshots/r23/tablet-home-after-back-with-find.png` (after, from R23).
 **Expected:** Android's usual rule is that Back first closes whatever is open on top (a search bar, a sheet, a card), and only then moves between screens. D-234 says what Back does from the Reader; it doesn't say Find is skipped.
@@ -955,7 +955,7 @@ Recommendation: (a). It needs the Ui's BackRequested to close Find, so it's Foun
 **Control (R20b, SV-20c), same desk and steps with the prefix "Pg ":** the bound file reads "Pg 1" and "Pg 2" on both devices. So numbering works, and only the Tamil prefix is dropped, with no word to the person. The refusal D-217 / D-223 (2) promise for page numbers doesn't happen on Bind.
 **Fix:** Foundation runs the held-text check on the numbering prefix, at Apply (best, the card can say it there) or at Bind, and refuses with the D-210 sentence instead of binding without numbers.
 
-## AT-40 · S3 · Foundation/Android (Back) · **fixed by Android 3a1843f (D-234 (a), P-12), verified** R23 + R23b on phone and tablet: with 12 files open and an unsaved mark, Back 1 → Home, Back 2 → the close question, Back on it = Cancel, next Back asks again. Close after one more clean round (P-12 still to reach Foundation) · was **open** (R20, tablet, 1 round) — Tablet: with many files open, Back walks the whole Home ↔ Reader history and never reaches "leave"
+## AT-40 · **CLOSED (R23–R28, phone and tablet)** | S3 · Foundation/Android (Back) · **fixed by Android 3a1843f (D-234 (a), P-12), verified** R23 + R23b on phone and tablet: with 12 files open and an unsaved mark, Back 1 → Home, Back 2 → the close question, Back on it = Cancel, next Back asks again. Close after one more clean round (P-12 still to reach Foundation) · was **open** (R20, tablet, 1 round) — Tablet: with many files open, Back walks the whole Home ↔ Reader history and never reaches "leave"
 **Seen:** 12 files open, an unsaved mark on `sv-back.pdf`. Fourteen presses of Back went Home, Reader, Home, Reader… (with one `/split` from an earlier page) and the app never asked to leave (`each_back` in SV-18a; screenshot `screenshots/r20/tablet-back-14-presses.png`).
 **In 18d:** with fewer files open, the third Back asked, as P-10 says.
 **The phone in R20:** P-10 passed.

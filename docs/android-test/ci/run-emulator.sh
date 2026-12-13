@@ -13,7 +13,10 @@ adb shell settings put secure stylus_handwriting_enabled 0
 adb shell settings put system screen_off_timeout 1800000
 adb shell svc power stayon true
 # Live log, so the evidence survives if the device stops answering (rounds 10c, 11a, 11 on the phone).
-(adb logcat -v epoch > "$OUT/logcat-live.txt" 2>/dev/null &)
+# R27/R28: on the tablets the full verbose log (50 MB, mostly Wi-Fi and window-manager chatter) jammed adbd
+# ("timeout expired while flushing socket") about an hour in, and every later case lost the device. Info and up only,
+# without the chattiest tags.
+(adb logcat -v epoch '*:I' 'WifiDataStall:S' 'WifiThroughputPredictor:S' 'WifiScoreCard:S' 'WifiClientModeImpl:S' 'WifiConfigManager:S' 'WindowManagerShell:S' 'WindowManager:S' 'SatelliteController:S' > "$OUT/logcat-live.txt" 2>/dev/null &)
 
 API="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
 adb shell dumpsys webviewupdate | grep "Current WebView package" | tee "$OUT/webview-stock.txt"

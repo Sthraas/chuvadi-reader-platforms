@@ -2245,7 +2245,7 @@ DM_REACH = ("((ns) => { const m = document.querySelector('.desk-menu'); const mr
             " const b = [...document.querySelectorAll('.desk-menu button')].find(e => ns.some(n => (e.innerText || '').trim().toLowerCase().startsWith(n.toLowerCase())));"
             " if (!b) return {open: !!m};"
             " const r = b.getBoundingClientRect(); const on = r.top >= 0 && r.bottom <= innerHeight; const t = on ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;"
-            " return {open: true, menu: mr && [Math.round(mr.top), Math.round(mr.bottom)], item: [Math.round(r.top), Math.round(r.bottom)], vh: innerHeight, disabled: b.disabled,"
+            " return {open: true, menu: mr && [Math.round(mr.top), Math.round(mr.bottom)], mx: mr ? mr.left + mr.width / 2 : r.left + r.width / 2, item: [Math.round(r.top), Math.round(r.bottom)], vh: innerHeight, disabled: b.disabled,"
             " on_screen: on, on_top: t ? (t.closest('.desk-menu') ? 'the menu' : (t.className || t.tagName).toString().slice(0, 60)) : null,"
             " x: r.left + r.width / 2, y: r.top + r.height / 2}; })(%s)")
 
@@ -2279,7 +2279,8 @@ def desk_menu(*names):
             route.append("below the screen: swiped the menu up")
             mx = to_screen(200, 0)[0] if not reach.get("menu") else to_screen(200, 0)[0]
             for _ in range(3):
-                a, b = to_screen(200, reach["vh"] * 0.8), to_screen(200, reach["vh"] * 0.3)
+                mx = reach.get("mx") or 200          # R28: swipe inside the sheet, not beside it
+                a, b = to_screen(mx, reach["vh"] * 0.8), to_screen(mx, reach["vh"] * 0.3)
                 sh(f"input swipe {a[0]} {a[1]} {b[0]} {b[1]} 500")
                 time.sleep(1)
                 reach = cdp.js(DM_REACH % want)
@@ -2297,9 +2298,29 @@ def desk_menu(*names):
     return {"items": items, "hit": hit, "first": first, "reach": reach, "route": route}
 
 
+def desk_menu_reach_only(name):
+    """Open the desk menu and bring one item within a finger's reach the way a person would (swipe the sheet), without pressing it."""
+    tap("More actions", "More desk actions", sel=".desk-more")
+    time.sleep(1.2)
+    want = json.dumps([name])
+    first = cdp.js(DM_REACH % want)
+    reach, route = first, []
+    if reach and reach.get("open") and not reach.get("on_screen"):
+        route.append("below the screen: swiped the sheet up")
+        for _ in range(4):
+            mx = reach.get("mx") or 200
+            a, b = to_screen(mx, reach["vh"] * 0.8), to_screen(mx, reach["vh"] * 0.3)
+            sh(f"input swipe {a[0]} {a[1]} {b[0]} {b[1]} 500")
+            time.sleep(1)
+            reach = cdp.js(DM_REACH % want)
+            if not reach or not reach.get("open") or reach.get("on_screen"):
+                break
+    return {"first": first, "reach": reach, "route": route}
+
+
 def output_where(tag):
     seen = sh("find /storage/emulated/0/ -type f -newer /data/local/tmp/at-mark 2>/dev/null | grep -v -E '/Android/|/ui\\.xml$|window_dump' | head -12").strip().splitlines()
-    private = sh("su 0 find /data/user/0/in.chuvadi.reader/cache/work /data/user/0/in.chuvadi.reader/files -type f -newer /data/local/tmp/at-mark 2>/dev/null | grep -v -E 'session|tabs|recent|\\.json$' | head -12").strip().splitlines()
+    private = sh("su 0 find /data/user/0/in.chuvadi.reader/cache/work /data/user/0/in.chuvadi.reader/files -type f -newer /data/local/tmp/at-mark 2>/dev/null | grep -v -E 'session|tabs|recent|/cache/work/save/|\\.json$' | head -12").strip().splitlines()
     return {"visible_to_the_person": seen, "only_inside_the_app": private, "says": says()}
 
 
@@ -2420,16 +2441,15 @@ def sv34_desk_menu_landscape():
     shot("sv34-landscape-desk")
     out = {"order": order}
     for name in ("Scatter", "Lift", "Bind desk"):
-        tap("More actions", "More desk actions", sel=".desk-more")
-        time.sleep(1.2)
-        out[name] = cdp.js(DM_REACH % json.dumps([name]))
+        m = desk_menu_reach_only(name)
+        out[name] = m
         shot("sv34-menu-" + name.split()[0].lower())
         cdp.js("document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))")
-        sh("input keyevent KEYCODE_ESCAPE")
+        tap("Done", sel=".desk-menu button, .desk-menu *")
         time.sleep(0.8)
     set_rotation(portrait_rotation())
     time.sleep(2)
-    ok = all((out[n] or {}).get("on_screen") and (out[n] or {}).get("on_top") == "the menu" for n in ("Scatter", "Lift", "Bind desk"))
+    ok = all(((out[n] or {}).get("reach") or {}).get("on_screen") and ((out[n] or {}).get("reach") or {}).get("on_top") == "the menu" for n in ("Scatter", "Lift", "Bind desk"))
     R.check("SV-34 (AT-50) landscape: Scatter, Lift and Bind desk in the desk ⋯ menu are on screen and not covered", ok, out)
     cdp.js("Blazor.navigateTo('/')")
 
