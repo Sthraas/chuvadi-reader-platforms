@@ -18,6 +18,9 @@ on:
       app_patch:
         description: "Optional, test-side only: a patch file inside the app repo to apply before building (e.g. docs/mac/trial-min-macos-14.patch)"
         default: ''
+      nuget_audit_off:
+        description: "Diagnostic runs only, test-side: build with NuGetAudit=false so a new NuGet advisory (M-32, NU1903 as error) doesn't stop a diagnostic. Never for a sign-off run."
+        default: 'false'
       only:
         description: "all | windows (Windows startup probe only) | print / pw / shared / p29 / m29 / p36 / rails / m30 / rclick / railse / p42 / m31 (those cases only, all runners)"
         default: all
@@ -32,6 +35,7 @@ concurrency:
 env:
   APP_REF: ${{ inputs.app_ref || '7a65178e5882ce250f3e1a6da4c83061d048d231' }}
   RUNS: ${{ inputs.runs || '10' }}
+  NuGetAudit: ${{ inputs.nuget_audit_off == 'true' && 'false' || 'true' }}
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
   DOTNET_NOLOGO: '1'
   HOMEBREW_NO_AUTO_UPDATE: '1'
