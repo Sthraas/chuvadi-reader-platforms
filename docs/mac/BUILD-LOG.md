@@ -833,3 +833,8 @@ out.
     refused at the baked cap and the engine kept running. So the engine-on smoke is green on all three runners tried.
 - Foundation's `platform/foundation` now pins `Components.Web` 10.0.16 (patch 44, not merged yet), which ends NU1903.
   A trial run tries patch 44's diff against patch 43 on the runner (`docs/mac/trial-patch-44.patch`, runner only).
+- **Patch 44 trial** (run 49172569604, `docs/mac/trial-patch-44.patch` = foundation-pr43..pr44 on the runner only;
+  it carries the NU1903 fix): builds; Core 547 passed, 10 skipped, Mac 23 on macos-26 and macos-15; every smoke phase
+  passes there. The one failure on each was my engine memory proof, which needs a baked heap cap the build does not
+  have yet; it is now a note, not a failure, until decision item 1 (2ff4fc4). xcode-27's leg was cancelled by the
+  runner; macos-15-intel still running at the time of writing.
