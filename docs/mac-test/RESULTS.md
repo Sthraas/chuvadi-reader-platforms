@@ -56,6 +56,13 @@ Plan, one run pending at a time:
 
 The sign-off follows if everything passes on all three runners.
 
+## D-248 (14 Dec, Arun) — decisions on the open items
+
+- **Item 1 → (A).** The sign-off will say: "verified on GitHub's macOS 15 Intel VM only, not on real Intel hardware" (for M-25, M-29 and M-30).
+- **Item 4 → (a).** The Mac's own right-click menu stays. Mac Test's right-click case stays in suite p42 as a regression check.
+- **Item 5 → (a).** Foundation refines the rail fix once the event-log run confirms the cause, and Mac Test sends Foundation the exact events.
+- **Item 6 (M-32)** is still open with the coordinator.
+
 ## For Arun (morning, 3 Dec) — decisions and status from the Mac Test chat overnight
 
 1. **Sign-off wording for Intel (needs a yes or no).** With no Intel Mac (D-236), M-25, M-29 and M-30 can only be checked on GitHub's macOS 15 Intel VM.
