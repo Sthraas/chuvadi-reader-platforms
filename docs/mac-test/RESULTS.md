@@ -41,6 +41,9 @@ The rails run on a7ce881a (47201577364) was already going and is allowed to fini
 - **My hypothesis, for Foundation (not yet proven):** on these VMs the click arrives as a *touch-type* pointer (M-29 showed mouse and touch twins). For a touch tap, WebKit dispatches mouseover first. If that hover makes visible content change, WebKit holds the click back and treats the tap as "hover only". That is iOS WebKit's content-change rule.
   The fix opens the rail on `pointerover`, which is a visible change, so the tap is swallowed. It also closes the rail on `pointerout`, which a touch pointer fires after every lift. So each tap reopens the rail, and each tap is swallowed again. That matches both clicks failing.
 - **Run 49141913411** tests this, running m30 and P26 with a test-side event log on the rails (`tests/mac/patches/m31-rail-event-log.patch`, never shipped). It will show the pointer type, and whether `click` arrives after `pointerup`.
+- **49141913411 never got to test: the build failed on restore (M-32).** A new NuGet advisory on Microsoft.Extensions.Validation 10.0.0 (NU1903, an error in Hosting and Mac) stops every build from 13 Dec, the Mac chat's too (49142085522 on 7b08ed84).
+  The diagnostic runs again with NuGetAudit=false (test-side, diagnostic only) as **49145409734**.
+- platform/mac moved to **7b08ed84**: Mac D-202 C1, engine step 4 groundwork, which is off unless CHVD_MAC_ENGINE=1. It won't build until M-32 is fixed. Re-test once a green build of it exists.
 
 platform/mac has been rebased onto main c3d8452. Its build, 47201227874, was still running at 21:00 UTC.
 The patches bring M-30 option 2 (6741ddb: the rails open on `pointerover` and get the `open` class, so the first click acts), engine steps 2 and 3, NEW-4, D-226, the AT-40/44 Back fixes, the touch sizes and D-239.
@@ -74,6 +77,7 @@ The sign-off follows if everything passes on all three runners.
      Pass e (a drag in an earlier launch, then rail clicks) didn't reproduce M-30 in the rails flow in three variants, so I stopped hunting there. P26, v7 and v9 reproduce it every time and are the real test.
    - This matters for the fix: Foundation's change must make the rail act on a click whatever the pointer's history. Option 2 (open on pointerenter, and act on a click or tap at once) does that.
 
+6. **(13 Dec) M-32: every build fails on a new NuGet advisory** (Microsoft.Extensions.Validation 10.0.0, high severity). Options: (a) update the package to its patched version; (b) suppress the advisory. Lean **a**. It's a Foundation/Mac code change, and nothing ships or signs off until it's done.
 5. **(13 Dec) M-30 is back with the fix, so the Mac sign-off is held. How should we go on?**
    - Option a: Foundation refines the rail fix. Close the rail on `pointerout` only for a mouse, and don't make the open a visible change for touch taps (or act on `pointerup` for touch). Pro: a small change in one place, and it keeps option 2. Con: one more patch round.
    - Option b: sign off now, with M-30 listed as a known issue on the 15-Intel VM. Pro: no wait. Con: it is a real miss on our only Intel runner, and we can't check a real Intel Mac (D-236).
