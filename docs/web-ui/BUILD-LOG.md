@@ -693,3 +693,10 @@ Branches checked: `platform/foundation-pr` 5e63202, `platform/foundation` e2fb8c
   - **Sessions:** Save session… at Sign out and the phone's ⋮ › Open session… restore the desk.
 - **Small, for the Foundation (old, not new):** Arrange's desk menu asks for an icon named `hash` (page numbers, `Bench.razor:286`, since 839d39d). The icon set has none, so the row has no icon and the log says "LipiIcon: unknown icon name 'hash'".
 - **Still open:** N-1 (phone Excel footer); my diff still applies.
+
+## 2026-12-13 — session 41 (after the pause; coordinator 23:10 and 23:20: carry on, and D-247's footer text)
+- **New cloud environment:** the old one was replaced, and the .NET SDK, Playwright and my scratch test scripts went with it. I set up .NET 10.0.403 again (`/home/claude/.dotnet`) and Playwright in `/home/claude/pw`. From now on, test scripts live in the repo (`tools/ChuvadiReader.WebUi.Preview/test/`), starting with `settings_footer.py`.
+- **Branches:** Reader main 38c40fe (unchanged since 4 Dec), `platform/foundation` b4a6b30, `platform/web` 80948c0, `platform/web-test` 279c9e8, `platform/mobile-ui` 55f656e, `main` aafd696 (D-247). This branch's shared code is still **identical to 38c40fe**; nothing to merge.
+- **CI on 21f7cab (4 Dec):** Windows still failed on the Foundation's `EngineJobTests` path-key test. The macOS job also failed once, in `MemoryAfterCloseTests` (Foundation, memory timing).
+- **Found: NU1903.** A fresh restore of 38c40fe now fails on a new high-severity advisory for `Microsoft.Extensions.Validation` 10.0.0, through `Microsoft.AspNetCore.Components.Web` 10.0.0. The fix to 10.0.16 is proved: 788 tests pass and the audit is clean. Diff `proposal/foundation-nu1903-components-web-10.0.16.patch`; logged as N-6 (urgent).
+- **D-247 footer:** diff `proposal/web-ui-d247-settings-footer.patch`, checked in three browsers on four profiles (Windows unchanged), 793 tests pass. One honesty point logged as N-7.

@@ -45,6 +45,27 @@ Measured (Chromium / Firefox / WebKit × portal desktop, tablet, phone and Windo
 
 **For Mobile UI:** `tools/mobile-ui/encnote.py` (on `platform/mobile-ui`) names the ⋮ row "Text encoding…" and will need the new name.
 
+## URGENT for the Foundation — every restore now fails: NU1903 on Microsoft.Extensions.Validation 10.0.0 (found 13 Dec)
+**`proposal/foundation-nu1903-components-web-10.0.16.patch`**, against Reader main 38c40fe. One line in `Ui/ChuvadiReader.Ui.csproj`: `Microsoft.AspNetCore.Components.Web` 10.0.0 → **10.0.16**.
+
+Why: GitHub advisory GHSA-rqwp-67g9-2w53 (high severity) now covers `Microsoft.Extensions.Validation` 10.0.0 to 10.0.15, which comes in through `Microsoft.AspNetCore.Components.Web` 10.0.0. NuGet's audit turns it into **error NU1903** on `dotnet restore` (warnings are errors), so a fresh restore of Reader main 38c40fe fails. That hits every branch and every CI job that restores. The first version not flagged is 10.0.16 (published 8 Dec).
+
+Measured here: with the change, restore with the audit on is clean; `-warnaserror` 0 warnings; tests 538 + 16 + 56 + 178 = 788 pass, 10 skipped; `Microsoft.Extensions.Validation` resolves to 10.0.16. The other 10.0.0 pin (`Microsoft.Extensions.FileProviders.Abstractions` in Hosting) isn't flagged.
+
+## Still to apply — D-247 (W-10 (b)): the Settings footer says "Saved in this browser" on the portal (written 13 Dec)
+**`proposal/web-ui-d247-settings-footer.patch`**, against Reader main 38c40fe (3 files, +15 −1):
+- `Ui/Components/Platform/PlatformText.cs`: `SettingsSaved(platform)` gives "Saved in this browser" on the portal and "Changes save automatically" everywhere else.
+- `Ui/Pages/Settings.razor`: the footer's second line uses it.
+- `tests/ChuvadiReader.WebUi.Tests/PortalWordingTests.cs`: 5 tests, one per platform.
+
+Measured with `tools/ChuvadiReader.WebUi.Preview/test/settings_footer.py` (Chromium / Firefox / WebKit × portal desktop, tablet, phone and Windows):
+- The portal footer reads "Chuvadi 1.0.0 · chuvadi-pdf 3.32.0 / **Saved in this browser** / Processed on the Chuvadi server…", visible and inside the screen.
+- The Windows profile is unchanged ("Changes save automatically / Stored on this device only").
+- No console errors. Tests 793 pass with it (built with the audit set aside, see above).
+- Screenshot: `screenshots/webkit-d247-settings-footer-phone.png`.
+
+The words only become true once Web's bridge keeps the appearance settings in the browser (D-247: the Foundation's settings seam, then Web), so this text should land with that.
+
 ## Handed to the Foundation for patch 42 (D-239, Arun chose WT-35 (a), 3 Dec 07:40) — the portal's Settings leave out the desktop app's settings
 **`proposal/web-ui-wt35-portal-hides-desktop-settings.patch`** (6 files, +52 −7), unchanged since it was proved overnight (OPTIONS N-4). Hand-over checks, 3 Dec:
 - **Applies cleanly** to `platform/foundation` 9bcede5 (the newest) and to `platform/foundation-pr41` 6d18bce, as well as to Reader main 6ca4c94.

@@ -1,0 +1,13 @@
+diff --git a/src/ChuvadiReader.Ui/ChuvadiReader.Ui.csproj b/src/ChuvadiReader.Ui/ChuvadiReader.Ui.csproj
+index da0e16ee..2e4e6ee5 100644
+--- a/src/ChuvadiReader.Ui/ChuvadiReader.Ui.csproj
++++ b/src/ChuvadiReader.Ui/ChuvadiReader.Ui.csproj
+@@ -5,7 +5,7 @@
+   <ItemGroup>
+     <SupportedPlatform Include="browser" />
+     <!-- The Blazor framework itself — the one allowed Microsoft package. -->
+-    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.0" />
++    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.16" />
+   </ItemGroup>
+   <ItemGroup>
+     <ProjectReference Include="..\ChuvadiReader.Core\ChuvadiReader.Core.csproj" />

@@ -455,3 +455,18 @@ My lean: **(b)**, mildly. It's one string in Web's `GatewayRelay.cs`, not the sh
 
 ## Decided: D-239 (coordinator 3 Dec 07:40) — WT-35 (a), hide the desktop-only Settings on the portal
 Handed to the Foundation for patch 42 (HOOKS). N-5 (the wording on Web's "Your documents were closed" page) is with Web.
+
+## After the pause (13 Dec) — for Arun
+
+### N-6. Every fresh build now stops on a security advisory (NU1903) — urgent, Foundation
+Since a GitHub advisory (GHSA-rqwp-67g9-2w53, high) now covers `Microsoft.Extensions.Validation` 10.0.0–10.0.15, `dotnet restore` of Reader main 38c40fe fails with error NU1903 on every branch. CI will go red everywhere as soon as it restores afresh.
+- **(a) Move `Microsoft.AspNetCore.Components.Web` to 10.0.16** (the first unflagged version, out 8 Dec). Pros: fixes the hole and the build, one line. Cons: a package update to re-test on every platform.
+- **(b) Turn the audit warning off for that package for now.** Pros: no package change. Cons: ships a known high-severity hole and hides the next one.
+- **My lean: (a).** The diff is ready and proved here: 788 tests pass and the restore is clean with the audit on (`proposal/foundation-nu1903-components-web-10.0.16.patch`).
+
+### N-7. D-247's footer: "Saved in this browser" shows under every Settings page, but only appearance is kept
+D-247 keeps appearance settings only (theme, size, name). The footer sits under all Settings pages, so on Reading or Saving it says "Saved in this browser" for changes the portal doesn't keep.
+- **(a) As decided:** "Saved in this browser" everywhere. Pros: short, and decided. Cons: half true on the other pages.
+- **(b) "Appearance is saved in this browser".** Pros: true on every page. Cons: a few more words.
+- **(c) "Saved in this browser" on Appearance; "Lasts until you sign out" on the other pages.** Pros: exact. Cons: two footers to keep in step.
+- **My lean: (b).** My diff does (a), as decided; (b) is a one-word change if Arun prefers it.
