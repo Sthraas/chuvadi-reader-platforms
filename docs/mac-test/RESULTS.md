@@ -58,6 +58,11 @@ The rails run on a7ce881a (47201577364) was already going and is allowed to fini
   - **macOS 26 and 15:** mouse only, one click each, no miss.
   - The Tools step on Intel took 39 min (qpdf built from source). Now replaced by qpdfshim (c28e0084).
   - Full write-up and fix suggestions: `evidence/M-30-event-log-49157078211.md`.
+- **14 Dec: Foundation's patch 44 answers it.** It is on the foundation PR branch and not merged yet. The Mac chat put a runner-only copy in `docs/mac/trial-patch-44.patch`. It carries the NU1903 fix (M-32), and in shell.js `watchRails` it adds two things:
+  - A touch hover makes no visible change.
+  - A second click on the same control within 400 ms from a *different* pointer is dropped as the twin. A real double-click comes from one pointer and is left alone.
+  That is exactly the suggested fix.
+- **Early check (49180217328):** rails (passes a to e, then P29, then P26) on platform/mac 6a4337fb with trial-patch-44 applied test-side, normal NuGet audit. m30 and an event-log run follow. This is an early look, not the sign-off; the sign-off waits for patch 44 to be merged and built on platform/mac.
 - platform/mac moved to **7b08ed84**: Mac D-202 C1, engine step 4 groundwork, which is off unless CHVD_MAC_ENGINE=1. It won't build until M-32 is fixed. Re-test once a green build of it exists.
 
 platform/mac has been rebased onto main c3d8452. Its build, 47201227874, was still running at 21:00 UTC.
