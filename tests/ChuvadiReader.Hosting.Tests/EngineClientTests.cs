@@ -178,12 +178,15 @@ public class EngineClientTests
         // E-1 (D-240): the heap cap doesn't see memory a library takes outside .NET; on Linux the engine's own
         // RLIMIT_DATA (D-219's 1.5 GB) does, as the job object does on Windows.
         if (!OperatingSystem.IsLinux()) return;
-        using var reader = new EnginePdfReader(Host(tests: true), new PageImages(), new Owner());
+        var host = Host(tests: true);
+        var mark = Guid.NewGuid().ToString("N");
+        host.Environment["CHVD_TEST_MARK"] = mark;   // this test's own engine, whatever other engine tests start beside it
+        using var reader = new EnginePdfReader(host, new PageImages(), new Owner());
         var engine = reader.Engine!;
         await engine.SendAsync(EngineWire.Ping, [], TimeSpan.FromSeconds(30), null);
         var generation = engine.Generation;
 
-        var limits = File.ReadAllLines($"/proc/{EngineProcessId()}/limits").Single(l => l.StartsWith("Max data size"));
+        var limits = File.ReadAllLines($"/proc/{EngineProcessId(mark)}/limits").Single(l => l.StartsWith("Max data size"));
         Assert.Contains((3L << 29).ToString(System.Globalization.CultureInfo.InvariantCulture), limits);
 
         var stopped = await Assert.ThrowsAsync<EngineStoppedException>(() =>
@@ -193,10 +196,15 @@ public class EngineClientTests
         Assert.Equal(generation, engine.Generation);   // the same engine answered: refused, not ended
     }
 
-    private static int EngineProcessId() =>
+    /// <summary>The engine started with <paramref name="mark"/> in its environment. The newest engine of this process
+    /// isn't enough: the other engine test classes run beside this one, and the test failed 1 run in 5 picking theirs.</summary>
+    private static int EngineProcessId(string mark) =>
         System.Diagnostics.Process.GetProcessesByName("ChuvadiReader.Engine")
-            .Where(p => { try { return File.ReadAllText($"/proc/{p.Id}/stat").Split(')')[1].Split(' ')[2] == Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture); } catch { return false; } })
-            .OrderByDescending(p => p.StartTime).First().Id;
+            .Single(p =>
+            {
+                try { return File.ReadAllText($"/proc/{p.Id}/environ").Split('\0').Contains("CHVD_TEST_MARK=" + mark); }
+                catch { return false; }
+            }).Id;
 
     [Fact]
     public async Task A_file_that_stops_the_engine_twice_says_it_does_so_each_time()
