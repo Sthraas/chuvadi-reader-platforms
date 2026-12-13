@@ -556,3 +556,4 @@ Run on 4 Dec; the container was replaced before the results were pushed, so the 
 - **WT-34 positive control:** session_path decides "opened" by the words on the forbidden file, so the fixtures now carry them ("SECRET OF PERSON A", "SERVER-SIDE PDF"), and the same file uploaded legitimately does show the words; the probe also counts desk cards independently.
 - **Sign-off: held on WT-39** (see PHASE-1-SIGNOFF.md).
 - **14 Dec, WT-37 re-check on 80948c0a:** still open. New `wt37_probe.py` (turned page, Find "Line 5:"): the current hit is drawn level at the left (x 0.15 of the page, 64×14 px) instead of upright at the right, the same in Chromium, Firefox and WebKit. Patch 44 (Foundation, in progress) has nothing for it yet.
+- **14 Dec, WT-29 and WT-33 on 80948c0a:** both still open. holds_probe's Merge card (rich.pdf + layered.pdf) still reads "layered.pdf: none of what is left out"; typeahead in WebKit lands "layer" out of order 2 in 20.
