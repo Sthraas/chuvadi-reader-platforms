@@ -730,3 +730,18 @@ Branches checked: `platform/foundation-pr` 5e63202, `platform/foundation` e2fb8c
 
 ### 3. Next
 - The portal screen sweep (the 63-screen comparison) into `test/`; take patch 44 when it is on Reader main.
+
+## 2026-12-14 — session 44 (check-in 04:17 IST)
+
+### 1. Where things stand
+- Platforms main 2591f4b0: PR body for patch 44 written (pieces 1–14); not merged into Reader main yet (still 38c40fe). `platform/foundation` 2f12320a adds piece 13 (M-30, M-31, D-248 (a): one click is one click; the rail doesn't move under a touch — `shell.js`) and piece 14 (two test fixes).
+- Web Test d3e44ca7: design pass on 80948c0a in Chromium, 91 shots, no layout faults; WT-29, WT-33, WT-37 still open (not Web UI's). CI on my 352466e9: NU1903 only, as expected.
+
+### 2. Dry run updated to foundation 2f12320a (scratch, not pushed)
+- Shared code equal to the Foundation's; restore clean with the audit on; build 0 warnings; tests 538 + 16 + 61 + 200 = **815 pass**.
+- New `test/rails.py` for piece 13 on the portal: mouse profiles (portal desktop, Windows) — hover opens the view rail, one click on Two-page acts once and stays, moving away closes it; portal tablet (touch) — one tap acts once and stays, and the rail isn't left open; Enter on Single page acts once everywhere. **All OK in Chromium, Firefox and WebKit, no errors.** The phone has no side rails (unchanged).
+- Re-run on this build: Settings footer 12/12 (portal "Saved in this browser", Windows "Changes save automatically"); drop-to-open 0 problems; Excel footer 72 runs, 0 problems.
+- Note (no decision needed — D-248 (a) covers it): on the portal tablet a finger no longer widens the rail to show its labels; the buttons' own labels/titles stay for assistive tech.
+
+### 3. Next
+- Take patch 44 when it reaches Reader main; the portal screen sweep into `test/`.
