@@ -33,6 +33,15 @@ The rails run on a7ce881a (47201577364) was already going and is allowed to fini
 - **macOS 26:** 11 of 12 act. **v7 missed on both clicks.** This is new, so it is logged as **M-31 (to confirm)**: the rail was open and the item hovered, and a native help tag sat at the click point.
   It was seen once. rails pass e (the same trigger) passed on 26 on a7ce881a. m30 ×2 is queued after the planned runs to confirm or clear it.
 
+**shared 47221544781 and all 47226030821 (4a42528a), read on 13 Dec after the pause:**
+- **all:** macOS 26 has only the known T4.6/T4.9, and macOS 15 and 15-Intel pass everything. **No regression from patches 39–43.**
+- **shared:** everything passes on 26 and 15. On **15-Intel, P26 fails: M-30 is back, with the fix in.** The first click on the eye button only opened the rail, and the second didn't act either (`screenshots/M-30-4a42528a-P26-15intel-after-fix.png`).
+  The screenshot looks exactly like M-31 on 26: the rail is open, the item shows as hovered, and the click does nothing.
+- **So the fix is not complete.** With it, P26 on 15-Intel passed once (a7ce881a) and failed once (4a42528a), and m30 v7 failed once on 26. **M-31 and M-30 are the same bug.**
+- **My hypothesis, for Foundation (not yet proven):** on these VMs the click arrives as a *touch-type* pointer (M-29 showed mouse and touch twins). For a touch tap, WebKit dispatches mouseover first. If that hover makes visible content change, WebKit holds the click back and treats the tap as "hover only". That is iOS WebKit's content-change rule.
+  The fix opens the rail on `pointerover`, which is a visible change, so the tap is swallowed. It also closes the rail on `pointerout`, which a touch pointer fires after every lift. So each tap reopens the rail, and each tap is swallowed again. That matches both clicks failing.
+- **Run 49141913411** tests this, running m30 and P26 with a test-side event log on the rails (`tests/mac/patches/m31-rail-event-log.patch`, never shipped). It will show the pointer type, and whether `click` arrives after `pointerup`.
+
 platform/mac has been rebased onto main c3d8452. Its build, 47201227874, was still running at 21:00 UTC.
 The patches bring M-30 option 2 (6741ddb: the rails open on `pointerover` and get the `open` class, so the first click acts), engine steps 2 and 3, NEW-4, D-226, the AT-40/44 Back fixes, the touch sizes and D-239.
 
