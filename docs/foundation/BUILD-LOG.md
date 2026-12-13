@@ -1519,3 +1519,28 @@ Checked each against the code as it is now:
   - `ViewerMessage` gains `OnRetry`. With it, the card shows **Try again** and **Close the file**, the PDF bar's two choices. Every other failure keeps its **Close this tab**.
 - **Proof:** new `ViewerTryAgainTests`, 7 of 7 (the words; each of the five viewers wires Try again; the card's buttons). Hosting 195 of 195; Platforms solution 0 warnings.
   - The live check is Linux Test's planned `t_patch38.py vkill` and `vstall` re-test. I couldn't drive the UI here: this workspace was reset and the proof runners are gone.
+
+### 117. Patch 44, piece 12: the app reads a viewer file's bytes, with a cancel; the engine only parses them (B-45 B, D-247) (14 Dec)
+- **The fault (Linux Test's B-45):** since patch 40, Word, Excel and text files were read from disk inside the engine, one request at a time. A file that never delivers (a hung network share, a dying USB drive; Linux Test's `/tmp/chvd-stall` pipes) held the engine until its 30 s limit.
+  - A PDF opened beside it waited 27–28 s.
+  - Closing the stuck tab didn't help.
+- **The change (D-247 B, the real fix):**
+  - `Hosting.Engine.ViewerFile.Read` reads the file in the app, on its own thread, with the tab's cancel and a 30 s limit.
+    - A cancel (the tab closed, Stop opening, the viewer's own limit) returns at once.
+    - Past the limit it is an `IOException` the viewer words as "couldn't read this file". The detail says the drive or share may not be answering.
+    - A read stuck in the system is left on its thread; nothing waits for it.
+  - `EngineViews` sends the bytes with the request, packed as a job's are (`[4-byte head][JSON][bytes]`).
+    - The engine parses them with the same readers and limits (`DocxViewService.ReadHere(path, bytes, …)`, `XlsxViewService.LoadBytes`, `TextViewService.FromBytes`). It never opens the file.
+    - Those three requests may be as large as a job's (`EngineWire.CarriesFile`).
+  - A large workbook kept in the engine is reopened after a restart from bytes the app reads again.
+  - **Size limits before anything is read whole or sent:**
+    - text: the viewer's 20 MB, with its own "too large to view here" words and its not-found and can't-read words;
+    - Word: the library's package limit (50 MB on the portal, 400 MB on a person's own computer), refused in the library's words;
+    - Excel: the library has no file limit, only what the workbook unpacks to (1 GB), so that is the cap.
+  - With no engine, reading is unchanged (in the app, from the path).
+- **Proof:** new `EngineStuckReadTests`, 5 of 5:
+  - a .docx, .xlsx or .txt that is a pipe nobody writes: a PDF opens beside it within the 10 s the test allows (27–28 s before), with no engine stop, and closing the stuck tab frees it at once (under 2 s);
+  - an unstopped read gives up at its limit with "couldn't read";
+  - an oversized text file is refused before it is read whole.
+  - The engine Word, Excel and text comparisons (the app's own output, byte for byte) still pass.
+  - Hosting 200 of 200, twice; Core 538 of 538 (10 skipped); Platforms solution 0 warnings.

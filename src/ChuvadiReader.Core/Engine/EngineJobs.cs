@@ -209,7 +209,7 @@ public static class EngineJobs
         return packed;
     }
 
-    private static (ReadOnlyMemory<byte> Json, ReadOnlyMemory<byte> Data) Unpack(byte[] packed, string what)
+    internal static (ReadOnlyMemory<byte> Json, ReadOnlyMemory<byte> Data) Unpack(byte[] packed, string what)
     {
         if (packed.Length < 4) throw new InvalidDataException($"The job's {what} is empty.");
         var head = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(packed);

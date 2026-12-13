@@ -46,7 +46,7 @@ public sealed partial class EngineServer
         {
             try
             {
-                while (EngineWire.Read(input, code => code == EngineWire.RunJob ? EngineWire.MaxJobFrame : EngineWire.MaxFrame) is { } frame)
+                while (EngineWire.Read(input, code => EngineWire.CarriesFile(code) ? EngineWire.MaxJobFrame : EngineWire.MaxFrame) is { } frame)
                 {
                     if (frame.Code == EngineWire.Cancel)
                     {
@@ -143,20 +143,23 @@ public sealed partial class EngineServer
 
             case EngineWire.LoadWord:
             {
-                // Engine step 2: read here with the app's own reader and limits; the model goes back as JSON.
-                var r = EngineWire.Read<WordRequest>(payload);
-                var view = Documents.DocxViewService.ReadHere(r.Path, r.Password, r.ServerSide, CancellationToken.None);
+                // Engine step 2: read here with the app's own reader and limits; the model goes back as JSON. B-45: the
+                // app read the file's bytes (with a cancel) and sent them, so a stuck disk never reaches the engine.
+                var (head, bytes) = EngineJobs.Unpack(payload, "request");
+                var r = System.Text.Json.JsonSerializer.Deserialize(head.Span, EngineJson.Default.WordRequest)!;
+                var view = Documents.DocxViewService.ReadHere(r.Path, bytes.ToArray(), r.Password, r.ServerSide, CancellationToken.None);
                 return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(view, EngineJson.Default.WordView);
             }
 
             case EngineWire.LoadWorkbook:
             {
-                var r = EngineWire.Read<WorkbookRequest>(payload);
+                var (head, bytes) = EngineJobs.Unpack(payload, "request");   // B-45: the bytes the app read
+                var r = System.Text.Json.JsonSerializer.Deserialize(head.Span, EngineJson.Default.WorkbookRequest)!;
                 var service = new Documents.XlsxViewService
                 {
                     Culture = r.Culture is null ? null : System.Globalization.CultureInfo.GetCultureInfo(r.Culture),
                 };
-                var loaded = service.Load(r.Path, r.Password);
+                var loaded = service.LoadBytes(bytes.ToArray(), r.Password);
                 var whole = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(loaded, EngineJson.Default.WorkbookView);
                 if (whole.Length <= r.MaxBytes) return [EngineWire.WholeModel, .. whole];
 
@@ -173,8 +176,9 @@ public sealed partial class EngineServer
 
             case EngineWire.LoadText:
             {
-                var r = EngineWire.Read<TextRequest>(payload);
-                var doc = new Documents.TextViewService(r.MaxBytes).Load(r.Path, r.CodePage);
+                var (head, bytes) = EngineJobs.Unpack(payload, "request");   // B-45: the bytes the app read
+                var r = System.Text.Json.JsonSerializer.Deserialize(head.Span, EngineJson.Default.TextRequest)!;
+                var doc = new Documents.TextViewService(r.MaxBytes).FromBytes(r.Path, bytes.ToArray(), r.CodePage);
                 return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(doc with { Lines = [] }, EngineJson.Default.TextDocument);   // the app splits the lines
             }
 
