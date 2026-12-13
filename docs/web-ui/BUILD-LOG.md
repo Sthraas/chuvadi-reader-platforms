@@ -717,3 +717,16 @@ Branches checked: `platform/foundation-pr` 5e63202, `platform/foundation` e2fb8c
 
 ### 3. Next
 - Take patch 44 the usual way when it is on Reader main; rebuild the portal sweep and drop-overlay checks into `test/`.
+
+## 2026-12-14 — session 43 (check-in 02:42 IST)
+
+### 1. Where things stand
+- No change: Reader main 38c40fe, platforms main 6bdaacef, `platform/foundation` a9333966 (patch 44 not merged). Web Test f8efeb3a notes WT-39 is fixed by patch 44 piece 2; WT-38 (browser Back on the phone) is Web's, not a Web UI item.
+- CI on 2224b878 (run 49154755407): restore fails with NU1903 only, as expected until patch 44 lands.
+
+### 2. Drop-to-open check rebuilt into the repo
+- New `tools/ChuvadiReader.WebUi.Preview/test/drop_overlay.py` (replaces the lost u17 script): synthetic drag events, six checks — panel shows and marks `<html>` for a PDF; Home's own zone steps aside (D-109); leaving takes it away; an image-only drag is left alone; a drop outside the catcher is stopped; off after the drop. Windows: no catcher.
+- On the patch 44 dry run (a9333966): **6/6 on portal desktop, tablet and phone in Chromium, Firefox and WebKit; Windows has no catcher; no errors** (problems: 0).
+
+### 3. Next
+- The portal screen sweep (the 63-screen comparison) into `test/`; take patch 44 when it is on Reader main.
