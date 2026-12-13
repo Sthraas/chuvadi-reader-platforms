@@ -2695,6 +2695,9 @@ def eye_click_p26(tag, smooth=False):
         drive("click", ix, iy)
         time.sleep(3)
         res["second_click_acts"] = "Hidden notes" in axdump(f"m30-{tag}-2")
+        res["second_shot"] = shot(f"m30-{tag}-second")
+    else:
+        res["first_shot"] = shot(f"m30-{tag}-acted")   # with the M-31 event log patch: what a working click looks like
     return res
 
 
@@ -2933,6 +2936,10 @@ def main():
         return
     if A.suite == "m30":
         m30_bisect()
+        return
+    if A.suite == "m31":
+        m30_bisect()
+        p26()
         return
     if A.suite == "railse":
         rails(only_passes="e")

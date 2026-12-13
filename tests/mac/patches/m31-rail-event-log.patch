@@ -1,0 +1,23 @@
+diff --git a/src/ChuvadiReader.Ui/wwwroot/js/shell.js b/src/ChuvadiReader.Ui/wwwroot/js/shell.js
+index 6b8ddf3b..f56a9c84 100644
+--- a/src/ChuvadiReader.Ui/wwwroot/js/shell.js
++++ b/src/ChuvadiReader.Ui/wwwroot/js/shell.js
+@@ -195,4 +195,18 @@ function watchRails() {
+         const r = railOf(e.target);
+         if (r && !r.contains(e.relatedTarget)) r.classList.remove('open');
+     }, true);
++    // ── TEST-SIDE ONLY (Mac Test M-30/M-31 evidence, never shipped): which events reach the rails ──
++    const box = document.createElement('div'); box.id = 'chvd-m31-log';
++    box.style.cssText = 'position:fixed;left:0;bottom:0;width:640px;max-height:300px;overflow:hidden;z-index:99999;font:9px monospace;background:#ffd;color:#000;pointer-events:none';
++    document.body.appendChild(box);
++    let n = 0;
++    const log = (m) => { const d = document.createElement('div'); d.textContent = 'M31 ' + (++n) + ' ' + m; box.appendChild(d); while (box.childNodes.length > 28) box.removeChild(box.firstChild); };
++    const lab = (t) => { const b = t && t.closest ? t.closest('button') : null; return b ? (b.getAttribute('aria-label') || '').slice(0, 18) : (t && t.className ? String(t.className).slice(0, 14) : '-'); };
++    for (const ty of ['pointerover', 'pointerout', 'pointerdown', 'pointerup', 'pointercancel', 'mouseover', 'mousedown', 'mouseup', 'click', 'touchstart', 'touchend', 'gotpointercapture']) {
++        document.addEventListener(ty, e => {
++            const r = railOf(e.target); if (!r) return;
++            log(`${ty} pt=${e.pointerType || '-'} id=${e.pointerId === undefined ? '-' : e.pointerId} b=${e.button} bs=${e.buttons} x=${(e.clientX || 0).toFixed(0)} y=${(e.clientY || 0).toFixed(0)} on=${lab(e.target)} open=${r.classList.contains('open')} w=${r.getBoundingClientRect().width.toFixed(0)}`);
++        }, true);
++    }
++    log('watchRails log on ' + navigator.userAgent.slice(-30));
+ }
