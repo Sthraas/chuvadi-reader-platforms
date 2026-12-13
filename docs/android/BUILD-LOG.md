@@ -1344,3 +1344,11 @@ gestures 11/11 and 13/13, versionCode 101 on every device. This is the build for
 Patch 44 (unmerged) is now c48fed0 (pieces 13–14: one click is one click, the rail doesn't move under a touch, test
 flakes). Trial: `git merge-tree` of pr44 c48fed0 with Mobile UI 55f656e is clean, so once it merges the Android
 composition should be Foundation + Mobile UI + host with P-13 retired. Run 101 stays the current build.
+
+**Check-in, 14 Dec 05:30 IST.** Main still 38c40fe; patch 44 unmerged (c48fed0); Mobile UI 55f656e. Android Test's
+round 28 (80a664a, on 897f99d = the run-101 composition): AT-46 PASS on all four and closed; AT-40, AT-44, AT-45, AT-47,
+AT-48 closed; AT-50 verified on the phone (tablet landscape in 28b); versionCode upgrade 83 → 85 with the tidy line,
+Recent and tabs kept, 7 of 7 on all four; no crash or ANR. Nothing new for Android: the tablets' lost device at SV-23
+was their own log capture jamming adb (fixed on their side), and their AT-50 check's complaint about a save staging
+copy in `cache/work/save` is the copy D-240's tidy removes at a later start (they've adjusted the check). AT-31 awaits
+their re-test.
