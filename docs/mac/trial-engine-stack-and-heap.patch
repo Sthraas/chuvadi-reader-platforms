@@ -1,0 +1,18 @@
+diff --git a/src/ChuvadiReader.Mac/ChuvadiReader.Mac.csproj b/src/ChuvadiReader.Mac/ChuvadiReader.Mac.csproj
+index a33d8161..7a10a474 100644
+--- a/src/ChuvadiReader.Mac/ChuvadiReader.Mac.csproj
++++ b/src/ChuvadiReader.Mac/ChuvadiReader.Mac.csproj
+@@ -167,4 +167,13 @@
+     <ProjectReference Include="..\ChuvadiReader.Platform\ChuvadiReader.Platform.csproj" />
+     <ProjectReference Include="..\ChuvadiReader.Hosting\ChuvadiReader.Hosting.csproj" />
+   </ItemGroup>
++  <!-- TRIAL ONLY (docs/mac/trial-default-stack-16mb.patch): every thread the runtime makes, the thread pool's included,
++       gets 16 MB, as the engine program has on Windows and Linux (D-202). To prove whether Mono honours it. -->
++  <ItemGroup>
++    <RuntimeHostConfigurationOption Include="System.Threading.DefaultStackSize" Value="16777216" />
++  </ItemGroup>
++  <!-- TRIAL ONLY: a Mono heap cap baked into the app (the start-up code overwrites MONO_GC_PARAMS from the environment). -->
++  <ItemGroup>
++    <_BundlerEnvironmentVariables Include="MONO_GC_PARAMS" Value="major=marksweep,max-heap-size=1536m" Overwrite="true" />
++  </ItemGroup>
+ </Project>
