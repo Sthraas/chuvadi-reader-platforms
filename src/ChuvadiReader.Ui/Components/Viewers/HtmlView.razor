@@ -18,7 +18,7 @@
 <div class="htv" @ref="_root">
     @if (_error is not null)
     {
-        <ViewerMessage IconName="warning" Error="true" Text="@_error" Detail="@_errorDetail" OnClose="OnStopOpening" />
+        <ViewerMessage IconName="warning" Error="true" Text="@_error" Detail="@_errorDetail" OnClose="OnStopOpening" OnRetry="RetryCallback" />
     }
     else if (_doc is null || _result is null)
     {
@@ -295,4 +295,7 @@
     /// <summary>Rendered view: the page's visible text. Source view: the file exactly as stored.</summary>
     public override string GetAllText() =>
         ShowSource ? _doc?.Text ?? "" : _result?.PlainText ?? "";
+
+    /// <summary>B-44: Try again after the file stopped the reader.</summary>
+    protected override Task RetryAsync() => LoadAsync();
 }

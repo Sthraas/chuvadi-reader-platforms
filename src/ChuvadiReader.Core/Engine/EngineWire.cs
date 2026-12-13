@@ -262,5 +262,11 @@ public sealed record EngineStop(string Reason, bool EachTime)
 
     public string Text => EachTime ? EachTimeText : Title;
 
+    /// <summary>B-44 (D-247 A): a Word, Excel, text, Markdown or web-page tab says only that the file stopped the
+    /// reader; it has no marks or changes to keep.</summary>
+    public const string ViewerTitle = "This file stopped Chuvadi's reader.";
+
+    public string ViewerText => EachTime ? EachTimeText : ViewerTitle;
+
     public string Detail => Why(Reason);
 }
