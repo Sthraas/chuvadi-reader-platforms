@@ -1442,3 +1442,16 @@ From `docs/linux/FINDINGS-PATCH38-FOR-FOUNDATION.md` on platform/linux.
 - **The fault:** on the phone, the Excel footer's Grid / As printed switch ran off the screen beside a "comes back with the next update" note (D-200) or the pictures note. The switch has nothing to switch yet (As printed waits for the Layout library).
 - **The change (Web UI's diff, `docs/web-ui/proposal/web-ui-phone-excel-footer-fits.patch`):** one shell.css rule, `html[data-shell="phone"] .xv-mode { display: none; }`. It outranks the viewer's scoped `.xv-mode[b-…]` rule (one more element in the selector). Desktop, tablet and the portal on a wide screen are unchanged.
 - **Proof:** Web UI's before/after in WebKit (`docs/web-ui/screenshots/webkit-phone-excel-footer-before-after.png`); a shared Ui change, so the coordinator is told.
+
+### 111. Patch 44, piece 6: the Windows CI engine-test reports from Linux and Web UI (13 Dec)
+Checked each against the code as it is now:
+- **`EngineJobTests.The_apps_state_crosses_to_a_job_and_what_it_adds_comes_back`** (Linux finding 7): fixed in piece 1 (section 106).
+- **`EngineClientTests.A_request_past_its_time_ends_the_engine_and_the_next_one_works`** (Linux finding 3, again): already fixed; the clock starts after a Ping, so the engine's cold start isn't counted.
+- **`SingleInstanceTests`** (Linux finding 6, Web UI N-3): already covered by D-240 (2). The hand-over waits 6 s, and the tests share the engine tests' collection.
+- **`EngineClientTests.A_crash_ends_only_the_engine_is_noticed_at_once_and_open_files_come_back`** (Linux finding 7, Web UI N-3): on the Windows runner the engine's "Stack overflow" text never reaches its error stream. It was empty on every run since patch 43, even with the 1 s wait. The app's notice doesn't depend on it: the reason is "stopped" either way, and the line only tells "memory" apart, which Windows' job object decides.
+  - **Options:**
+    - (a) Check the dying line only off Windows; the quick "stopped" notice and the reopen are still checked everywhere.
+    - (b) Add the engine's exit code to the platform contract (`IEngineProcess`) and accept 0xC00000FD on Windows. That is a contract change for every host, for a test.
+    - (c) Leave it red.
+  - **Took (a)**, as Linux suggested ("or accepting the exit code as the notice on Windows" is the other half: (b), if the Windows chat wants it).
+- **Proof:** EngineClientTests 13 of 13 here; Windows CI on the next push is the real check.
