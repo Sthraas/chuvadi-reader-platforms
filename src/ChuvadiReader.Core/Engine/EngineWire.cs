@@ -55,6 +55,10 @@ public static class EngineWire
     /// <summary>The largest frame either side accepts (a drawn page is at most a few MB; images by address).</summary>
     public const int MaxFrame = 256 * 1024 * 1024;
 
+    /// <summary>Requests that carry a whole file (a job's; B-45: a viewer's, read by the app), read up to
+    /// <see cref="MaxJobFrame"/>: the file's own limits apply before it is sent.</summary>
+    public static bool CarriesFile(byte code) => code is RunJob or LoadWord or LoadWorkbook or LoadText;
+
     /// <summary>The largest frame a writing job's engine may send back: a bound file, as large as the app itself could
     /// hold it (step 3, piece 3).</summary>
     public static readonly int MaxJobFrame = Array.MaxLength;
