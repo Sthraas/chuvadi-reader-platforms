@@ -59,15 +59,16 @@ with sync_playwright() as p:
     a1 = lambda: pg.inner_text(".xv-cell[data-a='A1']"); num = lambda: pg.input_value(".tb-pg-box"); nxt = 'button.tb-pg-btn[aria-label^="Next"]'; prv = 'button.tb-pg-btn[aria-label^="Previous"]'
     def typ(v): pg.fill(".tb-pg-box", v); pg.press(".tb-pg-box", "Enter"); pg.wait_for_timeout(900)
     check("B-40 the sheet tabs list only shown sheets", tabs() == ["One", "Three"], tabs())
-    pg.click(nxt); pg.wait_for_timeout(800); check("B-40 › from sheet 1 skips hidden sheet 2", a1() == "sheet Three" and num() == "3", (a1(), num()))
-    if pg.locator(nxt).is_enabled(): pg.click(nxt); pg.wait_for_timeout(800)
-    check("B-40 › from the last shown sheet stays there (sheet 4 is hidden)", a1() == "sheet Three" and num() == "3", (a1(), num()))
-    typ("4"); check("B-40 typing hidden sheet 4 leaves the view and the number", a1() == "sheet Three" and num() == "3", (a1(), num()))
-    typ("abc"); check("B-40 typing a word puts back the number in view", num() == "3", num())
-    typ("2"); check("B-40 typing hidden sheet 2 from 3 goes on to the shown sheet that way (1)", a1() == "sheet one" and num() == "1", (a1(), num()))
+    tot = lambda: pg.evaluate("() => document.querySelector('.tb-pg-box')?.parentElement?.innerText.replace(/\\s+/g,' ').trim()")
+    check("B-41 the counter counts the sheets on show (/ 2)", (tot() or "").endswith("/ 2") and num() == "1", (tot(), num()))
+    pg.click(nxt); pg.wait_for_timeout(800); check("B-40 › from sheet 1 skips hidden sheet 2 (B-41: it is 2 of 2 shown)", a1() == "sheet Three" and num() == "2", (a1(), num()))
+    check("B-40 › is off on the last shown sheet (sheet 4 is hidden)", not pg.locator(nxt).is_enabled(), pg.locator(nxt).is_enabled())
+    typ("3"); check("B-41 typing a place past the shown sheets stays on the last shown sheet", a1() == "sheet Three" and num() == "2", (a1(), num()))
+    typ("abc"); check("B-40 typing a word puts back the number in view", num() == "2", num())
+    typ("1"); check("B-41 typing 1 goes to the first shown sheet", a1() == "sheet one" and num() == "1", (a1(), num()))
     pg.click(nxt); pg.wait_for_timeout(800); pg.click(prv); pg.wait_for_timeout(800); check("B-40 ‹ moves between shown sheets", a1() == "sheet one", a1())
     upload(pg, F36 + "first-hidden.xlsx", ".xv-cell")
-    check("B-40 first sheet hidden: the view and the number are on the shown sheet", a1() == "shown" and num() == "2" and tabs() == ["Shown"], (a1(), num(), tabs()))
+    check("B-40/B-41 first sheet hidden: the view is on the shown sheet, 1 of 1", a1() == "shown" and num() == "1" and tabs() == ["Shown"], (a1(), num(), tabs(), tot()))
     check("no script errors (B-40)", not pg.errs, pg.errs[:2]); c.close()
     # AT-33 and D-225 (1) in Protect
     c, pg = person(); upload(pg, F36 + "src.pdf"); pg.mouse.click(700, 450); pg.keyboard.press("4"); pg.wait_for_timeout(1500)
@@ -121,7 +122,7 @@ with sync_playwright() as p:
     check("D-225 Bind asks for the permissions password first, the keyboard in the field", pg.locator(".pageopq").count() == 0 and pg.evaluate("() => document.activeElement?.classList.contains('pwq-in')"))
     pg.fill(".pwq-in", "own-pw"); pg.keyboard.press("Enter"); pg.wait_for_timeout(1200)
     if pg.locator(".pageopq").count(): pg.locator(".pageopq button", has_text="Continue").click()
-    pg.wait_for_timeout(3000); bl = [l for l in pg.inner_text("body").split("\n") if "Bound" in l][:1]
+    pg.wait_for_timeout(3000); bl = [l for l in pg.inner_text("body").split("\n") if "Bound" in l or "Saved" in l or "bound" in l][:1]
     outs = sorted(glob.glob(ROOT + "/workers/*/data/users/*/sessions/*/outbox/*/noassemble.pdf"), key=os.path.getmtime)
     check("D-225 then the desk binds, and the new file keeps 'no assembling'", bl and outs and "modify document assembly: not allowed" in enc(outs[-1]), (bl, outs[-1:] and os.path.basename(outs[-1])))
     check("no script errors (Arrange)", not pg.errs, pg.errs[:2]); c.close(); br.close()

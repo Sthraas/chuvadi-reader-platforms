@@ -549,4 +549,6 @@ Run on 4 Dec; the container was replaced before the results were pushed, so the 
 
 ## 13 Dec — platform/web 80948c0a (patch 43, Reader main 38c40fe), fresh container
 - Clean build **fails: WT-39** (NU1903, GHSA-rqwp-67g9-2w53). With `-p:NuGetAudit=false` on the command line: 0 warnings; Reader 538 (+10 skipped), Hosting 178, WebUi 56, MobileUi 16, Web 235 — same as Web's step 57. Published `/tmp/pub29`; check-package PASS.
-- Portal re-test in progress (environment being rebuilt).
+- WT-35 still fixed: `wt35_probe.py` 12/12 × Chromium, Firefox, WebKit, desktop and phone.
+- WT-38 still open after H-36: `at44_browser_back.py` FAIL in Chromium and WebKit (browser Back goes Home with Find open).
+- Portal re-test in progress.
