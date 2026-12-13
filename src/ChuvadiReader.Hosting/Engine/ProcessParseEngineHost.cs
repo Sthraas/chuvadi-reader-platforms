@@ -24,6 +24,10 @@ public sealed partial class ProcessParseEngineHost : IParseEngineHost
     /// <summary>The engine is beside the app, and CHVD_NO_ENGINE=1 doesn't ask to read in the app instead.</summary>
     public bool HasEngine => File.Exists(_engine) && System.Environment.GetEnvironmentVariable("CHVD_NO_ENGINE") != "1";
 
+    /// <summary>W-13 (D-247 (a)): this host's engine limits and start time; the desktop's by default. The portal
+    /// registers its host with <see cref="EngineProfile.Portal"/>.</summary>
+    public EngineProfile Profile { get; init; } = EngineProfile.Desktop;
+
     /// <summary>Extra environment for the engine (the crash proofs set CHVD_ENGINE_TESTS).</summary>
     public Dictionary<string, string> Environment { get; } = new(StringComparer.Ordinal);
 

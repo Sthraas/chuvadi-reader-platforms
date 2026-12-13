@@ -1465,3 +1465,20 @@ Checked each against the code as it is now:
 - **Found while proving piece 7:** `On_Linux_memory_outside_the_heap_is_refused_under_the_hard_cap_and_the_engine_stays_up` (piece 4) failed 1 full run in 5. It took the newest engine of the test process. The other engine test classes (Excel, Word, Text, Job, Lock, Read) run beside it and start their own engines, so it sometimes read theirs.
 - **The change (test only):** the test's host gets a unique `CHVD_TEST_MARK`, and the test reads the limits of the engine whose `/proc/<pid>/environ` carries it.
 - **Proof:** Hosting tests 180 of 180 on 5 full runs in a row.
+
+### 114. Patch 44, piece 9: each host registers its engine's limits and start time (W-13 (a), D-247) (13 Dec)
+- **Why (Web's W-13):** `EnginePdfReader` always used the desktop's limits and always started its engine about a second after the first screen. The portal needs 768 MB heap under a 1 GB cap, and a start on the first document: 40 signed-in people who opened nothing would otherwise hold about 27 MB each.
+- **The change (platform contract and kit):**
+  - `ChuvadiReader.Platform`: `EngineProfile(EngineStart Limits, EngineStartsWhen Starts)` with `EngineProfile.Desktop` (D-219: 1 GB heap, 1.5 GB hard cap, soon after the first screen) and `EngineProfile.Portal` (768 MB heap, 1 GB cap, first document).
+  - `IParseEngineHost` gains `EngineProfile Profile => EngineProfile.Desktop`, a default member, so no host has to change.
+  - `ProcessParseEngineHost.Profile { get; init; }`, Desktop by default. The portal registers `new ProcessParseEngineHost { Profile = EngineProfile.Portal }`.
+  - `EnginePdfReader` takes the limits from the host's profile and warms up only for `SoonAfterFirstScreen`. With `FirstDocument` the engine starts with the first request. `EngineJobRunner` uses the same limits, as "tool".
+  - `EngineLimits.Desktop` stays, now the profile's number (one copy of 1.5 GiB).
+  - On Linux the portal's 1 GB cap is also the engine's own `RLIMIT_DATA` (E-1, piece 4), beside Web's memory group (W-1).
+- **Not in this piece:** Web's note item 7 (the engine's process id, or an after-start callback, so the portal can move each engine into its own memory group). It wasn't in D-247; it's in the coordinator note.
+- **Proof:** new `EngineProfileTests`, 4 of 4:
+  - the numbers;
+  - the desktop starts its engine without a document;
+  - the portal starts none in 3 s;
+  - a real portal engine starts with the first PDF, under `DOTNET_GCHeapHardLimit=30000000` and a 1073741824 data limit.
+  - Hosting 184 of 184; Platforms solution 0 warnings.

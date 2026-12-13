@@ -116,6 +116,35 @@ public interface IParseEngineHost
 
     /// <summary>Starts one engine process with <paramref name="start"/>'s limits.</summary>
     Task<IEngineProcess> StartAsync(EngineStart start, CancellationToken ct = default);
+
+    /// <summary>W-13 (D-247 (a)): the limits this host's engines run under and when the viewing engine starts. The
+    /// desktop's unless the host says otherwise (the portal: <see cref="EngineProfile.Portal"/>).</summary>
+    EngineProfile Profile => EngineProfile.Desktop;
+}
+
+/// <summary>When the viewing engine starts.</summary>
+public enum EngineStartsWhen
+{
+    /// <summary>About a second after the first screen, never in its way (E1; the desktop apps).</summary>
+    SoonAfterFirstScreen,
+
+    /// <summary>With the first document (E2): a person who opens nothing holds no engine (the portal, where many people
+    /// share one server; D-221 Android when it gets its step).</summary>
+    FirstDocument,
+}
+
+/// <summary>W-13 (D-247 (a)): a host's engine limits and start time, registered with its <see cref="IParseEngineHost"/>.
+/// A writing job's engine runs under the same limits, as "tool".</summary>
+/// <param name="Limits">The viewing engine's limits.</param>
+/// <param name="Starts">When the viewing engine starts.</param>
+public sealed record EngineProfile(EngineStart Limits, EngineStartsWhen Starts)
+{
+    /// <summary>D-219: 1 GB heap under a 1.5 GB hard cap, started soon after the first screen.</summary>
+    public static readonly EngineProfile Desktop = new(new EngineStart(HeapLimitBytes: 1L << 30, HardLimitBytes: 3L << 29), EngineStartsWhen.SoonAfterFirstScreen);
+
+    /// <summary>W-13: 768 MB heap under a 1 GB cap, started with the first document. The portal also puts each engine
+    /// in its own memory group (W-1); the hard cap here is the same number, enforced by the engine itself on Linux.</summary>
+    public static readonly EngineProfile Portal = new(new EngineStart(HeapLimitBytes: 768L << 20, HardLimitBytes: 1L << 30), EngineStartsWhen.FirstDocument);
 }
 
 /// <summary>The limits an engine runs under (D-219: desktop 1 GB heap, 1.5 GB hard cap; D-221: Android lower).</summary>
