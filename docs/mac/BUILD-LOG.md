@@ -838,3 +838,6 @@ out.
   passes there. The one failure on each was my engine memory proof, which needs a baked heap cap the build does not
   have yet; it is now a note, not a failure, until decision item 1 (2ff4fc4). xcode-27's leg was cancelled by the
   runner; macos-15-intel still running at the time of writing.
+  - Patch 44 trial, macos-15-intel leg: the same single note-to-be (engine memory proof without a baked cap); every
+    other phase passes. So patch 44 breaks nothing Mac-side on three runners (xcode-27's leg was cancelled by GitHub).
+    Mac Test ran its own early check of patch 44 on 6a4337fb (its run 49180217328).
