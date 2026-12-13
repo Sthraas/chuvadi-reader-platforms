@@ -1507,3 +1507,15 @@ Checked each against the code as it is now:
   - `TypedRegistrationTests` lists the new default.
   - Web UI's `PortalWordingTests` 61 of 61.
   - Hosting 188 of 188; Platforms solution 0 warnings; trimmed probe 62 of 62, the same 17 notes.
+
+### 116. Patch 44, piece 11: Try again for a Word, Excel or text tab whose file stopped the reader (B-44 A, D-247) (13–14 Dec)
+- **The fault (Linux Test's B-44):** when the engine stopped while a Word, Excel or text file opened, the tab's card said "This file stopped Chuvadi's reader. Your marks and changes are kept." with Details and Close this tab only. A PDF in the same state gets Try again and Close the file (patch 38). These viewers have no marks or changes.
+- **The change (shared Ui; the coordinator is told):**
+  - `EngineStop.ViewerText`: "This file stopped Chuvadi's reader." (the each-time text is unchanged). A PDF's bar keeps its line.
+  - `ViewerBase.Describe` (now an instance method) notes when the load failed because the file stopped the reader. `RetryCallback` gives the card Try again then, and `RetryAsync` is each viewer's own load:
+    - Word, Excel, Markdown, web page: `LoadAsync`;
+    - text: the same path and encoding, read again.
+  - The engine connection has already started a new engine, so Try again reads on a fresh one. Its "stopped twice" count and back-off work as for PDFs.
+  - `ViewerMessage` gains `OnRetry`. With it, the card shows **Try again** and **Close the file**, the PDF bar's two choices. Every other failure keeps its **Close this tab**.
+- **Proof:** new `ViewerTryAgainTests`, 7 of 7 (the words; each of the five viewers wires Try again; the card's buttons). Hosting 195 of 195; Platforms solution 0 warnings.
+  - The live check is Linux Test's planned `t_patch38.py vkill` and `vstall` re-test. I couldn't drive the UI here: this workspace was reset and the proof runners are gone.
