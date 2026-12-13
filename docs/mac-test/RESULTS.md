@@ -52,6 +52,12 @@ The rails run on a7ce881a (47201577364) was already going and is allowed to fini
     That is a harness problem, not an app result.
   - **Fix (9db1f6c1):** on x86_64, the harness installs qpdf alone and stands in for poppler's five commands with `tests/mac/pdfshim.py` (pypdf), test-side only.
   - **Re-run:** 49157078211.
+- **49157078211 (event log): CAUSE FOUND.**
+  - **15-Intel:** P26 missed again. The log shows **one physical click delivering two `click` events**: one from the twin mouse pointer (id 1) and one from the touch pointer. The eye toggle goes on and straight back off.
+  - A working click on the same VM delivers exactly one `click`.
+  - **macOS 26 and 15:** mouse only, one click each, no miss.
+  - The Tools step on Intel took 39 min (qpdf built from source). Now replaced by qpdfshim (c28e0084).
+  - Full write-up and fix suggestions: `evidence/M-30-event-log-49157078211.md`.
 - platform/mac moved to **7b08ed84**: Mac D-202 C1, engine step 4 groundwork, which is off unless CHVD_MAC_ENGINE=1. It won't build until M-32 is fixed. Re-test once a green build of it exists.
 
 platform/mac has been rebased onto main c3d8452. Its build, 47201227874, was still running at 21:00 UTC.
