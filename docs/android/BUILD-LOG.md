@@ -1325,3 +1325,17 @@ Logged for Arun as FOR-ARUN-MORNING item 7.
 897f99d, P-13 applied): the build job failed twice before restore, in `dotnet workload install`: nuget.org answered
 500 ("Operation could not be completed within the specified time", "Server encountered an internal error"). Not our
 change; retrying at the next check-in.
+
+## Check-in, 14 Dec 02:40 IST — P-13 proven; run 101 green
+
+**Run 101** ([49160169306](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/49160169306), head
+132a3d7, Foundation 3286c0f + Mobile UI 55f656e + P-13): nuget.org was back, and **all four emulators are green**.
+Phone API 36 51/51 platform checks, tablet API 36 53/53 (AT-31 passes on both), API 35 WebView gate 4/4 on both,
+gestures 11/11 and 13/13, versionCode 101 on every device. This is the build for Android Test's round 28.
+
+- **P-13 is already in Foundation's patch 44** (`platform/foundation-pr44`, piece 2, 97f17e4: Components.Web 10.0.16,
+  the same line without my comment). When patch 44 merges, P-13 moves to `proposal/applied/` and the pin follows.
+- Patch 44 (not merged, f91ee8b) adds two host seams, both with defaults that need nothing from Android now:
+  `IParseEngineHost.Profile` (Desktop by default; `EngineStartsWhen.FirstDocument` is noted for Android's engine step,
+  D-221) and `IAppearanceStorage` (`NoAppearanceStorage`: appearance stays with the app's state, as on Android today).
+- Android Test: round 28 (7a5016f) was blocked by NU1903 and the feed outage; run 101 is the build to take.

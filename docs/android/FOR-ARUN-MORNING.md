@@ -96,7 +96,7 @@ runs in the app's own process, and a phone has far less memory. Foundation has s
 **Lean: (a)** now, with (b) kept to plan. I've no evidence yet of how a phone behaves; Android Test's k11 run would
 settle it.
 
-## 7. A security advisory stops every build at restore (found 13 Dec, run 99) — Foundation's file, P-13
+## 7. A security advisory stops every build at restore (found 13 Dec, run 99) — Foundation's file, P-13 — **taken by Foundation (patch 44, piece 2), option (a); proven on Android in run 101; waits on patch 44's merge**
 
 **What.** During the pause, GHSA-rqwp-67g9-2w53 (high) was published against Microsoft.Extensions.Validation 10.0.0 to
 10.0.15, which the Blazor package Components.Web 10.0.0 brings in. With `-warnaserror`, NuGet's audit makes it an
