@@ -784,3 +784,15 @@ Branches checked: `platform/foundation-pr` 5e63202, `platform/foundation` e2fb8c
 
 ### 3. Next
 - Session round trip (Open session… brings the desks back) into `test/`; take patch 44 when merged.
+
+## 2026-12-14 — session 48 (coordinator 10:00: D-249)
+
+### 1. What came in
+- D-249 (platforms main b92234b0): M-34 (a) is patch 45's first piece; N-7 and N-2 are with Arun (leans (b), and (a) after release). Patch 44 is Reader PR #38, CI running.
+- Checked all branches: Reader main still 38c40fe; PR #38 head c48fed0f (= foundation-pr44) has the **same shared code as my dry run 2f12320a** (815 tests, all portal checks passed). `platform/foundation` baa74f9c = patch 45 piece 1 (M-34). Web has started W-10 on `platform/web-next` 91520702 (appearance kept in the browser, on patch 44). Web Test 96177611, Mac, Linux Test, Mobile UI moved too (not Web UI items).
+
+### 2. Patch 45 piece 1 (M-34) proved on the portal
+- Its shell.css change is byte for byte the diff I checked this morning. Built from baa74f9c's shared code: `rail_frames.py` 0 problems (every collapsed rail button inside its rail on portal desktop, tablet and Windows, three browsers); `rails.py` 0 problems; sweep 0 of 63 differ from the checked diff, and vs patch 44 only WebKit's page text loses the zero-width labels (0 pixels).
+
+### 3. Next
+- Take patch 44 when PR #38 merges; then patch 45 as it comes. Session round-trip check into `test/`.

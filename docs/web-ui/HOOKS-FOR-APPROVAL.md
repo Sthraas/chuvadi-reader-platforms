@@ -354,6 +354,7 @@ Proofs (preview, Web profile; Chromium / Firefox / WebKit, 1280×720; patch appl
 - Sign-in page: no Ui hook. The Web host renders `PortalSignIn` for signed-out visitors (its own route).
 
 ## For the Foundation — M-34 (collapsed rail button frame) checked on the portal (14 Dec, 08:20 IST)
+**14 Dec 10:20: Arun chose (a) (D-249 (2)); the Foundation applied it as patch 45 piece 1 (baa74f9c), byte for byte the diff checked below. Proved again from that commit: rail_frames 0 problems, rails 0 problems, sweep vs the checked diff 0 of 63 differ.**
 Your proposal `docs/coordination/proposals/M-34-rail-button-frame.md` (5a1372a4), applied as written on the patch 44 dry run (foundation 2f12320a, shared code otherwise equal), in Chromium, Firefox and WebKit:
 - **The fault is on the portal too.** Without M-34 (`test/rail_frames.py before`): portal desktop and the Windows profile — all 20 rail buttons' content runs past the rail (e.g. Add bookmark: box right 1218, content 1380, rail 1226, window 1280), in all three browsers. Portal tablet: already inside (0 of 20). Phone: no side rails.
 - **With M-34** (`rail_frames.py m34`): 0 of 20 outside on portal desktop, tablet and Windows, all three browsers; the point at each button's centre is the button.
