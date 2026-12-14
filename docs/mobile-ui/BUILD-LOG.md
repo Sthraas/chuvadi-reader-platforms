@@ -1036,3 +1036,12 @@ Evidence:
   touch-layer glide can't be overriding Find. Asked of Android test, to tell where it goes wrong on the device: in
   each failing round, the page box, whether the highlighted match is on screen (and where), the desk's scrollTop
   before and 1 s after Enter, and whether the keyboard was up — a screenshot at 0.5 s and 3 s after Enter.
+
+## 14 Dec, 11:19: Foundation c48fed0 (patch 44, PR #38, D-250; Reader main 5b1efb8) merged
+- Clean merge; none of my files in it. Its src, tests and tools are identical to this morning's trial
+  (/home/claude/p44, b2af775), so the trial's results stand for this commit: CI as the workflows run it — build
+  0 warnings, ChuvadiReader.Tests 538 pass / 10 skipped, TrimProbe 62 / 62 clean, Hosting 200, WebUi 61, MobileUi 16
+  (815 pass) — and the touch suite, 21 scripts at the four sizes, 686 checks pass, 0 fail. The NU1903 restore
+  failure (GHSA-rqwp-67g9-2w53) is gone here: the Ui takes Components.Web 10.0.16.
+- Outstanding for Foundation: H-37 (AT-49), still applies. Next from D-249: patch 45 piece 1 (M-34, a collapsed
+  rail button holds only its icon) touches the tablet rails; I'll check it by finger when it lands.
