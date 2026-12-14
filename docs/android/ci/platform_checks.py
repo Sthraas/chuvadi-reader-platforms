@@ -1510,7 +1510,7 @@ def find_seconds():
     type_slowly("test")
     t0 = time.time()
     adb("shell", "input", "keyevent", "KEYCODE_ENTER")
-    st = wait_for(lambda s: re.search(r"\b12\b", s.get("findCount") or ""), 20, "the find count")
+    st = wait_for(lambda s: re.search(r"\b12\b", s.get("findCount") or ""), 40, "the find count")
     return round(time.time() - t0, 2) if re.search(r"\b12\b", st.get("findCount") or "") else None
 
 

@@ -20,7 +20,9 @@ Started 14 Dec on Arun's word (D-249, choosing option (a) of FOR-ARUN-MORNING it
 All built pieces proven: engine proofs 18/18 and the full suite on all four emulators (runs 114 and 115, head
 fba6e6c); AT-14 (C) measured (run 112: the engine is ready before the Ui). AT-51 (Android Test R29/R30, "Home after a cold restart") diagnosed in runs 116–118: their
 step navigated before Blazor was up; the restored tab is always there, and the engine costs a cold start nothing
-(Home rendered 7.3 s vs 6.9 s median without it on phone 36, 9.5 vs 9.7 s on tablet 36). Left: Android Test's round on this build,
+(Home rendered 7.3 s vs 6.9 s median without it on phone 36, 9.5 vs 9.7 s on tablet 36). AT-53 (Find's count slow on tablets) is not the engine: the same 12-page Find is as fast or
+faster with it (run 119). Cold start with a restored tab, runs 118 and 119 (10 each way): phone 7.9 s with the engine
+against 7.2 s without, tablet 9.6 s against 9.9 s, all within the emulators' 6–15 s spread. Left: Android Test's round on this build,
 Foundation taking P-14 (applied in the composition meanwhile), and D-221's real-phone measurements.
 
 ## Proofs

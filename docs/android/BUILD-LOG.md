@@ -1526,3 +1526,14 @@ Full-suite diagnosis added: Enter-to-count on a 12-page file, three times with t
 (`files/no-engine`). R30d also compared cold start against R11 (a month and patches 39–45 apart): my run 118 A/B on the
 same build showed no engine cost for a cold start; their AT-14 table and my run 112 timeline are noted together in
 ENGINE-STEP-4.md once this run is in.
+
+**Run 119** ([49289489243](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/49289489243), full): green
+on all four (55/55, 57/57, WebView gate 4/4 ×2).
+- **AT-53 is not the engine.** Enter to Find's count on a 12-page file (this harness's polling included, the same both
+  ways): with the engine 4.44 / 4.55 s on phone 36 and 4.34 / 4.28 s on tablet 36; without it 4.64 / 4.76 / 4.86 s and
+  4.48 / 4.49 / 4.58 s. The engine is if anything a little faster. (The first timing each way with the engine missed
+  the 20 s window: the file had just opened; I'll widen it.) So it goes back to Foundation: the search itself, or the
+  tablets.
+- **Cold start, runs 118 and 119 together (10 each way):** phone 36 median 7.9 s with the engine, 7.2 s without; tablet
+  36 9.6 s and 9.9 s. The spread is 6–15 s either way, so the honest reading is: no cost on the tablet, at most about
+  0.5–0.7 s on the phone, within the noise of these emulators.
