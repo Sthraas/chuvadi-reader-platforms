@@ -72,6 +72,7 @@ public sealed class TypedRegistrationTests
         "IParseEngineHost = NoParseEngineHost", // D-202
         "IAppearanceStorage = NoAppearanceStorage", // W-10 (D-247)
         "PageImages = PageImages",               // D-158: one per process
+        "EngineLedger = EngineLedger",           // portal contract items 1 and 2: one per process
     ];
 
     [Theory]
@@ -83,8 +84,9 @@ public sealed class TypedRegistrationTests
         services.AddChuvadiReader(lifetime);
 
         Assert.Equal(Before, services.Select(d => $"{d.ServiceType.Name} = {d.ImplementationType!.Name}"));
-        Assert.All(services.Where(d => d.ServiceType != typeof(ChuvadiReader.Core.Reader.PageImages)), d => Assert.Equal(expected, d.Lifetime));
-        Assert.Equal(ServiceLifetime.Singleton, services.Single(d => d.ServiceType == typeof(ChuvadiReader.Core.Reader.PageImages)).Lifetime);
+        Type[] perProcess = [typeof(ChuvadiReader.Core.Reader.PageImages), typeof(ChuvadiReader.Hosting.Engine.EngineLedger)];
+        Assert.All(services.Where(d => !perProcess.Contains(d.ServiceType)), d => Assert.Equal(expected, d.Lifetime));
+        Assert.All(perProcess, t => Assert.Equal(ServiceLifetime.Singleton, services.Single(d => d.ServiceType == t).Lifetime));
     }
 
     [Fact]
