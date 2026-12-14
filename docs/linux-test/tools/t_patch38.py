@@ -145,6 +145,7 @@ elif PART in ("crash", "again"):
             while not bar and extra < 3:
                 e2 = wait_engine(a, 10, other_than=e)
                 if not e2: break
+                sig(e2, signal.SIGSTOP); time.sleep(1.5)   # hold B's own request in flight on it, then cut it
                 sig(e2, signal.SIGKILL); e = e2; extra += 1; t0 = time.time()
                 dt, bar = wait_for(lambda: stopped(a), 5)
             P(f"  extra kills before the bar: {extra}")

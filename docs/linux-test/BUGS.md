@@ -1998,3 +1998,39 @@ rebuilt from the repo alone (`tools/mkenv.sh`, `tools/mkfx_all.py`), so a reset 
 - `e1`: the engine has no data limit today (`Max data size unlimited`); the bomb is refused by the heap cap at 754 MB.
 - `b46` runs Press's kill 7 times; the "before" is in the 08950d89 section (2 of 7 raw).
 After patch 44 each should flip: Try again and no marks line; the PDF at once in both rounds; about 1.5 GiB; 0 of 7 raw.
+
+## Linux Test — 14 Dec: 10f1b336 (page recovery) and 73ecaf92 (patch 44, Reader main 5b1efb8, D-250)
+
+**Page recovery (10f1b336, build log 77; BUG-21/BUG-25 as on Windows): pass.** New `tools/t_recover.py`, buttons pressed
+with the real mouse (the panel is native GTK):
+- `reopen`: WebKit's page processes killed with a PDF holding an unsaved rectangle and a Word tab open: the panel
+  "Chuvadi's window stopped working" with Reopen the window and Close Chuvadi; Reopen gives a new page with the same
+  tabs, the rectangle still there and unsaved, the file untouched, the same engine, the Word tab reading. Also on 73ecaf92.
+- `repeat`: a second loss adds "This has happened 2 times in the last few minutes. If it happens again when you go
+  back to the same file or to Arrange, close that file first."
+- `close`: Close Chuvadi with the unsaved mark asks, in a native window, "Chuvadi's window has stopped working, so it
+  can't show you the files with unsaved changes" with Reopen the window / Close and lose the changes / Cancel. Cancel
+  keeps the app; Close and lose ends it, the file untouched. Small note for Linux: on this test desktop (mutter on
+  Xvfb) the question opens at the top left of the screen, not over the window; worth a look on a real desktop.
+- `hang`: the page process frozen (SIGSTOP): with input, "isn't responding" with Keep waiting comes in 4.3 s; after
+  SIGCONT, Keep waiting brings the same page back with its tab and pages. (Nothing shows until there is input.)
+
+**Regression on 10f1b336 vs the 33 baseline (partial; patch 44 arrived):** 38 parts the same (session end ×12,
+patch 29, 32, 33, 35 restricted/userpw, engine draw/hang/parent/vkill/vstall/sig41, multi, crop, print, final, pager,
+encoding). Three differences, all my scripts' timing, each the same on the unchanged 33 build: `p38-crash`/`again` (the
+file opened on the next engine before the cut; to be reworked), `p32-arrange` Alt F4 with nothing unsaved (the app is
+still closing when it looks, 1 of 2 on each build), and `p38-engine` one start-up timeout (passes 2 of 2 after).
+
+**Patch 44 on 73ecaf92: every item re-tested, all fixed.**
+| Item | Result |
+|---|---|
+| **B-47** | **Fixed.** A fresh `dotnet publish` with no `WarningsNotAsErrors` flag builds clean (Linux's WebView pin and the shared Ui at 10.0.16). |
+| **B-44** | **Fixed.** A Word tab whose engine died: "This file stopped Chuvadi's reader." with Details, **Try again** and **Close the file**, no marks line; Try again shows the document at once. The PDF tab keeps its pages. |
+| **B-45** | **Fixed.** With `slow.docx` stuck, a PDF opened 2 s later draws in 0.5 s (was 28.4 s) and a damaged .docx answers in 0.3 s; with the stuck tab closed, 0.3 s and 0.1 s (was 27.1 s). A 25 MB text file is refused at once with its size. |
+| **B-46** | **Fixed.** Press's engine killed mid-job 7 times: 7 of 7 "Press failed: The reader stopped while reading it.", never the raw error (was 2 of 7); the viewing engine untouched each time. |
+| **E-1** | **In.** The engine's `Max data size` is 1,610,612,736 bytes (1.5 GiB, `CHVD_ENGINE_HARD_LIMIT`); the bomb is still refused by the heap cap at 754 MB, app 282 MB. |
+| **34f** | **Fixed.** A damaged .docx's card now has Details. |
+
+`t_patch44.py` changes (mine): b44 cuts each new engine while it holds the file's request (CR21); b46 waits for the last
+run's display to go before the next. Still to do on 73ecaf92: the full 77-part regression against 33, CI's package
+(run 49223267650 in progress), then the sign-off and Arun's checklist move.

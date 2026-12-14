@@ -30,7 +30,15 @@ if PART == "b44":
         a.launch(); wait_engine(a, 20); open_tab(a, copy(PLAIN, "b44-a.pdf"))
         e = engine_pid(a); sig(e, signal.SIGSTOP); D = copy(DOCX, "b44.docx"); send_open(a, D)
         time.sleep(1.5); sig(e, signal.SIGKILL)
-        dt, card = wait_for(lambda: a.js(CARD), 15, 0.2)
+        dt, card = wait_for(lambda: a.js(CARD), 3, 0.2)
+        extra = 0   # CR21 blames only the file being read: hold each new engine with the file's request in it, then cut it
+        while not card and extra < 3:
+            e2 = wait_engine(a, 10, other_than=e)
+            if not e2: break
+            sig(e2, signal.SIGSTOP); time.sleep(1.5); sig(e2, signal.SIGKILL); e = e2; extra += 1
+            dt, card = wait_for(lambda: a.js(CARD), 5, 0.2)
+        shown = a.js("return document.body.innerText.includes('docx test page')")
+        P(f"extra kills: {extra} | document shown without a card: {shown}")
         P(f"card after {dt and round(dt, 2)} s: {card}")
         if card:
             P("  Try again:", "Try again" in card[2], "| Close:", [b for b in card[2] if b.startswith("Close")],
@@ -66,6 +74,9 @@ elif PART == "b45":
 
 elif PART == "b46":
     for run in range(1, 8):
+        for i in range(50):   # the last run's display must be gone before :83 starts again
+            if not os.path.exists("/tmp/.X83-lock") and not os.path.exists("/tmp/.X11-unix/X83"): break
+            time.sleep(0.2)
         a = mk(run)
         try:
             a.launch(); wait_engine(a, 20); B = copy(BIG, f"b46-{run}.pdf"); open_tab(a, B); view = engine_pid(a)
