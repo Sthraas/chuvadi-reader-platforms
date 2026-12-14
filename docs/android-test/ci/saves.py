@@ -402,7 +402,16 @@ def case(name, fn):
             pass
         try:
             subprocess.run(["adb", "reconnect"], capture_output=True, timeout=30)
-            subprocess.run(["adb", "wait-for-device"], capture_output=True, timeout=120)
+            try:
+                subprocess.run(["adb", "wait-for-device"], capture_output=True, timeout=120)
+            except subprocess.TimeoutExpired:
+                # R27–R28b, tablet 36: adb stopped answering mid-suite while the emulator ran on. Restart the
+                # host's adb server (test tooling) and reconnect before giving up on the rest of the suite.
+                subprocess.run(["adb", "kill-server"], capture_output=True, timeout=30)
+                time.sleep(3)
+                subprocess.run(["adb", "start-server"], capture_output=True, timeout=60)
+                subprocess.run(["adb", "wait-for-device"], capture_output=True, timeout=180)
+                subprocess.run(["adb", "forward", "--remove-all"], capture_output=True, timeout=30)
             sh("am force-stop com.google.android.documentsui", timeout=30)
             for _ in range(2):
                 if PKG not in sh("dumpsys activity activities | grep -m1 topResumedActivity", timeout=30):
@@ -2307,7 +2316,8 @@ def desk_menu_reach_only(name):
     reach, route = first, []
     if reach and reach.get("open") and not reach.get("on_screen"):
         route.append("below the screen: swiped the sheet up")
-        for _ in range(4):
+        last = None
+        for _ in range(10):                 # R28b: four swipes weren't always enough in phone landscape
             mx = reach.get("mx") or 200
             a, b = to_screen(mx, reach["vh"] * 0.8), to_screen(mx, reach["vh"] * 0.3)
             sh(f"input swipe {a[0]} {a[1]} {b[0]} {b[1]} 500")
@@ -2315,6 +2325,10 @@ def desk_menu_reach_only(name):
             reach = cdp.js(DM_REACH % want)
             if not reach or not reach.get("open") or reach.get("on_screen"):
                 break
+            if last == (reach or {}).get("item"):
+                route.append("the sheet stopped scrolling with the item still off the screen")
+                break
+            last = (reach or {}).get("item")
     return {"first": first, "reach": reach, "route": route}
 
 

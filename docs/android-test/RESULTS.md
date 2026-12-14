@@ -374,6 +374,24 @@ stays out); Open with / Share now also take text/plain, text/markdown, text/x-ma
 | Combine into one | — (one desk on the phone) | offered with two desks; asks the D-198 question listing "none of what is left out" (AT-45, decided) |
 | Press (from the shelf) | **writes** `Documents/Chuvadi Documents/Compressed/sv-desk-pressed.pdf`, visible in Files; card controls 14–34 px (**AT-48**) | card not found by my script |
 
+## Round 28b (run 49173719527): platform/android 897f99d — saves, drift and function on all four, quieter log capture
+| Check | Phone 36 | Phone 35 | Tablet 36 | Tablet 35 |
+|---|---|---|---|---|
+| Save suite reaches the end | yes (128 PASS) | yes (129 PASS) | **no**: adb stopped answering after SV-34 (no "flushing socket" this time; the emulator ran on until the job ended) | **yes, first time since R26** (132 PASS) |
+| **AT-50 landscape** (SV-34): swipe the sheet, item on screen | the sheet **does scroll**: Scatter came on screen; Lift and Bind desk were still 27–50 px short after my 4 swipes (screenshot: Lift selected just at the edge) | same | lost before the check | (SV-34 PASS? see detail: ran without error) |
+| AT-43 (SV-25) | open | open | — | open |
+| AT-37 (DR-7x5) | — | — | 3, 4, 5, 7, 8 | 3, 3, 3, 3, 4 |
+| F-03 Find goes to page 3 | PASS | PASS | page box read 2 | page box read 2 (with AT-37) |
+| AT-49 (F-03b) | — | — | PASS | open ("Burstwordtest") |
+| SV-12a pinch (phone 36) | FAIL again (388 → 388 px) | PASS | — | — |
+| SV-33d tablet Press | — | — | my tap doesn't reach the card (script) | same |
+
+My fixes for round 28c:
+- the sheet swipe now goes up to 10 times and says if the sheet stops short;
+- when adb stops answering, the suite restarts the host's adb server before giving up.
+
+SV-12a on phone 36 has now failed in 2 of the last 4 rounds; it is next on my list.
+
 ## Round 28 (run 49153046115, attempt 3): platform/android 897f99d — Reader main 38c40fe (patches 38–43) + Mobile UI 55f656e + P-13 + AT-31 + AT-46 + D-240; all four emulators
 The first attempts failed before any test: run 49142153262 on NU1903 (the GHSA-rqwp-67g9-2w53 advisory, fixed by Android's P-13), then two attempts on HTTP 500 from the package feed during the workload install (an outage; Android's CI hit it too). Attempt 3 built on 13 Dec 20:55 UTC.
 
