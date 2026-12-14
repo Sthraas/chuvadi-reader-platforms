@@ -83,7 +83,11 @@ platform/mac was rebased twice today: onto Reader main 5b1efb8 (patch 44, D-250;
 - Superseded, not app results: 49219799654 (61453331, no patch 44: stopped at restore on NU1903, M-32 as expected); 49222875083 (only=shared on 3771b4df, cancelled when patch 45 landed).
 - New suite **p45** (harness b5fec8ce): *D-252 ten files at once* (six rounds, cold and warm: ten tabs, the tab on screen drawn and fitted within 25 s; patch 45 piece 12, the Mac chat's never-drawn tab) and *M-34* as a judged case (three fresh launches: Accessibility press on the collapsed Rectangle button, then a real drag must draw; the button's frame must be its icon; no WebKit crash report), then P26.
 - Plan, no app_patch and no nuget_audit_off: only=p45 → only=shared → only=all → only=p42 → only=rails → only=m30, then the SIGN-OFF section.
-- only=p45: run 49226361196, in progress.
+- only=p45: run 49226361196 — **macOS 26 and 15-Intel: all pass** (macOS 15 still waiting for a runner at 12:40 IST):
+  - **D-252 ten files at once: 6 of 6 rounds on both** — ten tabs, the tab on screen drawn and fitted to 54 % in 2.9–6.9 s. The never-drawn tab did not appear.
+  - **M-34 (judged case): 3 of 3 on both** — the collapsed Rectangle button now reports its icon (47×38, was 179×38), the Accessibility press selects it, the next drag draws, no WebKit crash report.
+  - P26 pass on both.
+  - **But one M-34 path is still open on macOS 26:** P26's control step (the old probe) still draws nothing after the Accessibility press, in both its variants. There the Tools rail is already *open* when the press comes (its frame is the expanded 211×38; the screenshot shows the rail out with Rectangle highlighted), and the next real drag on the page is not received: the rail stays out, nothing is drawn, the page itself keeps updating. On 15-Intel the same step draws. So: collapsed rail + VoiceOver press = fixed; rail already open (pointer resting on it) + VoiceOver press + mouse drag = still lost on macOS 26. Diagnostic run 49232918547 (p45 + rail event log, harness 2eb210d8 records the pointer, the frame and a screen at the press) will show which events arrive.
 
 ## Patch 44 early check (14 Dec) — runner-only trial, NOT a sign-off
 
