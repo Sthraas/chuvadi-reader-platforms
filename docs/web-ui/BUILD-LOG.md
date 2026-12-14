@@ -769,3 +769,18 @@ Branches checked: `platform/foundation-pr` 5e63202, `platform/foundation` e2fb8c
 
 ### 3. Next
 - Take patch 44 when it reaches Reader main; the sign-out card and session round-trip checks into `test/`.
+
+## 2026-12-14 — session 47 (check-in 09:35 IST; coordinator 09:39: status for Arun)
+
+### 1. Where things stand
+- Reader main 38c40fe; platforms main 2591f4b0 (patch 44 PR text, not merged); `platform/foundation` 5a1372a4 (M-34 proposal); `platform/web` 80948c0a (3 Dec, nothing since — D-247 storage needs patch 44's seam first); Web Test e43455a3 (WT-35 fixed, WT-36 decided, waiting for Web's build). CI on 05fab0a0: NU1903 only.
+- Status sent to the coordinator: ~90% of Web UI's scope; pending items and N-7 / N-2 with leans.
+
+### 2. Sign-out card check rebuilt into the repo
+- New `test/signout_card.py` (replaces the lost d206/so scripts). On Reader main 38c40fe code, three browsers:
+  - portal desktop, tablet, phone (phone signs out from the More sheet): the card asks "Keep what you arranged?" with the portal's words; buttons Save session… / Discard / Cancel, the first focused; wholly on screen; Cancel keeps the person signed in; Save session… writes one .chuvadi-session and signs out — **9 of 9 OK**;
+  - Windows: closing the app asks with the desktop's words and Save / Discard / Cancel — **3 of 3 OK**. No page errors.
+- Note: the preview's account is per tab and stays on the page after signing out (the real host goes to its sign-in page); the check reads the person's name on the account chip, or in the More sheet on the phone.
+
+### 3. Next
+- Session round trip (Open session… brings the desks back) into `test/`; take patch 44 when merged.
