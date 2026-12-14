@@ -489,14 +489,32 @@ sh("input keyevent KEYCODE_BACK")
 esc()
 
 # F-12 Back closes a sheet/card first, then walks out
-tap("More", sel=".ph-ib") if is_phone() else command("Print")
-time.sleep(1)
-had = state()
+def _open_something():
+    if is_phone():
+        tap("More", sel=".ph-ib")
+    else:
+        # R30c tablet-35: command("Print") opened nothing, so Back (rightly) went Home. Use the View card (one tap on
+        # the Tools rail's View button, SV-37e), and the print card as a second try.
+        c = cdp.js("(() => { const b = [...document.querySelectorAll('.rb-viewfold')].find(x => x.getBoundingClientRect().width > 0);"
+                   " if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+        if c:
+            tap_css(c[0], c[1])
+        else:
+            command("Print")
+    time.sleep(1.2)
+    st = state()
+    return st, bool(st.get("sheet") or st.get("cards") or st.get("dialog"))
+had, opened = _open_something()
+if not opened and not is_phone():
+    command("Print")
+    time.sleep(1.2)
+    had = state()
+    opened = bool(had.get("sheet") or had.get("cards") or had.get("dialog"))
 sh("input keyevent KEYCODE_BACK")
 time.sleep(1.2)
 now = state()
 R.check("F-12 Back closes the open sheet/menu and stays on the same screen",
-        now.get("url") == had.get("url") and (now.get("sheet") is False) and len(now.get("cards") or []) <= len(had.get("cards") or []),
+        opened and now.get("url") == had.get("url") and (now.get("sheet") is False) and len(now.get("cards") or []) <= len(had.get("cards") or []),
         {"before": had, "after": now})
 
 # D-07 Split screen: phone ↔ tablet form factor follows the window
