@@ -2034,3 +2034,16 @@ still closing when it looks, 1 of 2 on each build), and `p38-engine` one start-u
 `t_patch44.py` changes (mine): b44 cuts each new engine while it holds the file's request (CR21); b46 waits for the last
 run's display to go before the next. Still to do on 73ecaf92: the full 77-part regression against 33, CI's package
 (run 49223267650 in progress), then the sign-off and Arun's checklist move.
+
+## Linux Test — 14 Dec: b32199e7 (patch 45, Reader main 172d177, D-252) on top of patch 44: targeted checks
+
+Built from b32199e7 with no NuGet flag (B-47 stays fixed). Full regression and sign-off follow.
+- **Patch 44 holds:** B-44 card "This file stopped Chuvadi's reader." with Try again / Close the file, no marks line,
+  Try again shows the document (2 of 2; a third run had the file open quietly on the next engine, the CR21 timing);
+  B-45 PDF 0.6 s / 0.2 s with a stuck read (stuck tab open / closed), damaged .docx 0.2 s, 25 MB text refused; E-1
+  engine `Max data size` 1.5 GiB, the bomb refused (engine peak 94 MB this time, app 270 MB).
+- **Page recovery holds:** Reopen by mouse, same tabs, unsaved rectangle kept, same engine.
+- **Patch 45:** AT-49 fixed (Find box `autocapitalize="off" autocorrect="off" spellcheck="false"`, none before);
+  WT-33 holds (typed straight into the opening command bar: "zoom in"); item A: with the engine off, every
+  `mkcrash.py` file opens in the app and it stays up, as before (Linux already honoured the stack setting; A is for
+  Mono hosts). WT-29 still to check (my script's command name).
