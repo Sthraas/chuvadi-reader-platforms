@@ -81,7 +81,8 @@ The sign-off follows if everything passes on all three runners.
 - Coordinator: run the sign-off on Mac's patch 47 head; list **M-30** (intermittent, 15-Intel VM) and **M-34's macOS 26 remainder** as open items; run the M-30 event log with patch 47. Overnight rule applies.
 - M-30 event log with patch 47: run 49364050922 (only=m31 = bisect + P26, trial 47 + rail event log on c622892b) — started while platform/mac takes patch 47.
 - **Sign-off target: platform/mac d8447986** (patches 46 + 47 = Reader main 263d085, rebased; the trial patch dropped). Mac build 49364038235 on it queued at 00:15 IST.
-- Sign-off series on d8447986, no test patches: only=p47 → p45 → shared → all → m30 → p42. only=p47: run 49368456053.
+- Sign-off series on d8447986, no test patches: only=p47 → p45 → shared → all → m30 → p42. only=p47: run 49368456053 — **cancelled before it started** (00:38 IST stop instruction to save usage).
+- **00:38 IST, Arun via the coordinator: STOP.** Only the M-30 event-log run already in progress (49364050922) finishes; no new runs or work until told to resume. Check-ins every 60 min, look only. The sign-off series on d8447986 resumes from p47 when told.
 
 ## SIGN-OFF (DRAFT — waits on rails 49281682209, m30 49287389959 and Arun's answers on M-30, M-34, M-36) — platform/mac c622892b (14 Dec 2026, patches 44 + 45 = Reader main 172d177)
 
