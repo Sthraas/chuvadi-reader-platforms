@@ -1550,3 +1550,14 @@ Nothing open for Android. Mobile UI 681301d.
   with it cleanly. **P-14 retired to `applied/`**: patch 47 carries it in Foundation's form (the reason from the dying
   engine's own words, with `EngineReasonPerEngineTests`). Also in: AT-49 (tablets), AT-53 (Find's count), N-8 (b).
 - No pending proposals. Local: compose, Debug `-warnaserror` 0/0.
+
+**Runs 120 and 121** (head 0e9e783, Reader main 263d085 = patch 47 + Mobile UI f0d0a80): **green on all four.**
+[Full](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/49364982128): phone API 36 55/55, tablet API 36
+57/57, API 35 WebView gate 4/4 on both, gestures 11/11 and 13/13, versionCode 120 on every device.
+[Engine proofs](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/49365016570): 18/18 on all four.
+**This head (0e9e783) is the engine build for Android Test.** Noted, not acted on (work paused at 00:38 IST on Arun's
+instruction): the first Find timing with the engine still misses its window on both API 36 devices (later ones 4.8 s
+with the engine, 4.2–4.6 s without); to look at when work resumes.
+
+**Paused, 15 Dec 00:45 IST** (coordinator, Arun's instruction to save usage): no new work or runs; hourly check-ins only
+look, until told to resume.
