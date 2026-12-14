@@ -1488,6 +1488,46 @@ for i in range(AT51_RUNS):
                  "navError": nav_error, "log": log if not ok else []})
     print(f"AT-51 run {i + 1}: {'painted' if ok else 'NOT painted'} route {painted.get('route')} pages {painted.get('pages')} "
           f"home {home}; page seen {t_page:.1f} s, Home rendered {t_home:.1f} s after launch; navigate error {nav_error}")
+# AT-53 (Android Test R30–R30c, tablets): Find's count takes 2–3 s on a 12-page file since the engine step. Timed here
+# from Enter to the count, with the engine and without it (debug build: files/no-engine), three times each, same file.
+FIND_PDF = "chuvadi-find-12.pdf"
+subprocess.run([sys.executable, os.path.join(HERE, "make-test-pdf.py"), os.path.join(OUT, FIND_PDF), "12"], check=True)
+adb("push", os.path.join(OUT, FIND_PDF), f"/sdcard/Download/{FIND_PDF}")
+
+
+def find_seconds():
+    """Opens the 12-page file, Ctrl F, types "test", Enter; seconds from Enter until the count shows a number."""
+    am_as_shell("start", "-a", "android.intent.action.VIEW", "-d", str(media_uri(FIND_PDF)), "-t", "application/pdf", "-p", PKG,
+                "--grant-read-uri-permission")
+    wait_for(lambda s: s.get("tab") == FIND_PDF and s.get("pages") == 12 and drawn_now(), 60, f"{FIND_PDF} drawn")
+    time.sleep(2)
+    key("KEYCODE_ESCAPE")
+    key("KEYCODE_CTRL_LEFT", "KEYCODE_F")
+    wait_for(lambda s: s.get("find") is not None, 6, "Ctrl F to open find")
+    dismiss_ime_dialogs()
+    adb("shell", "input", "keycombination", "KEYCODE_CTRL_LEFT", "KEYCODE_A")
+    adb("shell", "input", "keyevent", "KEYCODE_DEL")
+    type_slowly("test")
+    t0 = time.time()
+    adb("shell", "input", "keyevent", "KEYCODE_ENTER")
+    st = wait_for(lambda s: re.search(r"\b12\b", s.get("findCount") or ""), 20, "the find count")
+    return round(time.time() - t0, 2) if re.search(r"\b12\b", st.get("findCount") or "") else None
+
+
+find_with, find_without = [], []
+for label, store in (("with", find_with), ("without", find_without)):
+    if label == "without":
+        adb("shell", f"run-as {PKG} touch files/no-engine")
+    for _ in range(3):
+        adb("shell", "am", "force-stop", PKG)
+        time.sleep(1)
+        launch()
+        wait_for(lambda s: bool(re.search(r"Good (morning|afternoon|evening)", s.get("text") or "")) or
+                 (s.get("route") or "").startswith("/reader"), 40, "the app")
+        store.append(find_seconds())
+adb("shell", f"run-as {PKG} rm -f files/no-engine")
+print(f"AT-53 Find count on 12 pages, s (Enter to count): with the engine {find_with}, without {find_without}")
+
 # For the diagnosis (not a check): cold start to Home rendered, five times without the engine (debug build:
 # files/no-engine) against the five runs above, to see what the engine's start costs a cold start with a restored tab.
 no_engine = []

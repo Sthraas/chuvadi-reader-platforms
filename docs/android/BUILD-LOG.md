@@ -1517,3 +1517,12 @@ restored tab, medians 7.3 s with the engine and 6.9 s without on phone API 36, 9
 each; the spread is the emulator and the DevTools attach, the same both ways). So **AT-51 is closed from Android's
 side:** the restored tab is always there; Android Test's DR-6 navigated before Blazor was up. Their step should wait
 for Home's greeting before `Blazor.navigateTo('/reader')`. Check 11 stays in the full suite (5 cold restarts, now 10/10).
+
+**14 Dec 18:20 IST.** Patch 46 is merged (Reader main 52ad1de, D-253): it touches none of the Platform contracts, the
+kit's registrations, the engine host or global.json, so as the coordinator asked it's taken together with patch 47 (P-14,
+AT-49 tablets) when that lands. Android Test 30b–30e (cab8c10): AT-51 closing as their test (DR-6 now waits for Home);
+**AT-53 (new, mine with Foundation):** Find's count takes 2.1–3.1 s on the tablets for 12 pages since the engine step.
+Full-suite diagnosis added: Enter-to-count on a 12-page file, three times with the engine and three without
+(`files/no-engine`). R30d also compared cold start against R11 (a month and patches 39–45 apart): my run 118 A/B on the
+same build showed no engine cost for a cold start; their AT-14 table and my run 112 timeline are noted together in
+ENGINE-STEP-4.md once this run is in.
