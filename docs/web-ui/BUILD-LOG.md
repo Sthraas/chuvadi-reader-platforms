@@ -808,3 +808,16 @@ Branches checked: `platform/foundation-pr` 5e63202, `platform/foundation` e2fb8c
 - N-7 (b): diff for patch 45 written and proved (829 tests; footer in three browsers on four profiles; Windows unchanged) — HOOKS-FOR-APPROVAL.md. Heads-up there for Web and Web Test (their checks look for the old words).
 - N-2 (a): one engine per signed-in person with a session cap, after release; logged, nothing before release.
 - Also this morning: patch 45 (foundation-pr45, 13 pieces) dry run before the N-7 change — 829 tests; rail_frames, rails, drop_overlay, signout_card 0 problems; footer 12/12.
+
+## 2026-12-14 — session 50 (coordinator 11:50: patch 45 merged, D-252)
+
+### 1. CI
+- Patch 44 on `platform/web-ui` (2c4a7b35): **CI green**.
+
+### 2. Patch 45 taken
+- Reader main **172d177** (PR #39). Its shared code equals foundation-pr45 f3b59173; merged that (clean merge this time) — commit 2a2bec7b, shared code equal to Reader main 172d177. Restore clean with the audit on; build 0 warnings; tests 546 + 16 + 61 + 206 = **829 pass**. **CI green** on 2a2bec7b.
+- Portal re-check on this branch, three browsers: rail_frames, rails, drop_overlay, signout_card (12/12), xfoot (72 runs) — **0 problems each**; Settings footer "Saved in this browser" on the 9 portal screens, Windows unchanged.
+- Sweep vs the patch 45 piece 1 dry run: 9 differ, all Home's greeting ("Good morning" → "Good afternoon": the sweep ran after noon), 2 noise. vs patch 44: the same, plus WebKit's page text without the zero-width rail labels (M-34, 0 pixels). Nothing else moved; no page errors. `sweep.py` now masks the greeting too.
+
+### 3. Patch 46
+- Piece 2 (5837d6cc) is my N-7 diff byte for byte; piece 1 keeps the greeting name in the browser with appearance (D-251). I'll check both on the portal when patch 46 is merged.

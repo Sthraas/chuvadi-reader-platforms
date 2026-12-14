@@ -362,7 +362,7 @@ Your proposal `docs/coordination/proposals/M-34-rail-button-frame.md` (5a1372a4)
 - **Names kept:** every rail button has an `aria-label`, so the accessible names are unchanged in all three browsers ("Add bookmark", "Two-page", ...). Only WebKit's `innerText` of the page drops the collapsed labels (now zero-width) — not seen on screen, not used by assistive tech.
 - Web UI's view: **(a)** is right for the portal as well; no change needed beyond your diff.
 
-## For the Foundation, patch 45 — N-7 (b), D-250: the portal's Settings footer names what it keeps (14 Dec, 11:50 IST)
+## Taken by the Foundation (patch 46 piece 2, commit 5837d6cc, byte for byte as sent) — N-7 (b), D-250: the portal's Settings footer names what it keeps (14 Dec, 11:50 IST)
 Arun chose "Appearance is saved in this browser" (the footer shows under every Settings page, but the portal keeps only appearance). Exact diff against `platform/foundation` 53970eb1 (= foundation-pr45 6b1fc155 code): **`docs/web-ui/proposal/web-ui-n7-settings-footer-appearance.patch`** — 2 files, the words in `PlatformText.SettingsSaved` and their test row, nothing else.
 - **Proof** (on 53970eb1 + the diff): build 0 warnings; tests 546 + 16 + 61 + 206 = **829 pass**. `test/settings_footer.py n7`: portal desktop, tablet and phone read "Appearance is saved in this browser" in Chromium, Firefox and WebKit, visible and in view; **Windows unchanged** ("Changes save automatically", "Stored on this device only"); no errors. Phone screenshot: `docs/web-ui/screenshots/webkit-n7-settings-footer-phone.png`.
 - **Pros:** true on every Settings page (Reading, Saving etc. are not kept on the portal). **Cons:** a longer line (fits on the 390 px phone on one line).

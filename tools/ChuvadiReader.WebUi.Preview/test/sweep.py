@@ -1,4 +1,5 @@
 """The portal screen sweep: 7 screens x 3 profiles (portal desktop, tablet, phone) x 3 browsers = 63 screens.
+Clock times and Home's time-of-day greeting are masked so sweeps from different hours compare.
 Screens: sign-in, gate, Home, a PDF in the Reader, an Excel file, Settings > Appearance, Settings > Account.
   python sweep.py take <tag>        -> screenshots and visible text into $WEBUI_TEST_DIR/sweep/<tag>/ (preview running)
   python sweep.py compare <a> <b>   -> per screen: text the same or not (clock times masked), and how many pixels
@@ -22,8 +23,11 @@ SCREENS = [('signin', '/_preview/sign-in', '.app, body', 1200), ('gate', '/_prev
 STILL = r"""() => { const re = /\b\d{1,2}:\d{2}(:\d{2})?\b/g;
  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n;
  while ((n = w.nextNode())) if (re.test(n.nodeValue)) { re.lastIndex = 0; n.nodeValue = n.nodeValue.replace(re, m => m.replace(/\d/g, '0')); }
+ for (const e of document.querySelectorAll('h1, h2, .greet, [class*=greet]'))      // Home greets by time of day
+   for (const t of e.childNodes) if (t.nodeType === 3) t.nodeValue = t.nodeValue.replace(/Good (morning|afternoon|evening)/, 'Good day');
  document.documentElement.style.caretColor = 'transparent'; }"""
 NOISE = 16   # a same-build sweep shows up to ~10 stray pixels at the account chip in Chromium
+GREET = re.compile(r'Good (morning|afternoon|evening)')
 CLOCK = re.compile(r'\b\d{1,2}:\d{2}(:\d{2})?\s*(AM|PM|am|pm)?\b')
 
 async def take(tag):
@@ -61,8 +65,8 @@ def compare(a, b):
     for f in sorted(x for x in os.listdir(da) if x.endswith('.png')):
         k = f[:-4]
         if not os.path.exists(os.path.join(db, f)): print(k, 'missing in', b); changed += 1; continue
-        ta = CLOCK.sub('hh:mm', open(os.path.join(da, k + '.txt')).read())
-        tb = CLOCK.sub('hh:mm', open(os.path.join(db, k + '.txt')).read())
+        ta = GREET.sub('Good day', CLOCK.sub('hh:mm', open(os.path.join(da, k + '.txt')).read()))
+        tb = GREET.sub('Good day', CLOCK.sub('hh:mm', open(os.path.join(db, k + '.txt')).read()))
         ia, ib = Image.open(os.path.join(da, f)).convert('RGB'), Image.open(os.path.join(db, f)).convert('RGB')
         if ia.size != ib.size: px, box = -1, f'size {ia.size} vs {ib.size}'
         else:
