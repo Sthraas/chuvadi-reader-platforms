@@ -19,13 +19,15 @@ public sealed class DocumentImport
     private readonly IncomingFiles _incoming;
     private readonly ShellService _shell;
     private readonly TabsService _tabs;
+    private readonly IParseEngineHost _engine;
 
-    public DocumentImport(DocumentLinks links, IncomingFiles incoming, ShellService shell, TabsService tabs)
+    public DocumentImport(DocumentLinks links, IncomingFiles incoming, ShellService shell, TabsService tabs, IParseEngineHost engine)
     {
         _links = links;
         _incoming = incoming;
         _shell = shell;
         _tabs = tabs;
+        _engine = engine;
     }
 
     public void HandleIntent(Intent intent)
@@ -49,6 +51,9 @@ public sealed class DocumentImport
 
             return;
         }
+
+        // AT-14 (C): a document is coming, so the viewing engine starts now, beside the copy and the Ui (E2 still holds).
+        (_engine as Engine.AndroidParseEngineHost)?.Prestart();
 
         // Write access is kept only when the sender granted it persistably; otherwise read-only for this run.
         var persistable = (intent.Flags & ActivityFlags.GrantPersistableUriPermission) != 0;

@@ -65,12 +65,12 @@ internal static class EngineProofs
               $"{SystemClock.ElapsedRealtime() - t0} ms, error {first}");
         var warm = SystemClock.ElapsedRealtime();
         Try(() => view.SendAsync(EngineWire.Ping, [], TimeSpan.FromSeconds(5), "ping").GetAwaiter().GetResult());
-        Log($"PROOF-INFO warm request {SystemClock.ElapsedRealtime() - warm} ms; engine rss {Rss(view)} MB, app rss {EngineProcess.ResidentBytes(appPid) >> 20} MB");
+        Log($"PROOF-INFO warm request {SystemClock.ElapsedRealtime() - warm} ms; app rss {EngineProcess.ResidentBytes(appPid) >> 20} MB");
 
         // D-202 section 3: recursion of about 1 KB a frame on a thread-pool thread (where the reader draws). Run 103
         // found Mono on Android doesn't apply the 16 MB default to pool threads; so this measures how deep a pool thread
         // goes, and proves only that running past it ends the engine, not the app (a finding for Foundation, logged).
-        foreach (var frames in new[] { 400, 900, 1800, 8000 })
+        foreach (var frames in new[] { 900, 1800, 2600, 4000, 8000 })
         {
             var d = Try(() => Test(view, EngineWire.TestDepth, frames, TimeSpan.FromSeconds(30)));
             Log($"PROOF-INFO pool-thread recursion {frames} KB: {d ?? "served"}");
@@ -171,9 +171,6 @@ internal static class EngineProofs
     }
 
     private static bool Alive(int pid) => AProcess.MyPid() == pid;
-
-    private static long Rss(EngineConnection _) =>
-        Processes().FirstOrDefault(p => p.Name.EndsWith(":engine", StringComparison.Ordinal)) is { Pid: > 0 } e ? EngineProcess.ResidentBytes(e.Pid) >> 20 : -1;
 
     /// <summary>This app's processes now (name and pid), from Android's own list.</summary>
     private static List<(string Name, int Pid)> Processes()

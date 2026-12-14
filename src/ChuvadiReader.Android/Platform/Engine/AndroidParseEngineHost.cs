@@ -15,9 +15,9 @@ namespace ChuvadiReader.Android.Platform.Engine;
 /// <item><b>When.</b> E2: the viewing engine starts with the first document, never with the app
 /// (<see cref="EngineStartsWhen.FirstDocument"/>).</item>
 /// <item><b>Memory.</b> D-221: the managed heap is capped for every process of the app (Mono reads one setting per app,
-/// see the csproj), and the app ends an engine whose whole resident size passes the stop: 768 MB, or 512 MB on a
-/// low-memory phone. The stop is the runtime's "Out of memory" line to the kit, so the bar says "it needed too much
-/// memory".</item>
+/// see the csproj), and an engine whose whole resident size passes the stop (768 MB, or 512 MB on a low-memory phone)
+/// ends itself, saying "Out of memory" to the kit, so the bar says "it needed too much memory". The engine keeps the
+/// stop on itself because Android lets a process read only its own memory figures (run 104).</item>
 /// <item><b>Death.</b> When an engine dies its pipe ends close, so the kit's read fails at once; Binder's death notice
 /// completes <see cref="IEngineProcess.Exited"/>.</item>
 /// <item><b>Files.</b> The engine is the app's own user (not an isolated process, D-198 note A), so it opens the working
@@ -32,7 +32,7 @@ public sealed class AndroidParseEngineHost : IParseEngineHost
     /// <summary>D-221: the whole-process stop on most phones, and on low-memory phones (3 GB or less, or the low-RAM flag).</summary>
     public const long StopBytes = 768L << 20, LowMemoryStopBytes = 512L << 20;
 
-    /// <summary>How often the app reads an engine's resident size.</summary>
+    /// <summary>How often an engine reads its own resident size.</summary>
     public static readonly TimeSpan WatchEvery = TimeSpan.FromMilliseconds(100);
 
     private static readonly Type[] ToolSlots = [typeof(ToolEngine1Service), typeof(ToolEngine2Service)];
@@ -58,9 +58,53 @@ public sealed class AndroidParseEngineHost : IParseEngineHost
     /// <summary>The engines started so far (the device checks read it in the log).</summary>
     public int Starts { get; private set; }
 
+    /// <summary>AT-14 (C): a document is on its way (an Open with or a Share arrived), so the viewing engine starts now,
+    /// beside the copy and the Ui, rather than when the kit first asks. E2 still holds: nothing starts until a document
+    /// comes. The kit's first start takes this engine.</summary>
+    public void Prestart()
+    {
+        lock (_viewGate)
+        {
+            if (_view is not null || _prestart is not null)
+            {
+                return;
+            }
+
+            StartupTimeline.Mark("engine-bind");
+            _prestart = Task.Run(async () =>
+            {
+                var running = await BindAsync(typeof(ViewEngineService), Profile.Limits, CancellationToken.None).ConfigureAwait(false);
+                StartupTimeline.Mark("engine-ready");
+                return running;
+            });
+        }
+    }
+
+    private Task<Running>? _prestart;
+
     public async Task<IEngineProcess> StartAsync(EngineStart start, CancellationToken ct = default)
     {
         var tool = start.Purpose != "view";
+        if (!tool && TakePrestart() is { } early)
+        {
+            try
+            {
+                var running = await early.WaitAsync(ct).ConfigureAwait(false);
+                if (!running.Exited.IsCompleted && running.Limits == start)
+                {
+                    lock (_viewGate) _view = running;
+                    Starts++;
+                    return running;
+                }
+
+                running.Kill();   // ended already, or other limits than asked: start as usual
+            }
+            catch (Exception ex) when (ex is not System.OperationCanceledException)
+            {
+                global::Android.Util.Log.Warn("Chuvadi", "Engine started early didn't come up: " + ex.Message);
+            }
+        }
+
         Type service;
         if (tool)
         {
@@ -108,6 +152,16 @@ public sealed class AndroidParseEngineHost : IParseEngineHost
         }
     }
 
+    private Task<Running>? TakePrestart()
+    {
+        lock (_viewGate)
+        {
+            var early = _prestart;
+            _prestart = null;
+            return early;
+        }
+    }
+
     private async Task<Running> BindAsync(Type service, EngineStart start, CancellationToken ct)
     {
         var context = global::Android.App.Application.Context;
@@ -142,6 +196,7 @@ public sealed class AndroidParseEngineHost : IParseEngineHost
             answers[1].WriteToParcel(data, 0);
             lastWords[1].WriteToParcel(data, 0);
             data.WriteInt(Tests ? 1 : 0);
+            data.WriteLong(start.HardLimitBytes);   // D-221's stop, kept by the engine on itself
             try
             {
                 binder.Transact(EngineBinder.Start, data, reply, 0);
@@ -166,7 +221,7 @@ public sealed class AndroidParseEngineHost : IParseEngineHost
 
         global::Android.Util.Log.Info("Chuvadi", $"Engine {start.Purpose} started: pid {pid}, {SystemClock.ElapsedRealtime() - t0} ms after the bind");
         return new Running(connection, binder, pid, Plain(requests[1], FileAccess.Write), Plain(answers[0], FileAccess.Read),
-                           Plain(lastWords[0], FileAccess.Read), start.HardLimitBytes);
+                           Plain(lastWords[0], FileAccess.Read), start);
     }
 
     /// <summary>Test builds only: asks the viewing engine to fill <paramref name="mb"/> MB outside its heap (the proof of
@@ -256,29 +311,26 @@ public sealed class AndroidParseEngineHost : IParseEngineHost
     {
         private readonly Connection _connection;
         private readonly LineQueue _errors = new();
-        private readonly long _stopBytes;
         private int _ended;
 
-        public Running(Connection connection, IBinder binder, int pid, Stream input, Stream output, Stream lastWords, long stopBytes)
+        public Running(Connection connection, IBinder binder, int pid, Stream input, Stream output, Stream lastWords, EngineStart limits)
         {
             _connection = connection;
             Binder = binder;
             Pid = pid;
             Input = input;
             Output = output;
-            _stopBytes = stopBytes;
+            Limits = limits;
             Exited = connection.Died.Task;
             _ = Exited.ContinueWith(_ => End(kill: false), TaskScheduler.Default);
             new Thread(() => ForwardLastWords(lastWords)) { IsBackground = true, Name = "engine last words" }.Start();
-            if (stopBytes > 0)
-            {
-                new Thread(Watch) { IsBackground = true, Name = "engine memory" }.Start();
-            }
         }
 
         public int Pid { get; }
 
         public IBinder Binder { get; }
+
+        public EngineStart Limits { get; }
 
         public Stream Input { get; }
 
@@ -350,33 +402,10 @@ public sealed class AndroidParseEngineHost : IParseEngineHost
                 _errors.Complete();
             }
         }
-
-        /// <summary>D-221's stop: the whole engine (managed heap, native memory, the runtime itself) past the limit is
-        /// ended, and the kit is told in the runtime's own words, so the reason reads "memory".</summary>
-        private void Watch()
-        {
-            while (Volatile.Read(ref _ended) == 0)
-            {
-                var rss = EngineProcess.ResidentBytes(Pid);
-                if (rss < 0)
-                {
-                    return;
-                }
-
-                if (rss > _stopBytes)
-                {
-                    global::Android.Util.Log.Warn("Chuvadi", $"Engine pid {Pid} used {rss >> 20} MB, past the stop at {_stopBytes >> 20} MB: ended");
-                    _errors.Add($"Out of memory: the engine used {rss >> 20} MB (stop at {_stopBytes >> 20} MB)");
-                    return;
-                }
-
-                Thread.Sleep(WatchEvery);
-            }
-        }
     }
 
-    /// <summary>A <see cref="TextReader"/> fed by lines from two places (the engine's last words and the app's memory
-    /// watch); <see cref="ReadLine"/> blocks until a line comes or the engine has ended.</summary>
+    /// <summary>A <see cref="TextReader"/> fed by the engine's last words; <see cref="ReadLine"/> blocks until a line
+    /// comes or the engine has ended.</summary>
     private sealed class LineQueue : TextReader
     {
         private readonly BlockingCollection<string> _lines = new();

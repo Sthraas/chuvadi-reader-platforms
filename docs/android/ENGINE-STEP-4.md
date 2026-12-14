@@ -10,8 +10,9 @@ Started 14 Dec on Arun's word (D-249, choosing option (a) of FOR-ARUN-MORNING it
 | Engine services | `Platform/Engine/EngineServices.cs` | `ViewEngine` in `:engine`, `ToolEngine1`/`ToolEngine2` in `:tool1`/`:tool2`, none exported. One Binder call hands over three pipes; then `EngineServer.Serve` runs on them on a 16 MB thread, exactly as the desktop engine program does. One engine per process life: when it ends, the process ends itself. |
 | Host | `Platform/Engine/AndroidParseEngineHost.cs` | The kit's `IParseEngineHost`: binds a fresh engine per start, returns the pipes as the kit's streams; Binder's death notice is `Exited`; `Kill` unbinds then ends the pid. The kit does the rest (limits, death, restart, back-off, reopening, the bar). |
 | Start time | `Profile.Starts = FirstDocument` | E2: no engine until the first document. |
-| Memory | csproj + host | D-221: a 512 MB managed-heap cap (`MONO_GC_PARAMS=max-heap-size=512m`), and the app ends an engine whose whole resident size passes 768 MB (512 MB on a low-memory phone: 3 GB or less, or Android's low-RAM flag), read from `/proc/<pid>/status` every 100 ms. The kit is told in the runtime's words ("Out of memory"), so the bar says "it needed too much memory". |
+| Memory | csproj + engine | D-221: a 512 MB managed-heap cap (`MONO_GC_PARAMS=max-heap-size=512m`), and an engine whose whole resident size passes 768 MB (512 MB on a low-memory phone: 3 GB or less, or Android's low-RAM flag) ends itself, reading its own `/proc/self/status` every 100 ms (Android doesn't let the app read another process's: run 104). It tells the kit in the runtime's words ("Out of memory"), so the bar says "it needed too much memory". |
 | Stacks | csproj | `System.Threading.DefaultStackSize` 16 MB for the runtime's own threads (the reader draws on a pool thread), as the desktop engine. Whether Mono honours it is proof 2 below. |
+| AT-14 (C) | `DocumentImport` + host | When an Open with or a Share arrives, the viewing engine starts at once (`Prestart`), beside the copy and the Ui; the kit's first start takes it. E2 holds: still nothing without a document. The cold-open timeline has `engine-bind` and `engine-ready`. |
 | Engine processes run no Reader | `MainApplication` | In `:engine`/`:tool*` it builds a bare MAUI app (as the probe measured: 45–48 MB PSS idle). |
 
 ## Proofs
@@ -53,8 +54,9 @@ in the app's own storage. So it opens the same path the desktop engine does.
 
 **E-C (for Foundation; found in run 103). Pool threads keep Android's default stack.** Mono on Android doesn't apply
 `System.Threading.DefaultStackSize` to thread-pool threads: 8 MB of recursion on one ended the engine (SIGSEGV on ".NET TP
-Worker"). It is contained (the app lived; the next request had a new engine in 0.6 s), but the deep files that 16 MB
-makes safe on the desktop would stop the engine on Android. The proofs now measure how deep a pool thread goes.
+Worker"). It is contained (the app lived; the next request had a new engine in 0.2–2.4 s). Run 104 measured a pool
+thread: 1,800 KB of recursion served, 8,000 KB ended the engine. Docs 2.4.0's known crashers need more than 256 KB and
+load with 1 MB, so they are fine on Android; files deeper than that still stop the engine on Android only.
 
 | Option | For | Against |
 |---|---|---|
@@ -62,13 +64,11 @@ makes safe on the desktop would stop the engine on Android. The proofs now measu
 | (b) Accept it on Android | Nothing to change | Deep but legitimate files stop the engine on Android only |
 | (c) Wait for CoreCLR on Android (.NET 11 makes it MAUI's default) | No work now | Months away; Android ships on .NET 10 |
 
-**Lean (a)**, as an ask to Foundation with the measured depths once run 104 has them.
+**Lean (a)**, as a low-priority ask to Foundation with run 104's depths: Android is already safe for the known crashers.
 
 ## Not in this step
 
 - **D-221's tiles and size check** for pages bigger than about A2: shared rendering in the Ui and Core, Foundation's
   with Mobile UI; the measurements on a real mid-range and a low-memory phone need the real devices (FOR-ARUN item 4).
-- **AT-14 (C)**, binding the engine as soon as an Open with arrives (before the Ui), next, with the cold-open timeline
-  extended by the engine's stages.
 - **Option (iii) of the D-198 note** (binding the engine at low priority) is not needed with a cap and a stop; I'll
   measure it only if the low-memory killer shows up in Android Test's rounds.

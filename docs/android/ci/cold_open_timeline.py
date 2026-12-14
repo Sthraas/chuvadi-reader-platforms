@@ -4,7 +4,8 @@
 For each run: clear the app's data (a first open), stop it, drop the page cache, then send the PDF with
 Open with (ACTION_VIEW, as the shell user so the URI grant holds) and the extra chuvadi.timing=true.
 The app writes its timeline to the log, tag ChuvadiTiming, in ms since its process started:
-    process · runtime · maui · activity · import-start · import-done · handed · webview · webview-ready
+    process · runtime · maui · activity · import-start · engine-bind · import-done · engine-ready · handed · webview
+    · webview-ready (engine-bind/-ready: D-202 step 4, the viewing engine started as the Open with arrives, AT-14 (C))
     · html · ui · reader · loading · opening · painted
 (Platform/StartupTimeline.cs). Prints each run and the median and worst per stage, and writes JSON.
 
@@ -21,7 +22,7 @@ import time
 APK, LABEL, PDF, OUT = sys.argv[1:5]
 RUNS = int(sys.argv[5]) if len(sys.argv) > 5 else 10
 PKG = "in.chuvadi.reader"
-STAGES = ["runtime", "maui", "activity", "import-start", "import-done", "handed", "webview", "webview-ready",
+STAGES = ["runtime", "maui", "activity", "import-start", "engine-bind", "import-done", "engine-ready", "handed", "webview", "webview-ready",
           "html", "ui", "reader", "loading", "opening", "painted"]
 os.makedirs(OUT, exist_ok=True)
 

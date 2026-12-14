@@ -1407,3 +1407,18 @@ the same app process).
   (400, 900, 1800, 8000 KB) and checks only containment; the ask goes to Foundation (ENGINE-STEP-4.md, E-C).
 - Also seen: the emulators count as low-memory phones (the 512 MB stop applies), and the first engine start took 1.6 s
   on a just-booted phone-36 emulator, 0.5 s for the next.
+
+**Run 104** ([49217682718](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/49217682718), engine proofs,
+head 661e8a4): **16 of 17 proofs pass on all four emulators.** The app lived through every case and every next request
+was served:
+- first engine start 0.9–1.6 s on a just-booted emulator; warm requests 1–5 ms;
+- a runaway heap: refused as memory (the 512 MB cap); an endless loop: ended at its limit; a stack overflow and a
+  fast-fail: engine ended, noticed in 1.8–2.8 s (Android writes a crash record before the process goes), app untouched;
+- a writing job's engine came up in `:tool1` beside the viewing one, and both processes went when quit;
+- pool threads: 1,800 KB of recursion served, 8,000 KB ended the engine (E-C: Mono's pool keeps the platform's stack);
+- **the one failure is real: the whole-process stop never fired.** Android doesn't let the app read another process's
+  `/proc/<pid>/status`, even of the same app, so the app's watch read nothing (and the proof's "engine rss -1"). The fill
+  ran 300 s until Android ended the engine itself. **Fixed:** the engine keeps the stop on itself (a process can read its
+  own figures), writes "Out of memory" to the kit and ends; the app's watch is gone.
+- also added: AT-14 (C), the viewing engine starts as soon as an Open with or a Share arrives (`Prestart`, E2 holds),
+  with `engine-bind` and `engine-ready` in the cold-open timeline.

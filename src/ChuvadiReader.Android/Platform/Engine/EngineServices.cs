@@ -53,7 +53,8 @@ public static class EngineProcess
         }
     }
 
-    /// <summary>VmRSS of a process of this app, in bytes; -1 when it can't be read (gone).</summary>
+    /// <summary>VmRSS of a process, in bytes; -1 when it can't be read. Only this process's own is readable on Android
+    /// (run 104: another process of the same app reads as -1).</summary>
     public static long ResidentBytes(int pid)
     {
         try
@@ -78,8 +79,9 @@ public static class EngineProcess
 /// <summary>The engine's Binder: one transaction, <see cref="Start"/>, after which everything goes over the pipes.</summary>
 internal sealed class EngineBinder : Binder
 {
-    /// <summary>In: the request pipe's read end, the answer pipe's write end, the last-words pipe's write end, and 1
-    /// when the testing requests are honoured (test builds only). Out: this process's id.</summary>
+    /// <summary>In: the request pipe's read end, the answer pipe's write end, the last-words pipe's write end, 1 when the
+    /// testing requests are honoured (test builds only), and the whole-process stop in bytes (0: none). Out: this
+    /// process's id.</summary>
     public const int Start = 1;
 
     /// <summary>Test builds only: fills this many MB of memory outside the heap, every page written (the engine's own
@@ -117,6 +119,7 @@ internal sealed class EngineBinder : Binder
         var answers = ReadFd(data);
         var lastWords = ReadFd(data);
         var tests = data.ReadInt() == 1 && EngineProof.Allowed;
+        var stopBytes = data.ReadLong();
         if (Interlocked.Exchange(ref _started, 1) == 1)
         {
             // One engine per process life; a second start means the app lost track of this one.
@@ -125,7 +128,7 @@ internal sealed class EngineBinder : Binder
         }
 
         // D-202 section 3: parsing on a thread with a 16 MB stack, whatever the platform's default.
-        new Thread(() => Serve(requests, answers, lastWords, tests), 16 * 1024 * 1024) { Name = "chuvadi-engine", IsBackground = true }.Start();
+        new Thread(() => Serve(requests, answers, lastWords, tests, stopBytes), 16 * 1024 * 1024) { Name = "chuvadi-engine", IsBackground = true }.Start();
         reply!.WriteInt(AProcess.MyPid());
         return true;
     }
@@ -136,10 +139,15 @@ internal sealed class EngineBinder : Binder
         return pfd.DetachFd();
     }
 
-    private static void Serve(int requests, int answers, int lastWords, bool tests)
+    private static void Serve(int requests, int answers, int lastWords, bool tests, long stopBytes)
     {
         // Plain file descriptors on both ends: Java's stream wrappers moved pages at 1–4 MB/s (D-198 note, part 3).
         using var errors = new StreamWriter(Pipe(lastWords, FileAccess.Write)) { AutoFlush = true };
+        if (stopBytes > 0)
+        {
+            new Thread(() => WatchMemory(errors, stopBytes)) { IsBackground = true, Name = "engine memory" }.Start();
+        }
+
         try
         {
             using var input = Pipe(requests, FileAccess.Read);
@@ -150,7 +158,7 @@ internal sealed class EngineBinder : Binder
         {
             try
             {
-                errors.WriteLine("Engine ended: " + ex.GetType().Name + ": " + ex.Message);
+                lock (errors) errors.WriteLine("Engine ended: " + ex.GetType().Name + ": " + ex.Message);
             }
             catch (IOException)
             {
@@ -161,6 +169,34 @@ internal sealed class EngineBinder : Binder
         {
             // One engine per process life: nothing of this one is reused.
             AProcess.KillProcess(AProcess.MyPid());
+        }
+    }
+
+    /// <summary>D-221's whole-process stop, kept by the engine on itself: Android doesn't let the app read another
+    /// process's <c>/proc</c> (run 104: the app's watch read nothing), but a process can always read its own. Past the
+    /// stop it says so in the runtime's words (the kit then reports "memory") and ends at once.</summary>
+    private static void WatchMemory(StreamWriter errors, long stopBytes)
+    {
+        while (true)
+        {
+            var rss = EngineProcess.ResidentBytes(AProcess.MyPid());
+            if (rss > stopBytes)
+            {
+                try
+                {
+                    lock (errors) errors.WriteLine($"Out of memory: the engine used {rss >> 20} MB (stop at {stopBytes >> 20} MB)");
+                }
+                catch (IOException)
+                {
+                    // the app is gone
+                }
+
+                global::Android.Util.Log.Warn("Chuvadi", $"Engine used {rss >> 20} MB, past the stop at {stopBytes >> 20} MB: ending");
+                AProcess.KillProcess(AProcess.MyPid());
+                return;
+            }
+
+            Thread.Sleep(AndroidParseEngineHost.WatchEvery);
         }
     }
 
