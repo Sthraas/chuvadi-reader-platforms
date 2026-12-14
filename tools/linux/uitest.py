@@ -2110,6 +2110,40 @@ def web_process_gone_is_logged():
 step("43-web-process-gone-is-logged", web_process_gone_is_logged, shot=False)
 
 
+def page_not_answering_can_be_waited_on():
+    """BUG-25: a page that stops answering (its process paused, as a very busy page is) gets "isn't responding" with
+    Keep waiting; waiting brings the same page back, as it was, when it answers again."""
+    app.send("open " + os.path.join(FIX, "five-pages.pdf"))
+    app.wait(lambda: "five-pages.pdf" in tab_names(), 15, "the file's tab")
+    tabs = tab_names()
+    pages = [int(p) for p in subprocess.run(["pgrep", "-f", "^/usr/lib/.*/webkitgtk-6.0/WebKitWebProcess"],
+                                           capture_output=True, text=True).stdout.split()]
+    if not pages:
+        raise AssertionError("no WebKit web process found")
+    try:
+        for pid in pages:
+            os.kill(pid, 19)   # SIGSTOP: alive, but answering nothing
+        t0 = time.time()
+
+        def nudged():   # WebKit notices only when it waits on the page: the person keeps pressing keys and clicking
+            focus_main()
+            subprocess.run(["xdotool", "key", "Next"], env=app.env, capture_output=True)
+            return app.send("recovery-state") == 2
+        app.wait(nudged, 30, "the panel with Keep waiting")
+        noticed = time.time() - t0
+        app.shot("43b-not-responding")
+    finally:
+        for pid in pages:
+            os.kill(pid, 18)   # SIGCONT
+    app.send("recovery-press wait")
+    app.wait(lambda: app.send("recovery-state") == 0, 5, "the panel to go")
+    app.wait(lambda: tab_names() == tabs, 10, f"the same page with the same tabs {tabs}")
+    return f"noticed after {noticed:.1f} s; Keep waiting brought the same page back with tabs {tabs}"
+
+
+step("43b-page-not-answering", page_not_answering_can_be_waited_on, shot=False)
+
+
 def window_close():
     app.click_real(".tl-close")
     app.wait(lambda: not app.alive(), 15, "app exit")

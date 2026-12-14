@@ -1185,3 +1185,7 @@ changes. CI fails at restore on every push until patch 44 (shared Ui to 10.0.16)
 - **Full UI pass on the rebuilt recovery (`90bb5924`'s build), on the fresh workspace:** 128/130. 34f is the error
   Details fix that comes with patch 44. Step 23 lost the end of a typed password once ("Chuvadi-Lin"), and passes 3 of 3
   on its own: keyboard timing, not the app. Step 43 (recovery) passes in the full pass too.
+- **UI step 43b: a page that stops answering.** The page's process is paused (`SIGSTOP`, as a page busy with a very
+  large file is) while keys are pressed; WebKit notices only when it waits on the page. "Chuvadi's window isn't
+  responding" with Keep waiting shows after 3.4 s; Keep waiting brings the same page back with its tabs. 3 of 3, also
+  run back to back with step 43. Only the native question when closing without a page is now left to unit tests.
