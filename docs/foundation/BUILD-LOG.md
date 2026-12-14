@@ -1650,3 +1650,11 @@ Checked each against the code as it is now:
   - Before: the match off screen (scrollTop 3518).
   - After: on screen (1979), the same place as an uninterrupted jump.
   - Hosting 202 of 202. The live check is Android Test's AT-37 step on the tablet.
+
+### 128. Patch 45, piece 9: Find's highlight turns with a page the view turns (WT-37) (14 Dec)
+- **The fault (Web Test WT-37, Medium):** on a page turned with Rotate page (view only), Find "Line 5:" found 1/13, but the highlight lay at the far left across lines 37–40, drawn as if the page weren't turned. The page's picture is turned (`PageSvg`), but the highlights over it were placed in the unturned page's fractions.
+- **The change:**
+  - `Core.Documents.ViewTurn.Turn(NormBox, degrees)` maps a box in top-left page fractions to the page shown turned clockwise by 0/90/180/270. It is the same turn `PageSvg` gives the picture: a quarter is `translate(h,0) rotate(90)`, so (x, y) goes to (1−y, x).
+  - The Reader's Find highlights go through it with the page's view turn (`RotationFor`). The F-1 extra depth is added first, in the page's own direction.
+  - Find's jump measures the highlight on screen, so it follows.
+- **Proof:** new `ViewTurnTests`, 3 of 3: unturned unchanged; a quarter puts a top-left line at the right, running down the screen ("the fifth column from the right", as Web Test expects); a half and three quarters; a quarter each way is no turn. Hosting 205 of 205. The live check is Web Test's WT-37 step.
