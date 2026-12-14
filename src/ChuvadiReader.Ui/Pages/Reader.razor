@@ -651,9 +651,12 @@
                                 @foreach (var hb in fm.Boxes)
                                 {
                                     @* The highlight is a little deeper than the text's box (descenders); on a page shown
-                                       turned a quarter, "deeper" is sideways (F-1). *@
+                                       turned a quarter, "deeper" is sideways (F-1). A page turned by the view (Rotate
+                                       page) turns its highlight with it (WT-37). *@
+                                    var hl = ChuvadiReader.Core.Documents.ViewTurn.Turn(
+                                        new(hb.X, hb.Y, fm.Sideways ? hb.W * 1.3 : hb.W, fm.Sideways ? hb.H : hb.H * 1.3), RotationFor(n));
                                     <div class="rfind-hl @(isCur ? "cur" : null)"
-                                         style="left:@Pct(hb.X);top:@Pct(hb.Y);width:@Pct(fm.Sideways ? hb.W * 1.3 : hb.W);height:@Pct(fm.Sideways ? hb.H : hb.H * 1.3)"></div>
+                                         style="left:@Pct(hl.X);top:@Pct(hl.Y);width:@Pct(hl.W);height:@Pct(hl.H)"></div>
                                 }
                             }
                         }
