@@ -856,7 +856,7 @@ out.
   - **Run 49214444287 (61453331, baked cap 1536 MB, trial patch 44): 0 failed on macos-26, xcode-27 and macos-15.**
     Core 547/10 skipped, Mac 23. Every smoke phase passes with the app itself under the cap, and the engine memory
     proof is now a pass: `allocate-1800MB: stopped reason=memory` in 39–68 ms, and the same engine answers the next
-    request at once. The engine reports `limit=1536MB`. macos-15-intel still running at the time of writing.
+    request at once. The engine reports `limit=1536MB`. macos-15-intel: also 0 failed, memory proof passes — **all four runners green**.
 - **14 Dec, 11:20 IST — patch 44 taken in (D-250).** Reader main 5b1efb8 (PR #38) = `platform/foundation-pr44` c48fed0f
   (same tree). platform/mac rebased onto it; `docs/mac/trial-patch-44.patch` deleted. The branch builds as pushed again
   (NU1903 fixed by Components.Web 10.0.16 in patch 44). CI on all four runners: see the next entry.
