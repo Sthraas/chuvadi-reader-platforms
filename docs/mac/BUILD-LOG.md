@@ -892,3 +892,6 @@ out.
   - Intel leg also 0 failed: **the engine-on-by-default change is green on all four runners**, ready to apply on the
     go. Mac Test's M-36 (first letters after ⌘F lost on 15-Intel): answered in its status — not the host (⌘F goes
     to the page; the Find field's focus is the Ui's), Foundation's.
+- **14 Dec, 18:15 IST — patch 46 merged (Reader main 52ad1de, D-253), portal-only.** Per the coordinator it is taken
+  with patch 47 (M-30/M-36 for Intel) in one run, not on its own. It touches nothing in the Mac host or workflow, and
+  `engine-on-by-default.patch` still applies.
