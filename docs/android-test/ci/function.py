@@ -506,11 +506,15 @@ esc()
 # F-03c (tablet) the command bar, "Find or do anything" (Mobile UI's suggestion 2 in AT-49-R30.md): what it keeps of the
 # typed word, the editor's inputType, and whether Enter there finds the word.
 if not is_phone():
-    cb = cdp.js("(() => { const b = [...document.querySelectorAll('.tb-cmd')].find(x => x.getBoundingClientRect().width > 0);"
-                " if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+    # R30e: my tap at the button's centre opened nothing (no focused editor). Tap it by its label, the way the old
+    # command("Find") reached it, and make sure we're on the Reader first.
+    if not cdp.js("location.pathname.startsWith('/reader')"):
+        cdp.js("Blazor.navigateTo('/reader')")
+        time.sleep(2)
+    cb = tap("Find or do anything", sel=".tb-cmd")
     if cb:
-        tap_css(cb[0], cb[1])
-        time.sleep(1.2)
+        cdp.wait("!!document.querySelector('.cmd-in')", 5)
+        time.sleep(0.5)
         ime_cmd = ime_reading()
         for ch in "zephyrine":
             sh(f"input text {ch}")
@@ -521,7 +525,8 @@ if not is_phone():
         after = cdp.js("({count: (document.querySelector('.rfind-count')?.textContent || '').trim(), box: (document.querySelector('.rfind-box') || {}).value || null, hits: document.querySelectorAll('.rfind-hl').length})")
         R.check("F-03c (AT-49) the command bar keeps 'zephyrine' as typed", bool(cmd_box and cmd_box[0] == "zephyrine"),
                 {"cmd_box": cmd_box, "ime_at_empty_box": ime_cmd, "after_enter_7s": after})
-        sh("input keyevent KEYCODE_BACK")
+        if cdp.js("!!document.querySelector('.cmd-in, .rfind-box')"):
+            sh("input keyevent KEYCODE_BACK")     # only when something is open: a bare Back on the Reader goes Home
         esc()
     else:
         R.check("F-03c (AT-49) the command bar keeps 'zephyrine' as typed", False, {"command_bar_button": None})
@@ -542,6 +547,9 @@ def _open_something():
     time.sleep(1.2)
     st = state()
     return st, bool(st.get("sheet") or st.get("cards") or st.get("dialog"))
+if not cdp.js("location.pathname.startsWith('/reader')"):
+    cdp.js("Blazor.navigateTo('/reader')")
+    time.sleep(2)
 had, opened = _open_something()
 if not opened and not is_phone():
     command("Print")

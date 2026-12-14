@@ -134,7 +134,20 @@ Here nothing covers them; they are simply off the screen. Screenshot: `screensho
 
 **My lean: (b)** for touch shells, with (a) as the quick fix if (b) can't make the next patch. Foundation / Mobile UI.
 
-## AT-49 · S3 (raised from S4) · Foundation / Mobile UI (tablet Find box) · **reopened** R30, R30b — the attributes are now on the tablet Find box, and it still capitalises the first letter; there the count also takes more than 2 s
+## AT-49 · S4 (from S3) · keyboard on the test image (to confirm on a real tablet) + Foundation/Mobile UI H-38 for the command bar · **open** — the page doesn't ask for capitals (inputType 0xa1); the emulator's keyboard capitalises injected keys
+**R30e readings for Mobile UI (run 49288546448, platform/android fba6e6c), the two they asked for:**
+1. **inputType** of the tablet Find box (`.rfind-box`, reached through the rail's Find, focused and empty), `dumpsys input_method`:
+   `inputType=0xa1 imeOptions=0x12000002` on tablet-36 = TYPE_CLASS_TEXT | TYPE_TEXT_VARIATION_WEB_EDIT_TEXT. **No 0x4000
+   (CAP_SENTENCES).** WebView honours `autocapitalize="off"`; the page side is right.
+2. **Keyboard:** the IME is **Gboard** (`com.google.android.inputmethod.latin/…LatinIME`) on both tablets; `hw.keyboard=no`, but
+   `dumpsys input` lists 2 input devices of KeyboardType 2 (alphabetic: the emulator's virtual "qwerty" device that `input text`
+   injects through). So my keys arrive as hardware-keyboard keys through Gboard, whose physical-keyboard auto-capitalisation is
+   its own setting. That explains a first letter capitalised in an empty box with the page asking for none.
+Through the rail's real Find: tablet-35 F-03 **"zephyrine" kept** (PASS), F-03b "Burstwordtest" (a single `input text` burst);
+tablet-36 F-03 "zzephyrine" (→ AT-54), F-03b kept. DR-9 kept "zephyrine" on both.
+**Verdict:** not a page bug in the Find box. The real-tablet check (checklist T1) is the reading that counts for a person on the
+on-screen keyboard. The command bar `.cmd-in` still needs the attributes (H-38); F-03c didn't reach it in R30e (my tap opened
+nothing; fixed).
 **Mobile UI's reading (`docs/mobile-ui/for-android-test/AT-49-R30.md` on platform/mobile-ui, 14 Dec 17:10):** on the tablet my
 `command("Find")` taps the first control whose label starts with "Find", which is the top bar's "Find or do anything (Ctrl K)":
 the command bar's `.cmd-in`, which has no `autocapitalize`. Typing there and pressing Enter runs Find for that word, so the Find bar
@@ -1126,7 +1139,7 @@ They covered a third of the Home screen and the **Open a document** button, so m
 - **Q-R12-1 AT-27:** is two-finger pinch meant to zoom in Mark mode on the phone (as it does on the tablet)?
 - **Q-R12-2 AT-23:** Reduce file size through the picker — recommended (a); who decides, Arun?
 
-## AT-51 · — · my test (DR-6) · **closing as my test, to confirm in R30e** — Android's runs 116–118 (2ca05e1): the restored tab is always there; my step navigated before Blazor had drawn Home, so the router showed Home under '/reader'. The engine costs a cold start nothing (Home with a restored tab 7.3 s with vs 6.9 s without, phone 36; 9.5 vs 9.7 s, tablet 36). DR-6 now waits for Home before going to the Reader
+## AT-51 · — · my test (DR-6) · **closed: my test** — Android's runs 116–118 (2ca05e1): my step navigated before Blazor had drawn Home. R30e (run 49288546448) with DR-6 waiting for Home: PASS on both tablets
 **Seen:** round 29 (run 49218393608, platform/android 661e8a4: patch 44 + engine in its own process), tablet API 36, DR-6: force-stop, start,
 open the Reader: for the whole 8-second watch the page box and the page on screen were both empty (16 samples of `(null, null)`).
 The same check passed on the other three emulators, and on all four in rounds 27, 28 and 28b (before the engine moved out of the app).
@@ -1156,3 +1169,10 @@ match highlighted. Phones show it within 2 s; tablets did too in round 29 and ea
 **Asks:** Android (and Foundation if it's the search itself): how long the engine call for Find takes on the tablets; whether search now
 goes to the engine process per page. Round 30c times it (count shown, in seconds).
 **R30c (fba6e6c):** the count showed after **2.14 s** (tablet-35) and **3.06 s** (tablet-36), 12 pages, one match. Phones: within 2 s.
+
+## AT-54 · S3 · Foundation (Find box type-ahead, WT-33 / M-36) · **open** (R30e, tablet-36, 1 of 2 tablets) — the first letter typed into a just-opened Find box arrives twice
+**Seen:** tablet API 36, Reader on `doc-12p.pdf`, tap the rail's **Find**; 1.5 s later type `zephyrine` one key every 0.25 s. The Find box
+holds **"zzephyrine"**, the count reads 0/0 and the page stays on 2 (F-03, run 49288546448). tablet-35, same steps: "zephyrine", 1/1, page 3.
+**Likely related:** Foundation's patch 47 piece 9 (6e162f7, M-36): "the Find box's focus never replaces letters typed while it reads the
+selection" and the WT-33 type-ahead that holds keys while the box opens: a held key put in and also delivered would double.
+**Ask (Foundation):** whether piece 9 covers it; I'll re-run F-03 on the build that carries patch 47.

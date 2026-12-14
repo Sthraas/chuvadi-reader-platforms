@@ -851,3 +851,11 @@ With the host-loop fix the jobs ended when the suites did.
 ## Round 30d (run 49265731197): startup, phone-36 and tablet-36, platform/android fba6e6c
 Cold start → ready 3,503 / 3,238 ms; cold Open with → ready 5,525 / 6,575 ms (medians of 12); every cold number higher than R11's
 before the engine step (table in BUGS.md › AT-14). Warm ready n = 0 is my probe, as before.
+
+## Round 30e (run 49288546448): tablet-36, tablet-35, phone-35 — platform/android fba6e6c — my script fixes and Mobile UI's AT-49 readings
+- **AT-51 closed (my test):** DR-6, now waiting for Home before going to the Reader, PASS on both tablets.
+- **AT-49 readings:** tablet Find box `inputType=0xa1` (no CAP_SENTENCES): the page asks for no capitals; the IME is Gboard and my keys come in through the emulator's virtual hardware keyboard, which Gboard auto-capitalises. Lowered to S4; real-tablet check T1 decides. Through the rail's real Find, tablet-35 F-03 PASS ("zephyrine", 1/1, page 3, count after 2.44 s).
+- **AT-54 (new):** tablet-36, first letter doubled in a just-opened Find box ("zzephyrine", 0/0).
+- **SV-37g:** still 22 px, as expected: Mobile UI's fix (1f7a9621) isn't in Android's pin yet.
+- **My faults:** F-03c didn't open the command bar (tap at its centre opened nothing), and its Back then took the Reader Home, so F-12 ran on Home. Fixed (open by label; Back only when something is open; F-12 starts on the Reader).
+- **phone-35:** the stock-WebView gate met "Pixel Launcher isn't responding" (the launcher, not the app; app alive, no crash) and SV-12's picker didn't open the file, so SV-12a didn't run. Environment, one run; SV-12a waits for the next round.
