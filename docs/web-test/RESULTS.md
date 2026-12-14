@@ -563,3 +563,9 @@ Run on 4 Dec; the container was replaced before the results were pushed, so the 
 - **14 Dec, D-247 probes ready** (for Web's build of patch 44):
   - `wt36_probe.py` (WT-36 / W-10 (b)): footer "Saved in this browser"; Night paper kept in the browser's storage; nothing on the server; kept after sign-out and sign-in in the same browser; the default in another browser. **On 80948c0a it reproduces WT-36** (footer "Changes save automatically", nothing in local storage, Light after sign-in again): 4/7, as expected before the change.
   - `w11_probe.py` (W-11): **already holds on 80948c0a.** Shipped settings 30 min idle and 8 h; on a portal with the cap set to 90 s and a 10 min idle limit, a busy session ends at the cap and is warned first ("Your session is about to end — A session lasts at most 8 hours…"). Note only: the warning's "8 hours" is fixed text, not read from the setting (correct as shipped; wrong only if an operator changes the cap).
+
+## 14 Dec — dry run: platform/web 80948c0a + platform/foundation a831a596 (Reader main 5b1efb8, patch 44) — local merge, NOT Web's build
+- **WT-39: a clean build passes** with nothing switched off (no `-p:NuGetAudit=false`): restore clean, no NU1903; 0 warnings, 0 errors. `Components.Web` is 10.0.16.
+- Tests: Reader 546 (+10 skipped), Hosting 206, WebUi 61, MobileUi 16, Web 235; check-package PASS.
+- `wt36_probe.py` × Chromium, Firefox, WebKit: 5/7 each. The footer says "Saved in this browser" and nothing is written on the server, **but nothing is kept in the browser yet** (local storage empty; Light again after sign-out and sign-in). Expected: the portal's `IAppearanceStorage` (browser storage) is Web's piece of D-247. **For Web:** if the portal's build takes patch 44 without that piece, the footer would promise something the portal doesn't do; keep them together.
+- The real re-test (and the sign-off move under D-249) runs on Web's own head when it lands.
