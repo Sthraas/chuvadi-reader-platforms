@@ -133,11 +133,12 @@ elif PART in ("crash", "again"):
             if rnd > 1:   # no engine until the next request: start one from tab A, then come back to B
                 switch(a, "c-a.pdf"); scroll_desk(a, 300); time.sleep(0.5); scroll_desk(a, -300)
                 e = wait_engine(a, 30); switch(a, "c-b.pdf"); time.sleep(0.5)
+            time.sleep(5)   # let A's own requests (thumbnails, pages) finish, so B's open is the one the engine reads
             e = wait_engine(a, 30); P(f"ROUND {rnd}: engine pid {e}; SIGSTOP, then open B, then SIGKILL")
             sig(e, signal.SIGSTOP); time.sleep(0.3)
             if rnd == 1: send_open(a, B)
             else: click_text(a, ".rstopped button", "Try again")
-            time.sleep(1.5); sig(e, signal.SIGKILL); t0 = time.time()
+            time.sleep(3); sig(e, signal.SIGKILL); t0 = time.time()   # 3 s: the open saves the tab list before it asks the engine
             dt, bar = wait_for(lambda: stopped(a), 3)
             # Since CR21 (patch 39) only the file being read is blamed: a request still waiting its turn opens again
             # quietly on the new engine. Kill each new engine until B's own request is the one cut (at most 3 more).

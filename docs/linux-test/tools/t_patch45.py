@@ -4,7 +4,7 @@
 #            overflow a pool thread in the app)
 #   findbox  AT-49: the Find boxes don't capitalise, correct or spell-check (autocapitalize/autocorrect/spellcheck)
 #   wt33     WT-33: keys typed while the command bar opens keep their order
-#   wt29     WT-29: the page-operation card's list says "nothing is left out" for a plain file
+#   (WT-29, "nothing is left out" in the page-operation list, is read from t_patch33.py pageops / bind)
 # Usage: t_patch45.py <p38 fixture dir: big.pdf, plain.pdf> <crash dir> <part>
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
@@ -40,11 +40,5 @@ elif PART == "wt33":
         a.key("Escape")
     finally: fin(a)
 
-elif PART == "wt29":
-    a = mk(1)
-    try:
-        a.launch(); open_tab(a, copy(PLAIN, "p-a.pdf")); a.invoke("doc.split"); time.sleep(1.5)
-        P("Split card:", a.js("var d=[...document.querySelectorAll('.rdlg, .card')].filter(e=>e.offsetParent).pop(); return d ? d.innerText.replace(/\\s+/g,' ').slice(0,300) : null"))
-    finally: fin(a)
 else:
     P("unknown part", PART)

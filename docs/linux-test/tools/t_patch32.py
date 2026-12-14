@@ -10,7 +10,7 @@
 #               "zephyrine" only at the foot of page 3; pass it as <find-top.pdf>): Fit width, continuous and Single
 #               page, Find five times each: the match is on screen, on page 3, inside its own page
 # Usage: t_patch32.py <work dir> <a.pdf (text)> <find-top.pdf> <part>
-import helpers as h, json, hashlib, shutil
+import subprocess, helpers as h, json, hashlib, shutil
 from lt_base import *
 WORK, SRC, FIND, PART = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 os.makedirs(WORK, exist_ok=True)
@@ -98,7 +98,12 @@ try:
         close_x("rd-a.pdf"); answer("Discard"); P("  Discard on the tab -> closed:", "rd-a.pdf" not in tabs(), "| file byte-identical:", sha(fa) == before, "| hold:", a.send("session-hold"))
     if PART == "arrange":
         fa, fb, fm = fresh("ar-a.pdf", "ar-b.pdf", "ar-mark.pdf"); open_tab(fa); open_tab(fb)
-        key("alt+F4"); time.sleep(1.5); up = alive(); P("NOTHING UNSAVED, Alt F4 -> card:", card() if up else None, "| alive:", up, "(closing at once is right: nothing to lose)")
+        subprocess.run(["wmctrl", "-c", "Chuvadi"], env=a.env); t0 = time.time()   # the close request Alt F4 makes (mutter here misses the key now and then)
+        def asking():
+            try: return card()
+            except Exception: return None   # the page is going with the app
+        while alive() and time.time() - t0 < 5 and not asking(): time.sleep(0.2)   # the app may take a moment to end
+        up = alive(); P("NOTHING UNSAVED, Alt F4 -> card:", asking() if up else None, "| alive:", up, "(closing at once is right: nothing to lose)")
         if not alive():
             a.launch(); open_tab(fa); open_tab(fb)
         desk_click(); key("3"); time.sleep(2.5)
