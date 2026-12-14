@@ -27,7 +27,8 @@ C[final]="t_final.py"; C[multi]="t_multi.py /home/claude/crop/rot4.pdf"; C[drag]
 C[print]="t_print.py /home/claude/crop/rot4.pdf"; C[crop]="t_crop.py /home/claude/crop/crop.pdf"
 C[remote-cups]="LX:remote-cups-test.py \$APP /home/claude/lt/five-pages.pdf $M/rc$NN"
 C[d205]="t_d205.py \$APP /home/claude/lt/five-pages.pdf $M/d205 \$LX"
-for s in links press narrow; do C[bl67-$s]="t_bl67.py $M/p38 $M/bl67w $s"; done
+for s in links narrow; do C[bl67-$s]="t_bl67.py $M/p38 $M/bl67w $s"; done
+C[bl67-press]="t_bl67.py $M/p35 $M/bl67w press"
 C[bl67-held-pdf]="t_bl67.py $M/p38 $M/bl67w held pdf"; C[linkorder]="t_linkorder.py"
 case "$PART" in
   list) printf '%s\n' "${!C[@]}" | sort; exit 0 ;;

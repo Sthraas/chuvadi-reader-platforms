@@ -1979,3 +1979,12 @@ every fresh build** until it's handled. 10.0.16 of all three packages is on nuge
   package change. Against: hides a high-severity notice; an auditor would ask why.
 
 **Lean: A**, with B only if A can't make the next patch. Not C.
+
+## Linux Test — 14 Dec: a new baseline on 43616ff7 after the workspace reset
+
+Every one of the 73 parts of `tools/regress.sh` ran on a `-p:UiTest=true` build of 43616ff7 (the app of 08950d89),
+outputs `/home/claude/mk/out/33-*.txt`: all clean, no tracebacks, the same results as recorded for 08950d89
+(engine: the bomb peaks at 754 MB in the engine, app 288 MB; 400 pages scrolled keep 24 drawn, app 497 MB; Press
+keeps the lock; print-server names refused; the session-end, patch 29–38 and B-43 checks as before). This machine was
+rebuilt from the repo alone (`tools/mkenv.sh`, `tools/mkfx_all.py`), so a reset now costs minutes. One runner fix:
+`bl67-press` takes the patch 35 fixtures. Patch 44 will be compared against this (`regress.sh 34 cmp 33`).
