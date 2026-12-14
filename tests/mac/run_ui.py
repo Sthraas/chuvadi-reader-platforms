@@ -3108,6 +3108,13 @@ def main():
     if A.suite == "railse":
         rails(only_passes="e")
         return
+    if A.suite == "p47":
+        m36_find_typing()
+        m34_probe()
+        rails()
+        p29()
+        p26()
+        return
     if A.suite == "m36":
         m36_find_typing()
         return

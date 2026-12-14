@@ -1,0 +1,1156 @@
+diff --git a/src/ChuvadiReader.Core/Documents/UserProfileService.cs b/src/ChuvadiReader.Core/Documents/UserProfileService.cs
+index c75eea19..56ad4b2c 100644
+--- a/src/ChuvadiReader.Core/Documents/UserProfileService.cs
++++ b/src/ChuvadiReader.Core/Documents/UserProfileService.cs
+@@ -10,16 +10,18 @@ namespace ChuvadiReader.Core.Documents;
+ /// </summary>
+ public sealed class UserProfileService
+ {
+-    private const string StorageKey = "name";
++    public const string StorageKey = "name";
+     private readonly IAppStorage _storage;
+     private string? _preferred;
+ 
+     private readonly IAccount? _account;
+ 
+     /// <param name="account">Who is using the app (desktop: the OS account; Web: the Sangam identity).</param>
+-    public UserProfileService(IAppStorage storage, IAccount? account = null)
++    /// <param name="appearance">D-251: where the host keeps appearance settings, if apart from the rest (the portal:
++    /// the person's browser); the greeting name goes with them.</param>
++    public UserProfileService(IAppStorage storage, IAccount? account = null, IAppearanceStorage? appearance = null)
+     {
+-        _storage = storage;
++        _storage = AppearanceSettings.Route(storage, appearance);
+         _account = account;
+     }
+ 
+diff --git a/src/ChuvadiReader.Core/Reader/DeepWork.cs b/src/ChuvadiReader.Core/Reader/DeepWork.cs
+index 1bf0d0cc..cdc936d0 100644
+--- a/src/ChuvadiReader.Core/Reader/DeepWork.cs
++++ b/src/ChuvadiReader.Core/Reader/DeepWork.cs
+@@ -17,20 +17,38 @@ namespace ChuvadiReader.Core.Reader;
+ public static class DeepWork
+ {
+     /// <summary>The stack every deep-work thread gets: room for the deepest file (D-202 section 3).</summary>
+-    public const int StackBytes = 16 * 1024 * 1024;
++    public const int StackBytes = DeepWorkPool.StackBytes;
+ 
+     /// <summary>How many documents may draw at once.</summary>
+     public static readonly int MaxThreads = Math.Clamp(Environment.ProcessorCount, 2, 4);
+ 
+-    private static readonly BlockingCollection<Action> Queue = new();
+-    private static int _threads, _idle;
++    private static readonly DeepWorkPool Shared = new(MaxThreads);
+ 
+     /// <summary>Runs <paramref name="work"/> on a deep-work thread and returns its result (or its exception).</summary>
+-    public static Task<T> RunAsync<T>(Func<T> work)
++    public static Task<T> RunAsync<T>(Func<T> work) => Shared.RunAsync(work);
++
++    /// <summary>True on a deep-work thread (the tests ask).</summary>
++    public static bool OnDeepThread => Thread.CurrentThread.Name == DeepWorkPool.ThreadName;
++}
++
++/// <summary>The threads behind <see cref="DeepWork"/>: one queue and up to <see cref="MaxThreads"/> threads with a
++/// stated stack. Its own class so a test can have a pool nobody else is using (the shared one is busy with every
++/// other test's pages).</summary>
++public sealed class DeepWorkPool(int maxThreads)
++{
++    public const int StackBytes = 16 * 1024 * 1024;
++    internal const string ThreadName = "chuvadi-deep-work";
++
++    private readonly BlockingCollection<Action> _queue = new();
++    private int _threads, _idle;   // _idle counts threads waiting for work, and threads just made (they will be)
++
++    public int MaxThreads { get; } = Math.Max(1, maxThreads);
++
++    public Task<T> RunAsync<T>(Func<T> work)
+     {
+         ArgumentNullException.ThrowIfNull(work);
+         var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+-        Queue.Add(() =>
++        _queue.Add(() =>
+         {
+             try { done.SetResult(work()); }
+             catch (Exception ex) { done.SetException(ex); }
+@@ -39,38 +57,36 @@ public static class DeepWork
+         return done.Task;
+     }
+ 
+-    /// <summary>True on a deep-work thread (the tests ask).</summary>
+-    public static bool OnDeepThread => Thread.CurrentThread.Name == ThreadName;
+-
+-    private const string ThreadName = "chuvadi-deep-work";
+-
+-    private static void Grow()
++    // A new thread whenever more work waits than there are threads free to take it, up to the limit. Asking only
++    // "is any thread idle?" let a second piece of work wait behind a busy one while a thread could have been made
++    // (CI, macOS, patch 47).
++    private void Grow()
+     {
+         while (true)
+         {
+             var threads = Volatile.Read(ref _threads);
+-            if (Volatile.Read(ref _idle) > 0 || threads >= MaxThreads) return;
++            if (threads >= MaxThreads || _queue.Count <= Volatile.Read(ref _idle)) return;
+             if (Interlocked.CompareExchange(ref _threads, threads + 1, threads) != threads) continue;
++            Interlocked.Increment(ref _idle);   // counted as free from now, so the next look doesn't make another for the same work
+             new Thread(Work, StackBytes) { IsBackground = true, Name = ThreadName }.Start();
+-            return;
+         }
+     }
+ 
+-    private static void Work()
++    private void Work()
+     {
+         while (true)
+         {
+-            Interlocked.Increment(ref _idle);
+             RunNext();
++            Interlocked.Increment(ref _idle);
+         }
+     }
+ 
+     // Its own frame, so nothing of the work (its closure: the document, the page, the answer) stays referenced from
+     // this thread while it waits for the next: a closed document must be free to go (MemoryAfterCloseTests).
+     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+-    private static void RunNext()
++    private void RunNext()
+     {
+-        var next = Queue.Take();
++        var next = _queue.Take();
+         Interlocked.Decrement(ref _idle);
+         next();
+     }
+diff --git a/src/ChuvadiReader.Core/Storage/AppearanceSettings.cs b/src/ChuvadiReader.Core/Storage/AppearanceSettings.cs
+index 682051b1..8890cd0a 100644
+--- a/src/ChuvadiReader.Core/Storage/AppearanceSettings.cs
++++ b/src/ChuvadiReader.Core/Storage/AppearanceSettings.cs
+@@ -4,8 +4,8 @@ namespace ChuvadiReader.Core.Storage;
+ 
+ /// <summary>
+ /// W-10 (D-247 (b)): the appearance settings, which a host may keep apart from the rest of the app's state
+-/// (<see cref="IAppearanceStorage"/>; the portal keeps them only in the person's browser). Everything else (the
+-/// greeting name, folders, recent files, paths, how new files are named) stays in <see cref="IAppStorage"/>.
++/// (<see cref="IAppearanceStorage"/>; the portal keeps them only in the person's browser), the greeting name with them
++/// (D-251). Everything else (folders, recent files, paths, how new files are named) stays in <see cref="IAppStorage"/>.
+ /// </summary>
+ public static class AppearanceSettings
+ {
+@@ -19,6 +19,7 @@ public static class AppearanceSettings
+         PreferencesService.PageStepperKey,
+         PreferencesService.DesksPerRowKey,
+         PreferencesService.TamilGreetingKey,
++        Documents.UserProfileService.StorageKey,   // D-251: the greeting name goes with the appearance settings (D-247)
+     };
+ 
+     /// <summary>The store a settings service reads and writes: <paramref name="storage"/> as it is, unless the host
+diff --git a/src/ChuvadiReader.Hosting/ChuvadiReaderServices.cs b/src/ChuvadiReader.Hosting/ChuvadiReaderServices.cs
+index d5be93b7..34e6b6b0 100644
+--- a/src/ChuvadiReader.Hosting/ChuvadiReaderServices.cs
++++ b/src/ChuvadiReader.Hosting/ChuvadiReaderServices.cs
+@@ -113,6 +113,9 @@ public static class ChuvadiReaderServices
+         // D-158: one page-image store per process, whatever the lifetime of the rest (the portal's endpoint reads it).
+         Shared<PageImages>(services);
+ 
++        // Portal contract items 1 and 2: one record of engine deaths per process (the viewing engine and every job's).
++        Shared<ChuvadiReader.Hosting.Engine.EngineLedger>(services);
++
+         return services;
+     }
+ 
+diff --git a/src/ChuvadiReader.Hosting/Engine/EngineConnection.cs b/src/ChuvadiReader.Hosting/Engine/EngineConnection.cs
+index 6a71a8a4..eaa560af 100644
+--- a/src/ChuvadiReader.Hosting/Engine/EngineConnection.cs
++++ b/src/ChuvadiReader.Hosting/Engine/EngineConnection.cs
+@@ -19,20 +19,26 @@ public sealed class EngineConnection : IDisposable
+ 
+     // Linux 36b: a Cancel is written beside a request waiting for its answer, so every write to the engine takes this.
+     private readonly object _writing = new();
+-    private readonly Dictionary<string, int> _stopsByFile = new(OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
+-    private readonly Queue<DateTime> _deaths = new();
+-    private int _restStage;
++    private readonly EngineLedger _ledger;
+     private IEngineProcess? _process;
+     private TaskCompletionSource<string>? _dying;
+     private int _generation;
+     private bool _disposed;
+ 
+-    public EngineConnection(IParseEngineHost host, EngineStart limits)
++    /// <param name="host">Starts the engine processes.</param>
++    /// <param name="limits">The limits each engine runs under, and its purpose.</param>
++    /// <param name="ledger">The process's record of engine deaths (portal contract items 1 and 2), shared by every
++    /// engine; a ledger of this connection's own when none is given (tests).</param>
++    public EngineConnection(IParseEngineHost host, EngineStart limits, EngineLedger? ledger = null)
+     {
+         _host = host;
+         _limits = limits;
++        _ledger = ledger ?? new EngineLedger();
+     }
+ 
++    /// <summary>The record of engine deaths this connection reports to.</summary>
++    public EngineLedger Ledger => _ledger;
++
+     /// <summary>Counts engine starts; a session opened on an earlier one opens its file again.</summary>
+     public int Generation => _generation;
+ 
+@@ -87,6 +93,9 @@ public sealed class EngineConnection : IDisposable
+         {
+             ObjectDisposedException.ThrowIf(_disposed, this);
+             ct.ThrowIfCancellationRequested();   // CR21: its tab closed while it waited for its turn
++            // Portal contract item 2: a file refused for this person (stopped engines twice, here or in a worker before
++            // this one) never reaches an engine; it says what a second stop says.
++            if (path is not null && _ledger.IsRefused(path)) throw new EngineStoppedException("stopped", fileName, Math.Max(2, _ledger.StopsOf(path)));
+             var process = await EnsureStartedAsync(ct).ConfigureAwait(false);
+             ct.ThrowIfCancellationRequested();
+             Requests++;
+@@ -108,17 +117,15 @@ public sealed class EngineConnection : IDisposable
+             }
+ 
+             // Past its time, dying, or gone: end it now; the next request starts another.
++            // Android's P-14 (run 113): the reason comes from this engine's own last words (its dying line, or "exited"),
++            // never the engine before's: kept across engines, a stop for memory made every later crash read "memory".
++            var said = dying.IsCompletedSuccessfully ? dying.Result : null;
+             var reason = first == exchange || first == dying
+-                ? (LastDyingLine is { } line && line.Contains("memory", StringComparison.OrdinalIgnoreCase) ? "memory" : "stopped")
++                ? (said is not null && said.Contains("memory", StringComparison.OrdinalIgnoreCase) ? "memory" : "stopped")
+                 : "time";
+             Stops++;
+             EndProcess();
+-            lock (_deaths) _deaths.Enqueue(DateTime.UtcNow);
+-            var times = 1;
+-            if (path is not null)
+-            {
+-                lock (_stopsByFile) _stopsByFile[path] = times = _stopsByFile.GetValueOrDefault(path) + 1;
+-            }
++            var times = _ledger.NoteDeath(reason, _limits.Purpose, fileName, path);   // portal contract item 1: the event follows
+ 
+             StartInBackground(TimeSpan.Zero);   // the replacement, ready for the next file (it waits for this turn to end)
+             throw new EngineStoppedException(reason, fileName, times);
+@@ -157,26 +164,12 @@ public sealed class EngineConnection : IDisposable
+     /// <summary>How many times <paramref name="path"/> has stopped the engine in this run.</summary>
+     public int StopsOf(string path)
+     {
+-        lock (_stopsByFile) return _stopsByFile.GetValueOrDefault(path);
++        return _ledger.StopsOf(path);
+     }
+ 
+     /// <summary>D-202 section 6: after 3 engine deaths in a minute, the next start waits 5 s, then 20 s, then 60 s, so
+     /// a hostile file can't keep a processor busy restarting. Zero when there's no wait.</summary>
+-    public TimeSpan RestBeforeStart()
+-    {
+-        lock (_deaths)
+-        {
+-            var now = DateTime.UtcNow;
+-            while (_deaths.Count > 0 && now - _deaths.Peek() > TimeSpan.FromMinutes(1)) _deaths.Dequeue();
+-            if (_deaths.Count < 3)
+-            {
+-                _restStage = 0;
+-                return TimeSpan.Zero;
+-            }
+-
+-            return _restStage switch { 0 => TimeSpan.FromSeconds(5), 1 => TimeSpan.FromSeconds(20), _ => TimeSpan.FromSeconds(60) };
+-        }
+-    }
++    public TimeSpan RestBeforeStart() => _ledger.RestBeforeStart();
+ 
+     /// <summary>When the engine is resting before its next start (the tabs waiting can say so); null when not.</summary>
+     public DateTime? RestingUntil { get; private set; }
+@@ -195,7 +188,7 @@ public sealed class EngineConnection : IDisposable
+             RestingUntil = DateTime.UtcNow + rest;
+             try { await Task.Delay(rest, ct).ConfigureAwait(false); }
+             finally { RestingUntil = null; }
+-            lock (_deaths) _restStage++;
++            _ledger.Rested();
+         }
+ 
+         var process = await _host.StartAsync(_limits, ct).ConfigureAwait(false);
+@@ -224,8 +217,10 @@ public sealed class EngineConnection : IDisposable
+                 if (DyingLines.Any(d => line.Contains(d, StringComparison.OrdinalIgnoreCase)))
+                 {
+                     LastDyingLine = line.Trim();
+-                    process.Kill();   // don't wait for it to finish dying
++                    // Its words are recorded before it is ended: ending it closes its pipe, and the request may see that
++                    // first, so the reason must already be there to read (P-14, piece 6).
+                     dying.TrySetResult(line);
++                    process.Kill();   // don't wait for it to finish dying
+                     return;
+                 }
+             }
+diff --git a/src/ChuvadiReader.Hosting/Engine/EngineJobRunner.cs b/src/ChuvadiReader.Hosting/Engine/EngineJobRunner.cs
+index e2d121e3..15239b78 100644
+--- a/src/ChuvadiReader.Hosting/Engine/EngineJobRunner.cs
++++ b/src/ChuvadiReader.Hosting/Engine/EngineJobRunner.cs
+@@ -9,7 +9,7 @@ namespace ChuvadiReader.Hosting.Engine;
+ /// and viewing never waits behind a job. With no engine (other hosts, or <c>CHVD_NO_ENGINE=1</c>) the job runs in the
+ /// app, as before.
+ /// </summary>
+-public sealed class EngineJobRunner(IParseEngineHost host) : IJobEngine
++public sealed class EngineJobRunner(IParseEngineHost host, EngineLedger? ledger = null) : IJobEngine
+ {
+     /// <summary>How long a job may take before its engine is ended ("it took too long").</summary>
+     public static readonly TimeSpan JobLimit = TimeSpan.FromMinutes(10);
+@@ -20,7 +20,7 @@ public sealed class EngineJobRunner(IParseEngineHost host) : IJobEngine
+     public byte[]? RunJob(JobRequest request, ReadOnlyMemory<byte> data, string? fileName, CancellationToken cancellationToken)
+     {
+         if (!host.HasEngine) return null;
+-        using var engine = new EngineConnection(host, host.Profile.Limits with { Purpose = "tool" });   // the platform contract's name for a writing job's engine
++        using var engine = new EngineConnection(host, host.Profile.Limits with { Purpose = "tool" }, ledger);   // deaths and back-off shared with the viewing engine   // the platform contract's name for a writing job's engine
+         var payload = EngineJobs.Pack(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(request, JobJson.Default.JobRequest), data.Span);
+         Jobs++;   // refused or failed jobs ran there too
+         return engine.SendAsync(EngineWire.RunJob, payload, JobLimit, fileName, cancellationToken).GetAwaiter().GetResult();
+diff --git a/src/ChuvadiReader.Hosting/Engine/EngineLedger.cs b/src/ChuvadiReader.Hosting/Engine/EngineLedger.cs
+new file mode 100644
+index 00000000..e488520d
+--- /dev/null
++++ b/src/ChuvadiReader.Hosting/Engine/EngineLedger.cs
+@@ -0,0 +1,176 @@
++using System.Security.Cryptography;
++
++namespace ChuvadiReader.Hosting.Engine;
++
++/// <summary>One engine's death, as the kit tells the host (portal contract item 1: Web's W-3 and W-4).</summary>
++/// <param name="At">When it died (UTC).</param>
++/// <param name="Reason">"time", "memory" or "stopped", as the bar says it.</param>
++/// <param name="Purpose">"view" for the viewing engine, "tool" for a writing job's.</param>
++/// <param name="FileName">The name of the file it was reading, for the person; null when none.</param>
++/// <param name="FilePath">The file's path, when the request named it (viewing requests do; writing jobs don't yet).</param>
++/// <param name="Times">How many times this file has stopped an engine in this process.</param>
++/// <param name="Fingerprint">SHA-256 of the whole file, lower-case hex (Web's notes, item 6); null without a path or
++/// when the file can't be read.</param>
++public sealed record EngineDeath(DateTime At, string Reason, string Purpose, string? FileName, string? FilePath, int Times, string? Fingerprint);
++
++/// <summary>
++/// D-202 section 6, for every engine in this process: the deaths that drive the back-off (3 in a minute, then rests of
++/// 5, 20 and 60 s), how often each file has stopped an engine, and the files refused outright. The viewing engine and
++/// every writing job's engine report here, so a hostile file can't get fresh tries by moving between them.
++/// </summary>
++/// <remarks>
++/// Portal contract items 1 and 2: the worker listens to <see cref="Died"/> and reports each death to the gateway (W-3,
++/// W-4); a worker that replaces a dead one calls <see cref="Seed"/> with what the gateway kept, so the back-off carries
++/// on where it was and a file refused for this person stays refused. Desktop hosts don't need to do anything.
++/// </remarks>
++public sealed class EngineLedger
++{
++    private readonly object _gate = new();
++    private readonly Queue<DateTime> _deaths = new();
++    private readonly Dictionary<string, int> _stopsByFile = new(OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
++    private readonly HashSet<string> _refused = new(StringComparer.OrdinalIgnoreCase);
++    private readonly Dictionary<string, (long Length, DateTime Written, string Print)> _prints = new(StringComparer.Ordinal);
++    private int _restStage;
++
++    /// <summary>Raised after each engine death, off the request's path (the fingerprint is worked out first). A handler
++    /// that throws is ignored.</summary>
++    public event Action<EngineDeath>? Died;
++
++    /// <summary>The deaths still counting toward the back-off (the last minute), oldest first. What a worker hands on.</summary>
++    public IReadOnlyList<DateTime> RecentDeaths
++    {
++        get
++        {
++            lock (_gate)
++            {
++                Prune(DateTime.UtcNow);
++                return [.. _deaths];
++            }
++        }
++    }
++
++    /// <summary>The fingerprints refused outright: seeded, and every file that has stopped an engine twice here.</summary>
++    public IReadOnlyCollection<string> Refused
++    {
++        get { lock (_gate) return [.. _refused]; }
++    }
++
++    /// <summary>Portal contract item 2: at worker start, what the gateway kept. Deaths older than a minute are dropped;
++    /// fingerprints are SHA-256 of the whole file, as <see cref="Fingerprint"/> gives them.</summary>
++    public void Seed(IEnumerable<DateTime> recentDeaths, IEnumerable<string> refusedFingerprints)
++    {
++        ArgumentNullException.ThrowIfNull(recentDeaths);
++        ArgumentNullException.ThrowIfNull(refusedFingerprints);
++        lock (_gate)
++        {
++            foreach (var at in recentDeaths.Select(d => d.ToUniversalTime()).Order()) _deaths.Enqueue(at);
++            foreach (var print in refusedFingerprints) _refused.Add(print);
++            Prune(DateTime.UtcNow);
++        }
++    }
++
++    /// <summary>How many times <paramref name="path"/> has stopped an engine in this process.</summary>
++    public int StopsOf(string path)
++    {
++        lock (_gate) return _stopsByFile.GetValueOrDefault(path);
++    }
++
++    /// <summary>True when <paramref name="path"/> is a refused file (its fingerprint is on the list). Reads the file only
++    /// when something is refused, and once per version of it.</summary>
++    public bool IsRefused(string path)
++    {
++        lock (_gate)
++        {
++            if (_refused.Count == 0) return false;
++        }
++
++        var print = PrintOf(path);
++        lock (_gate) return print is not null && _refused.Contains(print);
++    }
++
++    /// <summary>D-202 section 6: after 3 engine deaths in a minute, the next start waits 5 s, then 20 s, then 60 s. Zero
++    /// when there's no wait.</summary>
++    public TimeSpan RestBeforeStart()
++    {
++        lock (_gate)
++        {
++            Prune(DateTime.UtcNow);
++            if (_deaths.Count < 3)
++            {
++                _restStage = 0;
++                return TimeSpan.Zero;
++            }
++
++            return _restStage switch { 0 => TimeSpan.FromSeconds(5), 1 => TimeSpan.FromSeconds(20), _ => TimeSpan.FromSeconds(60) };
++        }
++    }
++
++    /// <summary>A rest has been taken: the next one is longer.</summary>
++    internal void Rested()
++    {
++        lock (_gate) _restStage++;
++    }
++
++    /// <summary>An engine died while reading <paramref name="path"/> (null when the request named none). Returns how many
++    /// times that file has now stopped an engine; the event follows on its own.</summary>
++    internal int NoteDeath(string reason, string purpose, string? fileName, string? path)
++    {
++        var at = DateTime.UtcNow;
++        var times = 1;
++        lock (_gate)
++        {
++            _deaths.Enqueue(at);
++            if (path is not null) _stopsByFile[path] = times = _stopsByFile.GetValueOrDefault(path) + 1;
++        }
++
++        _ = Task.Run(() =>
++        {
++            var print = path is null ? null : PrintOf(path);
++            if (print is not null && times >= 2)
++            {
++                lock (_gate) _refused.Add(print);   // D-202: stopped twice, refused for the rest of this process
++            }
++
++            var death = new EngineDeath(at, reason, purpose, fileName, path, times, print);
++            foreach (var handler in Died?.GetInvocationList() ?? [])
++            {
++                try { ((Action<EngineDeath>)handler)(death); }
++                catch { /* a listener's fault never reaches the reader */ }
++            }
++        });
++        return times;
++    }
++
++    /// <summary>SHA-256 of the whole file, lower-case hex: the value the worker and gateway share (Web's notes, item 6).</summary>
++    public static string Fingerprint(string path)
++    {
++        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16, FileOptions.SequentialScan);
++        return Convert.ToHexStringLower(SHA256.HashData(file));
++    }
++
++    private string? PrintOf(string path)
++    {
++        try
++        {
++            var info = new FileInfo(path);
++            if (!info.Exists) return null;
++            lock (_gate)
++            {
++                if (_prints.TryGetValue(path, out var known) && known.Length == info.Length && known.Written == info.LastWriteTimeUtc) return known.Print;
++            }
++
++            var print = Fingerprint(path);
++            lock (_gate) _prints[path] = (info.Length, info.LastWriteTimeUtc, print);
++            return print;
++        }
++        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
++        {
++            return null;
++        }
++    }
++
++    private void Prune(DateTime now)
++    {
++        while (_deaths.Count > 0 && now - _deaths.Peek() > TimeSpan.FromMinutes(1)) _deaths.Dequeue();
++    }
++}
+diff --git a/src/ChuvadiReader.Hosting/Engine/EnginePdfReader.cs b/src/ChuvadiReader.Hosting/Engine/EnginePdfReader.cs
+index 8cab5ba0..c2f6c91e 100644
+--- a/src/ChuvadiReader.Hosting/Engine/EnginePdfReader.cs
++++ b/src/ChuvadiReader.Hosting/Engine/EnginePdfReader.cs
+@@ -17,7 +17,12 @@ public sealed class EnginePdfReader : IPdfReader, IDisposable
+     private readonly PageImages _images;
+     private readonly IPageImageOwner _owner;
+ 
+-    public EnginePdfReader(IParseEngineHost host, PageImages images, IPageImageOwner owner)
++    /// <param name="host">The host's engine, if it has one.</param>
++    /// <param name="images">Where page images are kept.</param>
++    /// <param name="owner">Whose page images they are.</param>
++    /// <param name="ledger">The process's record of engine deaths, shared with the writing jobs' engines (portal contract
++    /// items 1 and 2).</param>
++    public EnginePdfReader(IParseEngineHost host, PageImages images, IPageImageOwner owner, EngineLedger? ledger = null)
+     {
+         _images = images;
+         _owner = owner;
+@@ -25,7 +30,7 @@ public sealed class EnginePdfReader : IPdfReader, IDisposable
+         if (host.HasEngine)
+         {
+             var profile = host.Profile;   // W-13: the host's limits and start time (the desktop's unless it says otherwise)
+-            _engine = new EngineConnection(host, profile.Limits);
++            _engine = new EngineConnection(host, profile.Limits, ledger);
+             if (profile.Starts == EngineStartsWhen.SoonAfterFirstScreen) _engine.WarmUpSoon();   // E1: about a second after the first screen, never in its way; E2 starts with the first document
+         }
+     }
+@@ -179,8 +184,13 @@ public sealed class EngineSession : IPdfSession
+     private (string Svg, string[] Tokens) TakeImages(byte[] payload)
+     {
+         var (head, images) = EngineWire.UnpackPage(payload);
+-        Interlocked.Add(ref _received, payload.LongLength);   // 36c: what this document's pages brought into the app
+         var svg = head.Svg;
++        // 36c, Linux finding 8: what this document's pages hold in the app, counted as the app's own reader counts it
++        // (the drawing as .NET text, two bytes a character, plus its pictures), not the bytes received: a drawing
++        // received as somewhat under 64 MB held about 100 MB here, and its close asked for no relief.
++        long held = (long)svg.Length * sizeof(char);
++        foreach (var image in images) held += image.Length;
++        Interlocked.Add(ref _received, held);
+         var tokens = new string[head.Images.Length];
+         for (var i = 0; i < head.Images.Length; i++)
+         {
+@@ -309,10 +319,13 @@ public sealed class EngineSession : IPdfSession
+         ChuvadiReader.Core.Reader.ReaderMemory.AfterClose(Interlocked.Read(ref _received), 0);
+     }
+ 
+-    /// <summary>36c: bytes this document's pages and thumbnails brought into the app (its pictures arrive as their own
+-    /// bytes, not as text inside the drawing, so this is about what the app held for them).</summary>
++    /// <summary>36c: bytes this document's pages and thumbnails hold in the app: their drawings as .NET text (two bytes a
++    /// character) and their pictures, the same measure as the app's own reader (Linux finding 8).</summary>
+     private long _received;
+ 
++    /// <summary>For tests: what <see cref="_received"/> holds now.</summary>
++    internal long HeldBytes => Interlocked.Read(ref _received);
++
+     private static IReadOnlyList<PdfLayerInfo> ToInfo(LayerDto[] layers) =>
+         layers.Select(l => new PdfLayerInfo(l.Id, l.Name, l.IsVisibleByDefault, l.IsVisible, l.IsLocked, l.Intents, l.GroupCount)).ToList();
+ 
+diff --git a/src/ChuvadiReader.Ui/Components/Platform/PlatformText.cs b/src/ChuvadiReader.Ui/Components/Platform/PlatformText.cs
+index f772a570..8ea0977e 100644
+--- a/src/ChuvadiReader.Ui/Components/Platform/PlatformText.cs
++++ b/src/ChuvadiReader.Ui/Components/Platform/PlatformText.cs
+@@ -68,10 +68,11 @@ public static class PlatformText
+     /// tap and its card shows the reason in place of its fields.</summary>
+     public static bool ReasonOnTap(IPlatformInfo platform) => platform.Input.HasFlag(InputKinds.Touch);
+ 
+-    /// <summary>D-247 (W-10 (b)): where Settings keep what is changed. The portal keeps appearance settings in the
+-    /// person's own browser, nothing on the server; the desktop apps save them on the device.</summary>
++    /// <summary>D-247 (W-10 (b)), worded by D-250 (N-7 (b)): where Settings keep what is changed. The portal keeps
++    /// only appearance in the person's own browser, nothing on the server, and the footer shows under every Settings
++    /// page, so it names what is kept; the desktop apps save every setting on the device.</summary>
+     public static string SettingsSaved(IPlatformInfo platform) =>
+-        platform.Kind == PlatformKind.Web ? "Saved in this browser" : "Changes save automatically";
++        platform.Kind == PlatformKind.Web ? "Appearance is saved in this browser" : "Changes save automatically";
+ 
+     /// <summary>WT-35: settings that belong to the desktop app (kiosk, local sign-in and roles, the audit trail, crash
+     /// drafts, a diagnostics file on the Desktop) are left out where processing is on a shared server (the portal).</summary>
+diff --git a/src/ChuvadiReader.Ui/Components/Shell/CommandBar.razor b/src/ChuvadiReader.Ui/Components/Shell/CommandBar.razor
+index 2b73af73..ecdae0c5 100644
+--- a/src/ChuvadiReader.Ui/Components/Shell/CommandBar.razor
++++ b/src/ChuvadiReader.Ui/Components/Shell/CommandBar.razor
+@@ -14,7 +14,7 @@
+         <div class="cmd-field">
+             <Icon Name="search" Size="16" />
+             <input @ref="_input" class="cmd-in" placeholder="Find or do anything…" @bind="_query" @bind:event="oninput" @bind:after="OnQueryChanged"
+-                   @onkeydown="OnKey" @onkeydown:preventDefault="_swallow" spellcheck="false" />
++                   @onkeydown="OnKey" @onkeydown:preventDefault="_swallow" autocapitalize="off" autocorrect="off" spellcheck="false" />
+             <span class="kbd">Esc</span>
+         </div>
+         <div class="cmd-list">
+diff --git a/src/ChuvadiReader.Ui/Pages/Reader.razor b/src/ChuvadiReader.Ui/Pages/Reader.razor
+index 3b6634c5..3e019c4f 100644
+--- a/src/ChuvadiReader.Ui/Pages/Reader.razor
++++ b/src/ChuvadiReader.Ui/Pages/Reader.razor
+@@ -2467,7 +2467,9 @@
+         try
+         {
+             var sel = await _js.InvokeAsync<string?>("selectedText");
+-            if (!string.IsNullOrWhiteSpace(sel))
++            // M-36: letters typed while the page's selection was being read are kept; the check above was made before
++            // the wait, so it is made again here.
++            if (!string.IsNullOrWhiteSpace(sel) && string.IsNullOrEmpty(_findQuery))
+             {
+                 _findQuery = sel!.Trim();
+                 StateHasChanged();
+@@ -2522,6 +2524,10 @@
+             _findByPage = _findMatches.GroupBy(m => m.PageIndex).ToDictionary(g => g.Key, g => g.ToList());
+             _lastFindQuery = _findQuery;
+             _findIndex = _findMatches.Count > 0 ? 0 : -1;
++            // AT-53 (AT-49's count that stayed "…"): the count is known now; it shows before the jump, which waits
++            // for the match's page to be drawn and the scroll to land (seconds on a slow device).
++            _findSearching = false;
++            StateHasChanged();
+             if (_findIndex == 0) await JumpToFindMatch();
+         }
+         catch (OperationCanceledException) when (token.IsCancellationRequested)
+diff --git a/src/ChuvadiReader.Ui/wwwroot/js/shell.js b/src/ChuvadiReader.Ui/wwwroot/js/shell.js
+index 0f1f56d2..9145ae9e 100644
+--- a/src/ChuvadiReader.Ui/wwwroot/js/shell.js
++++ b/src/ChuvadiReader.Ui/wwwroot/js/shell.js
+@@ -49,6 +49,7 @@ function radioKey(e) {
+ // and the field is drawn and focused a moment later. Keys typed in that moment went to the page: lost, or taken as
+ // one-key commands ("layer" searched "ayer"). They are held here and put into the field when it takes the focus.
+ let typeAhead = null;
++export const FindTypeAheadMs = 3000;   // M-36: the Intel VM took over 1.5 s to focus the Find box
+ export function expectTyping(ms) { typeAhead = { buf: '', until: performance.now() + (ms || 1500) }; }
+ function typeAheadKey(e) {
+     if (!typeAhead) return false;
+@@ -118,6 +119,9 @@ export function init(dotnetRef) {
+             const box = document.querySelector('.mk-text.sel .mk-ta');
+             if (box) { try { box.focus({ preventScroll: true }); } catch { } return; }
+         }
++        // M-36 (15-Intel, Mac Test run 49264851389): Ctrl F's Find box is drawn, then focused a moment later (on the VM,
++        // more than 1.5 s); the first letters typed went to the page. Held as for Ctrl K until the box takes the focus.
++        if (c === 'Ctrl F' && document.querySelector('.rdesk')) expectTyping(FindTypeAheadMs);
+         if (READER_OWNED.has(c)) return;
+         if (c === 'Ctrl O' || c === 'Ctrl P' || c === 'Ctrl S' || c === 'Ctrl Shift S' || c === 'Ctrl B' || c === 'F11' || c === 'Ctrl Y') {
+             e.preventDefault();
+@@ -198,12 +202,27 @@ export function dispose() {
+ let railsOn = false;
+ let lastClick = null;
+ export const TwinClickMs = 400;
++// M-34 (macOS 26, Mac Test run 49232918547): an Accessibility press (VoiceOver's VO-Space) brings a stand-in mouse
++// pointer at 0,0 with no movement. Its pointerover would open a rail and it takes pointer capture; macOS 15 lets go
++// with a pointerout, macOS 26 never does, and the next real drag on the page is lost. So a stand-in neither opens a
++// rail nor keeps capture, and the rail closes once the press's pointerless click has acted. A stand-in is a mouse
++// pointer at 0,0 with no movement that comes just after a touch on the same rail (the log: touch over and down, then
++// the stand-in), so a real mouse, even one resting in the corner, is never taken for one.
++export const StandInMs = 1000;
++export const StandInAfterTouchMs = 300;
++let standIn = null;     // { id, at } of the last stand-in pointer seen
++let lastTouch = null;   // { rail, at } of the last touch over or down on a rail
++const recentStandIn = (e, id) => standIn !== null && e.timeStamp - standIn.at < StandInMs && (id === undefined || id === standIn.id);
+ export function watchRails() {
+     if (railsOn) return;
+     railsOn = true;
+     const railOf = n => (n && n.closest ? n.closest('.srail') : null);
++    const noteTouch = e => { if (e.pointerType === 'touch' && railOf(e.target)) lastTouch = { rail: railOf(e.target), at: e.timeStamp }; };
++    const isStandIn = e => e.pointerType === 'mouse' && e.clientX === 0 && e.clientY === 0 && !e.movementX && !e.movementY
++        && lastTouch !== null && e.timeStamp - lastTouch.at < StandInAfterTouchMs && railOf(e.target) === lastTouch.rail;
+     document.addEventListener('pointerover', e => {
+-        if (e.pointerType === 'touch') return;
++        if (e.pointerType === 'touch') { noteTouch(e); return; }
++        if (isStandIn(e)) { standIn = { id: e.pointerId, at: e.timeStamp }; return; }
+         const r = railOf(e.target);
+         if (r && !r.classList.contains('open')) r.classList.add('open');
+     }, true);
+@@ -212,12 +231,27 @@ export function watchRails() {
+         const r = railOf(e.target);
+         if (r && !r.contains(e.relatedTarget)) r.classList.remove('open');
+     }, true);
++    // M-30 (15-Intel, Mac Test run 49253385084) shares the shape: the VM's touch pointer takes capture at 0,0 on a
++    // rail control, and in the misses the next real clicks are lost. A capture taken at 0,0 on a rail, by any pointer,
++    // is never a real finger or mouse there, so it is let go too.
++    document.addEventListener('gotpointercapture', e => {
++        const atOrigin = e.clientX === 0 && e.clientY === 0 && !e.movementX && !e.movementY && railOf(e.target) !== null;
++        if (!recentStandIn(e, e.pointerId) && !atOrigin) return;
++        try { e.target.releasePointerCapture(e.pointerId); } catch { /* already gone */ }
++    }, true);
+     document.addEventListener('pointerdown', e => {
++        noteTouch(e);
+         for (const r of document.querySelectorAll('.srail.open')) {
+             if (!r.contains(e.target)) r.classList.remove('open');
+         }
+     }, true);
+     document.addEventListener('click', e => {
++        // The press's own click has no pointer: once it has acted, put away the rail the stand-in may have opened.
++        if (!(typeof e.pointerId === 'number' && e.pointerId > 0 && e.pointerType) && recentStandIn(e)) {
++            const r = railOf(e.target);
++            if (r) setTimeout(() => r.classList.remove('open'), 0);
++            standIn = null;
++        }
+         const control = e.target && e.target.closest ? e.target.closest('button, [role="button"], [role="menuitem"], [role="switch"], [role="tab"], a, label, input') : null;
+         if (!control) { lastClick = null; return; }
+         // A pointer's own click only: a keyboard's (Enter, Space) has no pointer type and is never a twin.
+diff --git a/tests/ChuvadiReader.Hosting.Tests/AppearanceStorageTests.cs b/tests/ChuvadiReader.Hosting.Tests/AppearanceStorageTests.cs
+index 36c25ad5..02929c1f 100644
+--- a/tests/ChuvadiReader.Hosting.Tests/AppearanceStorageTests.cs
++++ b/tests/ChuvadiReader.Hosting.Tests/AppearanceStorageTests.cs
+@@ -59,6 +59,11 @@ public class AppearanceStorageTests
+         Assert.True(state.Values.ContainsKey(PreferencesService.NamingKey));   // not appearance: stays with the app's state
+         Assert.False(browser.Values.ContainsKey(PreferencesService.NamingKey));
+ 
++        var profile = new ChuvadiReader.Core.Documents.UserProfileService(state, null, browser);   // D-251: the greeting name goes there too
++        await profile.SetPreferredNameAsync("Arun");
++        Assert.Equal("Arun", browser.Values["name"]);
++        Assert.False(state.Values.ContainsKey("name"));
++
+         // A new visit reads them back from the browser.
+         var again = new ThemeService(new Store(), browser);
+         await again.HydrateAsync();
+@@ -80,9 +85,8 @@ public class AppearanceStorageTests
+     public void The_appearance_keys_are_appearance_only()
+     {
+         Assert.Equal(
+-            ["bench.perRow", "greeting.tamil", "page-stepper", "reading.default-fit", "reduce-motion", "theme", "ui-scale"],
++            ["bench.perRow", "greeting.tamil", "name", "page-stepper", "reading.default-fit", "reduce-motion", "theme", "ui-scale"],
+             AppearanceSettings.Keys.Order(StringComparer.Ordinal));
+-        Assert.DoesNotContain("name", AppearanceSettings.Keys);           // the greeting name: personal, not appearance
+         Assert.DoesNotContain("save-folder", AppearanceSettings.Keys);    // paths never go to the browser
+         Assert.DoesNotContain(PreferencesService.SplashKey, AppearanceSettings.Keys);   // the desktop host reads it before Blazor
+     }
+diff --git a/tests/ChuvadiReader.Hosting.Tests/EngineLedgerTests.cs b/tests/ChuvadiReader.Hosting.Tests/EngineLedgerTests.cs
+new file mode 100644
+index 00000000..abb9692a
+--- /dev/null
++++ b/tests/ChuvadiReader.Hosting.Tests/EngineLedgerTests.cs
+@@ -0,0 +1,191 @@
++using ChuvadiReader.Core.Engine;
++using ChuvadiReader.Core.Storage;
++using ChuvadiReader.Hosting.Engine;
++using ChuvadiReader.Platform;
++using Microsoft.Extensions.DependencyInjection;
++using Xunit;
++
++namespace ChuvadiReader.Hosting.Tests;
++
++/// <summary>Portal contract items 1 and 2 (Web's W-3 and W-4): the kit tells the host each engine death, with the file
++/// and its fingerprint, and a worker that replaces a dead one carries on from what the gateway kept.</summary>
++public sealed class EngineLedgerTests : IDisposable
++{
++    private readonly string _dir = Directory.CreateTempSubdirectory("chvd-ledger-").FullName;
++
++    public void Dispose() => Directory.Delete(_dir, recursive: true);
++
++    private string File(string name, string text)
++    {
++        var path = Path.Combine(_dir, name);
++        System.IO.File.WriteAllText(path, text);
++        return path;
++    }
++
++    [Fact]
++    public async Task A_death_is_told_with_its_reason_purpose_file_and_fingerprint()
++    {
++        var bad = File("bad.pdf", "%PDF-hostile");
++        var ledger = new EngineLedger();
++        var told = new TaskCompletionSource<EngineDeath>();
++        ledger.Died += d => told.TrySetResult(d);
++        using var engine = new EngineConnection(new DyingHost("Out of memory: 900 MB"), new EngineStart(0, 0, "view"), ledger);
++
++        var stop = await Assert.ThrowsAsync<EngineStoppedException>(() => engine.SendAsync(EngineWire.Ping, [], TimeSpan.FromSeconds(20), "bad.pdf", default, bad));
++        var death = await told.Task.WaitAsync(TimeSpan.FromSeconds(10));
++
++        Assert.Equal("memory", stop.Reason);
++        Assert.Equal(("memory", "view", "bad.pdf", bad, 1), (death.Reason, death.Purpose, death.FileName, death.FilePath, death.Times));
++        Assert.Equal(EngineLedger.Fingerprint(bad), death.Fingerprint);
++        Assert.Equal(64, death.Fingerprint!.Length);
++        Assert.True(DateTime.UtcNow - death.At < TimeSpan.FromSeconds(30));
++    }
++
++    [Fact]
++    public async Task The_viewing_engine_and_a_jobs_engine_count_on_one_ledger()
++    {
++        var bad = File("bad.pdf", "%PDF-hostile");
++        var ledger = new EngineLedger();
++        var deaths = new List<EngineDeath>();
++        ledger.Died += d => { lock (deaths) deaths.Add(d); };
++        using (var view = new EngineConnection(new DyingHost(""), new EngineStart(0, 0, "view"), ledger))
++        {
++            await Assert.ThrowsAsync<EngineStoppedException>(() => view.SendAsync(EngineWire.Ping, [], TimeSpan.FromSeconds(20), "bad.pdf", default, bad));
++        }
++
++        using (var tool = new EngineConnection(new DyingHost(""), new EngineStart(0, 0, "tool"), ledger))
++        {
++            var second = await Assert.ThrowsAsync<EngineStoppedException>(() => tool.SendAsync(EngineWire.Ping, [], TimeSpan.FromSeconds(20), "bad.pdf", default, bad));
++            Assert.Equal(2, second.Times);   // the bar says "each time": a new engine is no fresh try
++        }
++
++        await WaitFor(() => { lock (deaths) return deaths.Count == 2; });
++        lock (deaths) Assert.Equal(["view", "tool"], deaths.OrderBy(d => d.Times).Select(d => d.Purpose));
++        await WaitFor(() => ledger.Refused.Contains(EngineLedger.Fingerprint(bad)));   // stopped twice: refused from now on
++    }
++
++    [Fact]
++    public async Task A_refused_file_never_reaches_an_engine()
++    {
++        var bad = File("bad.pdf", "%PDF-hostile");
++        var good = File("good.pdf", "%PDF-fine");
++        var ledger = new EngineLedger();
++        ledger.Seed([], [EngineLedger.Fingerprint(bad).ToUpperInvariant()]);   // as the gateway kept it; case doesn't matter
++        var host = new DyingHost("");
++        using var engine = new EngineConnection(host, new EngineStart(0, 0, "view"), ledger);
++
++        var refused = await Assert.ThrowsAsync<EngineStoppedException>(() => engine.SendAsync(EngineWire.Ping, [], TimeSpan.FromSeconds(20), "bad.pdf", default, bad));
++        Assert.Equal(("stopped", "bad.pdf", 2), (refused.Reason, refused.FileName, refused.Times));
++        Assert.Equal(0, host.Starts);
++        Assert.Equal(0, engine.Stops);
++
++        await Assert.ThrowsAsync<EngineStoppedException>(() => engine.SendAsync(EngineWire.Ping, [], TimeSpan.FromSeconds(20), "good.pdf", default, good));
++        Assert.Equal(1, engine.Stops);   // another file still goes to the engine
++    }
++
++    [Fact]
++    public void A_new_worker_carries_on_the_back_off_where_it_was()
++    {
++        var ledger = new EngineLedger();
++        var now = DateTime.UtcNow;
++        ledger.Seed([now.AddSeconds(-20), now.AddSeconds(-10), now.AddSeconds(-5), now.AddMinutes(-5)], []);
++        Assert.Equal(3, ledger.RecentDeaths.Count);   // the one five minutes ago no longer counts
++        Assert.Equal(TimeSpan.FromSeconds(5), ledger.RestBeforeStart());
++        using var engine = new EngineConnection(new DyingHost(""), new EngineStart(0, 0, "view"), ledger);
++        Assert.Equal(TimeSpan.FromSeconds(5), engine.RestBeforeStart());
++
++        var fresh = new EngineLedger();
++        fresh.Seed([now.AddMinutes(-2)], []);
++        Assert.Equal(TimeSpan.Zero, fresh.RestBeforeStart());
++    }
++
++    [Fact]
++    public async Task A_listener_that_throws_never_reaches_the_reader()
++    {
++        var ledger = new EngineLedger();
++        var second = new TaskCompletionSource();
++        ledger.Died += _ => throw new InvalidOperationException("the worker's fault");
++        ledger.Died += _ => second.TrySetResult();
++        using var engine = new EngineConnection(new DyingHost(""), new EngineStart(0, 0, "view"), ledger);
++        var stop = await Assert.ThrowsAsync<EngineStoppedException>(() => engine.SendAsync(EngineWire.Ping, [], TimeSpan.FromSeconds(20), "a.pdf"));
++        Assert.Equal("stopped", stop.Reason);
++        await second.Task.WaitAsync(TimeSpan.FromSeconds(10));   // the next listener still hears
++    }
++
++    [Theory]
++    [InlineData(AppStateLifetime.Process)]
++    [InlineData(AppStateLifetime.PerConnection)]
++    public void One_ledger_per_process_whatever_the_lifetime(AppStateLifetime lifetime)
++    {
++        var services = new ServiceCollection();
++        services.AddChuvadiReader(lifetime);
++        services.AddSingleton<IAppStorage, HostingTests.MemoryStorage>();
++        using var sp = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
++        using var a = sp.CreateScope();
++        using var b = sp.CreateScope();
++        Assert.Same(a.ServiceProvider.GetRequiredService<EngineLedger>(), b.ServiceProvider.GetRequiredService<EngineLedger>());
++    }
++
++    private static async Task WaitFor(Func<bool> done)
++    {
++        for (var i = 0; i < 200 && !done(); i++) await Task.Delay(50);
++        Assert.True(done());
++    }
++
++    /// <summary>Every engine it starts answers nothing and dies at once, saying <c>lastWords</c> ("" for a silent crash).</summary>
++    private sealed class DyingHost(string lastWords) : IParseEngineHost
++    {
++        public int Starts;
++
++        public bool HasEngine => true;
++
++        public Task<IEngineProcess> StartAsync(EngineStart start, CancellationToken ct = default)
++        {
++            Interlocked.Increment(ref Starts);
++            return Task.FromResult<IEngineProcess>(new Dying(lastWords));
++        }
++    }
++
++    private sealed class Dying : IEngineProcess
++    {
++        private readonly TaskCompletionSource _exited = new(TaskCreationOptions.RunContinuationsAsynchronously);
++
++        public Dying(string lastWords)
++        {
++            Errors = new StringReader(lastWords);
++            Output = new UntilEnded(_exited.Task);
++            if (lastWords.Length == 0) _exited.TrySetResult();
++        }
++
++        public Stream Input { get; } = new MemoryStream();
++
++        public Stream Output { get; }
++
++        public TextReader Errors { get; }
++
++        public Task Exited => _exited.Task;
++
++        public void Kill() => _exited.TrySetResult();
++
++        public void Dispose() => _exited.TrySetResult();
++    }
++
++    private sealed class UntilEnded(Task ended) : Stream
++    {
++        public override bool CanRead => true;
++        public override bool CanSeek => false;
++        public override bool CanWrite => false;
++        public override long Length => 0;
++        public override long Position { get => 0; set { } }
++        public override void Flush() { }
++        public override int Read(byte[] buffer, int offset, int count)
++        {
++            ended.Wait();
++            return 0;
++        }
++
++        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
++        public override void SetLength(long value) => throw new NotSupportedException();
++        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
++    }
++}
+diff --git a/tests/ChuvadiReader.Hosting.Tests/EngineMemoryTests.cs b/tests/ChuvadiReader.Hosting.Tests/EngineMemoryTests.cs
+index 7b9d39a6..47df6c60 100644
+--- a/tests/ChuvadiReader.Hosting.Tests/EngineMemoryTests.cs
++++ b/tests/ChuvadiReader.Hosting.Tests/EngineMemoryTests.cs
+@@ -204,4 +204,18 @@ public sealed class EngineMemoryTests
+         Assert.True(refused is null or ChuvadiReader.Core.Engine.EngineStoppedException, $"the check ended with {refused?.GetType().Name}: {refused?.Message}");
+         Assert.NotEmpty(await tab.RenderPageSvgAsync(0));   // the tab still draws afterwards ({clock.Elapsed})
+     }
++
++    [Fact]
++    public async Task A_closed_engine_document_is_measured_as_the_app_holds_it()
++    {
++        // Linux finding 8 (36c): what a document's pages hold in the app is counted as the app's own reader counts it,
++        // the drawing as .NET text (two bytes a character) plus its pictures, so a heavy close asks for its relief.
++        var file = Pdf(1, _ => (600, 600, Noise(300, 300)));
++        using var reader = new EnginePdfReader(Host(), new PageImages(), new Owner());
++        var session = (EngineSession)await reader.OpenAsync(file, "sheet.pdf");
++        var svg = await session.RenderPageSvgAsync(0);
++        Assert.True(session.HeldBytes >= (long)svg.Length * sizeof(char), $"{session.HeldBytes} held for {svg.Length} characters");
++        // (A picture this small travels inside the drawing; a large one comes as its own bytes and is added to it.)
++        session.Dispose();
++    }
+ }
+diff --git a/tests/ChuvadiReader.Hosting.Tests/EngineReasonPerEngineTests.cs b/tests/ChuvadiReader.Hosting.Tests/EngineReasonPerEngineTests.cs
+new file mode 100644
+index 00000000..55d13326
+--- /dev/null
++++ b/tests/ChuvadiReader.Hosting.Tests/EngineReasonPerEngineTests.cs
+@@ -0,0 +1,81 @@
++using ChuvadiReader.Core.Engine;
++using ChuvadiReader.Hosting.Engine;
++using ChuvadiReader.Platform;
++using Xunit;
++
++namespace ChuvadiReader.Hosting.Tests;
++
++/// <summary>Android's engine proofs (run 113): an engine that ended for memory, then a new engine that crashes. The
++/// second stop is "stopped" (the reader stopped), not "memory": the reason comes from the dying engine's own last
++/// words, never the one before.</summary>
++public class EngineReasonPerEngineTests
++{
++    [Fact]
++    public async Task A_crash_after_a_memory_stop_is_said_as_a_crash()
++    {
++        var host = new SequenceHost(["Out of memory: the engine used 900 MB (stop at 768 MB)", ""]);
++        using var engine = new EngineConnection(host, new EngineStart(0, 0, "view"));
++        var first = await Assert.ThrowsAsync<EngineStoppedException>(() =>
++            engine.SendAsync(EngineWire.Ping, [], TimeSpan.FromSeconds(20), "a.pdf"));
++        Assert.Equal("memory", first.Reason);
++
++        var second = await Assert.ThrowsAsync<EngineStoppedException>(() =>
++            engine.SendAsync(EngineWire.Ping, [], TimeSpan.FromSeconds(20), "b.pdf"));
++        Assert.Equal("stopped", second.Reason);
++    }
++
++    /// <summary>Each start gives an engine that answers nothing and dies, saying the next line as its last words.</summary>
++    private sealed class SequenceHost(string[] lastWords) : IParseEngineHost
++    {
++        private int _next;
++
++        public bool HasEngine => true;
++
++        public Task<IEngineProcess> StartAsync(EngineStart start, CancellationToken ct = default) =>
++            Task.FromResult<IEngineProcess>(new Dying(lastWords[Math.Min(_next++, lastWords.Length - 1)]));
++    }
++
++    private sealed class Dying : IEngineProcess
++    {
++        private readonly TaskCompletionSource _exited = new();
++
++        public Dying(string lastWords)
++        {
++            Errors = new StringReader(lastWords);
++            Output = new UntilEnded(_exited.Task);
++            if (lastWords.Length == 0) _exited.TrySetResult();   // a crash: gone with no words, its pipe closes
++        }
++
++        public Stream Input { get; } = new MemoryStream();
++
++        /// <summary>No answer: the read ends only when the engine does, as a pipe's does.</summary>
++        public Stream Output { get; }
++
++        public TextReader Errors { get; }
++
++        public Task Exited => _exited.Task;
++
++        public void Kill() => _exited.TrySetResult();
++
++        public void Dispose() => _exited.TrySetResult();
++    }
++
++    private sealed class UntilEnded(Task ended) : Stream
++    {
++        public override bool CanRead => true;
++        public override bool CanSeek => false;
++        public override bool CanWrite => false;
++        public override long Length => 0;
++        public override long Position { get => 0; set { } }
++        public override void Flush() { }
++        public override int Read(byte[] buffer, int offset, int count)
++        {
++            ended.Wait();
++            return 0;
++        }
++
++        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
++        public override void SetLength(long value) => throw new NotSupportedException();
++        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
++    }
++}
+diff --git a/tests/ChuvadiReader.Hosting.Tests/FindBoxTypingTests.cs b/tests/ChuvadiReader.Hosting.Tests/FindBoxTypingTests.cs
+index 5df0a3a5..655c7e61 100644
+--- a/tests/ChuvadiReader.Hosting.Tests/FindBoxTypingTests.cs
++++ b/tests/ChuvadiReader.Hosting.Tests/FindBoxTypingTests.cs
+@@ -5,17 +5,19 @@ using Path = System.IO.Path;
+ namespace ChuvadiReader.Hosting.Tests;
+ 
+ /// <summary>AT-49 (Mobile UI's H-37): a phone or tablet keyboard leaves a search word as it was typed. Every Find box
+-/// asks for no capitals, no corrections and no spell-check.</summary>
++/// asks for no capitals, no corrections and no spell-check. The command bar's box too: on a tablet the top bar's
++/// "Find or do anything" is a way into Find (Android Test R30: AT-49 on both tablets came through it).</summary>
+ public class FindBoxTypingTests
+ {
+-    private static string Ui(params string[] path) => File.ReadAllText(Path.Combine([AppContext.BaseDirectory, "UiSources", .. path]));
++    private static string Ui(string path) => File.ReadAllText(Path.Combine([AppContext.BaseDirectory, "UiSources", .. path.Split('/')]));
+ 
+     [Theory]
+-    [InlineData("Reader.razor", "rfind-box", 2)]
+-    [InlineData("Bench.razor", "sf-input", 1)]
++    [InlineData("Pages/Reader.razor", "rfind-box", 2)]
++    [InlineData("Pages/Bench.razor", "sf-input", 1)]
++    [InlineData("Components/Shell/CommandBar.razor", "cmd-in", 1)]
+     public void Every_find_box_takes_the_word_as_typed(string page, string box, int count)
+     {
+-        var inputs = Regex.Matches(Ui("Pages", page), $@"<input class=""{box}""[^>]*").Select(m => m.Value).ToList();
++        var inputs = Regex.Matches(Ui(page), $@"<input\b[^>]*\bclass=""{box}""[^>]*").Select(m => m.Value).ToList();
+         Assert.Equal(count, inputs.Count);
+         Assert.All(inputs, i =>
+         {
+@@ -26,6 +28,38 @@ public class FindBoxTypingTests
+     }
+ }
+ 
++/// <summary>M-36: the Find box's focus reads the page's selection; letters typed during that wait are never replaced.</summary>
++public class FindFocusKeepsTypingTests
++{
++    [Fact]
++    public void The_typed_query_is_checked_again_after_reading_the_selection()
++    {
++        var reader = File.ReadAllText(Path.Combine([AppContext.BaseDirectory, "UiSources", "Pages", "Reader.razor"])).ReplaceLineEndings("\n");
++        var focus = reader[reader.IndexOf("private async Task OnFindFocus()", StringComparison.Ordinal)..];
++        focus = focus[..focus.IndexOf("private async Task OnFindKey", StringComparison.Ordinal)];
++        var read = focus.IndexOf("InvokeAsync<string?>(\"selectedText\")", StringComparison.Ordinal);
++        Assert.True(read > 0);
++        Assert.Contains("string.IsNullOrEmpty(_findQuery)", focus[read..]);
++    }
++}
++
++/// <summary>AT-53 (AT-49's count that stayed "…" on the tablets): the count shows as soon as the search has its matches,
++/// not after the jump to the first one, which waits for the page to be drawn and the scroll to land.</summary>
++public class FindCountShowsAtOnceTests
++{
++    [Fact]
++    public void The_count_is_shown_before_the_jump()
++    {
++        var reader = File.ReadAllText(Path.Combine([AppContext.BaseDirectory, "UiSources", "Pages", "Reader.razor"])).ReplaceLineEndings("\n");
++        var run = reader[reader.IndexOf("private async Task RunFindSearch()", StringComparison.Ordinal)..];
++        run = run[..run.IndexOf("catch (OperationCanceledException)", StringComparison.Ordinal)];
++        var shown = run.IndexOf("_findSearching = false;", StringComparison.Ordinal);
++        var jump = run.IndexOf("await JumpToFindMatch()", StringComparison.Ordinal);
++        Assert.True(shown > 0 && jump > shown, "the count waits for the jump");
++        Assert.Contains("StateHasChanged();", run[shown..jump]);
++    }
++}
++
+ /// <summary>AT-43: Split says why a chosen file wasn't taken while no file is in (its status line was only drawn
+ /// once a file was in, so the WT-32 sentence never showed).</summary>
+ public class SplitStatusTests
+diff --git a/tests/ChuvadiReader.Hosting.Tests/HostingTests.cs b/tests/ChuvadiReader.Hosting.Tests/HostingTests.cs
+index 8ca0f2eb..e627d9bb 100644
+--- a/tests/ChuvadiReader.Hosting.Tests/HostingTests.cs
++++ b/tests/ChuvadiReader.Hosting.Tests/HostingTests.cs
+@@ -10,7 +10,7 @@ namespace ChuvadiReader.Hosting.Tests;
+ 
+ public sealed class HostingTests
+ {
+-    private sealed class MemoryStorage : IAppStorage
++    internal sealed class MemoryStorage : IAppStorage
+     {
+         private readonly Dictionary<string, string> _d = new();
+ 
+diff --git a/tests/ChuvadiReader.Hosting.Tests/TypedRegistrationTests.cs b/tests/ChuvadiReader.Hosting.Tests/TypedRegistrationTests.cs
+index f52977ea..e44d8b53 100644
+--- a/tests/ChuvadiReader.Hosting.Tests/TypedRegistrationTests.cs
++++ b/tests/ChuvadiReader.Hosting.Tests/TypedRegistrationTests.cs
+@@ -72,6 +72,7 @@ public sealed class TypedRegistrationTests
+         "IParseEngineHost = NoParseEngineHost", // D-202
+         "IAppearanceStorage = NoAppearanceStorage", // W-10 (D-247)
+         "PageImages = PageImages",               // D-158: one per process
++        "EngineLedger = EngineLedger",           // portal contract items 1 and 2: one per process
+     ];
+ 
+     [Theory]
+@@ -83,8 +84,9 @@ public sealed class TypedRegistrationTests
+         services.AddChuvadiReader(lifetime);
+ 
+         Assert.Equal(Before, services.Select(d => $"{d.ServiceType.Name} = {d.ImplementationType!.Name}"));
+-        Assert.All(services.Where(d => d.ServiceType != typeof(ChuvadiReader.Core.Reader.PageImages)), d => Assert.Equal(expected, d.Lifetime));
+-        Assert.Equal(ServiceLifetime.Singleton, services.Single(d => d.ServiceType == typeof(ChuvadiReader.Core.Reader.PageImages)).Lifetime);
++        Type[] perProcess = [typeof(ChuvadiReader.Core.Reader.PageImages), typeof(ChuvadiReader.Hosting.Engine.EngineLedger)];
++        Assert.All(services.Where(d => !perProcess.Contains(d.ServiceType)), d => Assert.Equal(expected, d.Lifetime));
++        Assert.All(perProcess, t => Assert.Equal(ServiceLifetime.Singleton, services.Single(d => d.ServiceType == t).Lifetime));
+     }
+ 
+     [Fact]
+diff --git a/tests/ChuvadiReader.Tests/DeepWorkTests.cs b/tests/ChuvadiReader.Tests/DeepWorkTests.cs
+index a9a326c7..001123d4 100644
+--- a/tests/ChuvadiReader.Tests/DeepWorkTests.cs
++++ b/tests/ChuvadiReader.Tests/DeepWorkTests.cs
+@@ -38,11 +38,18 @@ public class DeepWorkTests
+     [Fact]
+     public async Task Several_documents_can_draw_at_once_up_to_the_limit()
+     {
++        // A pool of its own: the shared one is busy with every other test's pages (CI, macOS, patch 47).
++        var pool = new DeepWorkPool(2);
+         using var gate = new Barrier(2);
+-        var a = DeepWork.RunAsync(() => gate.SignalAndWait(TimeSpan.FromSeconds(10)));
+-        var b = DeepWork.RunAsync(() => gate.SignalAndWait(TimeSpan.FromSeconds(10)));
++        var a = pool.RunAsync(() => gate.SignalAndWait(TimeSpan.FromSeconds(10)));
++        var b = pool.RunAsync(() => gate.SignalAndWait(TimeSpan.FromSeconds(10)));
+         Assert.True(await a && await b, "two pieces of work didn't run side by side");
+         Assert.True(DeepWork.MaxThreads >= 2);
++
++        // Past the limit, work waits for a thread and still runs.
++        var one = new DeepWorkPool(1);
++        var results = await Task.WhenAll(Enumerable.Range(0, 5).Select(i => one.RunAsync(() => i * 2)));
++        Assert.Equal([0, 2, 4, 6, 8], results);
+     }
+ 
+     [Fact]
+diff --git a/tests/ChuvadiReader.WebUi.Tests/PortalWordingTests.cs b/tests/ChuvadiReader.WebUi.Tests/PortalWordingTests.cs
+index 64777ad3..f4960ad9 100644
+--- a/tests/ChuvadiReader.WebUi.Tests/PortalWordingTests.cs
++++ b/tests/ChuvadiReader.WebUi.Tests/PortalWordingTests.cs
+@@ -63,8 +63,8 @@ public class PortalWordingTests
+     public void Desktop_only_settings_are_left_out_on_the_portal_only(PlatformKind kind, bool hidden) =>
+         Assert.Equal(hidden, PlatformText.HidesDesktopOnlySettings(new Platform(kind)));
+ 
+-    [Theory]   // D-247 (W-10 (b)): the portal keeps appearance settings in the person's browser
+-    [InlineData(PlatformKind.Web, "Saved in this browser")]
++    [Theory]   // D-247 (W-10 (b)), D-250 (N-7 (b)): the portal keeps only appearance, in the person's browser
++    [InlineData(PlatformKind.Web, "Appearance is saved in this browser")]
+     [InlineData(PlatformKind.Windows, "Changes save automatically")]
+     [InlineData(PlatformKind.MacOS, "Changes save automatically")]
+     [InlineData(PlatformKind.Linux, "Changes save automatically")]
