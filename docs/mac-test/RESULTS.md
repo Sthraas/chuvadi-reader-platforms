@@ -76,6 +76,11 @@ Plan, one run pending at a time:
 
 The sign-off follows if everything passes on all three runners.
 
+## D-255 (15 Dec, 00:14 IST) — patch 47 merged (Reader main 263d085)
+
+- Coordinator: run the sign-off on Mac's patch 47 head; list **M-30** (intermittent, 15-Intel VM) and **M-34's macOS 26 remainder** as open items; run the M-30 event log with patch 47. Overnight rule applies.
+- M-30 event log with patch 47: run 49364050922 (only=m31 = bisect + P26, trial 47 + rail event log on c622892b) — started while platform/mac takes patch 47.
+
 ## SIGN-OFF (DRAFT — waits on rails 49281682209, m30 49287389959 and Arun's answers on M-30, M-34, M-36) — platform/mac c622892b (14 Dec 2026, patches 44 + 45 = Reader main 172d177)
 
 **Verdict (draft): ready, with three known items listed below**, on the three GitHub runners I can reach (macOS 26 Apple Silicon, macOS 15 Apple Silicon, macOS 15 Intel). Built on `xcode-27` (macOS 27 SDK) with the normal NuGet audit, minimum macOS 14 (Mac Catalyst 17.0), Mono heap cap 1536 MB baked in (D-249). Nothing here ran on a real Mac, on macOS 14, on a Retina display or with a trackpad; those are Arun's checks below. **Intel: verified on GitHub's macOS 15 Intel VM only, not on real Intel hardware (D-248).**
