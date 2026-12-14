@@ -895,3 +895,7 @@ out.
 - **14 Dec, 18:15 IST — patch 46 merged (Reader main 52ad1de, D-253), portal-only.** Per the coordinator it is taken
   with patch 47 (M-30/M-36 for Intel) in one run, not on its own. It touches nothing in the Mac host or workflow, and
   `engine-on-by-default.patch` still applies.
+- **14 Dec, 19:35 IST — patch 47 tried early (not merged yet).** `platform/foundation-pr47` 36acc76e is on pr45 and
+  carries 46 too. Its diff over pr45 (src, tests, legal, build props) is `docs/mac/trial-patch-47.patch`, tried on the
+  runner alone and together with `engine-on-by-default.patch` (the engine kit changes: `EngineLedger`, a third
+  optional parameter on `EngineConnection`; source-compatible with the Mac host).
