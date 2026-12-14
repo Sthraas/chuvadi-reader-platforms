@@ -1561,7 +1561,7 @@ def p26():
     r["error"] = ui_error()
     press("Mark 2")
     time.sleep(1.5)
-    rc, o = press("Rectangle", role="AXButton")  # Accessibility press: the collapsed rail's frames don't match the screen
+    rc, o = rail_press("Rectangle")  # a real click on the icon (an Accessibility press misfires on macOS 26: M-34)
     r["tool_press"] = o[:100]
     time.sleep(1)
     cx, cy, win = main_centre()
@@ -1576,7 +1576,7 @@ def p26():
     time.sleep(1.5)
     r["marked_shot"] = shot("p26-rotated-marked")
     r["status_after_mark"] = [re.sub(r"\s*@.*$", "", l.strip())[:120] for l in axdump("p26-rotated-marked").splitlines() if re.search(r"shape|unsaved", l)][:3]
-    rc, o = press("Save", role="AXButton")
+    rc, o = rail_press("Save")
     r["save_press"] = o[:100]
     time.sleep(4)
     r["after_save_shot"] = shot("p26-rotated-after-save")
@@ -1816,7 +1816,7 @@ def m27():
             time.sleep(0.8)
             n += 1
             z = zoom_percent(f"m27-{tag}-z")
-        press("Rectangle", role="AXButton")
+        rail_press("Rectangle")
         time.sleep(1)
         _, _, win = main_centre()
         d = [470, 260, 590, 360]
@@ -1895,7 +1895,7 @@ def p29():
     def draw_mark():
         press("Mark 2")
         time.sleep(1.2)
-        press("Rectangle", role="AXButton")
+        rail_press("Rectangle")
         time.sleep(0.8)
         _, _, win = main_centre()
         drive("drag", win[0] + 470, win[1] + 260, win[0] + 590, win[1] + 360)
@@ -2156,7 +2156,7 @@ def p36():
     t = axdump("p36-b39-mark")
     n["asked_password"] = "Permissions password" in t and "AXSecureTextField" in t
     n["mark_on"] = 'AXButton desc="Rectangle"' in t
-    press("Rectangle", role="AXButton")
+    rail_press("Rectangle")
     time.sleep(0.8)
     _, _, win = main_centre()
     drive("drag", win[0] + 470, win[1] + 260, win[0] + 590, win[1] + 360)
@@ -2530,6 +2530,24 @@ def rail_groups(t):
     return out
 
 
+def rail_press(label):
+    """A real mouse click on a rail button's icon, as a person does (M-34, 14 Dec): on macOS 26 an Accessibility
+    press on a collapsed rail button is turned by Apple into a synthesized click at the centre of the button's
+    expanded frame, which lands on the neighbouring View rail; WebKit then ignores the next real drag."""
+    t = axdump("rail-press-" + re.sub(r"[^A-Za-z0-9]+", "-", label))
+    for rail, its in rail_groups(t).items():
+        for k, lab, bx, by, bw, bh, dis, on in its:
+            if lab == label and not dis:
+                px, py = bx + 18, by + bh // 2
+                drive("move", px, py)
+                time.sleep(0.5)
+                drive("click", px, py)
+                time.sleep(0.4)
+                park()
+                return 0, f"click: {k} desc=\"{label}\" in {rail} @{px},{py}"
+    return press(label, role="AXButton")
+
+
 def park():
     w = window_up(3)
     m = re.search(r"\t(\d+),(\d+) (\d+)x(\d+)", w or "")
@@ -2640,19 +2658,22 @@ def rails(only_passes=None):
                 drive("key", "escape")
                 time.sleep(0.3)
                 _, before, pb, ew = rail_state(f"rails-{si}-afterkey")   # what Escape itself changed is not the click's
+            pid0 = pids()
             drive("move", px, py)
             time.sleep(rest)
             if ax_between:
                 find(label, timeout=3)
             drive("click", px, py)
             time.sleep(1.5)
+            if not pid0 or pids() != pid0:
+                r["app_ended"] = True   # the app died (M-33): the AX diff below would otherwise read as "it acted"
             if extra_windows():
                 r["opened_window"] = True
             park()
             safe = re.sub(r"[^A-Za-z0-9]+", "-", label)[:30]
             t2, after, pb2, ew2 = rail_state(f"rails-{si}-{safe}-1")
             diff = [l.strip()[:160] for l in (set(after) ^ set(before)) - noise]
-            r["acts_first_click"] = bool(diff) or pb2 != pb or ew2 != ew or r.get("opened_window", False)
+            r["acts_first_click"] = (bool(diff) or pb2 != pb or ew2 != ew or r.get("opened_window", False)) and not r.get("app_ended")
             r["change"] = sorted(diff)[:4] + (["(clipboard changed)"] if pb2 != pb else [])
             if not r["acts_first_click"]:
                 r["shot_first"] = shot(f"rails-{si}-{safe}-first")
@@ -2761,12 +2782,12 @@ def p26_before_eye():
         open_doc(f"{FX}/{dst}", settle=4)
         press("Mark 2")
         time.sleep(1.5)
-        press("Rectangle", role="AXButton")
+        rail_press("Rectangle")
         time.sleep(1)
         _, _, win = main_centre()
         drive("drag", win[0] + 450, win[1] + 200, win[0] + 570, win[1] + 300)
         time.sleep(1.5)
-        press("Save", role="AXButton")
+        rail_press("Save")
         time.sleep(4)
         quit_app()
 

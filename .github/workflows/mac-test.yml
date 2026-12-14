@@ -303,6 +303,8 @@ jobs:
           mkdir -p evidence/logs
           cp -R ~/Library/Logs/Chuvadi evidence/logs/ 2>/dev/null || true
           ls ~/Library/Logs/DiagnosticReports | grep -i chuvadi && cp ~/Library/Logs/DiagnosticReports/*Chuvadi* evidence/logs/ 2>/dev/null || true
+          # WebKit's content process crashes too (M-18/M-34): only the ones from this run's time window
+          find ~/Library/Logs/DiagnosticReports -name 'com.apple.WebKit.WebContent*' -newer "$GITHUB_WORKSPACE" -exec cp {} evidence/logs/ \; 2>/dev/null || true
           log show --last 2h --style compact --predicate 'process == "ChuvadiReader.Mac"' 2>/dev/null | tail -400 > evidence/logs/unified.txt || true
       - uses: actions/upload-artifact@v7
         if: always()
