@@ -18,6 +18,11 @@ Kept by the Web chat. "Decided" items record who decided and when; "Open" items 
 | — | Web printing = the browser printing the PDF (built). | Coordinator, 6 Nov |
 | — | Portal look (sign-in page, account menu, status bar, gating) moves to the Web portal UI chat; this chat integrates its components from `platform/web-ui`. | Coordinator, 6 Nov |
 | — | Rebase on `platform/foundation` when its Group A lands. | Coordinator, 6 Nov |
+| W-10 | **(b)** Appearance settings (theme, size, name) are kept in the person's own browser through Web's bridge, once the Foundation's settings seam (`IAppearanceStorage`, patch 44 piece 10) is on Reader main. | Arun, D-247, 13 Dec |
+| W-11 | A session ends after **30 minutes idle or 8 hours in all**, and its files are deleted. Web builds it. | Arun, D-247, 13 Dec |
+| W-12 | **(a)** Keep W-2's words (with Web UI's N-5 phrase, BUILD-LOG step 54). | Arun, D-247, 13 Dec |
+| W-13 | **(a)** The Foundation adds per-host engine start and limits to the kit (patch 44 piece 9); then the portal registers its engine: start on the first document, 768 MB heap under a 1 GB cap. | Arun, D-247, 13 Dec |
+| W-14 | **(a)** Desktop-only settings hidden on the portal (WT-35), shipped in patch 42. | Arun, D-239 |
 
 ## Open
 
@@ -50,6 +55,7 @@ Decided above that working copies are encrypted at rest. The Reader opens files 
 Recommendation: (b) for working copies (RAM-only, size-limited) plus (a) for anything that must touch disk, until the Foundation's file model allows (c). Waiting for the Foundation's Group A to see what it provides.
 
 ### W-10 Settings across sessions
+**Decided:** see the table above (D-247, 13 Dec).
 With no server storage, each visit starts with default settings (theme, interface size, preferred name).
 
 | Option | Pros | Cons |
@@ -62,12 +68,15 @@ Recommendation: (b) for appearance settings only, if the coordinator agrees.
 **3 Dec:** Web Test's WT-36 ("Changes save automatically", but settings end at sign-out) is this decision; it leans (b) too, in `docs/web-test/DECISIONS-FOR-ARUN.md` item 2 on `platform/web-test`. Whichever Arun picks, the Settings footer's "Changes save automatically" must change on the portal ("Saved in this browser" for (b), "Settings last until you sign out" for (a)), which is Web UI's text. Building (b): the Foundation's settings store needs a host seam, and Web stores the settings through a small browser-storage bridge.
 
 ### W-14 Desktop-only settings on the portal (WT-35, 3 Dec; options and Web Test's lean in `docs/web-test/DECISIONS-FOR-ARUN.md` item 1)
+**Decided:** see the table above (D-239).
 Kiosk, Account & roles, autosave and crash recovery, recent files and folder wording show on the portal and can't work there. Web agrees with Web Test's lean, **(a) hide them on the portal**: the shared Settings leaves them out where the host is server-side. **Update 3 Dec, 05:25 IST:** Web UI's diff for (a) is ready on `platform/web-ui` (`9c3de784`, OPTIONS-FOR-COORDINATOR N-4) and keys on `Capabilities.ServerSide`, which the portal already reports (tested in `DroppedFilesTests`), so the portal needs no change: it arrives with the Foundation's patch. Greyed "On the desktop app" (b) would fill a page with switches that do nothing.
 
 ### W-11 Session expiry
+**Decided:** see the table above (D-247, 13 Dec).
 Proposed: 30 minutes idle, 8 hours absolute, then the session's files are deleted and sign-in is required again. Values needed from Arun/coordinator.
 
 ### W-12 The words on W-2's page (opened 3 Dec, overnight; for the coordinator, Web UI if it wants)
+**Decided:** see the table above (D-247, 13 Dec).
 W-2 is built (BUILD-LOG step 53). The design (section 6) asks that the gateway's page "names what happened in plain words and offers Start again" but gives no words, so Web wrote them: **"Your documents were closed"** / "The portal's reader for you stopped. Your open documents were closed, and changes you hadn't saved or downloaded are lost. You are still signed in; upload your files again to go on." / **Start again**. (Ended for not answering: "…stopped answering, so the portal ended it.") Same plain page as the gateway's other messages.
 
 | Option | Pros | Cons |
@@ -80,6 +89,7 @@ Recommendation: (a) now; Web UI free to send other words (a one-line change and 
 **Update 3 Dec, 07:00 IST:** Web Test checked the words against what happens and leans (a) (`platform/web-test` decision 4); Web UI (`OPTIONS-FOR-COORDINATOR.md` N-5) agrees except one phrase, and Web took its words: "Chuvadi's reader stopped for you." (and "…stopped answering for you, so the portal ended it."), matching the engine bar's "This file stopped Chuvadi's reader" (D-238). The rest is unchanged. Nothing left to decide unless the coordinator wants other words.
 
 ### W-13 When the portal's engine starts, and its limits (opened 3 Dec, overnight; for the Foundation, Arun only if a ruling is wanted)
+**Decided:** see the table above (D-247, 13 Dec).
 Patch 38's `EnginePdfReader` always starts its engine about a second after the first screen (E1), with the desktop limits (1 GB heap, 1.5 GB hard cap). The portal needs 768 MB heap under a 1 GB cgroup cap (W-1) and, Web recommends, start on the first document (E2): 40 signed-in people who opened nothing would otherwise hold about 27 MB each.
 
 | Option | Pros | Cons |

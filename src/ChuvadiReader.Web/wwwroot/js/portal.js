@@ -503,5 +503,18 @@
         }
     }
 
-    window.chvdPortal = { guardLeave: guardLeave, pick: pick, download: function (u, n) { return download(u, n); }, leaveWhenSettled: leaveWhenSettled, print: print, copyImage: copyImage, copyText: copyText, openLink: openLink, watchViewport: watchViewport, leave: leave, trackActivity: trackActivity, stillHere: stillHere, dropCatcherLive: function () { return !!catcherInput(); } };
+    // W-10 (D-247 (b)): the person's appearance settings, kept in their own browser. Keys come already scoped to
+    // the signed-in person (a hash, never their id), so two people sharing a browser don't see each other's.
+    // Storage may be blocked or full (private modes, policies): reading then gives nothing and writing does nothing.
+    var appearancePrefix = 'chvd.appearance.';
+    function appearanceGet(key) {
+        if (typeof key !== 'string' || key.indexOf(appearancePrefix) !== 0) return null;
+        try { return window.localStorage.getItem(key); } catch (e) { return null; }
+    }
+    function appearanceSet(key, value) {
+        if (typeof key !== 'string' || key.indexOf(appearancePrefix) !== 0 || typeof value !== 'string') return false;
+        try { window.localStorage.setItem(key, value); return true; } catch (e) { return false; }
+    }
+
+    window.chvdPortal = { appearanceGet: appearanceGet, appearanceSet: appearanceSet, guardLeave: guardLeave, pick: pick, download: function (u, n) { return download(u, n); }, leaveWhenSettled: leaveWhenSettled, print: print, copyImage: copyImage, copyText: copyText, openLink: openLink, watchViewport: watchViewport, leave: leave, trackActivity: trackActivity, stillHere: stillHere, dropCatcherLive: function () { return !!catcherInput(); } };
 })();

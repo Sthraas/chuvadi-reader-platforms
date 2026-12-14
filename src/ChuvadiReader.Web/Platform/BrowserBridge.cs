@@ -38,6 +38,14 @@ public sealed class BrowserBridge
 
     /// <summary>Sends the browser to another address of the portal (sign-out, expiry).</summary>
     /// <summary>D-181: turns the browser's own "Leave site?" question on or off for this tab.</summary>
+    /// <summary>W-10: one appearance setting from the person's browser (null when absent or storage is blocked).</summary>
+    public ValueTask<string?> AppearanceGetAsync(string key, CancellationToken ct)
+        => _js.InvokeAsync<string?>("chvdPortal.appearanceGet", ct, key);
+
+    /// <summary>W-10: keeps one appearance setting in the person's browser; false when storage is blocked or full.</summary>
+    public ValueTask<bool> AppearanceSetAsync(string key, string value, CancellationToken ct)
+        => _js.InvokeAsync<bool>("chvdPortal.appearanceSet", ct, key, value);
+
     public ValueTask SetLeaveGuardAsync(bool on)
         => _js.InvokeVoidAsync("chvdPortal.guardLeave", on);
 
