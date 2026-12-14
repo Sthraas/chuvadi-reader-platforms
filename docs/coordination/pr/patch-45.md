@@ -1,8 +1,8 @@
-# Patch 45: for Arun to open (complete; open it after #38 merges)
+# Patch 45: for Arun to open (complete)
 
-Complete and proved. Based on patch 44's PR branch (platform-foundation-44, c48fed0, PR #38, not merged yet), so once #38 merges this shows only patch 45's changes against main. If #38 changes before it merges, I bring it in with a plain merge.
+Complete and proved. Based on Reader main 5b1efb8 (patch 44 merged, PR #38, D-250), brought in with a plain merge, so it opens against main as it is.
 
-**Compare link for the PR (against main, after #38):**
+**Compare link for the PR (against main):**
 https://github.com/arunshivab/chuvadi-reader/compare/main...platform-foundation-45
 
 **Title:**
@@ -11,7 +11,7 @@ https://github.com/arunshivab/chuvadi-reader/compare/main...platform-foundation-
 
 **Description:**
 
-    D-249's patch 45, in its order, and the test chats' open items owned by the Foundation (14 Dec). Build log sections 120 to 132.
+    D-249's patch 45, in its order, and the test chats' open items owned by the Foundation (14 Dec). Build log sections 120 to 133.
 
     - M-34 (D-249 2): a rail button whose label isn't shown (the rail collapsed, or narrow beside a card) holds only its icon. Its box, which accessibility reports, is what is on screen, so VoiceOver's press on macOS 26 lands on the button, not on the View rail beside it. CSS only; nothing moves on screen (Web UI: 63 screens, 0 differ; 20 of 20 buttons inside their rail in Chromium, Firefox and WebKit).
     - A (D-249 5): opening a PDF, drawing a page and drawing a thumbnail run on threads made with a stated 16 MB stack (Core.Reader.DeepWork), not the thread pool. Mono (Mac, Android) ignores the runtime stack setting, so a deep page could overflow a pool thread there, in the engine or in the app where there is no engine. One code path on every host.
@@ -27,7 +27,7 @@ https://github.com/arunshivab/chuvadi-reader/compare/main...platform-foundation-
     - CI: a source test that read Windows' CRLF checkout wrongly is fixed.
     - Mac's "the last of ten files opened at once is never drawn": a page in the render zone still showing its stand-in is asked for again, every 1.5 s, at most 3 times. (The lost request couldn't be reproduced here; this recovers from it whatever its cause.)
 
-    Proof (Linux bench, on this branch): both solutions 0 warnings; 829 tests pass, 10 skipped, full runs clean twice; Release build and tests also clean on the work branch. New: DeepWorkTests 4, EngineAfterStartTests 2, FindBoxTypingTests 2, SplitChooseLockedTests, SplitStatusTests, ViewTurnTests 3, PageOpCardWordingTests. Proofs in tools/PixelProof, each failing before its change: m34-rail-button-frame.mjs (content past the rail 961 vs 854, then 834), at37-find-lands.mjs (an interrupted jump off screen, then on), wt33-typeahead-order.mjs (16 of 20 in order, then 20 of 20), page-ask-again.mjs (a lost request: never drawn, then drawn). Trimmed probe 62 of 62, the same 17 trim notes.
+    Proof (Linux bench, on this branch, after taking main 5b1efb8): both solutions 0 warnings; 829 tests pass, 10 skipped, full runs clean twice; Release build and tests also clean on the work branch. New: DeepWorkTests 4, EngineAfterStartTests 2, FindBoxTypingTests 2, SplitChooseLockedTests, SplitStatusTests, ViewTurnTests 3, PageOpCardWordingTests. Proofs in tools/PixelProof, each failing before its change: m34-rail-button-frame.mjs (content past the rail 961 vs 854, then 834), at37-find-lands.mjs (an interrupted jump off screen, then on), wt33-typeahead-order.mjs (16 of 20 in order, then 20 of 20), page-ask-again.mjs (a lost request: never drawn, then drawn). Trimmed probe 62 of 62, the same 17 trim notes.
 
 **For the other chats:**
 - Mac: the smoke's TestDepth now measures the reader's own deep-work threads (Mono's stack); the several-files phase re-checks the never-drawn tab; Mac Test: M-34's Accessibility-press probe on macOS 26.
