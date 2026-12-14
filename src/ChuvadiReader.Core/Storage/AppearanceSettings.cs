@@ -4,8 +4,8 @@ namespace ChuvadiReader.Core.Storage;
 
 /// <summary>
 /// W-10 (D-247 (b)): the appearance settings, which a host may keep apart from the rest of the app's state
-/// (<see cref="IAppearanceStorage"/>; the portal keeps them only in the person's browser). Everything else (the
-/// greeting name, folders, recent files, paths, how new files are named) stays in <see cref="IAppStorage"/>.
+/// (<see cref="IAppearanceStorage"/>; the portal keeps them only in the person's browser), the greeting name with them
+/// (D-251). Everything else (folders, recent files, paths, how new files are named) stays in <see cref="IAppStorage"/>.
 /// </summary>
 public static class AppearanceSettings
 {
@@ -19,6 +19,7 @@ public static class AppearanceSettings
         PreferencesService.PageStepperKey,
         PreferencesService.DesksPerRowKey,
         PreferencesService.TamilGreetingKey,
+        Documents.UserProfileService.StorageKey,   // D-251: the greeting name goes with the appearance settings (D-247)
     };
 
     /// <summary>The store a settings service reads and writes: <paramref name="storage"/> as it is, unless the host
