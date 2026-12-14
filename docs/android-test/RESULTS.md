@@ -374,6 +374,20 @@ stays out); Open with / Share now also take text/plain, text/markdown, text/x-ma
 | Combine into one | — (one desk on the phone) | offered with two desks; asks the D-198 question listing "none of what is left out" (AT-45, decided) |
 | Press (from the shelf) | **writes** `Documents/Chuvadi Documents/Compressed/sv-desk-pressed.pdf`, visible in Files; card controls 14–34 px (**AT-48**) | card not found by my script |
 
+## Round 28c (run 49183423001): platform/android 897f99d — saves on phone-36 and tablet-36
+| Check | Phone 36 | Tablet 36 |
+|---|---|---|
+| **AT-50 landscape** (SV-34): swiping the bottom sheet brings Scatter, Lift and Bind desk on screen, nothing on top | **PASS** | lost before the check |
+| Save suite | 130 PASS; only AT-43 (SV-25) open | lost the device at SV-23 again; restarting the host's adb server didn't bring it back, so the emulator itself is stuck, not adb |
+| SV-12a pinch | PASS (so 2 of 5 rounds failed: my two-finger path, not settled; watching) | — |
+
+**AT-50 is closed:**
+- phone portrait (R28: Lift reached by finger and saved);
+- phone landscape (R28c);
+- tablet landscape (R28b, tablet 35).
+
+Round 28d runs only the save cases tablet-36 has never reached since R26, with a minute-by-minute host memory and process record, to see whether the emulator stalls at a fixed time or on a particular case.
+
 ## Round 28b (run 49173719527): platform/android 897f99d — saves, drift and function on all four, quieter log capture
 | Check | Phone 36 | Phone 35 | Tablet 36 | Tablet 35 |
 |---|---|---|---|---|
