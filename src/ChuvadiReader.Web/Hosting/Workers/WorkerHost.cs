@@ -148,12 +148,19 @@ public static class WorkerHost
 
     public sealed record MaintenanceRequest(DateTimeOffset? At, string? Message);
 
+    /// <summary>W-4: the person's refused fingerprints, from the gateway.</summary>
+    public sealed record LedgerRequest(string[]? Refused);
+
     /// <summary>The gateway's control calls. Only the gateway can authenticate here.</summary>
     public static IEndpointRouteBuilder MapWorkerControl(this IEndpointRouteBuilder app)
     {
         var g = app.MapGroup(ControlPrefix).RequireAuthorization().DisableAntiforgery();
-        g.MapGet("/health", (OpenTabs tabs, CircuitCounter circuits, Files.SessionStates sessions)
-            => Results.Json(new { tabs = tabs.Count, circuits = circuits.Count, connected = circuits.Connected, sessions = sessions.Count, maintenance = tabs.Maintenance?.At }));
+        g.MapGet("/health", (OpenTabs tabs, CircuitCounter circuits, Files.SessionStates sessions, ChuvadiReader.Hosting.Engine.EngineLedger ledger)
+            => Results.Json(new
+            {
+                tabs = tabs.Count, circuits = circuits.Count, connected = circuits.Connected, sessions = sessions.Count, maintenance = tabs.Maintenance?.At,
+                refused = ledger.Refused.Count, stops = ledger.RecentDeaths.Count,   // W-3, W-4: counts only
+            }));
         g.MapPost("/end", async (EndRequest r, OpenTabs tabs) => Results.Json(new { ended = await tabs.EndAsync(r.Sub, r.Sid).ConfigureAwait(false) }));
         g.MapPost("/notice", async (NoticeRequest r, OpenTabs tabs) =>
         {
@@ -163,6 +170,11 @@ public static class WorkerHost
         g.MapPost("/maintenance", async (MaintenanceRequest r, OpenTabs tabs) =>
         {
             await tabs.AnnounceAsync(r.At is { } at ? new MaintenanceNotice(at, r.Message) : null).ConfigureAwait(false);
+            return Results.NoContent();
+        });
+        g.MapPost("/ledger", (LedgerRequest r, ChuvadiReader.Hosting.Engine.EngineLedger ledger) =>
+        {
+            ledger.Seed([], (r.Refused ?? []).Where(CrashLedger.IsFingerprint));
             return Results.NoContent();
         });
         return app;

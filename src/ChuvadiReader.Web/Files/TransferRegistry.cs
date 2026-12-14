@@ -15,8 +15,16 @@ public sealed class TransferRegistry
     private readonly ConcurrentDictionary<string, DownloadTicket> _downloads = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, PrintTicket> _prints = new(StringComparer.Ordinal);
     private readonly TimeProvider _time;
+    private readonly ChuvadiReader.Hosting.Engine.EngineLedger? _ledger;
 
-    public TransferRegistry(TimeProvider time) => _time = time;
+    /// <summary>W-4: what a finished upload says when the file is refused for this sign-in.</summary>
+    public const string RefusedFile = "This file stopped the portal's reader twice, so it isn't opened again in this sign-in.";
+
+    public TransferRegistry(TimeProvider time, ChuvadiReader.Hosting.Engine.EngineLedger? ledger = null)
+    {
+        _time = time;
+        _ledger = ledger;
+    }
 
     public static string NewToken() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(24))
         .Replace('+', '-').Replace('/', '_').TrimEnd('=');
@@ -27,7 +35,7 @@ public sealed class TransferRegistry
         int maxFiles, long maxBytes, TimeSpan lifetime)
     {
         var t = new UploadTicket(NewToken(), userKey, sessionId, uploadsFolder, kind, multiple ? maxFiles : 1, maxBytes,
-            _time.GetUtcNow() + lifetime);
+            _time.GetUtcNow() + lifetime, _ledger is { } ledger ? ledger.IsRefused : null);
         _uploads[t.Id] = t;
         return t;
     }
@@ -194,9 +202,12 @@ public sealed class UploadTicket
 {
     private readonly object _lock = new();
     private readonly List<UploadFile> _files = new();
+    private readonly Func<string, bool>? _refused;
 
-    internal UploadTicket(string id, string userKey, string sessionId, string folder, PickKind kind, int maxFiles, long maxBytes, DateTimeOffset expiresAt)
+    internal UploadTicket(string id, string userKey, string sessionId, string folder, PickKind kind, int maxFiles, long maxBytes, DateTimeOffset expiresAt,
+        Func<string, bool>? refused = null)
     {
+        _refused = refused;
         Id = id;
         UserKey = userKey;
         SessionId = sessionId;
@@ -244,7 +255,7 @@ public sealed class UploadTicket
 
             var dir = Path.Combine(Folder, NewFolderName());
             SpaceLayout.CreatePrivateDirectory(dir);
-            var f = new UploadFile(_files.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), Path.Combine(dir, safe), safe, size);
+            var f = new UploadFile(_files.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), Path.Combine(dir, safe), safe, size, _refused);
             _files.Add(f);
             return (f, null);
         }
@@ -286,9 +297,11 @@ public sealed class UploadTicket
 public sealed class UploadFile
 {
     private readonly SemaphoreSlim _write = new(1, 1);
+    private readonly Func<string, bool>? _refused;
 
-    internal UploadFile(string id, string path, string name, long size)
+    internal UploadFile(string id, string path, string name, long size, Func<string, bool>? refused = null)
     {
+        _refused = refused;
         Id = id;
         Path = path;
         Name = name;
@@ -358,6 +371,14 @@ public sealed class UploadFile
                     IsRejected = true;
                     Discard();
                     return FileKinds.Refusal(Name, head);
+                }
+
+                // W-4: a file that stopped the reader twice in this sign-in (its fingerprint, whatever its name).
+                if (_refused?.Invoke(Path) == true)
+                {
+                    IsRejected = true;
+                    Discard();
+                    return TransferRegistry.RefusedFile;
                 }
 
                 IsComplete = true;

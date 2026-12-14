@@ -49,6 +49,11 @@ public static class GatewayRelay
         {
             worker = await pool.GetAsync(http.User, http.RequestAborted).ConfigureAwait(false);
         }
+        catch (WorkerRestingException rest)
+        {
+            await RestingPageAsync(http, rest.Until).ConfigureAwait(false);
+            return;
+        }
         catch (WorkerPoolFullException)
         {
             await Page(http, StatusCodes.Status503ServiceUnavailable, "The portal is busy",
@@ -324,6 +329,33 @@ public static class GatewayRelay
         return http.Response.WriteAsync(Auth.SangamSignIn.Page("Your documents were closed",
             System.Net.WebUtility.HtmlEncode(why + " Your open documents were closed, and changes you hadn't saved or downloaded are lost. You are still signed in; upload your files again to go on."),
             System.Net.WebUtility.HtmlEncode(back), "Start again"));
+    }
+
+    /// <summary>W-3: the person's reader stopped three times in a minute, so it waits before starting again. The page says
+    /// for how long and comes back by itself when the wait is over.</summary>
+    internal static Task RestingPageAsync(HttpContext http, DateTimeOffset until)
+    {
+        if (http.Response.HasStarted)
+        {
+            return Task.CompletedTask;
+        }
+
+        var wait = until - DateTimeOffset.UtcNow;
+        var seconds = CrashLedger.Seconds(wait);
+        http.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+        http.Response.ContentType = "text/html; charset=utf-8";
+        http.Response.Headers.CacheControl = "no-store";
+        http.Response.Headers.RetryAfter = seconds;
+        http.Response.Headers["Refresh"] = seconds;
+        var back = (http.Request.PathBase + http.Request.Path + http.Request.QueryString).ToString();
+        if (!back.StartsWith('/') || back.StartsWith("//", StringComparison.Ordinal) || back.StartsWith("/\\", StringComparison.Ordinal))
+        {
+            back = "/";
+        }
+
+        return http.Response.WriteAsync(Auth.SangamSignIn.Page("The reader is taking a short break",
+            System.Net.WebUtility.HtmlEncode($"Chuvadi's reader stopped several times in the last minute, so it waits before it starts again. It will be ready in {seconds} seconds (at {until.UtcDateTime:HH:mm:ss} UTC); this page tries again by itself. If a file keeps stopping it, try a different file."),
+            System.Net.WebUtility.HtmlEncode(back), "Try again"));
     }
 
     private static Task Page(HttpContext http, int status, string title, string message)

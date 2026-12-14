@@ -149,10 +149,12 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
     internal static readonly TimeSpan LostNoteKept = TimeSpan.FromMinutes(15);
 
     private readonly CgroupTree? _groups;
+    private readonly CrashLedger _ledger;
 
-    public WorkerPool(IOptions<PortalOptions> portal, IHostEnvironment env, ILoggerFactory logs, CgroupTree? groups = null)
+    public WorkerPool(IOptions<PortalOptions> portal, IHostEnvironment env, ILoggerFactory logs, CgroupTree? groups = null, CrashLedger? ledger = null)
     {
         _groups = groups;
+        _ledger = ledger ?? new CrashLedger();
         _groups?.PrepareGateway();   // W-1: the gateway into its leaf, controllers on below the service (or logged off)
         _portal = portal.Value;
         _options = _portal.Workers;
@@ -169,6 +171,9 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
     public string WorkersRoot => Path.Combine(_portal.DataRoot, "workers");
 
     public int Count => _workers.Count;
+
+    /// <summary>W-3, W-4: the per-person crash ledger.</summary>
+    public CrashLedger Ledger => _ledger;
 
     /// <summary>The running workers (for supervision and tests).</summary>
     public IReadOnlyList<WorkerProcess> Running
@@ -227,6 +232,12 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
                 throw new WorkerPoolFullException();
             }
 
+            // W-3: three stops in a minute, and the next start waits (5, 20, then 60 s); the page says until when.
+            if (!_workers.ContainsKey(key) && _ledger.RestUntil(key) is { } until)
+            {
+                throw new WorkerRestingException(until);
+            }
+
             var lazy = _workers.GetOrAdd(key, k => new Lazy<Task<WorkerProcess>>(() => StartAsync(k, sub)));
             WorkerProcess worker;
             try
@@ -276,7 +287,14 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
         process.Start();
         _groups?.PlaceWorker(process.Id, key);   // W-1: before it reads anything (it waits for the secret below)
         var log = _logs.CreateLogger("ChuvadiReader.Web.Worker." + key[..8]);
-        process.OutputDataReceived += (_, e) => { if (e.Data is { Length: > 0 } line) log.LogInformation("{Line}", line); };
+        WorkerProcess? current = null;
+        process.OutputDataReceived += (_, e) =>
+        {
+            if (e.Data is { Length: > 0 } line)
+            {
+                OnWorkerOutput(key, current, log, line);
+            }
+        };
         process.ErrorDataReceived += (_, e) => { if (e.Data is { Length: > 0 } line) log.LogWarning("{Line}", line); };
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
@@ -307,6 +325,7 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
         };
         var client = new HttpClient(handler) { BaseAddress = new Uri("http://worker/"), Timeout = Timeout.InfiniteTimeSpan };
         var worker = new WorkerProcess(key, sub, process, socket, folder, secret, client);
+        current = worker;
         process.Exited += (_, _) => _ = OnExitedAsync(worker);
 
         // Ready when its control endpoint answers.
@@ -411,6 +430,7 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
         env["Portal__AccountSettingsUrl"] = _portal.AccountSettingsUrl ?? string.Empty;
         env["Portal__TermsUrl"] = _portal.TermsUrl ?? string.Empty;
         env["Portal__PrivacyUrl"] = _portal.PrivacyUrl ?? string.Empty;
+        env["Portal__LedgerSeed"] = _ledger.SeedFor(key) ?? string.Empty;   // W-3, W-4: the kit carries on where it was
         return psi;
     }
 
@@ -462,6 +482,7 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
 
             _log.Log(code == 0 ? LogLevel.Information : LogLevel.Warning, "Worker {Key} (pid {Pid}) ended with code {Code}", worker.Key[..8], worker.Id, code);
             NoteLost(worker, code, stoppedAnswering: false);   // still the person's own: nobody ended it on purpose
+            _ledger.WorkerDied(worker.Key);                     // W-3
         }
 
         CleanAfter(worker);
@@ -541,6 +562,11 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
         if (stoppedAnswering)
         {
             NoteLost(worker, null, stoppedAnswering: true);
+            _ledger.WorkerDied(key);   // W-3: counts as a stop
+        }
+        else
+        {
+            _ledger.Forget(key);       // W-3, W-4: ended on purpose (idle with no session, or shutdown): the sign-in is over
         }
 
         _log.LogInformation("Worker {Key} stopped", key[..8]);
@@ -578,7 +604,41 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
         }
     }
 
-    internal sealed record Health(int Tabs, int Circuits, int Sessions, int Connected);
+    /// <summary>One line of a worker's output: an engine death it reports (W-3, W-4), or a log line.</summary>
+    internal void OnWorkerOutput(string key, WorkerProcess? worker, ILogger log, string line)
+    {
+        if (CrashLedger.ParseDeathLine(line) is not { } death)
+        {
+            log.LogInformation("{Line}", line);
+            return;
+        }
+
+        // An engine of this person's stopped. A file's second stop refuses it for the rest of the sign-in.
+        var refused = _ledger.EngineDied(key, new DateTimeOffset(death.At, TimeSpan.Zero), death.Print);
+        log.LogWarning("Engine stopped ({Reason}){Refused}", death.Reason, refused ? "; the file is refused for this sign-in" : string.Empty);
+        if (refused && worker is { } w)
+        {
+            _ = PushRefusedAsync(w);
+        }
+    }
+
+    /// <summary>W-4: tells a worker the person's refused fingerprints (after a file's second stop, which may have
+    /// happened in an earlier worker of theirs).</summary>
+    internal async Task PushRefusedAsync(WorkerProcess worker)
+    {
+        var body = JsonContent.Create(new { refused = _ledger.Refused(worker.Key) });
+        var (reached, _) = await ControlAsync<object>(worker, HttpMethod.Post, "/ledger", body, CancellationToken.None, read: false).ConfigureAwait(false);
+        if (!reached)
+        {
+            _log.LogWarning("Worker {Key}: couldn't pass on a refused file; its next worker is seeded with it", worker.Key[..8]);
+        }
+    }
+
+    internal sealed record Health(int Tabs, int Circuits, int Sessions, int Connected, int Refused = 0, int Stops = 0);
+
+    /// <summary>A worker's health (tests, W-3 and W-4: its ledger's counts too).</summary>
+    internal async Task<Health?> HealthOfAsync(WorkerProcess worker)
+        => (await ControlAsync<Health>(worker, HttpMethod.Get, "/health", null, CancellationToken.None).ConfigureAwait(false)).Result;
 
     /// <summary>
     /// Whether a worker serves nobody any more: no browser attached and no signed-in session's documents.

@@ -298,6 +298,7 @@ public static class Program
         {
             // Each person's Reader runs in their own worker process (D-24).
             builder.Services.AddSingleton<CgroupTree>();   // W-1
+            builder.Services.AddSingleton<CrashLedger>();  // W-3, W-4
             builder.Services.AddSingleton<WorkerPool>();
             builder.Services.AddSingleton<ITabControl>(sp => sp.GetRequiredService<WorkerPool>());
             builder.Services.AddHostedService<WorkerSupervisor>();
@@ -326,6 +327,7 @@ public static class Program
         });
         builder.Services.AddSingleton(WorkerHost.ReadSecret());
         builder.Services.AddHostedService<GatewayLifeline>();
+        builder.Services.AddHostedService<WorkerLedgerBridge>();   // W-3, W-4: seeded from the gateway, deaths reported to it
         builder.Services.AddAuthentication(GatewayIdentityHandler.SchemeName)
             .AddScheme<AuthenticationSchemeOptions, GatewayIdentityHandler>(GatewayIdentityHandler.SchemeName, null);
         builder.Services.AddAuthorization(o => o.FallbackPolicy = o.DefaultPolicy);

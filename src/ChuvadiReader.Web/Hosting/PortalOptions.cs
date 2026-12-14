@@ -91,6 +91,10 @@ public sealed class PortalOptions
 
     /// <summary>Worker mode only, set by the gateway: the user key of the one person this worker serves.</summary>
     public string? WorkerOwner { get; set; }
+
+    /// <summary>Worker mode only, set by the gateway (W-3, W-4): the person's recent reader stops and refused file
+    /// fingerprints, which this worker's engine ledger starts from.</summary>
+    public string? LedgerSeed { get; set; }
 }
 
 /// <summary>Per-person worker processes (section <c>Portal:Workers</c>).</summary>
