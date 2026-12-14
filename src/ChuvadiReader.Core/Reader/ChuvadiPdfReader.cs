@@ -41,19 +41,27 @@ public sealed class ChuvadiPdfReader : IPdfReader
         CancellationToken cancellationToken = default,
         bool transparentBackground = false)
     {
-        // Open straight from the path with the library's async open, so it can read
-        // the file efficiently instead of us buffering the whole thing into memory.
-        // Shared for reading, writing and deleting, so a PDF another program holds open still opens; the document
-        // owns the stream and closes it with itself.
-        var stream = SharedRead.Open(path);
+        // Shared for reading, writing and deleting, so a PDF another program holds open still opens. The library
+        // buffered the whole file into memory on its own open; it is buffered here the same way.
+        // D-249 (5): the file is read here (cancellable, as the library's own buffer fill was), and the library parses
+        // it on a deep-work thread with a stated 16 MB stack (DeepWork): from memory its open never waits, so all of it
+        // runs there, on every runtime.
+        var bytes = new MemoryStream();
+        await using (var file = SharedRead.Open(path))
+        {
+            await file.CopyToAsync(bytes, cancellationToken).ConfigureAwait(false);
+        }
+
+        bytes.Position = 0;
+        var options = new PdfOpenOptions { Password = string.IsNullOrEmpty(password) ? null : password };
         PdfDocument document;
         try
         {
-            document = await PdfDocument.OpenAsync(stream, new PdfOpenOptions { Password = string.IsNullOrEmpty(password) ? null : password }, cancellationToken).ConfigureAwait(false);
+            document = await DeepWork.RunAsync(() => PdfDocument.OpenAsync(bytes, options, CancellationToken.None).GetAwaiter().GetResult()).ConfigureAwait(false);
         }
         catch
         {
-            await stream.DisposeAsync().ConfigureAwait(false);
+            await bytes.DisposeAsync().ConfigureAwait(false);
             throw;
         }
 
@@ -530,10 +538,18 @@ public sealed class ChuvadiPdfSession : IPdfSession
             if (!TryGetRenderedSvg(page, out var cached))
             {
                 await _gate.WaitAsync().ConfigureAwait(false);
-                var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+                long allocated = 0;
                 try
                 {
-                    svg = RenderInGate(page, _drawing!.Token);
+                    // D-249 (5): the drawing runs on a deep-work thread (16 MB stack, every runtime); the gate, the
+                    // queue and the stop stay here.
+                    var drawing = _drawing!.Token;
+                    svg = await DeepWork.RunAsync(() =>
+                    {
+                        var before = GC.GetAllocatedBytesForCurrentThread();
+                        try { return RenderInGate(page, drawing); }
+                        finally { Interlocked.Add(ref allocated, GC.GetAllocatedBytesForCurrentThread() - before); }
+                    }).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
                 {
@@ -546,7 +562,7 @@ public sealed class ChuvadiPdfSession : IPdfSession
                 }
                 finally
                 {
-                    Interlocked.Add(ref _renderAllocatedBytes, GC.GetAllocatedBytesForCurrentThread() - allocatedBefore);
+                    Interlocked.Add(ref _renderAllocatedBytes, Interlocked.Read(ref allocated));
                     lock (_queue)
                     {
                         _drawing.Dispose();
@@ -765,7 +781,8 @@ public sealed class ChuvadiPdfSession : IPdfSession
                 }
 
                 using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _closing.Token);
-                var (svg, token) = DrawThumbnail(document, document.Pages[pageNumber], overrides, maxPixels, stop.Token);
+                var stopToken = stop.Token;
+                var (svg, token) = await DeepWork.RunAsync(() => DrawThumbnail(document, document.Pages[pageNumber], overrides, maxPixels, stopToken)).ConfigureAwait(false);   // D-249 (5)
                 lock (_svgCache)
                 {
                     if (generation == _renderGeneration && !_closeRequested)
