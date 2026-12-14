@@ -54,3 +54,10 @@ Everything 80948c0a claims passes and the regression is clean; only a clean buil
 ## Settled 14 Dec — D-249
 - **Item 5 (WT-39) → (a):** WT-39 holds the Web sign-off until a clean build passes (no `-p:NuGetAudit=false`). The fix is in patch 44 (PR #38).
 - **WT-38 → (a):** Web wires the phone browser's Back so it closes Find first, then goes Home, as Android's Back does (AT-44/H-36). Re-test with `at44_browser_back.py` on Web's build.
+
+## 6. WT-40: Ctrl F again after a search — should the old words come back highlighted? — 15 Dec
+Today, reopening Find shows the last search with the cursor at its end, so typing adds to it ("Line 5:page"). D-254 (N-8 (b)) made words taken from a selection come in highlighted; this is the same situation with the last search.
+- **(a) Highlight the old words too, so typing replaces them and Enter repeats the search.** Pro: what browsers, Word and Acrobat do; matches N-8; the change is one call (reader.js `focusSelect`, already in patch 47). Con: none I can see.
+- **(b) Open with an empty box.** Pro: simplest. Con: loses "Enter to search again"; differs from browsers.
+- **(c) Leave it.** Pro: no change. Con: the trap N-8 removed stays for repeat searches.
+- **My lean: (a).**

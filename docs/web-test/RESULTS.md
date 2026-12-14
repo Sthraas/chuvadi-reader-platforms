@@ -603,3 +603,9 @@ Run on 4 Dec; the container was replaced before the results were pushed, so the 
 - **WT-36 closed on this head:** `wt36_probe.py` (now with the greeting name) 10/10 × Chromium, Firefox, WebKit — footer "Appearance is saved in this browser"; Night paper and a Tamil greeting name ("அருண் Tester", set in Settings › Language) kept in the browser's storage; both still there after sign-out and sign-in; the same person in another browser gets neither (nothing on the server).
 - **Targeted regression** (patch 46 changes only which settings go to the browser and the footer's words; Web ran its whole browser set on this head): flows 13/13 × Chrome, Firefox, WebKit; sangam_signin 18/18; wt35 12/12 (Chromium desktop, WebKit phone); p36 32/32; at50 14/14; session_path 11/11; wt37 3/3 — all clean. The full queue ran clean on 3f9b039a a few hours earlier.
 - **Sign-off moved to 3025f37a.** No open WT bugs.
+
+## 15 Dec — platform/web 0e7da2be (patch 47, Reader main 263d085, D-255)
+- Clean build: 0 warnings, 0 errors; tests Reader 546 (+10 skipped), Hosting 220, WebUi 61, MobileUi 16, Web 264; `/tmp/pub33`; check-package PASS.
+- New `find_probe.py`: **N-8 passes** (selected words come into Find highlighted; typing replaces them) × Chromium, Firefox, WebKit — on 3025f37a the same check fails, so it's patch 47's change; **AT-53 passes** (the count shows within 2 s) × 3; **M-36 passes**: "page" typed straight after Ctrl F (no gap and 80 ms) lands whole in the box, nothing to the page, 10/10 × 3, and 10/10 in Chromium with the CPU slowed 6x.
+- **New: WT-40 (Low)** — Ctrl F after a search reopens with the old words and the cursor at the end, so typing adds to them; older than patch 47 (also 3025f37a). Decision item 6, lean (a) highlight them.
+- W-3/W-4 not on this head yet (Web builds them next). Regression next.
