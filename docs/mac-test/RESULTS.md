@@ -76,6 +76,50 @@ Plan, one run pending at a time:
 
 The sign-off follows if everything passes on all three runners.
 
+## SIGN-OFF (DRAFT — waits on rails 49281682209, m30 49287389959 and Arun's answers on M-30, M-34, M-36) — platform/mac c622892b (14 Dec 2026, patches 44 + 45 = Reader main 172d177)
+
+**Verdict (draft): ready, with three known items listed below**, on the three GitHub runners I can reach (macOS 26 Apple Silicon, macOS 15 Apple Silicon, macOS 15 Intel). Built on `xcode-27` (macOS 27 SDK) with the normal NuGet audit, minimum macOS 14 (Mac Catalyst 17.0), Mono heap cap 1536 MB baked in (D-249). Nothing here ran on a real Mac, on macOS 14, on a Retina display or with a trackpad; those are Arun's checks below. **Intel: verified on GitHub's macOS 15 Intel VM only, not on real Intel hardware (D-248).**
+
+Runs on c622892b, no test patches: **49226361196** (p45: ten files, M-34, P26), **49238110754** (shared), **49247895352** (full), **49276291612** (p42 + M-36), **49270689812** (M-36), rails 49281682209 and m30 49287389959 (to fill in). Diagnostics with the rail event log: 49232918547, 49253385084.
+
+| Area | Result on c622892b |
+|---|---|
+| Build, universal bundle, ad-hoc signature, minimum macOS 14, third-party audit, NuGet audit on (M-32 fixed) | ✅ (Mac build 49225979258) |
+| Ten files at once: the tab on screen is drawn (D-252, patch 45 piece 12) | ✅ 6/6 rounds on all three |
+| VoiceOver-style press on a collapsed rail button (M-34, patch 45 piece 1) | ✅ 3/3 on all three |
+| Rail items act on the first click (M-30, patch 44) | rails run to fill in; bisect 12/12 on all three in every run today |
+| Shared suite (⌘O states, tab keys, Immersive, Details, marks kept, ask before closing, Finder opens, stall) | ✅ macOS 26 and 15; 15-Intel ✅ apart from one P26 miss (M-30, below) |
+| Full suite (17 cases on 15 and 15-Intel, 32 on 26) | ✅ apart from the two known harness items |
+| p42: ⌘O/⌘P from the Find field, P36, right-click | ✅ on all three (Intel: see M-36) |
+| M-33 (Apple text-input crash) | not seen again in any run since 49183539292 |
+
+**Known items (each per Arun's answer):**
+- **M-30, Intel VM only, intermittent:** one P26 run in eight today missed both clicks on a View rail item. Bisect 12/12 every run.
+- **M-34, macOS 26 only, VoiceOver:** the collapsed-rail press now works; in one path the press's stand-in pointer keeps the rail open and the next real drag is lost (cause and fix suggestion in BUGS.md).
+- **M-36, Intel VM only, every time:** letters typed straight after ⌘F are lost or come in the wrong order in the Find field (`page` → `ge`). macOS 26 and 15: never.
+- **M-33:** known Apple issue (D-249); seen once, not since.
+- **Not app bugs:** T4.6 and T4.9 on macOS 26 (harness); Windows startup and the Chromium reference job (global.json pin); WebKit crash reports from the M-18 and M-34 accessibility probes are the known Apple path, and the app recovers.
+
+### For Arun: getting the app
+1. Open the Mac workflow run for this build: https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/49225979258 → Artifacts → **Chuvadi-mac-universal-unsigned** (about 50 MB, kept until 14 Mar 2027). It built c622892b itself.
+2. Unzip until you see `Chuvadi.app` (GitHub wraps it in a second zip) and drag it into **Applications**.
+3. Double-click it. macOS will refuse the first time. Open **System Settings → Privacy & Security**, find the line about Chuvadi, click **Open Anyway**, then **Open**. (Terminal alternative: `xattr -dr com.apple.quarantine /Applications/Chuvadi.app`.) Only the first launch needs this.
+4. Note the Mac model, chip and macOS version (it needs macOS 14 Sonoma or later).
+
+### Ten things to try first
+1. **First launch:** no white flash, traffic lights on the left, and how long until the Home screen shows (M-06; `~/Library/Logs/Chuvadi/startup.log` has the exact numbers).
+2. **Sharpness on Retina:** text, icons, and a PDF page at 100 % and 400 %.
+3. **Open three ways:** ⌘O, drag a PDF onto the window, and Open With → Chuvadi while it runs (new tab, no second Dock icon). Then ten PDFs at once: ten tabs in Finder's name order, and the tab on screen drawn.
+4. **Trackpad:** two-finger scroll, pinch to zoom the page.
+5. **Tabs and keys:** ⌃Tab, ⌃⇧Tab, ⌘1…⌘9, ⌘K, ⌃⌘F into Immersive and Esc out. Press ⌘F and type a word straight away: every letter should land in the Find field, in order (M-36; most important on an Intel Mac).
+6. **Rails:** click each item in the right-hand rails once; each should act on that one click (M-30; most important on an Intel Mac).
+7. **Mark and save:** highlight, add a note, a rectangle, sign; Save, then Save as; reopen the saved file in Preview.
+8. **Print to a real printer:** the macOS panel, the local-network question on first use, and the paper — sharp text, marks included, landscape page on a landscape sheet. A no-print-permission PDF must be refused.
+9. **Excel column resize (M-29)** with a mouse and the trackpad; Word files, your real CAD PDF (M-20), a password-protected PDF and a damaged file.
+10. **VoiceOver (⌘F5) on macOS 26:** Settings → Appearance with VO-Space (M-18: a reload with "Part of Chuvadi stopped unexpectedly…" is the app recovering), and in a PDF in Mark mode, VO-Space on Rectangle, then draw with the mouse (M-34).
+
+Real-Mac checks left for Arun: **M-06**, **M-25, M-29, M-30 and M-36 on a real Intel Mac**, **macOS 14**, **trackpad**, **Retina**, **a real printer**, **VoiceOver / M-18 / M-34**.
+
 ## platform/mac c622892b (patch 45 = Reader main 172d177, D-252; includes patch 44, D-249 heap cap, M-35 fix) — sign-off re-test in progress
 
 platform/mac was rebased twice today: onto Reader main 5b1efb8 (patch 44, D-250; head was 3771b4df, now 2902fb7f) and then onto 172d177 (patch 45, D-252). The sign-off target is **c622892b** (ad8dd5af on top is docs only). Mac chat's builds on it were queued at 11:50 IST.
@@ -95,7 +139,7 @@ platform/mac was rebased twice today: onto Reader main 5b1efb8 (patch 44, D-250;
 - M-30 diagnostic 49253385084 (only=m31 with the rail event log): **no miss** — bisect 12/12 and P26 pass on all three; no crash reports. P26 on 15-Intel today: 7 passes, 1 fail. Details and a fix suggestion in BUGS.md M-30.
 - only=p42: 49259068007 never started (GitHub could not give it a macOS runner: "The job was not acquired by Runner of type hosted even after multiple attempts"); dispatched once more as 49264851389 — **macOS 15 and 15-Intel pass** NEW-4, P36 and right-click. But on 15-Intel the NEW-4 evidence shows **M-36 (new, S3)**: the Find field held `ge` after typing `page` straight after ⌘F (both tries); macOS 15 held `page`. macOS 26 never ran (GitHub: "not acquired … capacity constraints"); p42 dispatched once more (now with the M-36 case first).
 - only=p42 49276291612: **macOS 26 and macOS 15 pass all four** (M-36 6/6, NEW-4, P36, right-click); **15-Intel: M-36 fails again (6/6 lost letters), NEW-4, P36 and right-click pass.** No crash reports. p42 is done.
-- only=rails: run 49281682209, in progress.
+- only=rails: run 49281682209, in progress. only=m30: 49287389959, queued.
 - only=m36 49270689812: **macOS 26 and macOS 15 pass 6/6; 15-Intel fails 6/6** (`ge`, `ge`, `e`, `ge`, `eg`, `ge`) — M-36 raised to S2.
 - M-30 is therefore still intermittent on 15-Intel with patch 44 merged (1 fail in about 5 P26 runs today). Diagnostic 49253385084: only=m31 with the rail event log on c622892b.
 - Next: only=p42 → only=rails → only=m30.
