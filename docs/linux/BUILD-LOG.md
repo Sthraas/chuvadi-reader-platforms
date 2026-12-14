@@ -1243,3 +1243,11 @@ host kit 206/206; Web Ui 61/61; Mobile Ui 16/16; Linux 119/119. Full UI pass fol
 - **CI on `0f15711b`: all green.** Ubuntu 24.04 and 26.04, x64 and ARM64: build, unit tests, both packages and their
   checks, the installed app and engine, and the full UI pass 132/132 on each of the four. D-240's L-1 (24.04 + 26.04)
   is now built and tested on every push. (36c passed on all four this time; finding 8 stands, it sits on its line.)
+
+### 82. Patches 46 and 47 merged (Reader main 263d085, D-253, D-255) (15 Dec)
+Merged without conflicts; every shared tree is identical to `263d085`. No host, package or workflow change (the
+Windows host is unchanged), so nothing to mirror. Patch 46 is portal-only in effect (the greeting name and the
+appearance footer on the portal; the desktop footer still reads "Changes save automatically"). Patch 47 reworks the
+engine's bookkeeping (`EngineLedger`) and takes Linux's finding 8 (36c). Tests: Reader 546 passed, 10 skipped; host kit
+220/220; Web Ui 61/61; Mobile Ui 16/16; Linux 119/119. (A dry run of 47's shared code on 14 Dec passed the engine and
+recovery UI steps 12/12.) Full UI pass and CI follow.
