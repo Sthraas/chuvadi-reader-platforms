@@ -1510,3 +1510,10 @@ step should wait for Home to be rendered before `Blazor.navigateTo('/reader')`; 
 **But the cold start itself is slow:** Home rendered 6.6–13 s after launch with a restored tab. Next run compares the
 same five cold starts without the engine (debug build only: `files/no-engine`, as the desktop's CHVD_NO_ENGINE=1), to see
 whether the engine starting during start-up is what costs it.
+
+**Run 118** ([49269844390](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/49269844390), full): green on
+all four (55/55, 57/57, WebView gate 4/4 ×2). **The engine costs a cold start nothing:** launch to Home rendered, with a
+restored tab, medians 7.3 s with the engine and 6.9 s without on phone API 36, 9.5 s and 9.7 s on tablet API 36 (five
+each; the spread is the emulator and the DevTools attach, the same both ways). So **AT-51 is closed from Android's
+side:** the restored tab is always there; Android Test's DR-6 navigated before Blazor was up. Their step should wait
+for Home's greeting before `Blazor.navigateTo('/reader')`. Check 11 stays in the full suite (5 cold restarts, now 10/10).
