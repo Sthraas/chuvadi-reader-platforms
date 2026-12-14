@@ -2076,3 +2076,18 @@ longer than 30 seconds. The drive or network share may not be answering." The on
 **CI notes for Linux (not bugs of mine):** run 49239996503, 26.04 x64 125/132: steps 04, 05, 35 (window restore,
 minimise, button layouts), 39 (Alt F4 question), 21 (save-as wait), 23 (typed password empty), 38 (pinch at 54 %, a
 5 px offset). Most look like the new 26.04 image's window manager; 21, 23 and 38 may be worth a look on a real 26.04.
+
+## Linux Test — 14 Dec 15:50 IST: 6d53b169 (CI and UI-test library only), sign-off carried
+
+- `platform/linux` 6d53b169 changes only `.github/workflows/linux.yml` and `tools/linux/uitest_lib.py` (metacity on
+  26.04, where mutter has no X11 mode). CI is now 132/132 on Ubuntu 24.04 and 26.04, x64 and ARM64. The app is the
+  same as c0c9f6ca, so the sign-off is carried and Arun's package (run 49239996503) stays.
+- Patch 46's PR body (on platforms main) is portal-only (the greeting name kept in the browser; the Settings footer
+  wording on the portal). When it reaches Linux I'll check the desktop is unchanged: the footer still reads "Changes
+  save automatically" and the greeting name survives a restart.
+- **Open question on my crash checks (not a bug yet):** killing a frozen engine while B opens gives the bar in some runs
+  and a quiet reopen in others, on the 33 and 36 builds alike, even with B as the only file. The app only blames the
+  file whose request the engine was reading (`EnginePdfReader.SendAsync` → `_stoppedHere`), so my best explanation is
+  a request without a file (a post) being the one in flight. The real test of D-202's "no loops" is a file that
+  genuinely crashes the engine; the synthetic files no longer do (16 MB stacks, 1.5 GiB cap). I'm working on one; the
+  crash/again parts stay as they were meanwhile.
