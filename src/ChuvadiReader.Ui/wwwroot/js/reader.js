@@ -1137,10 +1137,33 @@ export async function scrollToMatch(deskEl, index) {
             suppressUntil = Math.max(suppressUntil, performance.now() + 900);
             deskEl.scrollTo({ top, left, behavior: 'smooth' });
             reportAfterQuiet();
+            await landOnMatch(deskEl, index, top, left);
             return;
         }
         await new Promise(r => setTimeout(r, 50));
     }
+}
+
+// AT-37 (tablet, Android WebView): a smooth scroll can be cut short on a touch screen (the fling of the swipe before
+// it, or the WebView's own scroll handling), and the view stayed where the swipes left it while Find said "1/1". Once
+// the desk is quiet (or after 1.5 s), if the current match isn't on screen, the desk goes to it at once.
+async function landOnMatch(deskEl, index, top, left) {
+    let last = NaN, still = 0;
+    const until = performance.now() + 1500;
+    while (performance.now() < until && still < 3) {
+        await new Promise(r => requestAnimationFrame(() => r()));
+        const now = deskEl.scrollTop;
+        still = Math.abs(now - last) < 1 ? still + 1 : 0;
+        last = now;
+    }
+    const hl = deskEl.querySelector('[data-page="' + index + '"] .rfind-hl.cur');
+    if (!hl || !deskEl.isConnected) return;
+    const d = deskEl.getBoundingClientRect(), h = hl.getBoundingClientRect();
+    const inView = h.bottom > d.top && h.top < d.bottom && h.right > d.left && h.left < d.right;
+    if (inView) return;
+    suppressUntil = Math.max(suppressUntil, performance.now() + 600);
+    deskEl.scrollTo({ top, left, behavior: 'auto' });
+    reportAfterQuiet();
 }
 
 export function getScrollTop(deskEl) {
