@@ -217,8 +217,10 @@ public sealed class EngineConnection : IDisposable
                 if (DyingLines.Any(d => line.Contains(d, StringComparison.OrdinalIgnoreCase)))
                 {
                     LastDyingLine = line.Trim();
-                    process.Kill();   // don't wait for it to finish dying
+                    // Its words are recorded before it is ended: ending it closes its pipe, and the request may see that
+                    // first, so the reason must already be there to read (P-14, piece 6).
                     dying.TrySetResult(line);
+                    process.Kill();   // don't wait for it to finish dying
                     return;
                 }
             }

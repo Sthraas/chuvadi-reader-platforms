@@ -1795,3 +1795,9 @@ Checked each against the code as it is now:
 
 ### 146. Took Reader main 52ad1de: patch 46 merged (PR #40, D-253, 18:11 IST) (14 Dec)
 - **The merge:** a plain merge. Main's code is patch 46 (platform-foundation-46 38ed5fa9), which this branch already held, so only the build log conflicted; it resolved to this branch. Patch 47's pieces 1–9 sit on top unchanged. Patch 47's PR branch is now based on 52ad1de.
+
+### 147. Patch 47, piece 10: an engine's dying words are recorded before it is ended (P-14, found on the PR branch's test run) (14 Dec)
+- **The fault:** on platform-foundation-47's first full test run, Android's `EngineReasonPerEngineTests` failed once (the memory stop read "stopped"). `WatchErrors` ended the engine, then recorded its dying line. Ending it closes its pipe, and the request can see that first. Since piece 6 the reason is read from that engine's own record, so a closed pipe arriving first meant no words to read. The old shared `LastDyingLine` was set before the kill, which is why it never showed.
+- **The change:** the line is recorded (`dying.TrySetResult`), then the engine is ended.
+- **Proof:** `EngineReasonPerEngineTests` and `EngineLedgerTests` 30 runs each way: 1 failure before, 0 after; then `EngineReasonPerEngineTests`, `EngineLedgerTests` and `EngineClientTests` 60 more runs, 0 failures.
+- **D-254 (Arun, 18:13): N-8 (b)**, highlight the words Ctrl F puts in the Find box so typing replaces them. Web UI sends the exact diff with proofs; it lands as the next piece of patch 47.
