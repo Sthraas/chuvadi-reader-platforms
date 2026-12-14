@@ -922,3 +922,6 @@ out.
   pointer pressed) not fixed. Answered their idea (1) for the Mac chat in M-34's status: the host cannot see an
   Accessibility press and a synthetic mouse-up would need a private call or system mouse events with the
   Accessibility permission; agree with their lean (known macOS 26 VoiceOver limitation, Apple's).
+- **15 Dec, 00:15 IST — patches 46 and 47 taken in (D-255).** Reader main 263d085 (PR #41) = `platform/foundation-pr47`
+  063d6844 (same tree). platform/mac rebased onto it; `trial-patch-47.patch` deleted; `engine-on-by-default.patch`
+  still applies (its go comes after Mac Test's sign-off). CI on all four runners: next entry.
