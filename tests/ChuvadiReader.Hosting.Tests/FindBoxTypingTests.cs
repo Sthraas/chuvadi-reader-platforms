@@ -33,7 +33,7 @@ public class SplitStatusTests
     [Fact]
     public void Split_shows_its_status_before_a_file_is_in_and_names_a_lock()
     {
-        var split = File.ReadAllText(Path.Combine([AppContext.BaseDirectory, "UiSources", "Pages", "Split.razor"]));
+        var split = File.ReadAllText(Path.Combine([AppContext.BaseDirectory, "UiSources", "Pages", "Split.razor"])).ReplaceLineEndings("\n");   // Windows checks out CRLF
         var empty = split[split.IndexOf("@if (_sourcePath is null)", StringComparison.Ordinal)..split.IndexOf("    else\n    {\n        <div class=\"ssource\">", StringComparison.Ordinal)];
         Assert.Contains("@_status", empty);
         Assert.Contains("PdfPasswordRequiredException", split);
