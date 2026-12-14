@@ -22,7 +22,7 @@ with sync_playwright() as p:
     pg.get_by_text("Night paper", exact=True).first.click(); pg.wait_for_timeout(1200)
     check("Night paper turns the page dark", theme(pg) == "dark", (start, theme(pg)))
     ls = pg.evaluate("() => Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)]))")
-    check("D-247 the choice is kept in this browser's storage", any("dark" in str(v) for v in ls.values()), ls)
+    check("D-247 the choice is kept in this browser's storage", any("dark" in str(v).lower() for v in ls.values()), ls)
     on_server = [f for f in glob.glob(ROOT + "/**/*", recursive=True) if who in f or f.endswith((".json", ".prefs"))]
     hits = []
     for f in on_server:

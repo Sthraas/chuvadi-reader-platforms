@@ -579,4 +579,7 @@ Run on 4 Dec; the container was replaced before the results were pushed, so the 
 
 ## 14 Dec — platform/web 2d2205c3 (patches 44 and 45; Reader main 172d177)
 - **WT-39 fixed:** clean restore (no NU1903) and `dotnet build -warnaserror` with nothing switched off: 0 warnings, 0 errors. Tests: Reader 546 (+10 skipped; one test failed once in 4 runs, passed 3 times alone — the flaky one Web reported to the Foundation), Hosting 206, WebUi 61, MobileUi 16, Web 254. Published `/tmp/pub30`; check-package PASS.
-- Portal re-test in progress (W-10/WT-36, WT-38, W-13 engine on the portal, D-205 (5), WT-29/33/37, regression).
+- **WT-36 fixed (W-10, D-247):** `wt36_probe.py` 7/7 × Chromium, Firefox, WebKit — footer "Saved in this browser"; Night paper kept in localStorage under `chvd.appearance.<account hash>.theme`; nothing on the server; still Night paper after sign-out and sign-in; the same person in another browser gets the default. (Probe fixed to compare case-insensitively: the value is "Dark".)
+- **WT-38 fixed (D-249 (a)):** `at44_browser_back.py` passes in Chromium and WebKit.
+- **WT-37, WT-29, WT-33 fixed (patch 45):** wt37 3/3 × 3; Merge card "layered.pdf: nothing is left out"; typeahead 22/22 × 3.
+- In progress: W-13 (the engine on the portal), D-205 (5) (sign-in limited to named accounts), W-11, regression.
