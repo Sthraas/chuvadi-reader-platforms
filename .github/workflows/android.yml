@@ -30,8 +30,7 @@ on:
         default: ""
 
 env:
-  # platform/foundation-pr44 c48fed0: patch 44 (PR #38, not merged yet). Pinned ahead of its merge because Android's
-  # engine step (D-249) needs its host seam (IParseEngineHost.Profile, W-13); re-pinned to the merged ref when it lands.
+  # platform/foundation-pr44 c48fed0: patch 44 (PR #38, D-250), the same code as Reader main 5b1efb8.
   FOUNDATION_REF: c48fed0f80e1c1451241594e901dfcea47faace3
   # platform/mobile-ui 8163664 (AT-49, patch 44 tried ahead); merges cleanly with patch 44.
   MOBILEUI_REF: 81636646608bb9ee8e1806b2f31ff99dfc593916

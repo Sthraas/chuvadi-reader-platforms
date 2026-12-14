@@ -28,9 +28,9 @@ Started 14 Dec on Arun's word (D-249, choosing option (a) of FOR-ARUN-MORNING it
   new engine in the same app process. Every earlier check now runs with documents read in the engine.
 - `manifest-check.sh`: the three services in their processes, not exported; the proof activity never ships.
 
-## Questions for Arun (options and lean; I carry on with the lean)
+## Questions for Arun — **E-A and E-B decided (D-251, 14 Dec 11:26 IST): both (a)**
 
-**E-A. The heap cap on low-memory phones (D-221 said 384 MB there).** Mono reads its heap cap once per app, from a
+**E-A. The heap cap on low-memory phones (D-221 said 384 MB there). Decided (a), amending D-221.** Mono reads its heap cap once per app, from a
 file built into the package, so it can't differ by phone, and it applies to the Reader's own process too.
 
 | Option | For | Against |
@@ -41,7 +41,7 @@ file built into the package, so it can't differ by phone, and it applies to the 
 
 **Lean (a)**, and I'll measure the Reader's own heap in the full suite, since it is capped too.
 
-**E-B. Files by path, not as open handles (D-202 said "files passed as open handles").** The engine runs as the app's
+**E-B. Files by path, not as open handles (D-202 said "files passed as open handles"). Decided (a).** The engine runs as the app's
 own user (D-198 note: an isolated process can't run .NET on Android today), and every document is already a working copy
 in the app's own storage. So it opens the same path the desktop engine does.
 

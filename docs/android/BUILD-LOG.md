@@ -1422,3 +1422,19 @@ was served:
   own figures), writes "Out of memory" to the kit and ends; the app's watch is gone.
 - also added: AT-14 (C), the viewing engine starts as soon as an Open with or a Share arrives (`Prestart`, E2 holds),
   with `engine-bind` and `engine-ready` in the cold-open timeline.
+
+## Patch 44 merged (D-250, Reader main 5b1efb8); D-251
+
+- Reader main 5b1efb8 (PR #38) has the same src, tests and global.json as `platform/foundation-pr44` c48fed0, already the
+  pin; the pin note now says merged. P-13 was already retired. Mobile UI stays 8163664 (clean with it).
+- **Run 106** ([49221297297](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/49221297297), full, head
+  7428224: main 5b1efb8 + Mobile UI 8163664 + the engine step): **green on all four.** Phone API 36 53/53, tablet API 36
+  55/55, API 35 WebView gate 4/4 on both, gestures 11/11 and 13/13; E2 and the engine-kill check pass.
+- D-251: Arun took E-A (a) (one 512 MB heap cap, amending D-221's 384 MB on low-memory phones; the per-phone stop covers
+  them) and E-B (a) (paths). Both are what is built.
+- **Run 105** (engine proofs, [49221277168](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/49221277168)):
+  18 of 19 on all four. Pool threads: 1,800 KB served, 2,600 KB ended the engine (so about 2 MB; E-C). The native case
+  still fails, for a new reason: Android had **frozen** the engine, so the proof's sync Binder call got "frozen apps"
+  (error -32) and Android ended it before the stop could act. The shipped path sends nothing over Binder after the start
+  (pipes only), and run 106 shows no hang, but an engine frozen while the Reader is in front would make requests wait
+  for the time limit. Next run samples the engine processes' state every second to see when and why it is frozen.

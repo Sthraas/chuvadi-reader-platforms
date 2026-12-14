@@ -29,6 +29,26 @@ adb("uninstall", PKG)
 print(adb("install", "-r", APK, timeout=600).strip()[-200:])
 adb("logcat", "-c")
 adb("shell", "am", "start", "-n", f"{PKG}/in.chuvadi.reader.EngineProofActivity")
+
+# Run 105: Android froze an engine (a sync Binder call to it then got "frozen apps", error -32, and Android ended it).
+# Sample the engine processes' state every second while the proofs run, to see when and why.
+import threading
+states, sampling = [], True
+
+
+def sample():
+    while sampling:
+        text = adb("shell", "dumpsys", "activity", "processes", timeout=30)
+        stamp = time.strftime("%H:%M:%S")
+        for block in re.split(r"\n(?=\s*\*?\s*(?:APP|PERS|SVC)?\s*\*?\s*ProcessRecord|\s*Proc #)", text):
+            if ":engine" in block or ":tool" in block:
+                keep = [ln.strip() for ln in block.splitlines()
+                        if re.search(r"ProcessRecord|Proc #|oom:|curProcState|setAdj|frozen|Frozen|freez", ln)]
+                states.append(stamp + "  " + " | ".join(keep)[:600])
+        time.sleep(1)
+
+
+threading.Thread(target=sample, daemon=True).start()
 lines, done = [], None
 end = time.time() + 600
 while time.time() < end and not done:
@@ -37,6 +57,9 @@ while time.time() < end and not done:
              if "ChuvadiProof: " in ln]
     done = next((ln for ln in lines if ln.startswith(("PROOFS DONE", "PROOFS ERROR"))), None)
 
+sampling = False
+with open(os.path.join(OUT, "engine-process-states.txt"), "w") as f:
+    f.write("\n".join(states))
 with open(os.path.join(OUT, "engine-proofs-log.txt"), "w") as f:
     f.write(adb("logcat", "-d", "-v", "time", "Chuvadi:V", "ChuvadiProof:V", "DEBUG:V", "libc:V", "ActivityManager:I", "*:S"))
 results = []

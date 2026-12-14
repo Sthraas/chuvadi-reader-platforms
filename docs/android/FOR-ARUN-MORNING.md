@@ -111,7 +111,7 @@ error, so main 38c40fe no longer builds as it stands (Android run 99; the deskto
 
 **Lean: (a).** Android's composition applies P-13 meanwhile, so Android stays testable; Foundation takes it for main.
 
-## 8. Android's engine step (D-202 step 4, D-249): two small questions — details in `ENGINE-STEP-4.md`
+## 8. Android's engine step (D-202 step 4, D-249): two small questions — details in `ENGINE-STEP-4.md` — **decided (D-251): E-A (a), E-B (a)**
 
 - **E-A. Heap cap on low-memory phones.** Mono's cap is one per app, so D-221's 384 MB for low-memory phones can't
   be set per phone. **Lean (a):** 512 MB heap everywhere, with the per-phone whole-process stop (768 MB, or 512 MB on a
