@@ -2535,8 +2535,11 @@ def sv36_at45_still_asks():
 
 
 def sv37_m30_rail_touch():
-    """M-30 by touch (tablet): one tap on a View-rail item acts at once; the rail doesn't stay open after the finger
-    lifts; a vertical page swipe beside the rail doesn't open it."""
+    """M-30 by touch (tablet). The View rail shows only when the window is 1000 px or wider (tablet landscape); below
+    that (tablet portrait) it folds into a "View" button on the Tools rail that opens the View card (shell.css).
+    Landscape: one tap on the rail's Zoom in acts at once; the rail doesn't stay open after the finger lifts; a vertical
+    page swipe beside it doesn't open it; its buttons are at least 44 px. Portrait: one tap on View opens the card, one
+    tap on a zoom chip acts at once, the chips are at least 44 px. (R28e looked for the rail in portrait: my fault.)"""
     if phone():
         R.check("SV-37 M-30 rail by touch", "n/a (the phone has no side rails)", None)
         return
@@ -2547,33 +2550,71 @@ def sv37_m30_rail_touch():
     cdp.js("Blazor.navigateTo('/reader')")
     time.sleep(2)
     RAIL = ("(() => { const r = document.querySelector('.srail-view'); if (!r) return null; const rr = r.getBoundingClientRect();"
-            " const z = [...r.querySelectorAll('button')].find(b => /zoom in/i.test(b.getAttribute('aria-label') || b.title || b.innerText || ''));"
+            " const z = [...r.querySelectorAll('button')].find(b => /^zoom in$/i.test(b.getAttribute('aria-label') || ''));"
             " const zr = z ? z.getBoundingClientRect() : null; const pct = (r.innerText.match(/(\\d+)%/) || [])[1];"
-            " return {open: r.classList.contains('open'), rail: [Math.round(rr.left), Math.round(rr.top), Math.round(rr.width), Math.round(rr.height)],"
-            " zoom_in: zr && [zr.left + zr.width / 2, zr.top + zr.height / 2, Math.round(zr.width), Math.round(zr.height)], pct: pct ? +pct : null,"
-            " scale: (document.querySelector('.rpage') || {getBoundingClientRect: () => ({width: 0})}).getBoundingClientRect().width}; })()")
+            " return {open: r.classList.contains('open'), shown: rr.width > 0 && getComputedStyle(r).display !== 'none', rail: [Math.round(rr.left), Math.round(rr.top), Math.round(rr.width), Math.round(rr.height)],"
+            " zoom_in: zr && zr.width > 0 ? [zr.left + zr.width / 2, zr.top + zr.height / 2, Math.round(zr.width), Math.round(zr.height)] : null, pct: pct ? +pct : null,"
+            " small: [...r.querySelectorAll('button')].filter(b => b.getBoundingClientRect().width > 0 && b.getBoundingClientRect().height < 44).map(b => [b.getAttribute('aria-label'), Math.round(b.getBoundingClientRect().height)]),"
+            " page: (document.querySelector('.rpage') || {getBoundingClientRect: () => ({width: 0})}).getBoundingClientRect().width, iw: innerWidth}; })()")
+    # Landscape: the rail itself
+    set_rotation(1 - portrait_rotation())
+    time.sleep(3)
     a = cdp.js(RAIL)
-    shot("sv37-before")
+    shot("sv37-land-before")
     if not a or not a.get("zoom_in"):
-        R.check("SV-37 M-30 a View rail with Zoom in on the tablet", False, a)
+        R.check("SV-37 M-30 landscape: a View rail with Zoom in", False, a)
+    else:
+        tap_xy(a["zoom_in"][0], a["zoom_in"][1])          # one finger tap, nothing before it
+        time.sleep(1.5)
+        b = cdp.js(RAIL)
+        shot("sv37-land-after-one-tap")
+        R.check("SV-37a M-30 landscape: one tap on the View rail's Zoom in acts at once (zoom goes up, the page gets bigger)",
+                bool(b and ((a.get("pct") and b.get("pct") and b["pct"] > a["pct"]) or b["page"] > a["page"] + 2)), {"before": a, "after": b})
+        R.check("SV-37b M-30 landscape: after the finger lifts the rail doesn't stay open over the page", bool(b and not b["open"]), {"after": b})
+        x = a["rail"][0] - 40
+        p1, p2 = to_screen(x, 600), to_screen(x, 250)
+        sh(f"input swipe {p1[0]} {p1[1]} {p2[0]} {p2[1]} 400")
+        time.sleep(1.2)
+        c = cdp.js(RAIL)
+        shot("sv37-land-after-swipe")
+        R.check("SV-37c M-30 landscape: a page swipe beside the rail doesn't open it", bool(c and not c["open"]), {"after_swipe": c})
+        R.check("SV-37d M-30 landscape: the View rail's buttons are at least 44 px tall", not a["small"], {"zoom_in_size": a["zoom_in"][2:], "under_44": a["small"]})
+    # Portrait: the rail folds into "View" on the Tools rail
+    set_rotation(portrait_rotation())
+    time.sleep(3)
+    d = cdp.js(RAIL)
+    fold = cdp.js("(() => { const b = [...document.querySelectorAll('.rb-viewfold')].find(x => x.getBoundingClientRect().width > 0);"
+                  " if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, Math.round(r.width), Math.round(r.height)]; })()")
+    if not fold:
+        R.check("SV-37e M-30 portrait: the View rail folds into a View button on the Tools rail", False, {"rail": d})
         return
-    tap_xy(a["zoom_in"][0], a["zoom_in"][1])          # one finger tap, nothing before it
+    tap_xy(fold[0], fold[1])
     time.sleep(1.5)
-    b = cdp.js(RAIL)
-    shot("sv37-after-one-tap")
-    R.check("SV-37a M-30 one tap on the View rail's Zoom in acts at once (zoom goes up, the page gets bigger)",
-            bool(b and ((a.get("pct") and b.get("pct") and b["pct"] > a["pct"]) or b["scale"] > a["scale"] + 2)), {"before": a, "after": b})
-    R.check("SV-37b M-30 after the finger lifts the rail doesn't stay open over the page", bool(b and not b["open"]), {"after": b})
-    # a vertical swipe on the page just left of the rail
-    x = a["rail"][0] - 40
-    p1, p2 = to_screen(x, 700), to_screen(x, 300)
-    sh(f"input swipe {p1[0]} {p1[1]} {p2[0]} {p2[1]} 400")
-    time.sleep(1.2)
-    c = cdp.js(RAIL)
-    shot("sv37-after-swipe")
-    R.check("SV-37c M-30 a page swipe beside the rail doesn't open it", bool(c and not c["open"]), {"after_swipe": c})
-    small = a["zoom_in"][3] < 44 if a.get("zoom_in") else None
-    R.check("SV-37d the View rail's buttons are at least 44 px tall", not small, {"zoom_in_size": a["zoom_in"][2:]})
+    CARD = ("(() => { const c = [...document.querySelectorAll('.fcard')].find(x => x.getBoundingClientRect().width > 0 && /Zoom/.test(x.innerText));"
+            " if (!c) return null; const chips = [...c.querySelectorAll('.fc-chip')].map(b => { const r = b.getBoundingClientRect();"
+            " return [b.innerText.trim(), r.left + r.width / 2, r.top + r.height / 2, Math.round(r.height), b.classList.contains('on')]; });"
+            " return {meta: ((c.querySelector('.fcard-m') || {innerText: ''}).innerText.match(/(\\d+)%/) || [])[1], chips}; })()")
+    e = cdp.js(CARD)
+    shot("sv37-port-view-card")
+    R.check("SV-37e M-30 portrait: one tap on View (Tools rail) opens the View card", bool(e), {"fold_button": fold, "card": e, "rail": d})
+    if not e:
+        return
+    cur = int(e["meta"]) if e.get("meta") else None
+    bigger = [ch for ch in e["chips"] if cur and int(ch[0].rstrip("%") or 0) > cur]
+    page0 = cdp.js("(document.querySelector('.rpage') || {getBoundingClientRect: () => ({width: 0})}).getBoundingClientRect().width")
+    if bigger:
+        tap_xy(bigger[0][1], bigger[0][2])
+        time.sleep(1.5)
+    f = cdp.js(CARD)
+    page1 = cdp.js("(document.querySelector('.rpage') || {getBoundingClientRect: () => ({width: 0})}).getBoundingClientRect().width")
+    shot("sv37-port-after-chip")
+    R.check("SV-37f M-30 portrait: one tap on a larger zoom chip in the View card acts at once",
+            bool(bigger and ((f and f.get("meta") and int(f["meta"]) > cur) or (page1 or 0) > (page0 or 0) + 2)),
+            {"chip": bigger[:1], "before_pct": cur, "after": f, "page_before": page0, "page_after": page1})
+    small = [c for c in e["chips"] if c[3] < 44]
+    R.check("SV-37g M-30 portrait: the View card's zoom chips are at least 44 px tall", not small, {"chips": e["chips"], "fold_button": fold})
+    dismiss_messages()
+    sh("input keyevent KEYCODE_BACK")
 
 
 def r18_reset():
