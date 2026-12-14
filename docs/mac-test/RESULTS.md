@@ -76,6 +76,14 @@ Plan, one run pending at a time:
 
 The sign-off follows if everything passes on all three runners.
 
+## Patch 44 early check (14 Dec) — runner-only trial, NOT a sign-off
+
+Foundation's patch 44 (NU1903 fix + twin-click guard in `watchRails`) applied on the runner on top of platform/mac 6a4337fb (`tests/mac/patches/trial-patch-44.patch`), normal NuGet audit.
+
+- Run 49180217328 (only=rails): **T1 build + audit passed with the normal NuGet audit**, so the Components.Web 10.0.16 bump clears M-32's restore failure. macOS 26 and macOS 15 legs still running at 00:13 UTC. The 15-Intel leg stopped in the harness's Tools step (pip tried to build pikepdf from source on the runner's newer Homebrew Python) — a test-side problem, not an app result.
+- Harness fix ad463ef4: on x86_64 the workflow now sets up Python 3.13, where pikepdf has a ready-made macOS x86_64 wheel.
+- Run 49183539292: the same rails check again, carrying the Intel fix. Results to follow here.
+
 ## D-248 (14 Dec, Arun) — decisions on the open items
 
 - **Item 1 → (A).** The sign-off will say: "verified on GitHub's macOS 15 Intel VM only, not on real Intel hardware" (for M-25, M-29 and M-30).
