@@ -777,3 +777,17 @@ WebView through Play. Recommendation: (c) now, (b) when such an image appears; (
   - The locked-file tool check matched any "locked" text on screen; it now reads the app's messages only, with a screenshot of each tool.
   - The regression now starts from a fresh app (it was run with 14 tabs open).
   - Tamil page numbers are now tested on the Arrange desk.
+
+## Round 28e (run 49205949135): SV-37 M-30 View rail by touch, tablet-36 and tablet-35 — platform/android 897f99d — **no result: my test was wrong**
+- **SV-37a–d: not a verdict.** On the tablet in portrait (800 px wide) the View rail isn't shown at all: below 1000 px it folds into a
+  "View" button on the Tools rail that opens the View card (`shell.css`: `.srail-view { display: none }`, `.rb-viewfold` shown under
+  1000 px). My case looked for the rail in portrait and found a zero-size element (rail and Zoom in `[0, 0, 0, 0]`), so 37a and 37d
+  failed and 37b and 37c passed on nothing. Screenshot `saves/01-sv37-before.png` (both tablets) shows the Tools rail with the View
+  (sliders) button and no View rail. **Fixed (9fefcf82):** 37a–d now run in landscape, where the rail is shown; new 37e–g in portrait
+  (one tap on View opens the card, one tap on a larger zoom chip acts at once, chips ≥ 44 px).
+- **Why the run took 1 h 50 min for one case:** SV-37 finished at 03:44 and the emulator closed, but the host-record loop I added in
+  round 28c kept running and held the step's output open until the step's 110-minute limit. **Fixed (901f2228):** the loop stops when
+  the script ends and holds no output stream (tested locally: the step's pipe closes at once, the loop is gone).
+  Round 29 was dispatched before both fixes, so its SV-37 repeats the portrait mistake and its emulator steps will again wait for the
+  limit before uploading; SV-37 gets a short re-run (29b) on the tablets after round 29.
+- R-10 (save suite): no crash or ANR on either tablet.
