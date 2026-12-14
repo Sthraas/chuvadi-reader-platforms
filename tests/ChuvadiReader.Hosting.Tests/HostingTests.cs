@@ -10,7 +10,7 @@ namespace ChuvadiReader.Hosting.Tests;
 
 public sealed class HostingTests
 {
-    private sealed class MemoryStorage : IAppStorage
+    internal sealed class MemoryStorage : IAppStorage
     {
         private readonly Dictionary<string, string> _d = new();
 

@@ -17,7 +17,12 @@ public sealed class EnginePdfReader : IPdfReader, IDisposable
     private readonly PageImages _images;
     private readonly IPageImageOwner _owner;
 
-    public EnginePdfReader(IParseEngineHost host, PageImages images, IPageImageOwner owner)
+    /// <param name="host">The host's engine, if it has one.</param>
+    /// <param name="images">Where page images are kept.</param>
+    /// <param name="owner">Whose page images they are.</param>
+    /// <param name="ledger">The process's record of engine deaths, shared with the writing jobs' engines (portal contract
+    /// items 1 and 2).</param>
+    public EnginePdfReader(IParseEngineHost host, PageImages images, IPageImageOwner owner, EngineLedger? ledger = null)
     {
         _images = images;
         _owner = owner;
@@ -25,7 +30,7 @@ public sealed class EnginePdfReader : IPdfReader, IDisposable
         if (host.HasEngine)
         {
             var profile = host.Profile;   // W-13: the host's limits and start time (the desktop's unless it says otherwise)
-            _engine = new EngineConnection(host, profile.Limits);
+            _engine = new EngineConnection(host, profile.Limits, ledger);
             if (profile.Starts == EngineStartsWhen.SoonAfterFirstScreen) _engine.WarmUpSoon();   // E1: about a second after the first screen, never in its way; E2 starts with the first document
         }
     }

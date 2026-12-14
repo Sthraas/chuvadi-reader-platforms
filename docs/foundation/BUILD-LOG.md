@@ -1753,3 +1753,21 @@ Checked each against the code as it is now:
 - **The fault (CI run 49256982895, ubuntu-24.04-arm, on piece 5):** `EngineClientTests.A_crash_ends_only_the_engine_is_noticed_at_once_and_open_files_come_back` found `LastDyingLine` empty. Piece 4 cleared it when an engine started, and after a crash the replacement starts at once in the background, so on a quick runner it cleared the line before anyone read it.
 - **The change:** `LastDyingLine` goes back to being what the last engine to die said (for the bar's detail and the logs). The reason is now decided from this engine's own dying task (its dying line, or "exited"), which no other engine can touch. P-14's fault stays fixed.
 - **Proof:** `EngineReasonPerEngineTests` (Android's), `EngineClientTests` and `EngineMemoryTests`, 18 of 18 three runs running. Hosting 209 of 209, Core 546 of 556 (10 skipped as before), WebUi 61, Mobile 16; Platforms solution 0 warnings.
+
+### 143. Patch 47, piece 7: portal contract items 1 and 2: the engine-death event, and seeding at worker start (Web's W-3 and W-4; coordinator 14 Dec 15:22) (14 Dec)
+- **What Web asked (`docs/web/PARSE-PROCESS-NOTES-FOR-FOUNDATION.md` section 4 on platform/web):**
+  - Item 1: an event when an engine dies, with the reason, the request and the file it was reading.
+  - Item 2: a way to seed the kit at worker start with its back-off state and the refused fingerprints, so a worker that replaces a dead one carries on rather than giving a hostile file fresh tries.
+- **The change: `EngineLedger` (Hosting/Engine), one per process.** It's registered `Shared` like `PageImages`, so it stays per process even under the portal's per-connection lifetime. The viewing engine (`EnginePdfReader`, and `EngineViews` through it) and every writing job's engine (`EngineJobRunner`) report to it.
+  - **`Died` (item 1):** an `EngineDeath` with when, the reason ("time", "memory", "stopped"), the purpose ("view" or "tool"), the file name, the path, how many times the file has stopped an engine here, and its fingerprint (SHA-256 of the whole file, lower-case hex, as Web's item 6 asked). It is raised off the request's path, after the fingerprint is worked out; a listener that throws is ignored.
+  - **`Seed(recentDeaths, refusedFingerprints)` (item 2):** deaths in the last minute count toward the back-off at once (`RecentDeaths` gives them back to hand on); a refused fingerprint (any case) stops its file before it reaches an engine, with the second-stop bar ("This file stops the reader each time…") and no engine started. A file that stops engines twice here joins the refused list too (D-202).
+  - The back-off and the stops per file move from each `EngineConnection` into the ledger. So the viewing engine and a job's engine count together, and a job's short-lived engine no longer starts its count at zero. `EngineConnection.RestBeforeStart` and `StopsOf` read the ledger, as before. A connection made without a ledger (tests) gets one of its own.
+- **One gap, flagged:** a writing job's request doesn't carry its source path (`IJobEngine.RunJob` takes the file name only), so a job's death has the name but no path or fingerprint. Closing it means the path in `RunJob` and every job's caller in Core; asked of Web whether W-4 needs it now.
+- **Proof:** new `EngineLedgerTests` (7):
+  - a death is told with reason, purpose, file, times and fingerprint;
+  - view and tool engines count on one ledger (the second stop reads 2, and the file is refused after);
+  - a refused file never reaches an engine (no start, no stop) while another file still does;
+  - a new worker carries on the back-off (3 recent deaths give the 5 s rest; one 5 minutes old doesn't count);
+  - a throwing listener doesn't reach the reader;
+  - one ledger per process under both lifetimes.
+  - `TypedRegistrationTests` lists the new per-process registration. Hosting 216 of 216 (engine tests three runs clean), Core 546 of 556 (10 skipped as before), WebUi 61, Mobile 16; Platforms solution 0 warnings.
