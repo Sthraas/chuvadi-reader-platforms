@@ -832,3 +832,10 @@ With the host-loop fix the jobs ended when the suites did.
 - **AT-51 confirmed** (tablet-35 this time): after a cold restart the Reader screen shows Home, with the tabs kept and the document in "Pick up where you left off"; no page for 40 s. Both processes up. To Android.
 - **R-08 upgrade** over round 29's build: 7/7 on all four. **No crash or ANR** from the app or the engine anywhere. SV-38 (AT-31) and SV-17 (share) PASS on all four.
 - **SV-12a phone-35** two-finger pinch: my pinch didn't register this time (page 388 → 388); now 3 of 6 rounds on phone-35. I'll rework the pinch (two `input` streams are not truly simultaneous).
+
+## Round 30b (run 49254358147): tablets, platform/android ba5be3c — drift, function, SV-37
+- **AT-51 didn't repeat:** DR-6 PASS on both (page painted 6.6 s and 5.3 s after the restart, both processes up). 2 of 10 tablet runs now; Android is reproducing it (their platform check 11, 7a69cb6).
+- **AT-49 still there** with the attributes in place: the tablet Find box (`.rfind-box`, `autocapitalize="off"`) held "Zephyrine" on both tablets (F-03) and "Burstwordtest" on tablet-35 (F-03b). My R30 DR-9 had read the command bar `.cmd-in` instead (which has no attributes): DR-9 now names the box it reads.
+- **AT-53 (new):** the Find count shows "…" 2 s after Enter on both tablets, "1/1" with the match highlighted by 7 s. F-03 now times it.
+- **AT-52 (new):** View card zoom chips and "Reset" are 22 px tall (SV-37e). The card itself opens on one tap. 37f–g didn't run: my script stopped on the "Reset" chip (fixed).
+- **AT-37: my test, not a verdict.** In the rounds that missed (tablet-35 3 of 5, tablet-36 1 of 5) the desk didn't move at all from before Enter to 3 s after, with the keyboard down: the Find box had lost focus after my swipes, so no Find was made. **Correction to round 30:** its "AT-37 closed" stands withdrawn until round 30c, where each round taps the box first and records the focused box and its text.

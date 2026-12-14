@@ -134,7 +134,7 @@ Here nothing covers them; they are simply off the screen. Screenshot: `screensho
 
 **My lean: (b)** for touch shells, with (a) as the quick fix if (b) can't make the next patch. Foundation / Mobile UI.
 
-## AT-49 · S3 (raised from S4) · Foundation / Mobile UI (tablet Find box) · **reopened** R30 (run 49236843589) — patch 45's fix doesn't reach the tablet Find box; there the search also never finishes
+## AT-49 · S3 (raised from S4) · Foundation / Mobile UI (tablet Find box) · **reopened** R30, R30b — the attributes are now on the tablet Find box, and it still capitalises the first letter; there the count also takes more than 2 s
 **Steps:** tablet, Android 15 (API 35, Gboard), Find, type `burstwordtest` quickly.
 **Seen:** the Find box holds "Burstwordtest". A plain text field typed the same way keeps "burstwordtest". Every character is kept, so it's not AT-04's lost-typing bug. Android 16 doesn't do it in the same check.
 **Why it matters:** Find is case-insensitive today, so results don't change. But the box shows something the person didn't type, and a case-sensitive option later would make it a wrong search.
@@ -144,8 +144,15 @@ Both tablets: the visible Find box has `spellcheck="false"` but **no** `autocapi
 `Reader.razor` line 1234 has all three in Foundation f3b5917 and the Mobile UI merge was clean. F-03 on tablet-36 (Android 16 this time) shows
 **"Zephyrine"** in the box (`function/04-find.png`), and on both tablets the count stays "…" two seconds after Enter, with no highlighted
 match on screen (the page box says 3, the screen shows the end of page 2). DR-7x5 (typed the same way, later in the run) lands on page 3 5 of 5.
-**Asks:** Foundation / Mobile UI: which input the tablet shell's Find renders (my DR-9 now records every visible input's class and attributes),
-and why the count doesn't finish. Round 30b records the box value, the number of highlights and whether the count finishes after 7 s.
+**R30b (run 49254358147), both tablets:** the tablet Find box is `.rfind-box` and **does** have `autocapitalize="off"` (my R30 DR-9 read
+the command bar's `.cmd-in`, which has none). Still: F-03 typed `zephyrine` and the box holds **"Zephyrine"** on tablet-35 and tablet-36;
+F-03b typed `burstwordtest` and it holds **"Burstwordtest"** on tablet-35 (a plain field typed the same way keeps "burstwordtest").
+Phones are fine. So on the tablet shell, the attribute isn't enough: something capitalises the first letter of that box, either the
+keyboard ignoring the attribute there or the shell's own code. The command bar `.cmd-in` ("Find or do anything…") has no
+`autocapitalize` / `autocorrect` at all and should get them too.
+**The count:** 2 s after Enter it still shows "…"; by 7 s it shows "1/1" with the one match highlighted and on screen. Round 29 (before
+patch 45) showed the count within 2 s. Searching itself works; it is slower on the tablets in this build. Logged as AT-53.
+**Asks:** Foundation / Mobile UI: what changes the tablet Find box's first letter; add the attributes to `.cmd-in`.
 
 ## AT-03 · S1 · Foundation (+ Android CI) · **verified** (Foundation f88f9ef + Mobile UI d34d542 + Android d134c74, run 42739175820: as-built Release 0 crashes in 3 launches on phone API 35, phone API 36, tablet API 36) — The Release app crashes at every launch (trimmed constructor)
 **Steps:** install the Release `.apk` from the build above (the same build as the Play `.aab`) on any emulator; tap the icon,
@@ -935,7 +942,12 @@ Recommendation: (a). It needs the Ui's BackRequested to close Find, so it's Foun
 **But my test may have caused it:** SV-23 (B-38) had just given this same file its permissions password, and patch 36 keeps that password with the file's working copy ("NewFileLock: the permissions password goes with a working copy only when the source's was given"). So R21/R21b don't show whether Split asks on a file nobody has unlocked. **Unconfirmed until R21c**, which uses a fresh copy and a restarted app.
 **Mark (B-38) on the same file asks correctly** (PASS, phone and tablet), so the file and its permissions are read right.
 
-## AT-37 · S3 · Foundation (Find on the tablet) · **fixed (patch 45, Reader main 172d177), verified, closed** R30 (run 49236843589): DR-7x5 5 of 5 on page 3 on all four emulators (R29 before the fix: tablet-35 3 of 5, tablet-36 4 of 5)
+## AT-37 · S3 · Foundation (Find on the tablet) · **fix in (patch 45, Reader main 172d177); not verified: my check was unreliable** — R30 5 of 5, R30b tablet-35 3 of 5, tablet-36 1 of 5, but in R30b the Find box had lost focus after my swipes, so the Find wasn't made (details below); fixed in drift.py, re-run in 30c
+**R30b (run 49254358147) capture, for Mobile UI:** in the rounds that "missed", the desk's scroll position was the same before Enter,
+1 s after and 3 s after (e.g. 4688, 4688, 4688: page 5), and the keyboard was down at Enter. The Find box had lost focus after my swipes,
+so my clear-and-type went nowhere and Enter didn't run a Find: that is my test, not the app. Round 30's 5 of 5 may have been the same
+luck the other way. **Fixed:** each round now taps the Find box first, as a person does, and records the focused box and its text at
+Enter. Verdict after round 30c.
 **Steps (tablet):**
 1. Find "zephyrine", which is on page 3 only. Enter jumps to page 3 (correct).
 2. Clear the field and swipe down a few pages.
@@ -1092,7 +1104,7 @@ They covered a third of the Home screen and the **Open a document** button, so m
 - **Q-R12-1 AT-27:** is two-finger pinch meant to zoom in Mark mode on the phone (as it does on the tablet)?
 - **Q-R12-2 AT-23:** Reduce file size through the picker — recommended (a); who decides, Arun?
 
-## AT-51 · S2 · Android host (engine step 4) — to confirm the cause · **open, confirmed** (R29 tablet-36, R30 tablet-35: 2 of 8 tablet runs since the engine moved out of the app; 0 of 12 before) — after a cold restart the Reader shows Home, not the document
+## AT-51 · S2 · Android host (engine step 4) — to confirm the cause · **open, confirmed** (R29 tablet-36, R30 tablet-35; not in R30b: 2 of 10 tablet runs since the engine moved out of the app; 0 of 12 before) — after a cold restart the Reader shows Home, not the document
 **Seen:** round 29 (run 49218393608, platform/android 661e8a4: patch 44 + engine in its own process), tablet API 36, DR-6: force-stop, start,
 open the Reader: for the whole 8-second watch the page box and the page on screen were both empty (16 samples of `(null, null)`).
 The same check passed on the other three emulators, and on all four in rounds 27, 28 and 28b (before the engine moved out of the app).
@@ -1106,3 +1118,18 @@ for 40 s no page painted and the 8-second watch saw nothing. The address is `/re
 but the Reader screen comes up empty after a restart, where every earlier round showed the document.
 **Ask (Android):** why the restored tab isn't shown when the Reader opens after a cold start, only on tablets so far, since engine step 4
 (dde8f71). My lean: the restore waits on the engine's first document and the Reader renders before it's ready, then doesn't re-render.
+
+## AT-52 · S3 · Foundation (View card, shell) · **open** (R30b, both tablets) — the View card's zoom chips are 22 px tall
+**Seen:** tablet upright, Tools rail › View: the card opens on one tap, but its zoom chips (50%, 75%, 100%, 125%, 150%, 200%, 400%) and
+"Reset" are **22 px** tall (SV-37e record; screenshot `saves/27-sv37-port-view-card.png` in round 30). The rest of the card's buttons
+(Width, Page, Single…) look full height.
+**Why it matters:** a finger needs about 44 px (AT-48 set 44 for the shelf tools and the Press card). 22 px chips in two close rows are
+easy to miss or to hit the neighbour.
+**Fix:** on touch (coarse pointer), give `.fc-chip` at least 44 px height (or 44 px tap area), as AT-48 did.
+
+## AT-53 · S3 · Android host / Foundation (engine step 4) · **open** (R30, R30b, both tablets) — Find's count takes more than 2 s on the tablets
+**Seen:** tablet, `doc-12p.pdf` (12 pages), Find `zephyrine`, Enter: 2 s later the count still shows "…"; by 7 s it shows "1/1" with the
+match highlighted. Phones show it within 2 s; tablets did too in round 29 and earlier.
+**Why it matters:** 12 small pages should search at once; on longer files the wait grows, and "…" with no highlight reads as "not found".
+**Asks:** Android (and Foundation if it's the search itself): how long the engine call for Find takes on the tablets; whether search now
+goes to the engine process per page. Round 30c times it (count shown, in seconds).

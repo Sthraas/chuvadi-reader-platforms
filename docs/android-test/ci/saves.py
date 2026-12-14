@@ -2607,7 +2607,8 @@ def sv37_m30_rail_touch():
     if not e:
         return
     cur = int(e["meta"]) if e.get("meta") else None
-    bigger = [ch for ch in e["chips"] if cur and int(ch[0].rstrip("%") or 0) > cur]
+    zchips = [ch for ch in e["chips"] if ch[0].rstrip("%").isdigit()]     # R30b: "Reset" is an .fc-chip too
+    bigger = [ch for ch in zchips if cur and int(ch[0].rstrip("%")) > cur]
     page0 = cdp.js("(document.querySelector('.rpage') || {getBoundingClientRect: () => ({width: 0})}).getBoundingClientRect().width")
     if bigger:
         tap_xy(bigger[0][1], bigger[0][2])
@@ -2618,7 +2619,7 @@ def sv37_m30_rail_touch():
     R.check("SV-37f M-30 portrait: one tap on a larger zoom chip in the View card acts at once",
             bool(bigger and ((f and f.get("meta") and int(f["meta"]) > cur) or (page1 or 0) > (page0 or 0) + 2)),
             {"chip": bigger[:1], "before_pct": cur, "after": f, "page_before": page0, "page_after": page1})
-    small = [c for c in e["chips"] if c[3] < 44]
+    small = [c for c in zchips if c[3] < 44]
     R.check("SV-37g M-30 portrait: the View card's zoom chips are at least 44 px tall", not small, {"chips": e["chips"], "fold_button": fold})
     dismiss_messages()
     sh("input keyevent KEYCODE_BACK")

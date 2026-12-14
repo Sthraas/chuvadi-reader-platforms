@@ -257,7 +257,14 @@ for ch in "zephyrine":  # one key at a time, as a person types
     time.sleep(0.25)
 time.sleep(0.4)
 sh("input keyevent KEYCODE_ENTER")
-time.sleep(2)
+t_enter = time.time()
+count_secs = None
+while time.time() - t_enter < 12:      # AT-53: how long until the count shows a number
+    if re.search(r"\d", cdp.js("(document.querySelector('.rfind-count')?.textContent || '')") or ""):
+        count_secs = round(time.time() - t_enter, 2)
+        break
+    time.sleep(0.25)
+time.sleep(max(0, 2 - (time.time() - t_enter)))
 fst = cdp.js("({count: (document.querySelector('.rfind-count')?.textContent || '').trim(), "
              "counter: (document.querySelector('.ph-pager')?.textContent || document.querySelector('.tb-pg-box')?.value || '').trim(), "
              "ime: null, box: [...document.querySelectorAll('input')].filter(e => e.offsetParent && /zephyrine/i.test(e.value)).map(e => [e.className, e.value, e.getAttribute('autocapitalize')]),"
@@ -265,6 +272,7 @@ fst = cdp.js("({count: (document.querySelector('.rfind-count')?.textContent || '
 if fst.get("count") in ("…", "...", ""):
     time.sleep(5)   # R30 tablets: "…" two seconds after Enter; does it finish later?
     fst["count_after_7s"] = cdp.js("(document.querySelector('.rfind-count')?.textContent || '').trim()")
+fst["count_shown_after_s"] = count_secs
 shot("find")
 R.check("F-03 Find 'zephyrine' finds 1 match and goes to page 3", "1" in (fst.get("count") or "") and "3" in (fst.get("counter") or ""), fst)
 sh("input keyevent KEYCODE_BACK")

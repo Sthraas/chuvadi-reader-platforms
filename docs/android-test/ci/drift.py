@@ -146,9 +146,15 @@ for k in range(4):
         sh(f"input swipe {w_ // 2} {int(h_ * 0.40)} {w_ // 2} {int(h_ * 0.22)} 250")
         time.sleep(0.5)
     away = brief(watch(1))[-1:]
+    # R30b: after the swipes the Find box had lost focus (keyboard down), so my DEL keys and typing went nowhere and the
+    # "Find" was never made. A person taps the box first: do that, then clear and type.
+    tapped = tap_el("[...document.querySelectorAll('.rfind-box, .cmd-in, .ph-find input')].find(e => e.offsetParent)")
+    for _ in range(12):
+        sh("input keyevent KEYCODE_DEL")
     for ch in "zephyrine":
         sh(f"input text {ch}")
         time.sleep(0.25)
+    box_now = cdp.js("(() => { const a = document.activeElement; return a && a.tagName === 'INPUT' ? [a.className, a.value] : [a && a.tagName, null]; })()")
     # AT-37, for Mobile UI: the desk's scroll position before and 1 s after Enter, the match's place, the keyboard,
     # and screenshots 0.5 s and 3 s after Enter.
     kb = "mInputShown=true" in sh("dumpsys input_method | grep -m1 mInputShown")
@@ -162,7 +168,7 @@ for k in range(4):
     w5 = brief(watch(3))
     landed.append(w5[-1] if w5 else None)
     screencap(os.path.join(OUT, f"after-find-{k + 2}.png"))
-    at37.append({"round": k + 2, "keyboard_up_at_enter": kb, "desk_before_enter": top0, "desk_1s_after": top1,
+    at37.append({"round": k + 2, "box_tapped": bool(tapped), "focused_box_at_enter": box_now, "keyboard_up_at_enter": kb, "desk_before_enter": top0, "desk_1s_after": top1,
                  "desk_3s_after": cdp.js(SCROLLER), "box_on_screen": landed[-1]})
 R.check("DR-7x5 (AT-24, AT-37) Find lands on page 3 every time, 5 of 5", all(x and list(x) == [3, 3] for x in landed),
         {"(box, on screen) after each Find": landed, "at37_capture": at37})
