@@ -1,0 +1,64 @@
+# Patch 47 on Linux (D-255), Linux Test's own checks; on builds before patch 47 each part shows the old behaviour.
+#   m36   keys typed straight after Ctrl F (no pause) all land in the Find box, in order
+#   n8    words selected on a page, then Ctrl F: the box is filled with them and they are highlighted (selected), so
+#         typing replaces them; Enter on the filled box searches the selection
+#   at49  the Find box and the command bar's box don't capitalise, correct or spell-check
+#   c36   finding 8: a heavy document read in the engine, scrolled through and closed: the app gives memory back
+#         (app RSS before, with it open, and 5/15/30 s after closing)
+# Usage: t_patch47.py <p38 fixture dir: big.pdf, plain.pdf> <crash dir> <part>
+import os, sys
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+exec(compile(open(os.path.join(HERE, "t_patch38.py")).read().split('\nif PART == "engine":')[0], "t_patch38-helpers", "exec"))
+FIND = ("var i=[...document.querySelectorAll('input')].find(i=>i.offsetParent && /Find in/.test(i.placeholder||''));"
+        " if(!i) return null; return [i.value, i.selectionStart, i.selectionEnd, document.activeElement===i]")
+
+if PART == "m36":
+    a = mk(1)
+    try:
+        a.launch(); open_tab(a, copy(BIG, "m-a.pdf")); h.focus_main()
+        for word in ("topmark", "zephyrine", "Page 12"):
+            a.js("var i=[...document.querySelectorAll('input')].find(i=>/Find in/.test(i.placeholder||'')); if(i){i.value=''; i.dispatchEvent(new Event('input',{bubbles:true}));} return 1")
+            a.key("Escape"); time.sleep(0.5); h.focus_main()
+            a.xdo("key", "ctrl+f"); a.xdo("type", "--delay", "8", word); time.sleep(1.5)
+            P(f"typed {word!r} straight after Ctrl F -> box: {a.js(FIND)}")
+    finally: fin(a)
+
+elif PART == "n8":
+    a = mk(1)
+    try:
+        a.launch(); open_tab(a, copy(PLAIN, "n-a.pdf")); time.sleep(1)
+        ok = a.js("var t=[...document.querySelectorAll('.rpage-wrap[data-page=\"0\"] text')].find(s=>/ROT/.test(s.textContent));"
+                  " if(!t) return null; var r=document.createRange(); r.selectNodeContents(t); var s=getSelection(); s.removeAllRanges(); s.addRange(r); return s.toString()")
+        P("selected on the page:", ok)
+        a.key("ctrl+f"); time.sleep(1.2); P("Ctrl F -> box [value, selStart, selEnd, focused]:", a.js(FIND))
+        a.key("Return"); time.sleep(1.5)
+        P("  Enter -> count:", a.js("var c=document.querySelector('.find-count, [class*=findcount], [class*=find-count]'); return c ? c.textContent.trim() : null"))
+        a.xdo("type", "zz"); time.sleep(0.6); P("  typed 'zz' -> box:", a.js(FIND))
+    finally: fin(a)
+
+elif PART == "at49":
+    a = mk(1)
+    try:
+        a.launch(); open_tab(a, copy(PLAIN, "t-a.pdf")); a.key("ctrl+f"); time.sleep(1); a.key("Escape"); time.sleep(0.5)
+        a.key("ctrl+k"); time.sleep(1)
+        P("boxes:", a.js("return [...document.querySelectorAll('input')].filter(i=>i.offsetParent).map(i=>({ph:i.placeholder, autocapitalize:i.getAttribute('autocapitalize'), autocorrect:i.getAttribute('autocorrect'), spellcheck:i.getAttribute('spellcheck')}))"))
+    finally: fin(a)
+
+elif PART == "c36":
+    a = mk(1)
+    try:
+        a.launch(); wait_engine(a, 20); open_tab(a, copy(PLAIN, "c-keep.pdf")); time.sleep(3); r0 = rss(a.proc.pid)
+        open_tab(a, copy(BIG, "c-heavy.pdf"))
+        for i in range(40): scroll_desk(a, 2500); time.sleep(0.3)
+        time.sleep(2); r1 = rss(a.proc.pid); e1 = max([rss(p) or 0 for p, c in children(a.proc.pid) if "ChuvadiReader.E" in c] or [0])
+        a.js("var t=[...document.querySelectorAll('.rtab')].find(t=>t.textContent.includes('c-heavy.pdf')); t.querySelector('.rtab-x').click(); return 1")
+        after = []
+        for s in (5, 10, 15):
+            time.sleep(5 if s > 5 else 5); after.append((s, rss(a.proc.pid)))
+        e2 = max([rss(p) or 0 for p, c in children(a.proc.pid) if "ChuvadiReader.E" in c] or [0])
+        P(f"app RSS MB: before {r0}, heavy open and scrolled {r1}, after closing {after} | engine {e1} -> {e2}")
+        try: P("  relief passes:", a.send("gc-count", timeout=10))
+        except Exception as ex: P("  relief passes: ?", ex)
+    finally: fin(a)
+else:
+    P("unknown part", PART)
