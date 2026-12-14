@@ -2144,6 +2144,69 @@ def page_not_answering_can_be_waited_on():
 step("43b-page-not-answering", page_not_answering_can_be_waited_on, shot=False)
 
 
+def close_with_unsaved_work_and_no_page():
+    """BUG-25, as on Windows' AskWithoutPage: with a mark unsaved and the page's process gone, Close Chuvadi asks in a
+    native question (the page can't): Cancel keeps the window; Reopen the window brings the page back with the file
+    and its unsaved mark, so it can be saved."""
+    import shutil
+    folder = os.path.join(OUT, "nopage")
+    os.makedirs(folder, exist_ok=True)
+    pdf = os.path.join(folder, "unsaved.pdf")
+    shutil.copyfile(PDF, pdf)
+    open_tab(pdf)
+    app.wait(lambda: rendered(0), 20, "the PDF drawn")
+    app.click(".lb-mode", 1)  # Mark
+    time.sleep(1.2)
+    click_label(".srail", "Rectangle")
+    focus_main()
+    gx, gy = (int(v) for v in window_geometry()[0].split(","))
+    x, y = app.js("var d=document.querySelector('.rdesk').getBoundingClientRect(), l=document.querySelector('.mk-layer').getBoundingClientRect(); "
+                  "return [Math.round(Math.max(l.left, d.left) + 80), Math.round(Math.max(l.top, d.top, 90) + 80)]")
+    app.xdo("mousemove", str(gx + x), str(gy + y))
+    app.xdo("mousedown", "1")
+    for i in range(1, 9):
+        app.xdo("mousemove", str(gx + x + 12 * i), str(gy + y + 8 * i))
+        time.sleep(0.04)
+    app.xdo("mouseup", "1")
+    app.wait(lambda: app.js("return document.querySelectorAll('.mk-shape').length") == 1, 5, "a rectangle drawn")
+    app.key("Escape")
+    time.sleep(0.5)
+
+    for pid in [int(p) for p in subprocess.run(["pgrep", "-f", "^/usr/lib/.*/webkitgtk-6.0/WebKitWebProcess"],
+                                               capture_output=True, text=True).stdout.split()]:
+        os.kill(pid, 9)
+    app.wait(lambda: app.send("recovery-state") == 1, 10, "the recovery panel")
+
+    app.send("recovery-press close")
+    app.wait(lambda: app.send("ask-pending") is True, 5, "the native question")
+    time.sleep(0.8)
+    app.shot("43c-native-question")
+    app.key("Escape")   # Cancel
+    app.wait(lambda: app.send("ask-pending") is False, 5, "the question to go after Escape")
+    time.sleep(1)
+    if not app.alive() or app.send("recovery-state") != 1:
+        raise AssertionError("Cancel didn't keep the window and its panel")
+
+    app.send("recovery-press close")
+    app.wait(lambda: app.send("ask-pending") is True, 5, "the native question again")
+    time.sleep(0.8)
+    app.key("Return")   # Reopen the window (the default)
+    app.wait(lambda: app.send("recovery-state") == 0, 10, "the panel to go after Reopen")
+    app.wait(lambda: "unsaved.pdf" in tab_names(), 20, "the file's tab on the new page")
+    app.js("var t=[...document.querySelectorAll('.rtab')].find(t => t.textContent.includes('unsaved.pdf')); t.click(); return 1")
+    app.wait(lambda: rendered(0), 20, "the file drawn on the new page")
+    app.click(".lb-mode", 1)  # Mark, where marks show
+    app.wait(lambda: app.js("return document.querySelectorAll('.mk-shape').length") == 1, 10, "the unsaved mark still there")
+    if not app.alive():
+        raise AssertionError("the app closed")
+    app.restart(log_name="app-after-nopage.log")
+    time.sleep(1.5)
+    return "Close with a mark unsaved and no page: the native question; Escape kept the window; Reopen (the default) gave a new page with the file and its unsaved mark"
+
+
+step("43c-close-unsaved-no-page", close_with_unsaved_work_and_no_page, shot=False)
+
+
 def window_close():
     app.click_real(".tl-close")
     app.wait(lambda: not app.alive(), 15, "app exit")

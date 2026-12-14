@@ -42,6 +42,9 @@ internal static unsafe class GtkHost
     /// <summary>BUG-25: the answer to <see cref="AskAsync"/>'s question: the button's index, -1 when dismissed.</summary>
     private static TaskCompletionSource<int>? _asked;
 
+    /// <summary>For the UI tests: a native question is on screen, waiting for its answer.</summary>
+    public static bool AskPending => _asked is not null;
+
     /// <summary>A native question (when the page can't ask). Main thread. The answer is the button's index; the last
     /// button, Escape or closing the question all give the last index's meaning (cancel).</summary>
     public static Task<int> AskAsync(string title, string detail, string b0, string? b1 = null, string? b2 = null)

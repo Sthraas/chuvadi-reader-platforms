@@ -147,6 +147,8 @@ internal static class UiTestDriver
             case "recovery-state":
                 // BUG-25: 0 no panel, 1 the panel (page lost), 2 with "Keep waiting" (page not answering).
                 return (await GtkHost.InvokeAsync(() => Native.RecoveryState())).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            case "ask-pending":
+                return await GtkHost.InvokeAsync(() => GtkHost.AskPending) ? "true" : "false";
             case "recovery-press":
                 await GtkHost.InvokeAsync(() => { Native.RecoveryPress(arg); return true; });
                 return "true";

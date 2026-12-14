@@ -1212,3 +1212,15 @@ Merged without conflicts; every shared tree is identical to `172d177`. Patch 45 
 WT-32/AT-43, WT-33, WT-37, AT-37, AT-49, and a page in the render zone that still shows its stand-in is asked for
 again): no host, package or workflow change, so nothing to mirror on Linux. Tests: Reader 546 passed, 10 skipped;
 host kit 206/206; Web Ui 61/61; Mobile Ui 16/16; Linux 119/119. Full UI pass follows.
+
+### 80. Ubuntu 26.04 in CI; UI step 43c; patch 45's CI (14 Dec)
+- **Full UI pass on patch 45 (`b32199e7`'s build): 131/131.** CI: `platforms` green; Linux ARM64 green; Linux x64
+  130/131, 36c at 102 MB kept against its 100 MB line with no relief pass (finding 8 for Foundation).
+- **Ubuntu 26.04 in CI (D-240, L-1):** CI built and tested on 24.04 only; 26.04 x64 and ARM64 (GitHub's GA images) now
+  run the same steps (`47e93db0`). Their packages are `linux-*-26.04`; 24.04's names are unchanged.
+- **UI step 43c, closing with unsaved work and no page:** a mark drawn, the page's process killed, Close Chuvadi on the
+  panel: the native question shows Windows' words (Reopen the window / Close and lose the changes / Cancel); Escape
+  keeps the window and panel; Enter (Reopen, the default) gives a new page with the file and its unsaved mark. 3 of 3,
+  also run with 43 and 43b. Test hook `ask-pending` (UI-test builds only). On Xvfb the question sits at the screen's
+  top left rather than over the window (no desktop placing it); noted, not filed. The recovery is now covered end to
+  end by UI steps.

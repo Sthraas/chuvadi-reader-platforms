@@ -87,3 +87,22 @@ with patch 43's 1 s wait for the dying line):
   process first); worth checking what Windows prints there, or accepting the exit code as the notice on Windows.
 - `EngineJobTests.The_apps_state_crosses_to_a_job_and_what_it_adds_comes_back`: `Assert.True` false after 6 ms.
 Both pass on Linux x64, Linux ARM64 and macOS. Not Linux code; for Foundation and the Windows chat.
+
+## 8. After patch 44/45: 36c sits on its line again; the engine close's relief seems to undercount (14 Dec)
+CI x64 on `b32199e7` (patch 45): 36c failed, the app 337 → 446 → 439 MB 91 s after closing the 5-sheet drawing (102 MB
+kept; the line is 100), **relief passes: 0**; the engine itself 83 → 535 → 84 MB. Locally the same build keeps 86 MB and
+passes; ARM64 passed. So patch 43's relief-on-engine-close doesn't run for this drawing, and what the app keeps lands
+right on the test's line, runner by runner.
+
+Why, as far as I can tell (not measured inside the app): `EngineSession` asks for relief when the bytes it *received*
+reach `MemoryRelief.HeavyBytes` (64 MB, `ReaderMemory.AfterClose(_received, 0)`). The app keeps those pages as .NET
+strings (UTF-16, about twice the bytes received) plus the image copies, so a file received as somewhat under 64 MB can
+hold about 100 MB in the app, and no relief runs.
+
+| Option | For | Against |
+|---|---|---|
+| A. Count what the session holds in the app, as the app's reader does (SVG characters × 2 plus image bytes), not the bytes received | Same rule as the in-app reader; this drawing gets its relief | A small change in `EngineSession`; needs a check that light files still don't trigger it |
+| B. A lower line for engine sessions (say 32 MB received) | One constant | A second number to keep in step with the first |
+| C. Widen 36c's line to 150 MB | No product change | Hides ~100 MB kept after every heavy drawing on Linux |
+
+**Lean: A.** Not Linux code; for Foundation. 36c passes on most runs meanwhile.
