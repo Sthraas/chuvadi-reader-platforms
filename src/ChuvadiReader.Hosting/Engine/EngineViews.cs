@@ -16,8 +16,10 @@ public sealed class EngineViews(IPdfReader reader) : IViewEngine
     public WordView? LoadWord(string path, string? password, bool serverSide, CancellationToken cancellationToken)
     {
         if (Engine is not { } engine) return null;
+        var bytes = ViewerFile.Read(path, DocxViewService.MaxFileBytes(serverSide),   // B-45: read here, with a cancel
+            _ => DocxViewService.FileTooLarge(), cancellationToken);
         var payload = engine.SendAsync(EngineWire.LoadWord,
-                System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new WordRequest(path, password, serverSide), EngineJson.Default.WordRequest),
+                EngineJobs.Pack(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new WordRequest(path, password, serverSide), EngineJson.Default.WordRequest), bytes),
                 EngineLimits.Open, Path.GetFileName(path), cancellationToken, path)
             .GetAwaiter().GetResult();
         return System.Text.Json.JsonSerializer.Deserialize(payload, EngineJson.Default.WordView)
@@ -35,7 +37,8 @@ public sealed class EngineViews(IPdfReader reader) : IViewEngine
     {
         if (Engine is not { } engine) return null;
         var payload = engine.SendAsync(EngineWire.LoadWorkbook,
-                System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new WorkbookRequest(path, password, culture.Name, WholeModelLimit), EngineJson.Default.WorkbookRequest),
+                EngineJobs.Pack(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new WorkbookRequest(path, password, culture.Name, WholeModelLimit), EngineJson.Default.WorkbookRequest),
+                    ReadWorkbook(path, cancellationToken)),
                 EngineLimits.Open, Path.GetFileName(path), cancellationToken, path)
             .GetAwaiter().GetResult();
         if (payload.Length > 0 && payload[0] == EngineWire.WholeModel)
@@ -51,7 +54,7 @@ public sealed class EngineViews(IPdfReader reader) : IViewEngine
         var layout = System.Text.Json.JsonSerializer.Deserialize(payload.AsSpan(1), EngineJson.Default.WorkbookLayout)
             ?? throw new InvalidDataException("The engine sent an empty workbook.");
         var request = new WorkbookRequest(path, password, culture.Name, WholeModelLimit);
-        var remote = new EngineWorkbook(engine, request, layout.Id, layout.Book.Sheets.Count);
+        var remote = new EngineWorkbook(engine, request, layout.Id, layout.Book.Sheets.Count, () => ReadWorkbook(path, CancellationToken.None));
         return layout.Book with
         {
             Remote = remote,
@@ -59,9 +62,33 @@ public sealed class EngineViews(IPdfReader reader) : IViewEngine
         };
     }
 
-    public TextDocument? LoadText(string path, int? codePage, long maxBytes, CancellationToken cancellationToken) =>
-        Ask(EngineWire.LoadText, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new TextRequest(path, codePage, maxBytes), EngineJson.Default.TextRequest),
+    /// <summary>B-45: a workbook's bytes, read here with a cancel (and again, after an engine restart, for a workbook
+    /// kept in the engine).</summary>
+    private static byte[] ReadWorkbook(string path, CancellationToken cancellationToken) =>
+        ViewerFile.Read(path, XlsxViewService.MaxFileBytes, _ => XlsxViewService.FileTooLarge(), cancellationToken);
+
+    public TextDocument? LoadText(string path, int? codePage, long maxBytes, CancellationToken cancellationToken)
+    {
+        if (Engine is null) return null;
+
+        // B-45: read here, with a cancel and the viewer's size limit (20 MB: a large text file is refused before it
+        // is read whole or sent), with the same words as a read in the app.
+        if (string.IsNullOrWhiteSpace(path)) throw new DocumentViewException(ViewErrorReason.Other, "No file was given.");
+        if (!File.Exists(path)) throw new DocumentViewException(ViewErrorReason.Other, "The file couldn't be found.");
+        var words = new TextViewService(maxBytes);
+        byte[] bytes;
+        try
+        {
+            bytes = ViewerFile.Read(path, maxBytes, words.TooLarge, cancellationToken);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException || (ex is IOException && ex is not FileNotFoundException))
+        {
+            throw new DocumentViewException(ViewErrorReason.Other, $"Couldn't read this file: {ex.Message}", ex);
+        }
+
+        return Ask(EngineWire.LoadText, EngineJobs.Pack(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new TextRequest(path, codePage, maxBytes), EngineJson.Default.TextRequest), bytes),
             EngineJson.Default.TextDocument, Path.GetFileName(path), path, cancellationToken);
+    }
 
     public MarkdownRenderResult? RenderMarkdown(string markdown, bool allowRemoteImages, CancellationToken cancellationToken = default) =>
         Ask(EngineWire.RenderMarkdown, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new MarkupRequest(markdown, allowRemoteImages), EngineJson.Default.MarkupRequest),
