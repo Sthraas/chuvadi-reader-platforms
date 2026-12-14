@@ -1682,3 +1682,8 @@ Checked each against the code as it is now:
   - Before: page 1 never drawn (one request).
   - After: drawn by the second request; page 3 asked for 4 times, then left.
   - Hosting 206 of 206. The live check is Mac's several-files smoke phase on the runners.
+
+### 132. Patch 45, piece 13: the Split status test reads Windows' line endings (14 Dec)
+- **Found on this branch's CI (windows-latest only):** `SplitStatusTests` looked for the page's `else` block by a `\n`-joined string. Windows checks out CRLF, so the search missed and the test failed (`length ('-715')`).
+- **The change (test only):** the page is read with its line endings made `\n` first.
+- **Proof:** the test and its neighbours pass here; Windows CI on the push is the check.
