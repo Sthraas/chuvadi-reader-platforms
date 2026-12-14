@@ -1494,3 +1494,10 @@ Mobile UI d7666f1. Android Test round 30 (e52ae82, on ba5be3c): AT-37 and AT-43 
 **AT-51 (S2, mine):** after a cold restart and opening the Reader, 2 of 8 tablet runs since the engine moved out showed
 Home with the tabs restored and no page for 40 s. New platform check 11 repeats their DR-6 five times per device, with a
 screenshot and the log each time, to reproduce it here before changing anything.
+
+**Run 116** ([49258846806](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/49258846806), full + check
+11): **AT-51 reproduced, 2 of 5 on phone API 36** (0 of 5 on tablet 36; API 35 runs the WebView gate). In both misses
+the address was still "/" with no tab: the `Blazor.navigateTo('/reader')` had gone out before Blazor's router was up and
+did nothing. Every other check passed (phone 54/55, tablet 57/57). Next run tells the two apart: check 11 now navigates
+only after Blazor has rendered Home and records both times after launch; three extra "navigate at first sight" runs
+(diagnosis only) show whether an early navigate gives Android Test's picture (address /reader, Home on screen).

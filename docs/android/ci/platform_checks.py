@@ -1460,12 +1460,21 @@ for i in range(AT51_RUNS):
     adb("logcat", "-c")
     adb("shell", "am", "force-stop", PKG)
     time.sleep(1)
+    t_launch = time.time()
     launch()
-    wait_for(lambda s: s.get("route") is not None, 40, "the app after a cold start")
+    # Run 116 reproduced it 2 of 5 on phone 36 with route "/" and no tab: Blazor.navigateTo had gone out before
+    # Blazor's router was up, so it did nothing. Each run now records both: when Home was first seen (by the state's
+    # route) and when Blazor had rendered Home (its greeting, a component's markup), and navigates only after the latter.
+    first = wait_for(lambda s: s.get("route") is not None, 40, "the app after a cold start")
+    t_page = time.time() - t_launch
+    ready = wait_for(lambda s: s.get("active") == "H1.greet-line" or "greet-line" in str(s.get("active")) or
+                     bool(re.search(r"Good (morning|afternoon|evening)", s.get("text") or "")), 40, "Home rendered by Blazor")
+    t_home = time.time() - t_launch
+    nav_error = None
     try:
         cdp.evaluate("Blazor.navigateTo('/reader')")
-    except SystemExit:
-        pass
+    except SystemExit as e:
+        nav_error = str(e)[:120]
     painted = wait_for(lambda s: (s.get("route") or "").startswith("/reader") and s.get("pages", 0) > 0 and
                        drawn_now(), 40, f"AT-51 run {i + 1}: a painted page")
     ok = (painted.get("route") or "").startswith("/reader") and painted.get("pages", 0) > 0
@@ -1474,8 +1483,30 @@ for i in range(AT51_RUNS):
     log = [ln for ln in adb("logcat", "-d", "-s", "Chuvadi:V", "chromium:I").splitlines()
            if re.search(r"Engine|Restore|reader|NavigateTo|error|Error", ln)][-12:]
     at51.append({"run": i + 1, "ok": ok, "route": painted.get("route"), "pages": painted.get("pages"), "homeShown": home,
-                 "tabs": painted.get("tabs"), "log": log if not ok else []})
-    print(f"AT-51 run {i + 1}: {'painted' if ok else 'NOT painted'} route {painted.get('route')} pages {painted.get('pages')} home {home}")
+                 "tabs": painted.get("tabs"), "pageSeenS": round(t_page, 1), "homeReadyS": round(t_home, 1),
+                 "navError": nav_error, "log": log if not ok else []})
+    print(f"AT-51 run {i + 1}: {'painted' if ok else 'NOT painted'} route {painted.get('route')} pages {painted.get('pages')} "
+          f"home {home}; page seen {t_page:.1f} s, Home rendered {t_home:.1f} s after launch; navigate error {nav_error}")
+# For the diagnosis (not a check): the same with the navigate sent the moment the page is first seen, as early as a
+# script can, to see whether that gives Android Test's picture (address /reader, Home on screen, no page).
+early = []
+for i in range(3):
+    adb("shell", "am", "force-stop", PKG)
+    time.sleep(1)
+    launch()
+    wait_for(lambda s: s.get("route") is not None, 40, "the app after a cold start")
+    try:
+        cdp.evaluate("Blazor.navigateTo('/reader')")
+        sent = True
+    except SystemExit:
+        sent = False
+    time.sleep(15)
+    st = safe_state()
+    early.append({"sent": sent, "route": st.get("route"), "pages": st.get("pages"),
+                  "home": bool(re.search(r"Good (morning|afternoon|evening)|Pick up where you left off", st.get("text") or ""))})
+    shot(f"p16-at51-early-{i + 1}")
+print("AT-51 early navigate (diagnosis):", json.dumps(early))
+
 check(f"AT-51: after a cold restart the Reader shows the restored document, {AT51_RUNS} of {AT51_RUNS}",
       all(r["ok"] for r in at51), {"runs": at51})
 
