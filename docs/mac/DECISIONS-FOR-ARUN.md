@@ -50,7 +50,7 @@ Direct download, signed and notarised, not sandboxed; App Store later. Still nee
 
 ## Not a decision, but waiting
 - **M-33** (macOS 26 crash in Apple's RemoteTextInput) — D-249: Apple's bug. FB-2 is filed only if it comes back; at sign-off it is listed as a known Apple issue if it has not.
-- **D-148 privacy line for the Print panel's Local Network prompt** — D-249: Foundation lands it in patch 45. — `docs/mac/foundation/D-148-privacy-notice-mac-printers.patch`
+- **D-148 privacy line for the Print panel's Local Network prompt** — D-249: landed in patch 45 (A2b in `legal/PRIVACY-NOTICE.txt`). — `docs/mac/foundation/landed/D-148-privacy-notice-mac-printers.patch`
   still applies to `legal/PRIVACY-NOTICE.txt` (patch 38) and has not landed. Mac Test notes the line is not visible
   (M-22). Needs Foundation to route it, or Arun to drop it.
 - **Apple Feedback FB-1** (AXPress crashes WebKit's content process on macOS 26, M-18) — `docs/mac/APPLE-FEEDBACK.md`;
