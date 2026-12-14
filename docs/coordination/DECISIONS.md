@@ -715,5 +715,8 @@ Arun asked that all chats use Opus 5.5: the coordinator switched all twelve chat
 ## D-253 — Patch 46 merged
 14 Dec 2026, 18:11 IST. Arun said "merge": PR #40 (patch 46, head 38ed5fa, all CI green) merged into Reader main. It carries D-251 (the greeting name kept in the person's browser with the appearance settings) and Web UI N-7 (b) (the portal's Settings footer reads "Appearance is saved in this browser"). Every platform takes the new main; Web Test re-tests WT-36 with the name. Patch 47 (Foundation) builds on it.
 
+## D-254 — Web UI N-8: Ctrl F with words selected
+14 Dec 2026, 18:12 IST. Arun chose (b), the lean of Web UI and the coordinator: when Ctrl F (Cmd F) fills the Find box from the page's selection, the filled-in words are highlighted, so typing replaces them; Enter still searches the selection. Shared Ui, every platform (it was the same on the portal, Windows and the other hosts). Web UI writes the exact diff with proofs on all profiles; the Foundation lands it in patch 47.
+
 ## Blocker for Arun
 - GitHub Actions on Sthraas stopped ~20:10 UTC 6 Nov: "recent account payments have failed or your spending limit needs to be increased". Options: pay/raise limit, make the working repo public (free minutes), or move. **Update 04:46 IST:** Arun made it public; coordinator asked him to revert to private (library DLLs in ci/packages) and cut minutes (D-90).
