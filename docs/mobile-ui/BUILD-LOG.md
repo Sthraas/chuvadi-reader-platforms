@@ -1102,3 +1102,12 @@ Evidence:
   on screen instead. My `boxes.py` never opened this card, which is why it hadn't caught it.
 - Full touch suite after the change (fresh hosts, hooks-22): 84 runs, **686 checks pass, 0 fail**. Rails (M-34) as
   before. Ui build 0 warnings; MobileUi tests 16 pass.
+
+## 14 Dec, 17:08 check-in: Android test 30b / 30c
+- Patch 46 still not merged (Reader main unchanged since ef71094). H-38 not yet answered by Foundation.
+- **AT-52** (View card chips 22 px, R30b/c on Mobile UI d7666f1): already fixed in 1f7a9621.
+- **AT-49, corrected reading:** the real tablet Find box (`.rfind-box`, attributes present) still gets "Zephyrine" when
+  fresh; the phones pass; retyping stays lower case. Nothing in mobile.js or the type-ahead changes letters. Asked Android
+  test for two device readings (the focused editor's `inputType` from `dumpsys input_method`; whether the tablet AVDs have a
+  hardware keyboard, whose Gboard settings auto-capitalise on their own). Update in `for-android-test/AT-49-R30.md`.
+- AT-53 (Find count 2–3 s on tablets) and AT-51 are the engine / Android host's.
