@@ -875,3 +875,6 @@ out.
   - 12:40 IST: run 49225979258 also 0 failed on xcode-27; run 49225993177 also 0 failed on macos-15. Patch 44 run
     49222537387 finished: all four runners green (Intel too). Still running: Intel in both patch 45 runs, xcode-27 in
     the engine-on run.
+  - 13:17 IST: run 49225979258 (engine off) **0 failed on all four runners**, macos-15-intel included. Run
+    49225993177 (engine on everywhere): 0 failed on macos-26, macos-15 and xcode-27; Intel still running. Deep nesting
+    and memory proofs pass on every finished leg.
