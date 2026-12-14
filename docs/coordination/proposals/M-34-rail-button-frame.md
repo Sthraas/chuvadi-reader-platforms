@@ -1,4 +1,4 @@
-# M-34: a collapsed rail button reports its expanded frame (proposal for patch 44 or 45; not applied)
+# M-34: a collapsed rail button reports its expanded frame (applied as patch 45 piece 1, D-249)
 
 Foundation, 14 Dec 07:50 IST. Mac Test's M-34 (S2, accessibility, macOS 26), `docs/mac-test/BUGS.md` on platform/mac-test (25a8b402).
 
@@ -50,7 +50,7 @@ index 04e0ec9a..9f5e0f65 100644
 ```
 
 ## Proof
-`tools/PixelProof/m34-rail-button-frame.mjs <shell.css>` (Chromium) measures a collapsed and an open Tools-rail button: the button's box, its content's right edge, and what lies at its centre.
+`docs/coordination/proposals/m34-rail-button-frame.mjs <shell.css>` (moves to tools/PixelProof with the fix) (Chromium) measures a collapsed and an open Tools-rail button: the button's box, its content's right edge, and what lies at its centre.
 
 | | collapsed: content right edge / rail right edge | open |
 |---|---|---|
