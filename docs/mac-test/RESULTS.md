@@ -82,7 +82,10 @@ Foundation's patch 44 (NU1903 fix + twin-click guard in `watchRails`) applied on
 
 - Run 49180217328 (only=rails): **T1 build + audit passed with the normal NuGet audit**, so the Components.Web 10.0.16 bump clears M-32's restore failure. macOS 26 and macOS 15 legs still running at 00:13 UTC. The 15-Intel leg stopped in the harness's Tools step (pip tried to build pikepdf from source on the runner's newer Homebrew Python) — a test-side problem, not an app result.
 - Harness fix ad463ef4: on x86_64 the workflow now sets up Python 3.13, where pikepdf has a ready-made macOS x86_64 wheel.
-- Run 49183539292: the same rails check again, carrying the Intel fix. Results to follow here.
+- Run 49180217328 results — **macOS 26 and macOS 15: all pass.** Rails: 250 of 250 items acted on the first click on each (passes a–e). P29 pass. P26 pass.
+- Run 49183539292: the same rails check again, carrying the Intel fix. The Intel 'Python', 'Tools' (9 s) and 'Fixtures' steps passed this time. Results to follow here.
+- **Side finding, not from patch 44 (under investigation):** in P26's *control* step on macOS 26 (a Rectangle drag on an unrotated page, which the case records but does not judge), no rectangle is drawn: the View rail's flyout is open when the drag starts, the status stays at "0 shapes", and the following accessibility press on Save ends WebKit's content process (the app recovers with "Part of Chuvadi stopped unexpectedly…", the known M-18 path for accessibility presses on macOS 26). The same happened in runs 47201577364 (3 Dec) and 49157078211, so it predates patch 44. On macOS 15 the same step draws and saves the rectangle. Harness ee3c636c now records the rails before the drag and adds a parked-pointer variant, so the next run with P26 shows whether a real user's drag is eaten while a rail flyout is open. If it is, I'll file it as a new bug.
+
 
 ## D-248 (14 Dec, Arun) — decisions on the open items
 
