@@ -52,7 +52,9 @@ public sealed class PreferencesService
 
     private readonly IAppStorage _storage;
 
-    public PreferencesService(IAppStorage storage) => _storage = storage;
+    /// <param name="appearance">W-10: where the host keeps appearance settings, if apart from the rest (the portal).</param>
+    public PreferencesService(IAppStorage storage, ChuvadiReader.Platform.IAppearanceStorage? appearance = null) =>
+        _storage = AppearanceSettings.Route(storage, appearance);
 
     /// <summary>Interface size in percent: 100, 125 or 150.</summary>
     public int UiScale { get; private set; } = 100;

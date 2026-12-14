@@ -17,7 +17,8 @@ public sealed class TurnedPageUiTests
     public void A_sideways_match_gets_its_extra_room_across_the_text()
     {
         var razor = Ui("Pages", "Reader.razor");
-        Assert.Contains("width:@Pct(fm.Sideways ? hb.W * 1.3 : hb.W);height:@Pct(fm.Sideways ? hb.H : hb.H * 1.3)", razor);
+        Assert.Contains("new(hb.X, hb.Y, fm.Sideways ? hb.W * 1.3 : hb.W, fm.Sideways ? hb.H : hb.H * 1.3), RotationFor(n));", razor);   // WT-37: then turned with the view
+        Assert.Contains("style=\"left:@Pct(hl.X);top:@Pct(hl.Y);width:@Pct(hl.W);height:@Pct(hl.H)\"", razor);
     }
 
     [Fact]

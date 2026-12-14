@@ -64,11 +64,16 @@ function typeAheadKey(e) {
 function typeAheadFocus(e) {
     const t = e.target;
     if (!typeAhead || !t || (t.tagName !== 'INPUT' && t.tagName !== 'TEXTAREA') || t.classList.contains('mk-caret-hold')) return;
-    const held = typeAhead; typeAhead = null;
-    if (!held.buf || performance.now() > held.until) return;
+    const held = typeAhead;
+    if (performance.now() > held.until) { typeAhead = null; return; }
     // After the focus has settled (a field that selects its text on focus has done so): a field that opens with
     // its text selected (a new bookmark's "Page 13") is typed over, as a person would.
+    // WT-33: keys typed in that moment are still held (typeAheadKey keeps taking them until the timer below), so they
+    // go in after the ones before them. Let through, they reached the field first and the word came out of order
+    // ("alyer" for "layer", WebKit at 30 ms between keys).
     setTimeout(() => {
+        if (typeAhead === held) typeAhead = null;
+        if (!held.buf) return;
         const selectedAll = t.selectionStart === 0 && t.selectionEnd === t.value.length && t.value.length > 0;
         t.value = selectedAll ? held.buf : t.value + held.buf;
         try { t.setSelectionRange(t.value.length, t.value.length); } catch { }
@@ -89,6 +94,8 @@ export function init(dotnetRef) {
         if (!c) return;
         if (radioKey(e)) return;
         if (c === 'Ctrl K') { e.preventDefault(); e.stopPropagation(); expectTyping(); ref.invokeMethodAsync('OnShellKey', c); return; }
+        // WT-33: while keys held for a field that has just taken the focus are put in, the next ones join them there.
+        if (editing && typeAhead && typeAheadKey(e)) return;
         if (editing) {
             // NEW-4 (Windows Test re-test, 2 Dec): in a text box the app's own Save, Save as, Open and Print were
             // swallowed. They go to the app now; the field's value is handed over first (a field bound on "change"
@@ -179,20 +186,50 @@ export function dispose() {
     handler = null; ref = null; wheel = null; tabWatch = null; lastActive = null; narrow = null; narrowChange = null;
 }
 
-// M-30 (D-236, option 2): a side rail opens when the pointer comes onto it (mouse, pen or touch), not only on :hover,
-// which some Macs (the macOS 15 Intel VM) didn't report until a first click; so a click or tap on an item acts at once.
-// The rail closes when the pointer leaves it. One listener for every rail on every page.
+// M-30 (D-236, option 2): a side rail opens when a mouse or pen comes onto it, not only on :hover, which some Macs (the
+// macOS 15 Intel VM) didn't report until a first click; so a click on an item acts at once.
+// D-248 (a), from Mac Test's event log (run 49157078211): on that VM one physical click arrives as a touch pointer
+// and a twin mouse pointer (M-29), and can deliver two `click` events. A toggle then flips on and straight back off.
+// So:
+// - a touch hover makes no visible change (the rail doesn't open under a finger, or under the twin's touch half);
+// - the rail closes when a mouse or pen leaves it, or on a press anywhere outside it, never on a touch lift;
+// - a second click on the same control within 400 ms from a *different* pointer is the twin's, and is dropped. A real
+//   double-click comes from one pointer, so it is untouched; so is every system with one pointer per click.
 let railsOn = false;
-function watchRails() {
+let lastClick = null;
+export const TwinClickMs = 400;
+export function watchRails() {
     if (railsOn) return;
     railsOn = true;
     const railOf = n => (n && n.closest ? n.closest('.srail') : null);
     document.addEventListener('pointerover', e => {
+        if (e.pointerType === 'touch') return;
         const r = railOf(e.target);
         if (r && !r.classList.contains('open')) r.classList.add('open');
     }, true);
     document.addEventListener('pointerout', e => {
+        if (e.pointerType === 'touch') return;
         const r = railOf(e.target);
         if (r && !r.contains(e.relatedTarget)) r.classList.remove('open');
+    }, true);
+    document.addEventListener('pointerdown', e => {
+        for (const r of document.querySelectorAll('.srail.open')) {
+            if (!r.contains(e.target)) r.classList.remove('open');
+        }
+    }, true);
+    document.addEventListener('click', e => {
+        const control = e.target && e.target.closest ? e.target.closest('button, [role="button"], [role="menuitem"], [role="switch"], [role="tab"], a, label, input') : null;
+        if (!control) { lastClick = null; return; }
+        // A pointer's own click only: a keyboard's (Enter, Space) has no pointer type and is never a twin.
+        const id = typeof e.pointerId === 'number' && e.pointerId > 0 && e.pointerType ? e.pointerId : null;
+        const now = e.timeStamp;
+        if (lastClick && lastClick.control === control && id !== null && lastClick.id !== null && id !== lastClick.id
+            && now - lastClick.at < TwinClickMs) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            lastClick = null;   // one twin per click
+            return;
+        }
+        lastClick = { control, id, at: now };
     }, true);
 }

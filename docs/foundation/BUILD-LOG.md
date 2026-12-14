@@ -1400,3 +1400,294 @@ From `docs/linux/FINDINGS-PATCH38-FOR-FOUNDATION.md` on platform/linux.
   - Before (patch 43 piece 6): phone portrait 14 of 24 reachable, phone landscape 4 of 24, tablet portrait 23 of 24, tablet landscape 24 of 24 but no sheet, as AT-50 found.
   - After: a bottom sheet with 24 of 24 reachable at 44 px in all four; desktop's menu as before.
 - **Proof:** both solutions build with 0 warnings; 788 tests pass, 10 skipped.
+
+### 105. Took Reader main 38c40fe (patch 43 merged, PR #37, D-246) (4 Dec)
+- **Merged into platform/foundation with a plain merge** (9b81597b); it replaces c3d8452 and includes patches 39–43. The work branch's code (src, tests, tools, FEATURES.md, SINGLE-INSTANCE.md, global.json, the package versions) is identical to main's. What only this repo has is its own: the workflows, this log, the coordination and design-handoff docs, and the .gitignore rule for the D-228 proof's shots.
+- **Proof on main's code:**
+  - both solutions build with 0 warnings; 788 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes;
+  - with the engine on: locked mark, new-file lock and library holds 46 of 46;
+  - the desk menu sheet (AT-50) 5 of 5.
+- **Open on Foundation's side:** nothing. Pdf 3.37.0 (D-240 3) will bring the held library items in one move. The B-42 library ask for hosts without an engine stands.
+
+### 106. Patch 44, piece 1: a job's "made here" entries are keyed as they're looked up (Windows CI) (13 Dec)
+- **Found by the Windows chat:** `EngineJobTests.The_apps_state_crosses_to_a_job_and_what_it_adds_comes_back` failed on Windows only.
+  - `NewFileLock.Merge` (the state a job's engine sends back, step 3) stored the "made here" entries under the path as given, while `MadeHere` looks them up with `Path.GetFullPath`. The test's `/x/copy.pdf` is `C:\x\copy.pdf` on Windows.
+  - Users weren't affected (a job's paths are already full), but Windows CI went red.
+- **The fix (Windows' one line):** `Made[Path.GetFullPath(k)] = v` in `Merge`, keyed as `MadeHere` and `WriteBytes` key them.
+- **Proof:** the Hosting tests 178 of 178, NewFileLockTests 11 of 11.
+
+### 107. Patch 44, piece 2: Microsoft.AspNetCore.Components.Web 10.0.16, for a new high-severity advisory (13 Dec)
+- **Every build now fails at restore** (here, and on every chat's CI): NuGet's audit flags `Microsoft.Extensions.Validation` 10.0.0 with GHSA-rqwp-67g9-2w53 (an ASP.NET Core denial of service, high), and the repo treats audit warnings as errors (NU1903).
+  - The package comes in through `Microsoft.AspNetCore.Components.Web` 10.0.0 (the Ui), by way of `Components.Forms`.
+  - Checked with NuGet's own audit: 10.0.0 and 10.0.15 are flagged; 10.0.16 is not.
+- **The fix:** the Ui's `Microsoft.AspNetCore.Components.Web` goes from 10.0.0 to 10.0.16, a patch in the same .NET 10 line (no new package, no external).
+  - The Windows host keeps its `Components.WebView` 10.0.15 pin beside `WebView.Wpf` 10.0.130. It now resolves through the Ui's 10.0.16 without a warning.
+- **Proof:** both solutions build with 0 warnings; 788 tests pass, 10 skipped; trimmed probe 61 of 61, the same 17 trim notes.
+
+### 108. Patch 44, piece 3: an engine-read file's view error keeps its Details (Linux 34f, WT-10) (13 Dec)
+- **The fault (Linux's 34f):** since engine step 2, Word and Excel files are read in the engine. A file that won't read shows the sentence, but the system's own text under **Details** is gone. The engine's view-error answer didn't carry the inner exception's message.
+- **The change (Linux's exact diff, `docs/linux/PROPOSAL-engine-view-error-details.md` on platform/linux):** `ErrorReply` gains an optional `Detail` (older answers still read); `EngineServer.Describe` fills it from the view error's inner exception; `EngineConnection.ToException` rebuilds the inner exception from it.
+- **Proof:** `EngineExcelTests.A_file_that_isnt_a_workbook_fails_as_it_does_in_the_app` now also compares the inner messages; the engine Word and Excel tests 15 of 15; Platforms solution builds with 0 warnings.
+
+### 109. Patch 44, piece 4: the Linux engine caps itself at D-219's 1.5 GB (E-1, D-240 1) (13 Dec)
+- **Why:** on Windows each engine sits in a job object capped at `EnginePdfReader.Desktop.HardLimitBytes` (1.5 GiB), native memory included. On Linux only the managed heap was capped, so memory a library takes outside .NET wasn't.
+- **The change (Linux's exact diff, `docs/linux/PROPOSAL-engine-hard-cap-linux.md` on platform/linux):**
+  - `ProcessParseEngineHost`: off Windows, passes `HardLimitBytes` to the engine as `CHVD_ENGINE_HARD_LIMIT` (the same number the job object uses).
+  - `ChuvadiReader.Engine/Program.cs`, Linux branch beside `PR_SET_PDEATHSIG`: `setrlimit(RLIMIT_DATA, limit, limit)`. A request past the cap fails as "memory" and the engine stays up. Mac keeps the heap cap only (it doesn't enforce `RLIMIT_DATA` this way).
+  - Test hook `EngineWire.TestNativeAllocate` (64 MB `malloc` blocks, test engines only).
+- **Linux's measurement:** the engine's peak `VmData` on the heaviest UI steps is 786 MB without the cap, 823 MB with it, about half the cap, every step the same.
+- **Proof:** new test `On_Linux_memory_outside_the_heap_is_refused_under_the_hard_cap_and_the_engine_stays_up` (the engine's `/proc/<pid>/limits` shows 1610612736; 2 GB outside the heap is refused as "memory"; the same engine answers after). Hosting tests 179 of 179; Platforms solution 0 warnings.
+
+### 110. Patch 44, piece 5: the phone's Excel footer fits beside a held-feature note (Web UI N-1) (13 Dec)
+- **The fault:** on the phone, the Excel footer's Grid / As printed switch ran off the screen beside a "comes back with the next update" note (D-200) or the pictures note. The switch has nothing to switch yet (As printed waits for the Layout library).
+- **The change (Web UI's diff, `docs/web-ui/proposal/web-ui-phone-excel-footer-fits.patch`):** one shell.css rule, `html[data-shell="phone"] .xv-mode { display: none; }`. It outranks the viewer's scoped `.xv-mode[b-…]` rule (one more element in the selector). Desktop, tablet and the portal on a wide screen are unchanged.
+- **Proof:** Web UI's before/after in WebKit (`docs/web-ui/screenshots/webkit-phone-excel-footer-before-after.png`); a shared Ui change, so the coordinator is told.
+
+### 111. Patch 44, piece 6: the Windows CI engine-test reports from Linux and Web UI (13 Dec)
+Checked each against the code as it is now:
+- **`EngineJobTests.The_apps_state_crosses_to_a_job_and_what_it_adds_comes_back`** (Linux finding 7): fixed in piece 1 (section 106).
+- **`EngineClientTests.A_request_past_its_time_ends_the_engine_and_the_next_one_works`** (Linux finding 3, again): already fixed; the clock starts after a Ping, so the engine's cold start isn't counted.
+- **`SingleInstanceTests`** (Linux finding 6, Web UI N-3): already covered by D-240 (2). The hand-over waits 6 s, and the tests share the engine tests' collection.
+- **`EngineClientTests.A_crash_ends_only_the_engine_is_noticed_at_once_and_open_files_come_back`** (Linux finding 7, Web UI N-3): on the Windows runner the engine's "Stack overflow" text never reaches its error stream. It was empty on every run since patch 43, even with the 1 s wait. The app's notice doesn't depend on it: the reason is "stopped" either way, and the line only tells "memory" apart, which Windows' job object decides.
+  - **Options:**
+    - (a) Check the dying line only off Windows; the quick "stopped" notice and the reopen are still checked everywhere.
+    - (b) Add the engine's exit code to the platform contract (`IEngineProcess`) and accept 0xC00000FD on Windows. That is a contract change for every host, for a test.
+    - (c) Leave it red.
+  - **Took (a)**, as Linux suggested ("or accepting the exit code as the notice on Windows" is the other half: (b), if the Windows chat wants it).
+- **Proof:** EngineClientTests 13 of 13 here; Windows CI on the next push is the real check.
+
+### 112. Patch 44, piece 7: a failed exchange is an engine stop (B-46, D-247 A) (13 Dec)
+- **The fault (Linux Test's B-46):** Press with its job engine killed mid-job ended 2 runs in 7 with "Press failed: One or more errors occurred. (Broken pipe)". The engine died while the app was still writing the request (Press sends the whole file, so the window is wide). The write failed first, and `exchange.Result` rethrew its AggregateException to the card.
+- **The change:** `EngineConnection.SendAsync` reads the answer only when the exchange completed successfully. A faulted one goes the way of a death: the engine is ended, the stop is counted (so the usual back-off applies), and `EngineStoppedException("stopped")` carries the file's name. The faulted task's error is observed, so it never surfaces as an unobserved task exception later.
+- **Proof:** new `EngineFaultedExchangeTests.A_request_whose_write_fails_is_an_engine_stop` (an engine whose input says "Broken pipe" before anything else notices). It fails without the change ("not an exact match") and passes with it. Hosting tests 180 of 180.
+
+### 113. Patch 44, piece 8: the E-1 test finds its own engine (13 Dec)
+- **Found while proving piece 7:** `On_Linux_memory_outside_the_heap_is_refused_under_the_hard_cap_and_the_engine_stays_up` (piece 4) failed 1 full run in 5. It took the newest engine of the test process. The other engine test classes (Excel, Word, Text, Job, Lock, Read) run beside it and start their own engines, so it sometimes read theirs.
+- **The change (test only):** the test's host gets a unique `CHVD_TEST_MARK`, and the test reads the limits of the engine whose `/proc/<pid>/environ` carries it.
+- **Proof:** Hosting tests 180 of 180 on 5 full runs in a row.
+
+### 114. Patch 44, piece 9: each host registers its engine's limits and start time (W-13 (a), D-247) (13 Dec)
+- **Why (Web's W-13):** `EnginePdfReader` always used the desktop's limits and always started its engine about a second after the first screen. The portal needs 768 MB heap under a 1 GB cap, and a start on the first document: 40 signed-in people who opened nothing would otherwise hold about 27 MB each.
+- **The change (platform contract and kit):**
+  - `ChuvadiReader.Platform`: `EngineProfile(EngineStart Limits, EngineStartsWhen Starts)` with `EngineProfile.Desktop` (D-219: 1 GB heap, 1.5 GB hard cap, soon after the first screen) and `EngineProfile.Portal` (768 MB heap, 1 GB cap, first document).
+  - `IParseEngineHost` gains `EngineProfile Profile => EngineProfile.Desktop`, a default member, so no host has to change.
+  - `ProcessParseEngineHost.Profile { get; init; }`, Desktop by default. The portal registers `new ProcessParseEngineHost { Profile = EngineProfile.Portal }`.
+  - `EnginePdfReader` takes the limits from the host's profile and warms up only for `SoonAfterFirstScreen`. With `FirstDocument` the engine starts with the first request. `EngineJobRunner` uses the same limits, as "tool".
+  - `EngineLimits.Desktop` stays, now the profile's number (one copy of 1.5 GiB).
+  - On Linux the portal's 1 GB cap is also the engine's own `RLIMIT_DATA` (E-1, piece 4), beside Web's memory group (W-1).
+- **Not in this piece:** Web's note item 7 (the engine's process id, or an after-start callback, so the portal can move each engine into its own memory group). It wasn't in D-247; it's in the coordinator note.
+- **Proof:** new `EngineProfileTests`, 4 of 4:
+  - the numbers;
+  - the desktop starts its engine without a document;
+  - the portal starts none in 3 s;
+  - a real portal engine starts with the first PDF, under `DOTNET_GCHeapHardLimit=30000000` and a 1073741824 data limit.
+  - Hosting 184 of 184; Platforms solution 0 warnings.
+
+### 115. Patch 44, piece 10: a host seam for appearance settings kept only in the browser (W-10 (b), D-247) (13 Dec)
+- **Why (Web's W-10, Web Test's WT-36):** the portal has no server storage, so each visit started with default settings, while the footer said "Changes save automatically". Arun's (b): keep the appearance settings in the person's own browser, nothing on the server.
+- **The seam (platform contract):** `IAppearanceStorage { bool KeepsAppearance; GetAsync; SetAsync }`, with the kit's default `NoAppearanceStorage` (KeepsAppearance false). Desktop hosts change nothing.
+  - The contract says the store may be asked before the page's scripts are reachable (Settings loaded first); it answers null then, never throws.
+- **The kit:**
+  - `Core.Storage.AppearanceSettings` holds the one list of appearance keys: `theme`, `ui-scale`, `reduce-motion`, `reading.default-fit`, `page-stepper`, `bench.perRow`, `greeting.tamil`.
+  - `AppearanceSettings.Route` sends those keys to the host's appearance store, and only there, when it keeps one. Every other key stays in `IAppStorage` as before.
+  - `ThemeService` and `PreferencesService` take the seam as an optional second parameter.
+  - The kit registers the default seam (62 registrations).
+- **Left out of the list on purpose:**
+  - the greeting name (personal, and a shared computer's browser keeps it);
+  - folders, recent files and paths (never in a browser);
+  - how new files are named (a saving choice);
+  - the splash setting (the desktop host reads it before Blazor);
+  - the left bar's open/closed state (MainLayout reads `IAppStorage` directly).
+  - If the coordinator wants the name or the left bar in too, each is one more key.
+- **With it, Web UI's footer diff (`web-ui-d247-settings-footer.patch`, exact):** Settings says "Saved in this browser" on the portal and "Changes save automatically" elsewhere (`PlatformText.SettingsSaved`, keyed on `PlatformKind.Web` as Web UI wrote it).
+  - A thought for the coordinator: keying it on the seam (`KeepsAppearance`) would keep the words true on a portal build that hasn't registered its browser store yet. Lean: keep Web UI's as written, since Web registers the store with this patch.
+- **For Web:** register an `IAppearanceStorage` (a small browser-storage bridge, `KeepsAppearance => true`) in the portal's services. Nothing else is needed from the kit.
+- **Proof:**
+  - new `AppearanceStorageTests`, 4 of 4: appearance goes to the browser and nowhere else; a new visit reads it back; the desktop keeps everything in its state; the key list; a host-registered store reaches the services through DI.
+  - `TypedRegistrationTests` lists the new default.
+  - Web UI's `PortalWordingTests` 61 of 61.
+  - Hosting 188 of 188; Platforms solution 0 warnings; trimmed probe 62 of 62, the same 17 notes.
+
+### 116. Patch 44, piece 11: Try again for a Word, Excel or text tab whose file stopped the reader (B-44 A, D-247) (13–14 Dec)
+- **The fault (Linux Test's B-44):** when the engine stopped while a Word, Excel or text file opened, the tab's card said "This file stopped Chuvadi's reader. Your marks and changes are kept." with Details and Close this tab only. A PDF in the same state gets Try again and Close the file (patch 38). These viewers have no marks or changes.
+- **The change (shared Ui; the coordinator is told):**
+  - `EngineStop.ViewerText`: "This file stopped Chuvadi's reader." (the each-time text is unchanged). A PDF's bar keeps its line.
+  - `ViewerBase.Describe` (now an instance method) notes when the load failed because the file stopped the reader. `RetryCallback` gives the card Try again then, and `RetryAsync` is each viewer's own load:
+    - Word, Excel, Markdown, web page: `LoadAsync`;
+    - text: the same path and encoding, read again.
+  - The engine connection has already started a new engine, so Try again reads on a fresh one. Its "stopped twice" count and back-off work as for PDFs.
+  - `ViewerMessage` gains `OnRetry`. With it, the card shows **Try again** and **Close the file**, the PDF bar's two choices. Every other failure keeps its **Close this tab**.
+- **Proof:** new `ViewerTryAgainTests`, 7 of 7 (the words; each of the five viewers wires Try again; the card's buttons). Hosting 195 of 195; Platforms solution 0 warnings.
+  - The live check is Linux Test's planned `t_patch38.py vkill` and `vstall` re-test. I couldn't drive the UI here: this workspace was reset and the proof runners are gone.
+
+### 117. Patch 44, piece 12: the app reads a viewer file's bytes, with a cancel; the engine only parses them (B-45 B, D-247) (14 Dec)
+- **The fault (Linux Test's B-45):** since patch 40, Word, Excel and text files were read from disk inside the engine, one request at a time. A file that never delivers (a hung network share, a dying USB drive; Linux Test's `/tmp/chvd-stall` pipes) held the engine until its 30 s limit.
+  - A PDF opened beside it waited 27–28 s.
+  - Closing the stuck tab didn't help.
+- **The change (D-247 B, the real fix):**
+  - `Hosting.Engine.ViewerFile.Read` reads the file in the app, on its own thread, with the tab's cancel and a 30 s limit.
+    - A cancel (the tab closed, Stop opening, the viewer's own limit) returns at once.
+    - Past the limit it is an `IOException` the viewer words as "couldn't read this file". The detail says the drive or share may not be answering.
+    - A read stuck in the system is left on its thread; nothing waits for it.
+  - `EngineViews` sends the bytes with the request, packed as a job's are (`[4-byte head][JSON][bytes]`).
+    - The engine parses them with the same readers and limits (`DocxViewService.ReadHere(path, bytes, …)`, `XlsxViewService.LoadBytes`, `TextViewService.FromBytes`). It never opens the file.
+    - Those three requests may be as large as a job's (`EngineWire.CarriesFile`).
+  - A large workbook kept in the engine is reopened after a restart from bytes the app reads again.
+  - **Size limits before anything is read whole or sent:**
+    - text: the viewer's 20 MB, with its own "too large to view here" words and its not-found and can't-read words;
+    - Word: the library's package limit (50 MB on the portal, 400 MB on a person's own computer), refused in the library's words;
+    - Excel: the library has no file limit, only what the workbook unpacks to (1 GB), so that is the cap.
+  - With no engine, reading is unchanged (in the app, from the path).
+- **Proof:** new `EngineStuckReadTests`, 5 of 5:
+  - a .docx, .xlsx or .txt that is a pipe nobody writes: a PDF opens beside it within the 10 s the test allows (27–28 s before), with no engine stop, and closing the stuck tab frees it at once (under 2 s);
+  - an unstopped read gives up at its limit with "couldn't read";
+  - an oversized text file is refused before it is read whole.
+  - The engine Word, Excel and text comparisons (the app's own output, byte for byte) still pass.
+  - Hosting 200 of 200, twice; Core 538 of 538 (10 skipped); Platforms solution 0 warnings.
+
+### 118. Patch 44, piece 13: one click is one click on the macOS 15 Intel VM; the rail stays still under a touch (M-30, M-31, D-248 (a)) (14 Dec)
+- **The cause (Mac Test's event log, run 49157078211, `docs/mac-test/evidence/M-30-event-log-49157078211.md`):** on the 15-Intel VM one physical click arrives as a touch pointer plus a twin mouse pointer (M-29), and can deliver **two** `click` events (ids 1 and 161222398).
+  - A toggle such as "Show hidden rows, columns and sheets" goes on and straight back off.
+  - Patch 43's rail fix opened and closed the rail as designed; the touch lift's `pointerout` also closed it mid-click.
+  - macOS 26 and 15 deliver one mouse-only click. M-31 on 26 is very likely the same doubled click.
+- **The change (shared Ui, `shell.js` `watchRails`; D-248 (a)):**
+  - A touch hover makes no visible change: the rail opens on `pointerover` for a mouse or pen only.
+  - It closes when a mouse or pen leaves it, or on a press anywhere outside it, never on a touch lift.
+  - A second `click` on the same control within 400 ms **from a different pointer** is the twin's, and is dropped (capture phase, app-wide, so every toggle is covered: Wrap lines, Show source, Hand/Loupe, …).
+  - A real double-click comes from one pointer, and keyboard clicks have no pointer type, so neither is touched. Systems with one pointer per click never see a difference.
+  - The CSS `:hover` rules are unchanged. The tablet already keeps the rail's look under a finger (`mobile.css` 131–134), and on the VM the mouse move doesn't hover.
+- **Proof:** `tools/PixelProof/m30-rail-twin-click.mjs` replays Mac Test's three logs against the real `shell.js` in Chromium. The WebKit and Firefox builds aren't installed in this workspace; it runs them where they are.
+  - The 15-Intel miss log: before, the toggle flipped twice and ended off (fails, as on the VM); after, it acts once and stays on, and the rail doesn't move under the touch.
+  - The 15-Intel working log and the macOS 26 log: one toggle each, and the rail opens for the mouse.
+  - Controls: a real double-click on Zoom in zooms twice; a key press then a click both act; two pointers 450 ms apart both act; the mouse leaving closes the rail; a touch lift keeps it and a press outside closes it.
+  - 9 of 9 checks pass after the change; 3 of them fail without it.
+  - Platforms solution 0 warnings; Hosting 200 of 200.
+  - The live check is Mac Test's P26 and m30 variants on 15-Intel and 26.
+
+### 119. Patch 44, piece 14: two CI tests that judged the runner, not the code (14 Dec)
+- **Found on this branch's CI.** Everything else was green, including the two Windows fixes (pieces 1 and 6) on windows-latest.
+  - `EngineMemoryTests.Closing_a_heavy_drawing_mid_draw_lets_the_next_file_draw_at_once` (36b) failed twice, on ubuntu-latest and on windows-latest: "the sheet drew in 1874 / 1887 ms: too quick to show the wait". Faster runners draw the noise sheet in under the 2 s the test required before it starts.
+  - `EngineProfileTests.A_portal_engine_runs_under_the_portal_limits_from_its_first_document` (piece 9) failed on macOS: "nothing yet" found an engine. Off Linux the test can't tell its own engine from the other engine tests' running beside it.
+- **The change (tests only):**
+  - 36b: the sheet must take over 1 s, and the next file must draw within 2 s **and** within half the sheet's own draw time. Without the stop, the next file waits for most of the draw. The test still fails without the Cancel.
+  - The portal test looks for its own engine (by its marker) on Linux only. On other systems it checks that the first document opens under the portal profile.
+- **Proof:** Hosting 200 of 200, twice here; CI on the push is the real check.
+
+### 120. Patch 45, piece 1: a rail button whose label isn't shown holds only its icon (M-34) (14 Dec)
+- **The fault (Mac Test's M-34, S2, accessibility):**
+  - On macOS 26, VoiceOver's press on a collapsed rail button is turned into a click at the centre of the button's accessibility frame.
+  - A collapsed button reported the frame of its expanded layout (Rectangle 179×38 against a 46 pt rail), because its label (`min-width: 120px`) and key stayed in the layout at opacity 0 and overflowed the button.
+  - So the press landed on the View rail: the flyout opened, the next drag drew nothing, and sometimes WebKit's content process ended.
+  - It failed P26 and P29 on macOS 26 (run 49183539292). Web UI found the same overflow on the portal desktop and the Windows profile: all 20 buttons, in three browsers.
+- **Decision:** D-249 (2), option (a), the first piece of patch 45.
+- **The change (shared Ui, shell.css, 5 lines):** while the label isn't shown (the rail collapsed, or narrow beside a card), the label and key take no room and the button clips its own overflow. Its box, and so its accessibility frame, is what is on screen. The open rail is unchanged, label fade included.
+- **Proof:**
+  - `tools/PixelProof/m34-rail-button-frame.mjs`: a collapsed Rectangle button's content reached x=961 against the rail's 854 before; 834 after. Open, the label still shows.
+  - Web UI's `test/rail_frames.py` on the portal: 20 of 20 buttons outside before, 0 of 20 after, in Chromium, Firefox and WebKit. Its 63-screen sweep: 0 screens move.
+  - The real check is Mac Test's Accessibility-press probe on macOS 26.
+
+### 121. Patch 45, piece 2: the library's deep work runs on threads with a stated 16 MB stack, on every runtime (D-249 (5), Mac's D-198 §0b item 2) (14 Dec)
+- **Why (Mac's finding, checked in the code):**
+  - Opening a PDF, drawing a page and drawing a thumbnail left the engine's 16 MB thread for the thread pool (`ChuvadiPdfReader`).
+  - On desktop .NET the engine's `System.Threading.DefaultStackSize` gives pool threads 16 MB. Mono (Mac, Android) ignores it, so a deeply nested page could overflow a small pool stack: in the Mac engine, and in the whole app where there is no engine yet (Android today).
+  - Word, Excel, text, markup and writing jobs already stayed on the engine's own thread.
+- **The change (Core, one code path on every host, in the app and in the engine):**
+  - `Core.Reader.DeepWork`: up to 2–4 threads made with `new Thread(…, 16 MB)` as work arrives, fed by a queue, with `RunAsync(Func<T>)`. Each worker runs an item in its own frame, so nothing of a closed document stays referenced from the thread (`MemoryAfterCloseTests` caught that in the first version).
+  - `ChuvadiPdfReader.OpenAsync` reads the file itself, cancellable as the library's own buffer fill was. The library then opens it from memory on a deep-work thread: from memory its open never waits, so all of it runs there.
+  - Page drawing (`RenderInGate`) and thumbnails (`DrawThumbnail`) run on a deep-work thread. The gate, the queue order, keep-near (36a), the stop (36b), the generation checks and the render-allocation count stay where they were.
+  - The engine's `TestDepth` hook now recurses on a deep-work thread, so Mac's smoke measures what the reader uses.
+- **Proof:**
+  - new `DeepWorkTests`, 4 of 4: 8 MB of stack on a deep-work thread; answers and exceptions come back; two pieces of work run side by side; a page and a thumbnail are drawn.
+  - Every engine comparison test (the app's own output, byte for byte) still passes.
+  - Debug: MobileUi 16, Hosting 200, WebUi 61, Core 542 (10 skipped). Release: the same 819 pass, 0 warnings.
+  - The Mono check is Mac's smoke `TestDepth` on its runners.
+
+### 122. Patch 45, piece 3: a hook that places each engine right after it starts (D-249 (6), Web's W-1 / note item 7) (14 Dec)
+- **Why:** the portal must move each engine into its own memory group right after it starts and before it reads anything (W-1). `IEngineProcess` gives streams, `Exited` and `Kill`, but not the process, and copying the kit's start code would split it in two places.
+- **The change (host kit only; the platform contract is unchanged):** `ProcessParseEngineHost.AfterStart` (`Action<Process>`, init-only).
+  - It is called with each engine's process right after it starts (after the Windows job object, on Windows), before the first request is written.
+  - If it throws, that engine is ended and its start fails as any failed start does, so the request that wanted it says why. A misplaced engine never runs.
+  - The portal: `new ProcessParseEngineHost { Profile = EngineProfile.Portal, AfterStart = p => MoveIntoGroup(p.Id) }`.
+- **Proof:** new `EngineAfterStartTests`, 2 of 2:
+  - the hook gets the live engine before its first request;
+  - a hook that throws ends that engine within 5 s and the start fails with the hook's error.
+  - Hosting 202 of 202.
+
+### 123. Patch 45, piece 4: a second launch's hand-over can't hang on a frozen running copy's pipe (D-249 (7), Windows' finding) (14 Dec)
+- **The fault (Windows):** `InstanceChannel.TrySend` wrote the files and called `Flush()` with no time limit, and only the reply read had `ackWait`. On Windows a pipe's Flush waits for the reader, so a running copy frozen hard enough not to read held the new launch for good. That blocks proving the D-240 fallback copy.
+- **The change:** the whole exchange (write, flush, the one-byte reply) runs together under `ackWait` (6 s). Past it the stream is closed, which ends the blocked call, and the launch opens its own window as D-240 intends. A failure inside the exchange is reported as before (false), never thrown.
+- **Proof:** `SingleInstanceTests` 21 of 21, among them the frozen running copy (the new launch opens its own window in 5–6 s and the file isn't taken). A Flush that blocks can't be made on Linux's sockets, so Windows' fallback proof is the real check.
+
+### 124. Patch 45, piece 5: the privacy notice's line for the Mac's Local Network prompt (D-148, D-249 (9)) (14 Dec)
+- **Why (Mac's M-22 / D-148):** on macOS the system Print panel looks for network printers inside the app, so macOS asks once whether Chuvadi may find devices on the local network. The Mac app's `NSLocalNetworkUsageDescription` says why (Mac, 55bf376); the privacy notice needed the same line.
+- **The change:** Mac's exact diff (`docs/mac/foundation/D-148-privacy-notice-mac-printers.patch` on platform/mac): `legal/PRIVACY-NOTICE.txt` gains A2b. The app's Legal page reads the notice from that file (embedded as `Chuvadi.Legal.PRIVACY-NOTICE.txt`), so every host shows it.
+- **Proof:** the patch applies as written. Platforms solution 0 warnings; WebUi 61 of 61 (licence and legal texts).
+
+### 125. Patch 45, piece 6: the Find boxes take a word as typed (AT-49, Mobile UI's H-37) (14 Dec)
+- **The fault (Android Test AT-49, tablet API 35, Gboard):** typing `burstwordtest` in Find gave "Burstwordtest". The keyboard capitalises the first letter of a field it takes for a sentence. Find is case-insensitive today, so results didn't change, but the box showed what the person didn't type.
+- **The change (Mobile UI's exact diff, `docs/mobile-ui/proposal/H37-find-boxes-no-autocapitalize.patch`; shared Ui):** `autocapitalize="off" autocorrect="off" spellcheck="false"` on both Find boxes (a PDF's and a viewer's) and on the shelf's "Search this file…". On the desktop the Find box no longer draws spell-check squiggles.
+- **Proof:** new `FindBoxTypingTests`, 2 of 2: every Find box asks for no capitals, corrections or spell-check. The live check is Android Test's AT-49 step.
+
+### 126. Patch 45, piece 7: Split's own "Choose file…" says why a locked file wasn't taken (AT-43, WT-32) (14 Dec)
+- **The fault (Android Test AT-43, phone and tablet, 2 of 2):** Split › Choose file… with a file locked by an open password nobody gave left the page saying "Choose a PDF to split.", with no message.
+  - The page count failed, as it should, and Split set its status ("Couldn't open that PDF: …").
+  - But it drew its status line only once a file was in, so nothing showed.
+- **The change (shared Ui, `Split.razor`):**
+  - Split's empty state shows its status line too.
+  - A file locked with an open password gets WT-32's sentence, the same one the other page operations use: "<file> is locked with a password. Open and unlock it first, then try again." (`ShellService.LockedFirstText`).
+  - Other failures keep "Couldn't open that PDF: …".
+- **Proof:**
+  - new `SplitChooseLockedTests`: a locked file's page count stops with the library's password question, and the words are Android Test's expected ones.
+  - new `SplitStatusTests`: the empty state draws the status, and the lock is named. It fails on the old page.
+  - The live check is Android Test's AT-43 step.
+
+### 127. Patch 45, piece 8: Find's Enter lands on the match even when its scroll is cut short (AT-37) (14 Dec)
+- **The fault (Android Test AT-37, tablet only, R19 1 of 5, R20 3 of 5):**
+  - Find a word on page 3 only, swipe a few pages down, type it again and press Enter: the bar says "1/1", but the view stays where the swipes left it.
+  - Mobile UI couldn't reproduce it in the preview (6 of 6), so it is the Android WebView's own scroll handling: a smooth scroll on a touch screen can be cut short, by the fling of the swipe before it or by the WebView.
+- **The change (shared Ui, `reader.js`):** after `scrollToMatch`'s smooth scroll, the desk waits until it is quiet (at most 1.5 s). If the current match isn't on screen then, it goes there at once (`behavior: 'auto'`) and reports the page as usual. A jump that lands is untouched.
+- **Proof:** `tools/PixelProof/at37-find-lands.mjs` (Chromium) puts the match on page 3, the view on page 6, presses Enter, and cuts the smooth scroll short 60 ms in.
+  - Before: the match off screen (scrollTop 3518).
+  - After: on screen (1979), the same place as an uninterrupted jump.
+  - Hosting 202 of 202. The live check is Android Test's AT-37 step on the tablet.
+
+### 128. Patch 45, piece 9: Find's highlight turns with a page the view turns (WT-37) (14 Dec)
+- **The fault (Web Test WT-37, Medium):** on a page turned with Rotate page (view only), Find "Line 5:" found 1/13, but the highlight lay at the far left across lines 37–40, drawn as if the page weren't turned. The page's picture is turned (`PageSvg`), but the highlights over it were placed in the unturned page's fractions.
+- **The change:**
+  - `Core.Documents.ViewTurn.Turn(NormBox, degrees)` maps a box in top-left page fractions to the page shown turned clockwise by 0/90/180/270. It is the same turn `PageSvg` gives the picture: a quarter is `translate(h,0) rotate(90)`, so (x, y) goes to (1−y, x).
+  - The Reader's Find highlights go through it with the page's view turn (`RotationFor`). The F-1 extra depth is added first, in the page's own direction.
+  - Find's jump measures the highlight on screen, so it follows.
+- **Proof:** new `ViewTurnTests`, 3 of 3: unturned unchanged; a quarter puts a top-left line at the right, running down the screen ("the fifth column from the right", as Web Test expects); a half and three quarters; a quarter each way is no turn. Hosting 205 of 205 (`TurnedPageUiTests` follows the new markup, in a second commit). The live check is Web Test's WT-37 step.
+
+### 129. Patch 45, piece 10: the page-operation card's list reads "nothing is left out" (WT-29) (14 Dec)
+- **The fault (Web Test WT-29, Low):** in the D-198 card's list, a file that loses nothing read "layered.pdf: none of what is left out", which is hard to read.
+- **The change (shared Ui text, `MainLayout.razor`, Web Test's words):** "layered.pdf: nothing is left out". The one-file sentence is unchanged.
+- **Proof:** new `PageOpCardWordingTests`.
+
+### 130. Patch 45, piece 11: keys typed straight after Ctrl K keep their order (WT-33) (14 Dec)
+- **The fault (Web Test WT-33, Low):** Ctrl K and "layer" typed at once now and then gave "alyer" or "elayr". WebKit did it 2 times in 20 at 30 ms between keys; the portal made it likelier, because the key that opens the bar goes through the server.
+- **The cause (Web Test's reading, confirmed):** BUG-02/BUG-10 hold the keys typed while the field opens and put them in a `setTimeout(0)` after it takes the focus. A key typed in that gap went into the field natively first, ahead of the held ones.
+- **The change (shared Ui, `shell.js`):** the held keys stay held until they are put in, so a key typed in that gap joins them, in order. The keydown handler hands it to them even though the field already has the focus. Everything else is as before (Backspace and Escape while held, typing over a field that opens with its text selected).
+- **Proof:** `tools/PixelProof/wt33-typeahead-order.mjs` (Chromium; WebKit and Firefox aren't installed here) opens the field 40–100 ms into "layer", typed 12 ms apart, 20 tries. Before: 16 of 20, with "rlaye" and "elayr" among the misses. After: 20 of 20. Hosting 206 of 206, WebUi 61 of 61. Web Test's `typeahead_probe.py` in WebKit is the live check.
+
+### 131. Patch 45, piece 12: a page left as its stand-in is asked for again (Mac: "the last of ten files opened at once is never drawn") (14 Dec)
+- **The fault (Mac build log, 16 and 18 Nov, three sightings on macOS runners):** ten files handed over at once. The tab on screen (many10.pdf) never drew its page: the "page 1" stand-in, zoom left at 1.000 because the fit was never applied, no error logged, for 20 s.
+- **What the code shows:** the page observer asks for a page once, when it comes into the render zone. A request lost on the way was never made again, because the page never leaves and comes back. It can be lost if the document is still opening, or if another tab is active for that moment while ten tabs arrive. The page then stays a stand-in for good. I could not reproduce the exact loss here; this makes the Reader recover from it whatever its cause.
+- **The change (shared Ui, `reader.js`):**
+  - While the observers are armed, every 1.5 s, a page in the render zone that is still its stand-in is asked for again, up to 3 times per page.
+  - A page drawn, or already being drawn, costs nothing: the Reader answers at once (`EnsureRendered`).
+  - A page that can't be drawn (damaged) is asked for at most 4 times in all.
+  - The timer stops with the observers.
+- **Proof:** `tools/PixelProof/page-ask-again.mjs` (Chromium) loses the first request for page 1, and makes page 3 never draw.
+  - Before: page 1 never drawn (one request).
+  - After: drawn by the second request; page 3 asked for 4 times, then left.
+  - Hosting 206 of 206. The live check is Mac's several-files smoke phase on the runners.
+
+### 132. Patch 45, piece 13: the Split status test reads Windows' line endings (14 Dec)
+- **Found on this branch's CI (windows-latest only):** `SplitStatusTests` looked for the page's `else` block by a `\n`-joined string. Windows checks out CRLF, so the search missed and the test failed (`length ('-715')`).
+- **The change (test only):** the page is read with its line endings made `\n` first.
+- **Proof:** the test and its neighbours pass here; Windows CI on the push is the check.
+
+### 133. Took Reader main 5b1efb8: patch 44 merged (PR #38, D-250) (14 Dec)
+- **The merge:** a plain merge, no rebase or force. Reader main's code equals this branch's patch 44 state (2f12320a) file for file, so every conflict resolved to this branch: the build log, and `ProcessParseEngineHost` where patch 45's `AfterStart` sits beside patch 44's profile. The merge changes no code here.
+- **Patch 45's PR branch** (platform-foundation-45) takes 5b1efb8 the same way, so it opens against main showing only patch 45.

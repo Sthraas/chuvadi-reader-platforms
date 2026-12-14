@@ -49,6 +49,7 @@ let zoomNotifyTimer = 0;
 // the first drawing lands, a page's drawing replacing its placeholder). anchor = { page, frac }: the page at the top
 // of the view and how far into it the view starts. A jump sets it to the page asked for.
 let anchor = null;
+let healTimer = 0;   // asks again for pages left as stand-ins (see init)
 let anchorObs = null;
 let ownZoomUntil = 0;       // a gesture zoom places the view itself; the anchor is re-read after it
 let reportTimer = 0;
@@ -262,6 +263,24 @@ export function init(deskEl, dotnetRef, newDocument) {
             }
         }
     }, { root: deskEl, rootMargin: '1000px 0px', threshold: 0 });
+
+    // Mac's "the last of ten files opened at once is never drawn": a page in the render zone that is still its
+    // stand-in is asked for again, every 1.5 s, up to 3 times per page. The observer reports a page once, when it
+    // comes into the zone; a request that was lost on the way (the document still opening, or another tab active
+    // for that moment) was never made again, and the page stayed "page 1" with nothing logged. A page drawn or in
+    // flight costs nothing here (the Reader answers at once).
+    const healed = new Map();
+    healTimer = setInterval(() => {
+        if (!deskEl.isConnected) return;
+        for (const n of asked) {
+            const w = deskEl.querySelector('.rpage-wrap[data-page="' + n + '"]');
+            if (!w || !w.querySelector('.rpage-load')) continue;
+            const tries = healed.get(n) || 0;
+            if (tries >= 3) continue;
+            healed.set(n, tries + 1);
+            invoke('RenderPage', n);
+        }
+    }, 1500);
 
     // Track the most-visible page for the indicator.
     spy = new IntersectionObserver((entries) => {
@@ -1137,10 +1156,33 @@ export async function scrollToMatch(deskEl, index) {
             suppressUntil = Math.max(suppressUntil, performance.now() + 900);
             deskEl.scrollTo({ top, left, behavior: 'smooth' });
             reportAfterQuiet();
+            await landOnMatch(deskEl, index, top, left);
             return;
         }
         await new Promise(r => setTimeout(r, 50));
     }
+}
+
+// AT-37 (tablet, Android WebView): a smooth scroll can be cut short on a touch screen (the fling of the swipe before
+// it, or the WebView's own scroll handling), and the view stayed where the swipes left it while Find said "1/1". Once
+// the desk is quiet (or after 1.5 s), if the current match isn't on screen, the desk goes to it at once.
+async function landOnMatch(deskEl, index, top, left) {
+    let last = NaN, still = 0;
+    const until = performance.now() + 1500;
+    while (performance.now() < until && still < 3) {
+        await new Promise(r => requestAnimationFrame(() => r()));
+        const now = deskEl.scrollTop;
+        still = Math.abs(now - last) < 1 ? still + 1 : 0;
+        last = now;
+    }
+    const hl = deskEl.querySelector('[data-page="' + index + '"] .rfind-hl.cur');
+    if (!hl || !deskEl.isConnected) return;
+    const d = deskEl.getBoundingClientRect(), h = hl.getBoundingClientRect();
+    const inView = h.bottom > d.top && h.top < d.bottom && h.right > d.left && h.left < d.right;
+    if (inView) return;
+    suppressUntil = Math.max(suppressUntil, performance.now() + 600);
+    deskEl.scrollTo({ top, left, behavior: 'auto' });
+    reportAfterQuiet();
 }
 
 export function getScrollTop(deskEl) {
@@ -1269,6 +1311,7 @@ function invoke2(method, a, b) {
 }
 
 function teardownObservers() {
+    if (healTimer) { clearInterval(healTimer); healTimer = 0; }
     if (lazy) { lazy.disconnect(); lazy = null; }
     if (spy) { spy.disconnect(); spy = null; }
     if (anchorObs) { anchorObs.disconnect(); anchorObs = null; }
