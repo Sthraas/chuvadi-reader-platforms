@@ -90,7 +90,10 @@ platform/mac was rebased twice today: onto Reader main 5b1efb8 (patch 44, D-250;
   - **But one M-34 path is still open on macOS 26:** P26's control step (the old probe) still draws nothing after the Accessibility press, in both its variants. There the Tools rail is already *open* when the press comes (its frame is the expanded 211×38; the screenshot shows the rail out with Rectangle highlighted), and the next real drag on the page is not received: the rail stays out, nothing is drawn, the page itself keeps updating. On 15-Intel the same step draws. So: collapsed rail + VoiceOver press = fixed; rail already open (pointer resting on it) + VoiceOver press + mouse drag = still lost on macOS 26. Diagnostic run 49232918547 found the cause (details and a fix suggestion in BUGS.md M-34): the press's stand-in mouse pointer opens the rail and takes pointer capture; macOS 15 releases it with a pointerout, macOS 26 never does, and the next real drag is lost.
   - **macOS 15 (49226361196): all pass** — ten files 6/6, M-34 judged case 3/3, P26 including its control step. No crash reports on any runner.
 - **Mac build 49225979258 on c622892b: green** (the sign-off download link).
-- Next: only=shared → only=all → only=p42 → only=rails → only=m30.
+- only=shared 49238110754: **macOS 26 and macOS 15 all pass**; **15-Intel: P26 fails — M-30 again** (the View rail opens, 'Show hidden' highlighted, neither of two real clicks acts). Everything else passes on Intel. No crash reports.
+- only=all 49247895352: **macOS 15 and 15-Intel all pass** (17 cases each, P26 included); macOS 26 still running at 14:51 IST.
+- M-30 is therefore still intermittent on 15-Intel with patch 44 merged (1 fail in about 5 P26 runs today). Diagnostic 49253385084: only=m31 with the rail event log on c622892b.
+- Next: only=p42 → only=rails → only=m30.
 
 ## Patch 44 early check (14 Dec) — runner-only trial, NOT a sign-off
 
