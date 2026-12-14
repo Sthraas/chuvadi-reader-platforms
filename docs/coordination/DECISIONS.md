@@ -712,5 +712,8 @@ Arun asked that all chats use Opus 5.5: the coordinator switched all twelve chat
 ## D-252 — Patch 45 merged
 14 Dec 2026, 11:45 IST. Arun said "merge": PR #39 (patch 45, head f3b5917, all CI green) merged into Reader main as 172d177. It carries D-249's patch 45 (M-34, the engine's own 16 MB threads, ProcessParseEngineHost.AfterStart for the portal, the 6 s hand-over limit, D-148) and AT-37, AT-43, AT-49, WT-37, WT-29, WT-33 and Mac's never-drawn tab. Every platform takes main 172d177; the test chats re-test their items on it. Patch 46 (greeting name, D-251; Web UI's N-7 footer wording) follows.
 
+## D-253 — Patch 46 merged
+14 Dec 2026, 18:11 IST. Arun said "merge": PR #40 (patch 46, head 38ed5fa, all CI green) merged into Reader main. It carries D-251 (the greeting name kept in the person's browser with the appearance settings) and Web UI N-7 (b) (the portal's Settings footer reads "Appearance is saved in this browser"). Every platform takes the new main; Web Test re-tests WT-36 with the name. Patch 47 (Foundation) builds on it.
+
 ## Blocker for Arun
 - GitHub Actions on Sthraas stopped ~20:10 UTC 6 Nov: "recent account payments have failed or your spending limit needs to be increased". Options: pay/raise limit, make the working repo public (free minutes), or move. **Update 04:46 IST:** Arun made it public; coordinator asked him to revert to private (library DLLs in ci/packages) and cut minutes (D-90).
