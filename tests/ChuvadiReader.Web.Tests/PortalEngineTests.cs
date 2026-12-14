@@ -7,33 +7,68 @@ using Xunit;
 namespace ChuvadiReader.Web.Tests;
 
 /// <summary>
-/// Patch 38 (D-238, engine step 1) and patches 39 to 42 (steps 2 and 3): the app hosts read files and run their tools in
-/// separate engine processes. The portal registers no engine host yet (its workers come with D-202), so it keeps doing
-/// both in its own process, as before.
+/// W-13 (D-247 (a)), with patch 44's per-host profile: the portal reads files, and runs its file tools, in engine
+/// processes with the portal's limits (768 MB heap under a 1 GB cap), and the viewing engine starts with a person's
+/// first document, so a person who opens nothing holds no engine. Until patch 44 the portal had no engine (patch 38).
 /// </summary>
-public sealed class PortalEngineTests
+[System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+public sealed class PortalEngineTests : IDisposable
 {
-    [Fact]
-    public void The_portal_has_no_parse_engine_yet_so_PDFs_are_read_in_its_own_process()
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "chvd-portal-engine-" + Guid.NewGuid().ToString("N"));
+
+    public PortalEngineTests() => Directory.CreateDirectory(_dir);
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_dir, recursive: true); } catch (IOException) { }
+    }
+
+    private static ProcessParseEngineHost PortalHost()
     {
         var services = new ServiceCollection();
         Program.AddReader(services);
-
         var host = services.Last(d => d.ServiceType == typeof(IParseEngineHost));
-        Assert.Equal(typeof(NoParseEngineHost), host.ImplementationType);
-
-        using var reader = new EnginePdfReader(new NoParseEngineHost(), new PageImages(), new LocalPageImageOwner());
-        Assert.Null(reader.Engine);
+        Assert.Equal(ServiceLifetime.Singleton, host.Lifetime);
+        return Assert.IsType<ProcessParseEngineHost>(host.ImplementationInstance);
     }
 
     [Fact]
-    public void With_no_engine_the_file_tools_run_in_the_portals_own_process_as_before()
+    public void The_portal_registers_an_engine_with_the_portals_limits_and_start()
     {
-        // Patches 39 to 42 (engine steps 2 and 3): every file tool runs in a short-lived engine where the host has one.
-        // The runner answers "no engine" here, and the tool then does the job itself.
-        var jobs = new EngineJobRunner(new NoParseEngineHost());
+        var host = PortalHost();
 
-        Assert.Null(jobs.RunJob(new ChuvadiReader.Core.Engine.JobRequest("press", "{}", ChuvadiReader.Core.Engine.JobState.Capture()), ReadOnlyMemory<byte>.Empty, "x.pdf", CancellationToken.None));
-        Assert.Equal(0, jobs.Jobs);
+        Assert.Same(EngineProfile.Portal, host.Profile);
+        Assert.Equal(768L << 20, host.Profile.Limits.HeapLimitBytes);
+        Assert.Equal(1L << 30, host.Profile.Limits.HardLimitBytes);
+        Assert.Equal(EngineStartsWhen.FirstDocument, host.Profile.Starts);
+        Assert.True(host.HasEngine, "the engine program must be shipped beside the portal");
+    }
+
+    [Fact]
+    public async Task No_engine_runs_until_the_first_document_and_then_the_document_is_read_in_one()
+    {
+        using var reader = new EnginePdfReader(PortalHost(), new PageImages(), new LocalPageImageOwner());
+        var engine = Assert.IsType<EngineConnection>(reader.Engine);
+
+        await Task.Delay(TimeSpan.FromSeconds(2.5));   // the desktop's engine would have warmed up by now
+        Assert.False(engine.IsRunning);
+        Assert.Equal(0, engine.Generation);
+
+        var pdf = Path.Combine(_dir, "one.pdf");
+        await File.WriteAllBytesAsync(pdf, SessionKeepsTabsTests.OnePagePdf("hello"));
+        using var session = await reader.OpenAsync(pdf, "one.pdf");
+
+        Assert.True(engine.IsRunning);
+        Assert.Equal(1, session.Document.PageCount);
+        Assert.True(engine.Requests > 0);
+    }
+
+    [Fact]
+    public void The_file_tools_run_in_engines_on_the_portal_too()
+    {
+        var jobs = new EngineJobRunner(PortalHost());
+
+        Assert.True(PortalHost().HasEngine);
+        Assert.Equal(0, jobs.Jobs);   // none yet: each job starts its own, under the same limits, as "tool"
     }
 }

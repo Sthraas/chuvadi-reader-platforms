@@ -89,7 +89,7 @@ public sealed class SessionKeepsTabsTests : IDisposable
     public void Dispose() => _states.Dispose();
 
     /// <summary>A small valid PDF: one page, one line of text.</summary>
-    private static byte[] OnePagePdf(string text)
+    internal static byte[] OnePagePdf(string text)
     {
         var content = $"BT /F1 24 Tf 72 700 Td ({text}) Tj ET";
         string[] objects =
