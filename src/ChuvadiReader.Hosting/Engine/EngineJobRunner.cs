@@ -9,7 +9,7 @@ namespace ChuvadiReader.Hosting.Engine;
 /// and viewing never waits behind a job. With no engine (other hosts, or <c>CHVD_NO_ENGINE=1</c>) the job runs in the
 /// app, as before.
 /// </summary>
-public sealed class EngineJobRunner(IParseEngineHost host) : IJobEngine
+public sealed class EngineJobRunner(IParseEngineHost host, EngineLedger? ledger = null) : IJobEngine
 {
     /// <summary>How long a job may take before its engine is ended ("it took too long").</summary>
     public static readonly TimeSpan JobLimit = TimeSpan.FromMinutes(10);
@@ -20,7 +20,7 @@ public sealed class EngineJobRunner(IParseEngineHost host) : IJobEngine
     public byte[]? RunJob(JobRequest request, ReadOnlyMemory<byte> data, string? fileName, CancellationToken cancellationToken)
     {
         if (!host.HasEngine) return null;
-        using var engine = new EngineConnection(host, host.Profile.Limits with { Purpose = "tool" });   // the platform contract's name for a writing job's engine
+        using var engine = new EngineConnection(host, host.Profile.Limits with { Purpose = "tool" }, ledger);   // deaths and back-off shared with the viewing engine   // the platform contract's name for a writing job's engine
         var payload = EngineJobs.Pack(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(request, JobJson.Default.JobRequest), data.Span);
         Jobs++;   // refused or failed jobs ran there too
         return engine.SendAsync(EngineWire.RunJob, payload, JobLimit, fileName, cancellationToken).GetAwaiter().GetResult();
