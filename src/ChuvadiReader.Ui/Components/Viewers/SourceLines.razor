@@ -193,4 +193,7 @@
         }
         b.AddContent(5, text[start..]);
     };
+
+    /// <summary>Shows lines it is handed; it reads no file, so there is nothing to try again.</summary>
+    protected override Task RetryAsync() => Task.CompletedTask;
 }

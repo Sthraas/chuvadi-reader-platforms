@@ -24,8 +24,9 @@ public sealed class EnginePdfReader : IPdfReader, IDisposable
         _inApp = new ChuvadiPdfReader(images, owner);
         if (host.HasEngine)
         {
-            _engine = new EngineConnection(host, EngineLimits.Desktop);
-            _engine.WarmUpSoon();   // E1: started about a second after the first screen, never in its way
+            var profile = host.Profile;   // W-13: the host's limits and start time (the desktop's unless it says otherwise)
+            _engine = new EngineConnection(host, profile.Limits);
+            if (profile.Starts == EngineStartsWhen.SoonAfterFirstScreen) _engine.WarmUpSoon();   // E1: about a second after the first screen, never in its way; E2 starts with the first document
         }
     }
 
@@ -45,10 +46,11 @@ public sealed class EnginePdfReader : IPdfReader, IDisposable
     public void Dispose() => _engine?.Dispose();
 }
 
-/// <summary>D-219: the desktop engine's limits; D-221's Android ones come with the Android step.</summary>
+/// <summary>D-219: the desktop engine's limits (now kept in the platform contract's <see cref="EngineProfile"/>, W-13);
+/// the time limits per request.</summary>
 public static class EngineLimits
 {
-    public static readonly EngineStart Desktop = new(HeapLimitBytes: 1L << 30, HardLimitBytes: 3L << 29);
+    public static readonly EngineStart Desktop = EngineProfile.Desktop.Limits;
 
     /// <summary>Per request (section 3).</summary>
     public static readonly TimeSpan Open = TimeSpan.FromSeconds(30), Render = TimeSpan.FromSeconds(30), Small = TimeSpan.FromSeconds(10);

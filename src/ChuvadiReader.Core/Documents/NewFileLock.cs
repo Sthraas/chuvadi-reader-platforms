@@ -76,7 +76,7 @@ public static class NewFileLock
     internal static void Merge(IEnumerable<KeyValuePair<string, SaveLock>> chosen, IEnumerable<KeyValuePair<string, (string? Open, string? Owner)>> made)
     {
         foreach (var (k, v) in chosen) Chosen[k] = v;
-        foreach (var (k, v) in made) Made[k] = v;
+        foreach (var (k, v) in made) Made[Path.GetFullPath(k)] = v;   // keyed as MadeHere looks them up (C:\x\copy.pdf for /x/copy.pdf on Windows)
     }
 
     /// <summary>The lock a new file from <paramref name="path"/> gets; null when the file has no lock.</summary>
