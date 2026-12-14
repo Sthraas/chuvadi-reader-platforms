@@ -28,6 +28,21 @@ public class FindBoxTypingTests
     }
 }
 
+/// <summary>M-36: the Find box's focus reads the page's selection; letters typed during that wait are never replaced.</summary>
+public class FindFocusKeepsTypingTests
+{
+    [Fact]
+    public void The_typed_query_is_checked_again_after_reading_the_selection()
+    {
+        var reader = File.ReadAllText(Path.Combine([AppContext.BaseDirectory, "UiSources", "Pages", "Reader.razor"])).ReplaceLineEndings("\n");
+        var focus = reader[reader.IndexOf("private async Task OnFindFocus()", StringComparison.Ordinal)..];
+        focus = focus[..focus.IndexOf("private async Task OnFindKey", StringComparison.Ordinal)];
+        var read = focus.IndexOf("InvokeAsync<string?>(\"selectedText\")", StringComparison.Ordinal);
+        Assert.True(read > 0);
+        Assert.Contains("string.IsNullOrEmpty(_findQuery)", focus[read..]);
+    }
+}
+
 /// <summary>AT-43: Split says why a chosen file wasn't taken while no file is in (its status line was only drawn
 /// once a file was in, so the WT-32 sentence never showed).</summary>
 public class SplitStatusTests
