@@ -551,3 +551,7 @@ Patch 43 (not on Reader main yet; build log 101 there) proves Linux Test's B-42,
 - Test: `AppearanceStorageTests.The_greeting_name_is_kept_in_the_persons_browser_D251` (a Tamil name, kept per account, another account reads nothing).
 - W-15's option (a) (`web-w6a`) is not in this push: it waits on the decision.
 - Whole solution 0 warnings; all tests pass (Reader 546 + 10 skipped, Hosting 206, WebUi 61, MobileUi 16, Web 264). The whole browser set green in all four engines, `reload.py` WebKit 11/11 in the set; load 3/3, package check; `sangam_signin.py` 18/18 in Chrome, Firefox and WebKit.
+
+### 61. Patch 47 (D-255): Find and the command bar, and the Foundation's contract items 1 and 2 (EngineLedger Died and Seed) — 15 Dec
+- Took `platform/foundation-pr47` @ `063d6844` (Reader main `263d085`): `git merge --no-ff -X theirs`; the shared code is Reader main's to the byte. No change in Web's own code for its twelve pieces. Items 1 and 2 (`EngineLedger` Died and Seed) unblock W-3 and W-4, built next.
+- Whole solution 0 warnings; all tests pass (Reader 546 + 10 skipped, Hosting 220, WebUi 61, MobileUi 16, Web 264). The whole browser set green in all four engines; load, package check; `sangam_signin.py` 18/18 in Chrome, Firefox and WebKit.
