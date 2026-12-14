@@ -1644,15 +1644,36 @@ def p26():
     time.sleep(1)
     _, _, win = main_centre()
     k = {"window": win, "drag_window": [450, 200, 570, 300], "zoom": zoom_percent("p26-control-zoom")}
+    # diagnostic (14 Dec): on macOS 26 this control draws nothing while a rail flyout is open — record the rails first
+    k["before_shot"] = shot("p26-control-before-drag")
+    k["rails_before"] = {n: len(v) for n, v in rail_groups(axdump("p26-control-before-drag")).items()}
     drive("drag", win[0] + 450, win[1] + 200, win[0] + 570, win[1] + 300)
     time.sleep(1.5)
     k["marked_shot"] = shot("p26-control-marked")
+    k["status_after_mark"] = [l.strip()[:90] for l in axdump("p26-control-marked").splitlines() if "shape" in l][:3]
     press("Save", role="AXButton")
     time.sleep(4)
     k["saved_shot"] = shot("p26-control-saved")
     shutil.copy(ctl, f"{OUT}/p26-control-saved.pdf")
     _, q = sh(f"qpdf --qdf --object-streams=disable '{ctl}' - | strings | grep -E ' re$' | tail -3", timeout=60)
     k["rects_in_file"] = q.strip().splitlines()
+    quit_app()
+    # diagnostic variant: the same drag after parking the pointer on the status line (no rail open), no Save press
+    ctl2 = f"{FX}/mark-control-parked.pdf"
+    shutil.copy(f"{FX}/five-pages.pdf", ctl2)
+    reset_state({"theme": "light"})
+    launch(settle=4)
+    open_doc(ctl2, settle=4)
+    press("Mark 2")
+    time.sleep(1.5)
+    press("Rectangle", role="AXButton")
+    time.sleep(1)
+    park()
+    k["parked_before_shot"] = shot("p26-control-parked-before")
+    drive("drag", win[0] + 450, win[1] + 200, win[0] + 570, win[1] + 300)
+    time.sleep(1.5)
+    k["parked_marked_shot"] = shot("p26-control-parked-marked")
+    k["parked_status"] = [l.strip()[:90] for l in axdump("p26-control-parked").splitlines() if "shape" in l][:3]
     quit_app()
     ev["mark_control"] = k
 
