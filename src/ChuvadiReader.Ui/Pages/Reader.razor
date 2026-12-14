@@ -2467,7 +2467,9 @@
         try
         {
             var sel = await _js.InvokeAsync<string?>("selectedText");
-            if (!string.IsNullOrWhiteSpace(sel))
+            // M-36: letters typed while the page's selection was being read are kept; the check above was made before
+            // the wait, so it is made again here.
+            if (!string.IsNullOrWhiteSpace(sel) && string.IsNullOrEmpty(_findQuery))
             {
                 _findQuery = sel!.Trim();
                 StateHasChanged();
