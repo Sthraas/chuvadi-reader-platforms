@@ -1988,3 +1988,13 @@ outputs `/home/claude/mk/out/33-*.txt`: all clean, no tracebacks, the same resul
 keeps the lock; print-server names refused; the session-end, patch 29–38 and B-43 checks as before). This machine was
 rebuilt from the repo alone (`tools/mkenv.sh`, `tools/mkfx_all.py`), so a reset now costs minutes. One runner fix:
 `bl67-press` takes the patch 35 fixtures. Patch 44 will be compared against this (`regress.sh 34 cmp 33`).
+
+## Linux Test — 14 Dec: patch 44's checks ready (`tools/t_patch44.py`), run once on 43616ff7 as the "before"
+
+- `b44`: the Word card after an engine kill has only Close this tab and the marks line (B-44 as filed).
+- `b45`: with `slow.docx` stuck, a PDF opened 2 s later shows pages after 28.4 s, and 27.1 s with the stuck tab
+  closed (B-45 as filed). A 25 MB text file is already refused at once ("too large to view here (25.0 MB; the limit
+  is 20 MB)"), app 344 MB.
+- `e1`: the engine has no data limit today (`Max data size unlimited`); the bomb is refused by the heap cap at 754 MB.
+- `b46` runs Press's kill 7 times; the "before" is in the 08950d89 section (2 of 7 raw).
+After patch 44 each should flip: Try again and no marks line; the PDF at once in both rounds; about 1.5 GiB; 0 of 7 raw.
