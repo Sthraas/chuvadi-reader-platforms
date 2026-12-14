@@ -125,6 +125,14 @@ R.check("DR-7 (AT-16) after Find jumps to the match on page 3: box says 3, page 
 
 # AT-24: the same jump four more times, each from somewhere else in the document — n of 5 on the match's page.
 landed = [brief(s)[-1] if brief(s) else None]
+at37 = []
+# The element that scrolls the pages, its scrollTop, and where the highlighted match is relative to the window.
+SCROLLER = ("(() => { const pg = document.querySelector('.rpage'); let e = pg && pg.parentElement;"
+            " while (e && !(e.scrollHeight > e.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(e).overflowY))) e = e.parentElement;"
+            " const m = document.querySelector('.rfind-hl.cur');"
+            " const mr = m && m.getBoundingClientRect();"
+            " return {scrollTop: e ? Math.round(e.scrollTop) : null, el: e ? (e.className || e.tagName).toString().slice(0, 30) : null,"
+            " match_top: mr ? Math.round(mr.top) : null, match_on_screen: mr ? (mr.bottom > 0 && mr.top < innerHeight) : null}; })()")
 w_, h_ = [int(v) for v in re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1]]
 for k in range(4):
     for _ in range(10):
@@ -137,12 +145,23 @@ for k in range(4):
     for ch in "zephyrine":
         sh(f"input text {ch}")
         time.sleep(0.25)
+    # AT-37, for Mobile UI: the desk's scroll position before and 1 s after Enter, the match's place, the keyboard,
+    # and screenshots 0.5 s and 3 s after Enter.
+    kb = "mInputShown=true" in sh("dumpsys input_method | grep -m1 mInputShown")
+    top0 = cdp.js(SCROLLER)
     sh("input keyevent KEYCODE_ENTER")
-    time.sleep(2)
+    time.sleep(0.5)
+    screencap(os.path.join(OUT, f"after-find-{k + 2}-0.5s.png"))
+    time.sleep(0.5)
+    top1 = cdp.js(SCROLLER)
+    time.sleep(1.0)
     w5 = brief(watch(3))
     landed.append(w5[-1] if w5 else None)
     screencap(os.path.join(OUT, f"after-find-{k + 2}.png"))
-R.check("DR-7x5 (AT-24) Find lands on page 3 every time, 5 of 5", all(x and list(x) == [3, 3] for x in landed), {"(box, on screen) after each Find": landed})
+    at37.append({"round": k + 2, "keyboard_up_at_enter": kb, "desk_before_enter": top0, "desk_1s_after": top1,
+                 "desk_3s_after": cdp.js(SCROLLER), "box_on_screen": landed[-1]})
+R.check("DR-7x5 (AT-24, AT-37) Find lands on page 3 every time, 5 of 5", all(x and list(x) == [3, 3] for x in landed),
+        {"(box, on screen) after each Find": landed, "at37_capture": at37})
 # D-234 (AT-44): Back with the Find bar open. Recorded: does it close Find first, or go Home?
 FINDBAR = "(() => { const i = [...document.querySelectorAll('input')].find(e => e.offsetParent && /zephyrine/i.test(e.value)); return !!i; })()"
 find_open = cdp.js(FINDBAR)
