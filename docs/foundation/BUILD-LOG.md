@@ -1721,3 +1721,18 @@ Checked each against the code as it is now:
   - The test also used the shared threads, which every other test's pages keep busy on a loaded runner.
 - **The change:** the threads move into `DeepWorkPool`. It makes a thread while more work waits than threads are free, up to the limit (2 to 4, as before); `DeepWork` keeps one shared pool and the same 16 MB stack. Each piece of work still runs in its own frame (MemoryAfterCloseTests).
 - **Proof:** the side-by-side test uses a pool of its own, and a new check runs five pieces through a one-thread pool. Core 546 of 556 (10 skipped as before), Hosting 207 of 207, WebUi 61, Mobile 16; Platforms solution 0 warnings.
+
+### 139. Patch 47, piece 3: a VoiceOver press's stand-in mouse pointer neither opens a rail nor keeps capture (M-34, macOS 26, the remaining path) (14 Dec)
+- **The fault (Mac Test, diagnostic run 49232918547, event log on c622892b):** this is the path patch 45's frame fix didn't cover.
+  - On macOS 26 an Accessibility press on Rectangle arrives as a touch on the icon (over, down), then a stand-in *mouse* pointer at 0,0 (id 1). Its `pointerover` opened the Tools rail (watchRails only ignored touch hovers) and it took pointer capture. The press's pointerless click then selected the tool.
+  - macOS 15 then sends a `pointerout` for the stand-in and the rail closes. macOS 26 never does, so the rail stays out and the next real mouse drag on the page (also pointer id 1) never arrives: nothing is drawn.
+- **The change (Mac Test's suggestion, shell.js `watchRails` only):** a stand-in is a mouse pointer at 0,0 with no movement that comes within 300 ms of a touch on the same rail.
+  - It doesn't open the rail.
+  - Any capture it takes is released.
+  - Once the press's pointerless click has acted (pointer id -1, no pointer type), the rail is put away.
+  - A real mouse is never taken for one: even at 0,0 it has no touch just before it. A keyboard press has no stand-in before it and leaves the rail as it was.
+- **Proof (Chromium):**
+  - New `tools/PixelProof/m34-stand-in-pointer.mjs` replays the macOS 26 log in order. It fails before this piece (the rail opens at the stand-in and stays open, nothing is released) and passes 5 of 5 after: macOS 26 press, a still mouse with no touch, a real mouse, a mouse moving in the corner, a keyboard press.
+  - The M-30 twin-click replays stay 9 of 9, and WT-33 stays 20 of 20.
+  - Platforms solution 0 warnings. Core 546 of 556 (10 skipped as before), WebUi 61, Mobile 16, Hosting 207 of 207. One full run had a single `SingleInstanceTests` stalled-launch timing miss under load; it passed on two full reruns and on its own, and nothing it touches changed.
+- **Live check:** Mac Test's P26 control step on macOS 26, both variants. Whether WebKit still holds the stand-in pointer down after the release is Apple's side (FB-1 family).
