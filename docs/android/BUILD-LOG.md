@@ -1543,3 +1543,10 @@ P-14 in its own form (pieces 4, 6, 10: the reason comes from the dying engine's 
 `EngineReasonPerEngineTests`), so P-14 retires to `applied/` when it lands; it also carries AT-53's count (piece 11) and
 AT-49. Android Test 30e (d04b460): AT-51 closed, AT-53 passed to Foundation, AT-54 new (Foundation's Find type-ahead).
 Nothing open for Android. Mobile UI 681301d.
+
+## Patches 46 and 47 merged (D-253, D-255; Reader main 263d085), 15 Dec 00:20 IST
+
+- Reader main 263d085 (PRs #40, #41) equals `platform/foundation-pr47` 063d684: the new pin. Mobile UI f0d0a80 merges
+  with it cleanly. **P-14 retired to `applied/`**: patch 47 carries it in Foundation's form (the reason from the dying
+  engine's own words, with `EngineReasonPerEngineTests`). Also in: AT-49 (tablets), AT-53 (Find's count), N-8 (b).
+- No pending proposals. Local: compose, Debug `-warnaserror` 0/0.
