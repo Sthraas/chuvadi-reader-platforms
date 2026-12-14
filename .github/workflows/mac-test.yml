@@ -243,12 +243,18 @@ jobs:
         run: |
           swiftc -O harness/tests/mac/macdrive.swift -o "$RUNNER_TEMP/macdrive"
           "$RUNNER_TEMP/macdrive" displays --max || true
+      - name: Python with PDF-tool wheels (x86_64 only, testing only)
+        # pikepdf/pypdf ship macOS x86_64 wheels for Python 3.13, not for the runner's newer Homebrew Python
+        if: ${{ runner.arch == 'X64' }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
       - name: Tools (testing only)
         run: |
           # macOS 15 Intel: Homebrew dropped Intel bottles (Sept 2026) and poppler's source build fails there, so on x86_64
           # qpdf and poppler's few commands are stood in for by tests/mac/qpdfshim.py (pikepdf) and pdfshim.py (pypdf), test-side only.
           if [ "$(uname -m)" = "x86_64" ] || ! (brew install qpdf poppler >/dev/null 2>&1 || brew install qpdf poppler); then
-            python3 -m pip install --break-system-packages --quiet pypdf pikepdf || { python3 -m ensurepip --upgrade >/dev/null 2>&1; python3 -m pip install --break-system-packages --quiet pypdf pikepdf; } || python3 -m pip install --user --quiet pypdf pikepdf
+            python3 -m pip install --break-system-packages --quiet --only-binary=pikepdf pypdf pikepdf || { python3 -m ensurepip --upgrade >/dev/null 2>&1; python3 -m pip install --break-system-packages --quiet pypdf pikepdf; } || python3 -m pip install --user --quiet pypdf pikepdf
             python3 -c 'import pypdf, pikepdf; print("pypdf", pypdf.__version__, "pikepdf", pikepdf.__version__)'
             mkdir -p "$RUNNER_TEMP/pdfshim"
             for t in pdffonts pdfimages pdftotext pdfinfo pdftoppm; do
