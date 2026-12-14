@@ -1714,3 +1714,10 @@ Checked each against the code as it is now:
   - The app keeps the drawing as .NET text (two bytes a character) plus its pictures, so a drawing received as somewhat under 64 MB held about 100 MB, and nothing was asked.
 - **The change (Linux's option A, its lean):** `EngineSession` counts each page and thumbnail as the app's own reader counts it, the drawing's characters × 2 plus its pictures' bytes. A heavy close asks for the same relief as before; light files stay well under the line.
 - **Proof:** new `EngineMemoryTests.A_closed_engine_document_is_measured_as_the_app_holds_it`. Under the old count (the bytes received, about one byte a character) it fails. Hosting 207 of 207. Linux's 36c on CI is the live check.
+
+### 138. Patch 47, piece 2: deep work makes a thread whenever more work waits than threads are free (CI, macOS) (14 Dec)
+- **The fault (CI run 49233528618, macos-latest, piece 1):** `DeepWorkTests.Several_documents_can_draw_at_once_up_to_the_limit` failed, "two pieces of work didn't run side by side".
+  - `DeepWork` made a new thread only when no thread was idle. A thread just made, or just back from work, counted as idle while the queue held more than it could take, so a second piece of work could wait behind a busy one with a thread to spare.
+  - The test also used the shared threads, which every other test's pages keep busy on a loaded runner.
+- **The change:** the threads move into `DeepWorkPool`. It makes a thread while more work waits than threads are free, up to the limit (2 to 4, as before); `DeepWork` keeps one shared pool and the same 16 MB stack. Each piece of work still runs in its own frame (MemoryAfterCloseTests).
+- **Proof:** the side-by-side test uses a pool of its own, and a new check runs five pieces through a one-thread pool. Core 546 of 556 (10 skipped as before), Hosting 207 of 207, WebUi 61, Mobile 16; Platforms solution 0 warnings.
