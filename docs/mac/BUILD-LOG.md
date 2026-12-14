@@ -853,3 +853,7 @@ out.
   The smoke's engine memory proof is a failure again, not a note.
   - Run 49212415149 failed at restore: MSB4025, my comment in `ChuvadiReader.Mac.csproj` had `--` inside an XML
     comment (Mac Test M-35 caught it first). Fixed; every csproj now parsed as XML before push.
+  - **Run 49214444287 (61453331, baked cap 1536 MB, trial patch 44): 0 failed on macos-26, xcode-27 and macos-15.**
+    Core 547/10 skipped, Mac 23. Every smoke phase passes with the app itself under the cap, and the engine memory
+    proof is now a pass: `allocate-1800MB: stopped reason=memory` in 39–68 ms, and the same engine answers the next
+    request at once. The engine reports `limit=1536MB`. macos-15-intel still running at the time of writing.
