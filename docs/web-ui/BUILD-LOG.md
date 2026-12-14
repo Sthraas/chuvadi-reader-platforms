@@ -745,3 +745,16 @@ Branches checked: `platform/foundation-pr` 5e63202, `platform/foundation` e2fb8c
 
 ### 3. Next
 - Take patch 44 when it reaches Reader main; the portal screen sweep into `test/`.
+
+## 2026-12-14 — session 45 (check-in 05:58 IST)
+
+### 1. Where things stand
+- No change on Reader main (38c40fe), platforms main (2591f4b0, patch 44 PR text) or `platform/foundation` (2f12320a). Web Test b6694bef: design pass on 80948c0a in Firefox and WebKit, no layout faults (Firefox at tablet size gets the desktop layout — a Playwright limit, as before). CI on 1ec5b97e: NU1903 only.
+
+### 2. The portal screen sweep is back, in the repo
+- New `tools/ChuvadiReader.WebUi.Preview/test/sweep.py`: 7 screens (sign-in, gate, Home, PDF, Excel, Settings › Appearance, Settings › Account) × portal desktop, tablet, phone × 3 browsers = 63 screens. `take <tag>` saves shots and visible text; `compare <a> <b>` reports text and pixel changes per screen.
+- Made steady: clock times are read as 00:00 before the shot, and a shot is kept only when two taken half a second apart match (the Excel grid settles its column widths after the first paint). Same build swept twice: **0 of 63 differ; 2 by noise** (≤ 10 px at the Chromium account chip, the known sliver).
+- **Reader main 38c40fe vs the patch 44 dry run (foundation 2f12320a): 15 of 63 differ, all expected:** 12 Settings screens (portal desktop and tablet) where the footer now reads "Saved in this browser" (D-247), and the 3 phone Excel screens where Grid / As printed is gone from the footer (N-1). Nothing else moved; no page errors.
+
+### 3. Next
+- Take patch 44 when it reaches Reader main and re-run all five checks (settings_footer, xfoot, drop_overlay, rails, sweep).
