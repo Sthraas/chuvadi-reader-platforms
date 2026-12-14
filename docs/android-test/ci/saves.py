@@ -2468,6 +2468,33 @@ def sv34_desk_menu_landscape():
     cdp.js("Blazor.navigateTo('/')")
 
 
+def sv38_at31_no_access():
+    """AT-31 (fixed in platform/android 897f99d): a file shared or sent to Open with by an app that gave no read
+    access gets the reason ("the app that sent it didn't give access"), not the general "couldn't open"; no tab opens."""
+    from lib import push_media, as_shell_user
+    fresh_app()
+    cdp.js("Blazor.navigateTo('/')")
+    time.sleep(1.5)
+    dismiss_messages()
+    src = os.path.join(OUT, "at31-noaccess.pdf")
+    open(src, "wb").write(open(os.path.join(FX, "doc-12p.pdf"), "rb").read())
+    uri = push_media(src, "at31-noaccess.pdf")
+    want = "the app that sent it didn't give access"
+    for how, cmd in (("Share", f"am start -a android.intent.action.SEND -t application/pdf --eu android.intent.extra.STREAM '{uri}' -p {PKG}"),
+                     ("Open with", f"am start -a android.intent.action.VIEW -d '{uri}' -t application/pdf -p {PKG}")):
+        tabs0 = cdp.js("[...document.querySelectorAll('.rtab-name, .ph-row-l')].map(e => e.textContent.trim())")
+        as_shell_user(cmd)       # no --grant-read-uri-permission: the sender gave no access
+        cdp.close()
+        cdp.connect(60)
+        said = cdp.wait(f"{BODY}.includes({json.dumps(want)})", 15)
+        shot(f"sv38-at31-{how.replace(' ', '-').lower()}")
+        tabs1 = cdp.js("[...document.querySelectorAll('.rtab-name, .ph-row-l')].map(e => e.textContent.trim())")
+        R.check(f"SV-38 AT-31 {how} with no read access: the app says the sender didn't give access, and no tab opens",
+                bool(said) and tabs1 == tabs0, {"uri": uri, "reason_seen": bool(said), "app_says": says(),
+                                                 "tabs_before": tabs0, "tabs_after": tabs1})
+        dismiss_messages()
+
+
 def sv36_at45_still_asks():
     """AT-45 (a) the other side: a merge that includes a file with form fields still asks, naming what is left out."""
     fresh_app()
@@ -2615,7 +2642,7 @@ if R18:
     # Round 18 (patch 35): the new checks first, so they are covered whatever happens later in the run.
     CASES = [("SV-17", sv17_d205), ("SV-21", sv21_locked), ("SV-19", sv19_tamil_mark), ("SV-22", sv22_moved_or_changed), ("SV-18", sv18_back_cancel)] + ([("SV-23", sv23_b38_mark_password), ("SV-24", sv24_d225_assemble), ("SV-25", sv25_wt32), ("SV-26", sv26_d225_headers), ("SV-27", sv27_b40_hidden_sheet), ("SV-28", sv28_d227_open_session)] if R21 else []) + [("R18-reset", r18_reset)] + CASES + [("SV-20", sv20_desk_numbers), ("SV-20c", lambda: sv20_desk_numbers("Pg ", control=True))]
 if COVER:
-    CASES = [("SV-29", sv29_merge), ("SV-30", sv30_desk_first_look), ("SV-31", sv31_open_with_on_arrange), ("SV-32", sv32_print_range_and_owner), ("SV-33", sv33_desk_tools), ("SV-34", sv34_desk_menu_landscape), ("SV-36", sv36_at45_still_asks), ("SV-37", sv37_m30_rail_touch)] + CASES
+    CASES = [("SV-29", sv29_merge), ("SV-30", sv30_desk_first_look), ("SV-31", sv31_open_with_on_arrange), ("SV-32", sv32_print_range_and_owner), ("SV-33", sv33_desk_tools), ("SV-34", sv34_desk_menu_landscape), ("SV-36", sv36_at45_still_asks), ("SV-37", sv37_m30_rail_touch), ("SV-38", sv38_at31_no_access)] + CASES
 if only:
     CASES = [c for c in CASES if c[0] in only]
 health("start")
