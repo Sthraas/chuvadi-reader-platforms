@@ -13,6 +13,8 @@ adb shell settings put secure stylus_handwriting_enabled 0
 adb shell settings put system screen_off_timeout 1800000
 adb shell svc power stayon true
 # Live log, so the evidence survives if the device stops answering (rounds 10c, 11a, 11 on the phone).
+# R28c: the tablet-36 emulator stops answering mid-suite; keep a minute-by-minute host record to see why.
+(while true; do { date -u +%T; free -m | sed -n 2p; pgrep -f qemu-system >/dev/null && echo "qemu up" || echo "qemu GONE"; uptime; } >> "$OUT/host.txt"; sleep 60; done &)
 # R27/R28: on the tablets the full verbose log (50 MB, mostly Wi-Fi and window-manager chatter) jammed adbd
 # ("timeout expired while flushing socket") about an hour in, and every later case lost the device. Info and up only,
 # without the chattiest tags.
