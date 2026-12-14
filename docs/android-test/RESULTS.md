@@ -813,3 +813,22 @@ Suites finished in about 80 minutes on each emulator (05:40–07:03 UTC); the jo
 - **SV-17 phone-36:** "Chuvadi" not found in the Files app's share sheet for `r18-shared.md`; passed in round 28 and on the other phone. My share-sheet scroll; watching.
 - **SV-37a–d:** the old portrait check (round 28e's mistake): not counted. The corrected case runs in round 30.
 - **D-221 memory stop:** not judged here: in this build the app couldn't read the engine's memory (Android 74282240 moved the stop into the engine).
+
+## Round 30 (run 49236843589): platform/android ba5be3c — patch 45 (Reader main 172d177; Foundation f3b5917, Mobile UI 0e1eea2), engine step 4; all four emulators
+With the host-loop fix the jobs ended when the suites did.
+
+| Emulator | upgrade | window | design | drift | function | saves (1st half) | saves (2nd half) | at13 |
+|---|---|---|---|---|---|---|---|---|
+| phone-36 | 7/7 | 5/5 | 42/42 | 10/10 | 21 + 2 n/a | 57/57 | 75/75 | 1/1 |
+| tablet-36 | 7/7 | 5/5 | 30/30 | 10/10 | 22, 1 FAIL (AT-49) | 67, 1 FAIL (SV-37e, script) | 75/75 | 1/1 |
+| phone-35 (donor WebView) | 7/7 | 5/5 | 42/42 | 10/10 | 21 + 2 n/a | 57/57 | 74, 1 FAIL (SV-12a pinch, script) | 1/1 |
+| tablet-35 (donor WebView) | 7/7 | 5/5 | 30/30 | 9, 1 FAIL (AT-51) | 22, 1 FAIL (AT-49) | 67, 1 FAIL (SV-37e, script) | 75/75 | 1/1 |
+
+- **AT-37 closed:** Find lands on page 3 five times out of five on all four (DR-7x5; with Mobile UI's capture: desk scroll before / 1 s / 3 s, match on screen).
+- **AT-43 closed:** Split › Choose file on a locked file says so at once, on all four (SV-25).
+- **M-30 View rail by touch:** landscape, both tablets: one tap on Zoom in acts at once, the rail doesn't stay open, a swipe beside it doesn't open it, buttons ≥ 44 px (SV-37a–d PASS). Portrait: the View card opened on one tap (screenshot `saves/27-sv37-port-view-card.png`) but my check looked for "Zoom" where the card shows "ZOOM" (SV-37e, fixed). The zoom chips in that screenshot look smaller than 44 px: 37g will measure them in 30b.
+- **Press on tablet-36** (SV-33d) PASS with the picker fix: Press now passes on all four.
+- **AT-49 reopened:** phones fixed; on both tablets the Find box has no `autocapitalize`/`autocorrect`, showed "Zephyrine" on tablet-36 (Android 16), and the count stayed "…" with no match on screen (F-03). Details in BUGS.md.
+- **AT-51 confirmed** (tablet-35 this time): after a cold restart the Reader screen shows Home, with the tabs kept and the document in "Pick up where you left off"; no page for 40 s. Both processes up. To Android.
+- **R-08 upgrade** over round 29's build: 7/7 on all four. **No crash or ANR** from the app or the engine anywhere. SV-38 (AT-31) and SV-17 (share) PASS on all four.
+- **SV-12a phone-35** two-finger pinch: my pinch didn't register this time (page 388 → 388); now 3 of 6 rounds on phone-35. I'll rework the pinch (two `input` streams are not truly simultaneous).

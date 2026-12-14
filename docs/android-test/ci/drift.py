@@ -119,7 +119,7 @@ for ch in "zephyrine":
     time.sleep(0.25)
 # AT-49: the Find box keeps exactly what was typed (Gboard on Android 15 capitalised the first letter).
 typed = cdp.js("(() => { const i = [...document.querySelectorAll('input')].find(e => e.offsetParent && /zephyrine/i.test(e.value));"
-               " return i ? {value: i.value, autocapitalize: i.getAttribute('autocapitalize'), autocorrect: i.getAttribute('autocorrect'), spellcheck: i.getAttribute('spellcheck')} : null; })()")
+               " return i ? {cls: i.className, placeholder: i.placeholder, all_visible_inputs: [...document.querySelectorAll('input')].filter(e => e.offsetParent).map(e => [e.className, e.getAttribute('autocapitalize')]), value: i.value, autocapitalize: i.getAttribute('autocapitalize'), autocorrect: i.getAttribute('autocorrect'), spellcheck: i.getAttribute('spellcheck')} : null; })()")
 R.check("DR-9 (AT-49) the Find box keeps what was typed: 'zephyrine', not 'Zephyrine'", bool(typed and typed["value"] == "zephyrine"), {"find_box": typed})
 sh("input keyevent KEYCODE_ENTER")
 time.sleep(2)

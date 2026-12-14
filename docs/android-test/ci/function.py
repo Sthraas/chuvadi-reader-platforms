@@ -260,7 +260,11 @@ sh("input keyevent KEYCODE_ENTER")
 time.sleep(2)
 fst = cdp.js("({count: (document.querySelector('.rfind-count')?.textContent || '').trim(), "
              "counter: (document.querySelector('.ph-pager')?.textContent || document.querySelector('.tb-pg-box')?.value || '').trim(), "
-             "ime: null})")
+             "ime: null, box: [...document.querySelectorAll('input')].filter(e => e.offsetParent && /zephyrine/i.test(e.value)).map(e => [e.className, e.value, e.getAttribute('autocapitalize')]),"
+             " hits: document.querySelectorAll('.rfind-hl').length, cur_on_screen: (() => { const m = document.querySelector('.rfind-hl.cur'); if (!m) return null; const r = m.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; })()})")
+if fst.get("count") in ("…", "...", ""):
+    time.sleep(5)   # R30 tablets: "…" two seconds after Enter; does it finish later?
+    fst["count_after_7s"] = cdp.js("(document.querySelector('.rfind-count')?.textContent || '').trim()")
 shot("find")
 R.check("F-03 Find 'zephyrine' finds 1 match and goes to page 3", "1" in (fst.get("count") or "") and "3" in (fst.get("counter") or ""), fst)
 sh("input keyevent KEYCODE_BACK")

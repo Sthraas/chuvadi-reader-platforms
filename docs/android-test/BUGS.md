@@ -134,11 +134,18 @@ Here nothing covers them; they are simply off the screen. Screenshot: `screensho
 
 **My lean: (b)** for touch shells, with (a) as the quick fix if (b) can't make the next patch. Foundation / Mobile UI.
 
-## AT-49 · S4 · Foundation (Find box) · **open** (R24j, tablet API 35, 1 of 1) — the Find box capitalises the first letter typed
+## AT-49 · S3 (raised from S4) · Foundation / Mobile UI (tablet Find box) · **reopened** R30 (run 49236843589) — patch 45's fix doesn't reach the tablet Find box; there the search also never finishes
 **Steps:** tablet, Android 15 (API 35, Gboard), Find, type `burstwordtest` quickly.
 **Seen:** the Find box holds "Burstwordtest". A plain text field typed the same way keeps "burstwordtest". Every character is kept, so it's not AT-04's lost-typing bug. Android 16 doesn't do it in the same check.
 **Why it matters:** Find is case-insensitive today, so results don't change. But the box shows something the person didn't type, and a case-sensitive option later would make it a wrong search.
 **Fix:** `autocapitalize="off"`, `autocorrect="off"`, `spellcheck="false"` on the Find input (and the shelf's "Search this file…").
+**R30 (patch 45 build, platform/android ba5be3c):** phones PASS (the Find box has `autocapitalize="off"`, `autocorrect="off"`, `spellcheck="false"`).
+Both tablets: the visible Find box has `spellcheck="false"` but **no** `autocapitalize` or `autocorrect` attribute (DR-9 record), although
+`Reader.razor` line 1234 has all three in Foundation f3b5917 and the Mobile UI merge was clean. F-03 on tablet-36 (Android 16 this time) shows
+**"Zephyrine"** in the box (`function/04-find.png`), and on both tablets the count stays "…" two seconds after Enter, with no highlighted
+match on screen (the page box says 3, the screen shows the end of page 2). DR-7x5 (typed the same way, later in the run) lands on page 3 5 of 5.
+**Asks:** Foundation / Mobile UI: which input the tablet shell's Find renders (my DR-9 now records every visible input's class and attributes),
+and why the count doesn't finish. Round 30b records the box value, the number of highlights and whether the count finishes after 7 s.
 
 ## AT-03 · S1 · Foundation (+ Android CI) · **verified** (Foundation f88f9ef + Mobile UI d34d542 + Android d134c74, run 42739175820: as-built Release 0 crashes in 3 launches on phone API 35, phone API 36, tablet API 36) — The Release app crashes at every launch (trimmed constructor)
 **Steps:** install the Release `.apk` from the build above (the same build as the Play `.aab`) on any emulator; tap the icon,
@@ -898,7 +905,7 @@ Recommendation: (a).
   - Con: people who press Back to close a search lose their place on screen in one press.
 Recommendation: (a). It needs the Ui's BackRequested to close Find, so it's Foundation's (with P-12).
 
-## AT-43 · S3 · Foundation (Split's own file choice, WT-32) · **open** (R21e and R22, phone and tablet, 2 of 2) — Split › Choose file… with a file locked by an open password: nothing happens and nothing is said
+## AT-43 · S3 · Foundation (Split › Choose file on a locked file) · **fixed (patch 45, Reader main 172d177), verified, closed** R30 (run 49236843589): SV-25 WT-32 PASS on all four (R29: FAIL on all four)
 **Steps:**
 1. Document › Split pages… › **Choose file…**.
 2. In Android's picker, choose `sv-locked2.pdf`, which has an open password nobody has given.
@@ -928,7 +935,7 @@ Recommendation: (a). It needs the Ui's BackRequested to close Find, so it's Foun
 **But my test may have caused it:** SV-23 (B-38) had just given this same file its permissions password, and patch 36 keeps that password with the file's working copy ("NewFileLock: the permissions password goes with a working copy only when the source's was given"). So R21/R21b don't show whether Split asks on a file nobody has unlocked. **Unconfirmed until R21c**, which uses a fresh copy and a restarted app.
 **Mark (B-38) on the same file asks correctly** (PASS, phone and tablet), so the file and its permissions are read right.
 
-## AT-37 · S3 · owner to find (first seen R19; Foundation code same as R18, so Mobile UI 6e1d634 or the Android host) · **open, confirmed** (R19 1 of 5, R20 3 of 5: pages 3, 3, 3, 4, 7; tablet only; the phone 5 of 5 both rounds) — Tablet: Find's Enter no longer goes back to the only match after scrolling away
+## AT-37 · S3 · Foundation (Find on the tablet) · **fixed (patch 45, Reader main 172d177), verified, closed** R30 (run 49236843589): DR-7x5 5 of 5 on page 3 on all four emulators (R29 before the fix: tablet-35 3 of 5, tablet-36 4 of 5)
 **Steps (tablet):**
 1. Find "zephyrine", which is on page 3 only. Enter jumps to page 3 (correct).
 2. Clear the field and swipe down a few pages.
@@ -1085,11 +1092,17 @@ They covered a third of the Home screen and the **Open a document** button, so m
 - **Q-R12-1 AT-27:** is two-finger pinch meant to zoom in Mark mode on the phone (as it does on the tablet)?
 - **Q-R12-2 AT-23:** Reduce file size through the picker — recommended (a); who decides, Arun?
 
-## AT-51 · S3 (until known) · to find: Android host (engine step 4) or my check · **watching** (R29, tablet-36, 1 of 4) — after a cold restart the restored document didn't show
+## AT-51 · S2 · Android host (engine step 4) — to confirm the cause · **open, confirmed** (R29 tablet-36, R30 tablet-35: 2 of 8 tablet runs since the engine moved out of the app; 0 of 12 before) — after a cold restart the Reader shows Home, not the document
 **Seen:** round 29 (run 49218393608, platform/android 661e8a4: patch 44 + engine in its own process), tablet API 36, DR-6: force-stop, start,
 open the Reader: for the whole 8-second watch the page box and the page on screen were both empty (16 samples of `(null, null)`).
 The same check passed on the other three emulators, and on all four in rounds 27, 28 and 28b (before the engine moved out of the app).
 **Not known yet:** whether the page came later (my wait was 40 s for a painted page, then 8 s), what was on screen, and whether the
 engine process was up. No screenshot was taken at that step.
-**Next:** round 30 records a screenshot right after the restart and after the watch, the seconds to the first painted page, the tabs and
-pages present, and whether `in.chuvadi.reader:engine` is running (drift.py, DR-6). If it repeats, it goes to Android with that evidence.
+**R30 (run 49236843589, platform/android ba5be3c, tablet-35):** it happened again. Force-stop, start, `Blazor.navigateTo('/reader')`:
+for 40 s no page painted and the 8-second watch saw nothing. The address is `/reader`, but the screen is **Home** ("Good morning…",
+"Pick up where you left off: drift-doc.pdf, page 5 of 12; drift-wide.pdf, page 1"), with the two tabs restored in the top bar as "+1";
+0 `.rpage` elements. Both processes were running (engine pid 13883, app 13778). Screenshots `drift/cold-restart.png`,
+`drift/cold-restart-after-watch.png` (tablet-35). A person tapping the "Pick up" card would get the document back, so nothing is lost;
+but the Reader screen comes up empty after a restart, where every earlier round showed the document.
+**Ask (Android):** why the restored tab isn't shown when the Reader opens after a cold start, only on tablets so far, since engine step 4
+(dde8f71). My lean: the restore waits on the engine's first document and the Reader renders before it's ready, then doesn't re-render.

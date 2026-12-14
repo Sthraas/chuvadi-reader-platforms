@@ -2597,7 +2597,7 @@ def sv37_m30_rail_touch():
         return
     tap_xy(fold[0], fold[1])
     time.sleep(1.5)
-    CARD = ("(() => { const c = [...document.querySelectorAll('.fcard')].find(x => x.getBoundingClientRect().width > 0 && /Zoom/.test(x.innerText));"
+    CARD = ("(() => { const c = [...document.querySelectorAll('.fcard')].find(x => x.getBoundingClientRect().width > 0 && /zoom/i.test(x.innerText));"
             " if (!c) return null; const chips = [...c.querySelectorAll('.fc-chip')].map(b => { const r = b.getBoundingClientRect();"
             " return [b.innerText.trim(), r.left + r.width / 2, r.top + r.height / 2, Math.round(r.height), b.classList.contains('on')]; });"
             " return {meta: ((c.querySelector('.fcard-m') || {innerText: ''}).innerText.match(/(\\d+)%/) || [])[1], chips}; })()")
