@@ -2047,3 +2047,32 @@ Built from b32199e7 with no NuGet flag (B-47 stays fixed). Full regression and s
   WT-33 holds (typed straight into the opening command bar: "zoom in"); item A: with the engine off, every
   `mkcrash.py` file opens in the app and it stays up, as before (Linux already honoured the stack setting; A is for
   Mono hosts). WT-29 still to check (my script's command name).
+
+## Linux Test — 14 Dec: sign-off moved to c0c9f6ca (patches 44–45, page recovery); B-48
+
+Full regression on b32199e7 (77 parts, `regress.sh 36`, vs the 43616ff7 baseline): the same except the intended
+changes. My own notes, not app changes: `p36-at33` lists the previous run's `at-stamp.pdf` (my work folder) and now
+types the Tamil word correctly; `p38-vkill` and `p38-crash`/`again` depend on which request is in the engine when it's
+killed (CR21; `t_patch44.py b44` covers B-44 reliably); `p32-arrange` now closes with the window manager's close request
+(mutter on Xvfb missed the Alt F4 key 2 of 4 times; the close request worked 4 of 4). c0c9f6ca adds only UI-test hooks
+and CI (Ubuntu 26.04), so the sign-off is on c0c9f6ca. RESULTS.md has the sign-off; Arun's checklist and
+`LAPTOP-ITEMS-5-7.md` now use run 49239996503 (24.04 x64 deb SHA-256 `0f1658d4…`, 38,707,524 bytes).
+
+### B-48 (S4, shared, from patch 44's B-45 change → Foundation): a timed-out viewer read blames the wrong thing
+
+**What.** A Word, Excel or text file that never finishes loading (`/tmp/chvd-stall/slow.docx`, like a hung network
+share) now holds only its own tab (B-45 fixed). After 30.2 s its card says: "Chuvadi couldn't read this file. It may be
+open in another app, or you may not have permission to read it." Details has the real reason: "Reading the file took
+longer than 30 seconds. The drive or network share may not be answering." The only button is Close this tab.
+
+- **A. Headline by cause:** for a timeout, "Reading the file took too long. The drive or network share may not be
+  answering.", with **Try again** and Close this tab. For: says what happened; Try again is what you want once a share
+  is back (like B-44). Against: a second message and a button in shared code.
+- **B. Keep the headline, add Try again.** For: smaller. Against: the headline still points at the wrong cause.
+- **C. Leave it.** For: nothing to do. Against: misleading on exactly the case B-45 was about.
+
+**Lean: A.**
+
+**CI notes for Linux (not bugs of mine):** run 49239996503, 26.04 x64 125/132: steps 04, 05, 35 (window restore,
+minimise, button layouts), 39 (Alt F4 question), 21 (save-as wait), 23 (typed password empty), 38 (pinch at 54 %, a
+5 px offset). Most look like the new 26.04 image's window manager; 21, 23 and 38 may be worth a look on a real 26.04.

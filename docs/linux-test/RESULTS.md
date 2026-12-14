@@ -848,9 +848,29 @@ are in BUGS.md.
     killed mid-job, instead of "The reader stopped while reading it."
   - **B-44 (S4)** is unchanged: the Word, Excel and text card has no Try again.
 
-## Arun's check — Linux 08950d89 (patches 39–43, Reader main 38c40fe)
+## Sign-off — Linux c0c9f6ca (14 Dec, build log 77–80: page recovery, patch 44, patch 45)
 
-**Get the package.** GitHub → `Sthraas/chuvadi-reader-platforms` → Actions → run **Linux** on `08950d89` ([run 47216230328](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/47216230328); 129/130 UI, only 34f, the error Details with Foundation) → Artifacts → **linux-x64** (ARM machine: `linux-arm64`). Unzip it and use **`deb/chuvadi-reader_1.0.0~preview_amd64.deb`** — the self-contained one (38.7 MB, needs no .NET; artifacts kept until 3 Mar 2027). SHA-256 `fecb358df2cd09be4e87f450578d8b9de11335d43dbdd7952dbbff2904d95d78`. (`deb-framework-dependent/` is the smaller variant that pulls in Microsoft's .NET runtime package.) Or with the CLI: `gh run download 47216230328 -R Sthraas/chuvadi-reader-platforms -n linux-x64`.
+10f1b336 brought the page recovery (BUG-21/BUG-25 as on Windows); 73ecaf92 merged Reader main 5b1efb8 (patch 44,
+D-250); b32199e7 merged 172d177 (patch 45, D-252); c0c9f6ca adds only UI-test hooks and CI (Ubuntu 26.04). Checked on a
+`-p:UiTest=true` build of b32199e7 made with no NuGet flag (`/home/claude/uitest36`), outputs `/home/claude/mk/out/36-*.txt`.
+- **Full regression (77 parts, `tools/regress.sh 36`) against the 43616ff7 baseline:** the same, apart from timings
+  and order, except the intended changes (patch 44's viewer cards with Try again and no marks line, WT-29's "nothing is
+  left out", the deep `k2` file now drawing) and my own setup notes in BUGS.md.
+- **Fixed and closed:** B-44, B-45, B-46 (7 of 7 on 73ecaf92, 6 of 6 on b32199e7), B-47 (builds with no flag), 34f;
+  **E-1 in** (the engine's data limit is 1.5 GiB). Patch 45: AT-49 fixed, WT-29 fixed, WT-33 holds.
+- **Page recovery** (`tools/t_recover.py`, buttons pressed with the mouse): the panel, Reopen with the tabs and an
+  unsaved mark kept, the repeat advice, Close Chuvadi's native question (Cancel / Close and lose), and "isn't
+  responding" with Keep waiting. All pass.
+- **Found:** B-48 (S4): a Word/Excel/text file that times out says it may be open in another app or not readable; the
+  real reason (the drive or share isn't answering) is only under Details, and there is no Try again.
+- **CI:** Linux run 49239996503 on c0c9f6ca: Ubuntu 24.04 ARM64 132/132; 24.04 x64 131/132 (36c, Linux's finding 8 for
+  Foundation: memory kept after closing the drawing); 26.04 x64 125/132 and ARM64 also failing, mostly window steps on
+  the new 26.04 images (restore, minimise, button layout, Alt F4), plus a save-as wait and a typed password: Linux's
+  to triage. The checklist below uses 24.04 x64.
+
+## Arun's check — Linux c0c9f6ca (patches 39–45, Reader main 172d177, page recovery)
+
+**Get the package.** GitHub → `Sthraas/chuvadi-reader-platforms` → Actions → run **Linux** on `c0c9f6ca` ([run 49239996503](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/49239996503); 24.04 x64 131/132 UI, only 36c, a memory finding with Foundation) → Artifacts → **linux-x64** (ARM machine: `linux-arm64`). Unzip it and use **`deb/chuvadi-reader_1.0.0~preview_amd64.deb`** — the self-contained one (38.7 MB, needs no .NET; artifacts kept until 14 Mar 2027). SHA-256 `0f1658d4bf50c2d9c705a8e6acc53b5f0083274ea5438737f63dc25cea7c96e8`. (`deb-framework-dependent/` is the smaller variant that pulls in Microsoft's .NET runtime package.) Or with the CLI: `gh run download 49239996503 -R Sthraas/chuvadi-reader-platforms -n linux-x64`.
 
 **Install** (Ubuntu 24.04 or 26.04, desktop):
 ```
@@ -880,9 +900,12 @@ It appears in the app grid as **Chuvadi Reader**; it also installs and loads its
       the file, and the other tabs keep working.
     - **Patches 40–41:** Word, Excel and text files, and every file tool (Merge, Split, Press, Save…), now run in an
       engine too. Open a few of your own Word and Excel files and use Press once; they should behave exactly as
-      before. Known: if a Word or Excel file's reader stops, its tab offers only Close this tab (B-44); and a file that
-      never finishes loading, such as one on a network share that has hung, holds up other files for up to 30 s
-      (B-45). If you see either, note what the file was and where it lived.
+      before. If a Word or Excel file's reader stops, its tab offers Try again and Close the file (B-44 fixed); a file
+      that never finishes loading, such as one on a network share that has hung, holds up only its own tab (B-45
+      fixed). Known: after 30 s that tab says the file may be open in another app; the real reason is under Details
+      (B-48).
+    - **New: if the window's display ever stops** (rare), Chuvadi shows "Chuvadi's window stopped working" with
+      Reopen the window: your tabs and unsaved marks come back. Please note it if you ever see it.
     - For item 4, note the memory of both processes. Most of the drawing's memory now sits in the engine and is given
       back on closing.
     - Known: after closing a tab while a big drawing is still being drawn, the next file can take a few seconds (36b).
