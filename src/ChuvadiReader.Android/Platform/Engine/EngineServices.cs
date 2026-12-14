@@ -98,13 +98,20 @@ internal sealed class EngineBinder : Binder
         {
             var mb = data.ReadInt();
             global::Android.Util.Log.Info("Chuvadi", $"Engine test fill {mb} MB from rss {EngineProcess.ResidentBytes(AProcess.MyPid()) >> 20} MB");
-            var ones = new byte[1 << 20];
-            Array.Fill(ones, (byte)1);
-            for (var i = 0; i < mb; i++)
+            try
             {
-                var block = System.Runtime.InteropServices.Marshal.AllocHGlobal(1 << 20);
-                System.Runtime.InteropServices.Marshal.Copy(ones, 0, block, ones.Length);   // every page written: resident
-                lock (Filled) Filled.Add(block);
+                var ones = new byte[1 << 20];
+                Array.Fill(ones, (byte)1);
+                for (var i = 0; i < mb; i++)
+                {
+                    var block = System.Runtime.InteropServices.Marshal.AllocHGlobal(1 << 20);
+                    System.Runtime.InteropServices.Marshal.Copy(ones, 0, block, ones.Length);   // every page written: resident
+                    lock (Filled) Filled.Add(block);
+                }
+            }
+            catch (Exception ex)
+            {
+                global::Android.Util.Log.Warn("Chuvadi", $"Engine test fill stopped: {ex}");
             }
 
             reply!.WriteInt(mb);

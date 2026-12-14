@@ -1450,3 +1450,10 @@ was served:
   "frozen apps, error -32" line is Android's wording for a broken pipe there, not a frozen engine (the samples show every
   engine `vis`, adj 100, never frozen). The proof log now keeps lmkd's lines too.
 - Local: compose with patch 45, Debug builds (shipped and test) `-warnaserror` 0/0; Hosting.Tests pass.
+
+**Run 108** ([49227406412](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/49227406412), full, patch 45
+f3b5917 + Mobile UI 0e1eea2 + engine): **green on all four** (53/53, 55/55, WebView gate 4/4 ×2, gestures 11/11,
+13/13). **Run 109** (engine proofs): 18 of 19; the 8 MB depth case now passes on patch 45's deep-work thread. **Run 110**
+(diagnostics): the native case's engine dies 45 ms into the fill with only 176 MB resident and no signal: not the
+memory stop and not a crash record, so most likely an exception on the Binder thread (which Android turns into a kill).
+The fill now catches and logs, and the proof log keeps AndroidRuntime and Mono's tags.
