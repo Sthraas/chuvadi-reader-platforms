@@ -97,6 +97,7 @@ internal sealed class EngineBinder : Binder
         if (code == TestFillNative && EngineProof.Allowed)
         {
             var mb = data.ReadInt();
+            global::Android.Util.Log.Info("Chuvadi", $"Engine test fill {mb} MB from rss {EngineProcess.ResidentBytes(AProcess.MyPid()) >> 20} MB");
             var ones = new byte[1 << 20];
             Array.Fill(ones, (byte)1);
             for (var i = 0; i < mb; i++)
@@ -177,9 +178,22 @@ internal sealed class EngineBinder : Binder
     /// stop it says so in the runtime's words (the kit then reports "memory") and ends at once.</summary>
     private static void WatchMemory(StreamWriter errors, long stopBytes)
     {
+        var reported = 0L;
         while (true)
         {
             var rss = EngineProcess.ResidentBytes(AProcess.MyPid());
+            if (rss < 0)
+            {
+                global::Android.Util.Log.Warn("Chuvadi", "Engine memory stop: can't read this process's resident size; no stop");
+                return;
+            }
+
+            if (rss - reported >= 128L << 20)
+            {
+                reported = rss;
+                global::Android.Util.Log.Info("Chuvadi", $"Engine rss {rss >> 20} MB (stop {stopBytes >> 20} MB)");
+            }
+
             if (rss > stopBytes)
             {
                 try

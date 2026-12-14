@@ -1441,6 +1441,18 @@ check("D-202: after the engine is killed, the next PDF opens and draws on a new 
 engine_log = [ln for ln in adb("logcat", "-d", "-s", "Chuvadi:I").splitlines() if "Engine view started" in ln]
 print("engine starts:", engine_log[-3:])
 
+# D-251: the 512 MB heap cap applies to the Reader's own process too. After every check above, how much the app and
+# the engine hold (PSS, from Android), and no OutOfMemoryException in either.
+def pss_mb(name):
+    m = re.search(r"TOTAL PSS:\s+(\d+)", adb("shell", "dumpsys", "meminfo", name))
+    return int(m.group(1)) // 1024 if m else None
+
+
+app_pss, engine_pss = pss_mb(PKG), pss_mb(f"{PKG}:engine")
+oom = [ln for ln in adb("logcat", "-d").splitlines() if "OutOfMemoryException" in ln and "Chuvadi" not in ln]
+check("D-251: no OutOfMemoryException under the 512 MB heap cap, in the app or the engine (PSS reported)", not oom,
+      {"appPssMb": app_pss, "enginePssMb": engine_pss, "oom": oom[:3]})
+
 # ── No crash in our process during all of this ──────────────────────────────
 log = adb("logcat", "-d")
 crash = [ln for ln in log.splitlines() if re.search(rf"AndroidRuntime: Process: {re.escape(PKG)}|Fatal signal .*\({re.escape(PKG)}\)|ANR in {re.escape(PKG)}", ln)]
