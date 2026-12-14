@@ -107,7 +107,30 @@ if [[ $SUITES == *,robust,* ]] && [ -f "$HERE/robust.py" ]; then
 fi
 # The save suite goes last: on the phone the device has stopped answering during it three times.
 if [[ $SUITES == *,saves,* ]]; then
-  timeout 3900 python3 "$HERE/saves.py" "$OUT/saves" "$OUT/fixtures" || rc=1
+  SAVES_ONLY_CFG="$(python3 -c "import json; print(json.load(open('$HERE/run.json')).get('saves_only', ''))" 2>/dev/null)"
+  if [ -z "$SAVES_ONLY_CFG" ]; then
+    # R27–R28d: the tablet-36 emulator stops answering about an hour into the save suite, whatever case is running
+    # (run on their own, the later cases pass). Run the suite in two halves with a reboot between, on every device.
+    LATER="SV-23,SV-24,SV-25,SV-26,SV-27,SV-28,R18-reset,SV-20,SV-20c,SV-1,SV-2,SV-3,SV-7,SV-8,SV-9,SV-10,SV-12,SV-11,SV-14,SV-13,SV-15,SV-16,SV-6,SV-5"
+    FIRST="$(python3 - "$HERE/saves.py" "$LATER" <<'PY'
+import re, sys
+ids = re.findall(r'\("((?:SV|R18)[-\w]*)", \w+\)', open(sys.argv[1]).read())
+later = set(sys.argv[2].split(","))
+seen = []
+for i in ids:
+    if i not in later and i not in seen:
+        seen.append(i)
+print(",".join(seen))
+PY
+)"
+    AT_SAVES_ONLY="$FIRST" timeout 3900 python3 "$HERE/saves.py" "$OUT/saves" "$OUT/fixtures" || rc=1
+    adb reboot; adb wait-for-device
+    until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do sleep 3; done
+    sleep 10; adb root >/dev/null 2>&1; sleep 3; adb wait-for-device
+    AT_SAVES_ONLY="$LATER" timeout 3900 python3 "$HERE/saves.py" "$OUT/saves-2" "$OUT/fixtures" || rc=1
+  else
+    timeout 3900 python3 "$HERE/saves.py" "$OUT/saves" "$OUT/fixtures" || rc=1
+  fi
 fi
 # Save suite again on the test-only build with the host's save pickers switched on (AT-18).
 if [[ $SUITES == *,saves,* ]] && [ -f "$PKGS/chuvadi-reader-release-saves-on.apk" ] && [ "${RELEASE_ONLY:-0}" != 1 ]; then
