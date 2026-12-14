@@ -1617,3 +1617,8 @@ Checked each against the code as it is now:
 - **The fault (Windows):** `InstanceChannel.TrySend` wrote the files and called `Flush()` with no time limit, and only the reply read had `ackWait`. On Windows a pipe's Flush waits for the reader, so a running copy frozen hard enough not to read held the new launch for good. That blocks proving the D-240 fallback copy.
 - **The change:** the whole exchange (write, flush, the one-byte reply) runs together under `ackWait` (6 s). Past it the stream is closed, which ends the blocked call, and the launch opens its own window as D-240 intends. A failure inside the exchange is reported as before (false), never thrown.
 - **Proof:** `SingleInstanceTests` 21 of 21, among them the frozen running copy (the new launch opens its own window in 5–6 s and the file isn't taken). A Flush that blocks can't be made on Linux's sockets, so Windows' fallback proof is the real check.
+
+### 124. Patch 45, piece 5: the privacy notice's line for the Mac's Local Network prompt (D-148, D-249 (9)) (14 Dec)
+- **Why (Mac's M-22 / D-148):** on macOS the system Print panel looks for network printers inside the app, so macOS asks once whether Chuvadi may find devices on the local network. The Mac app's `NSLocalNetworkUsageDescription` says why (Mac, 55bf376); the privacy notice needed the same line.
+- **The change:** Mac's exact diff (`docs/mac/foundation/D-148-privacy-notice-mac-printers.patch` on platform/mac): `legal/PRIVACY-NOTICE.txt` gains A2b. The app's Legal page reads the notice from that file (embedded as `Chuvadi.Legal.PRIVACY-NOTICE.txt`), so every host shows it.
+- **Proof:** the patch applies as written. Platforms solution 0 warnings; WebUi 61 of 61 (licence and legal texts).
