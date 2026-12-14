@@ -140,3 +140,5 @@ baked by the bundler), with `MacParseEngineHost`'s watched footprint limit on to
 Xcode 27 and macOS 15 the kit's 1800 MB request is refused in 39–68 ms and the same engine answers the next request;
 the whole app smoke passes under the cap. Still for Foundation (patch 45): the engine's own threads with a stated
 16 MB stack, since Mono ignores `System.Threading.DefaultStackSize`.
+Patch 45 (14 Dec): the kit's depth request on Foundation's `DeepWork` thread (stated 16 MB stack) answers at 4 MB and
+12 MB of nesting on Mono (runs 49225979258, 49225993177), where the pool crashed at 4 MB. Both §0b findings are closed.

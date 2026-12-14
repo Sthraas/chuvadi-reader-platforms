@@ -869,3 +869,6 @@ out.
   Runs on c622892b: 49225979258 (as shipped, engine off) and 49225993177 (CHVD_MAC_ENGINE=1 for every smoke phase).
   - Patch 44 run 49222537387 (3771b4df, as pushed): 0 failed on macos-26, xcode-27 and macos-15 (Core 547/10
     skipped, Mac 23); Intel still running when patch 45 superseded it. It is the head Mac Test is signing off.
+  - Patch 45 (c622892b), first legs: run 49225979258 (engine off) 0 failed on macos-26 and macos-15; run 49225993177
+    (engine on everywhere) 0 failed on macos-26. Core 555/10 skipped, Mac 23. New check passes: 12 MB of nesting
+    answers on the engine's deep-work thread (it crashed at 4 MB on the pool before), and the memory proof passes.
