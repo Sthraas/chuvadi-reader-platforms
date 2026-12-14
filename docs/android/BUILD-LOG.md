@@ -1352,3 +1352,9 @@ Recent and tabs kept, 7 of 7 on all four; no crash or ANR. Nothing new for Andro
 was their own log capture jamming adb (fixed on their side), and their AT-50 check's complaint about a save staging
 copy in `cache/work/save` is the copy D-240's tidy removes at a later start (they've adjusted the check). AT-31 awaits
 their re-test.
+
+**Check-in, 14 Dec 07:00 IST.** Main 38c40fe, patch 44 c48fed0 (unmerged), Mobile UI 55f656e: unchanged. Android Test
+28b (2a802c2): AT-50 tablet landscape PASS; phone landscape to be re-checked in 28c (their swipes stopped short).
+**SV-12a pinch on phone API 36** failed again (388 → 388 px), 2 of their last 4 rounds; it passes on phone 35, and my
+own gesture round (pinch included) passed 11/11 on phone 36 in run 101. They're investigating first; if it points at
+the host (touch handling on API 36), it comes back to me.
