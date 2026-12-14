@@ -899,3 +899,6 @@ out.
   carries 46 too. Its diff over pr45 (src, tests, legal, build props) is `docs/mac/trial-patch-47.patch`, tried on the
   runner alone and together with `engine-on-by-default.patch` (the engine kit changes: `EngineLedger`, a third
   optional parameter on `EngineConnection`; source-compatible with the Mac host).
+  - Run 49303586802 (patch 47 alone): xcode-27 0 failed; macos-26 and macos-15 were not run (GitHub could not get an
+    arm64 Mac runner: "not acquired … capacity"); re-run once Intel finishes. Run 49303609279 (patch 47 + engine on
+    by default): macos-26 0 failed, engine-on, deep nesting and memory pass; others running.
