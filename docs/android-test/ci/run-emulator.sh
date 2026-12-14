@@ -14,11 +14,14 @@ adb shell settings put system screen_off_timeout 1800000
 adb shell svc power stayon true
 # Live log, so the evidence survives if the device stops answering (rounds 10c, 11a, 11 on the phone).
 # R28c: the tablet-36 emulator stops answering mid-suite; keep a minute-by-minute host record to see why.
-(while true; do { date -u +%T; free -m | sed -n 2p; pgrep -f qemu-system >/dev/null && echo "qemu up" || echo "qemu GONE"; uptime; } >> "$OUT/host.txt"; sleep 60; done &)
+# R28e: this loop outlived the script and kept the emulator step open until its 110-minute limit. It now stops
+# when the script ends (stop file, set by the EXIT trap) and holds none of the step's output streams.
+trap ': > "$OUT/.host-stop"; pkill -f "adb logcat -v epoch" 2>/dev/null || true' EXIT
+(while [ ! -e "$OUT/.host-stop" ]; do { date -u +%T; free -m | sed -n 2p; pgrep -f qemu-system >/dev/null && echo "qemu up" || echo "qemu GONE"; uptime; } >> "$OUT/host.txt"; for _ in $(seq 12); do [ -e "$OUT/.host-stop" ] && break; sleep 5; done; done </dev/null >/dev/null 2>&1 &)
 # R27/R28: on the tablets the full verbose log (50 MB, mostly Wi-Fi and window-manager chatter) jammed adbd
 # ("timeout expired while flushing socket") about an hour in, and every later case lost the device. Info and up only,
 # without the chattiest tags.
-(adb logcat -v epoch '*:I' 'WifiDataStall:S' 'WifiThroughputPredictor:S' 'WifiScoreCard:S' 'WifiClientModeImpl:S' 'WifiConfigManager:S' 'WindowManagerShell:S' 'WindowManager:S' 'SatelliteController:S' > "$OUT/logcat-live.txt" 2>/dev/null &)
+(adb logcat -v epoch '*:I' 'WifiDataStall:S' 'WifiThroughputPredictor:S' 'WifiScoreCard:S' 'WifiClientModeImpl:S' 'WifiConfigManager:S' 'WindowManagerShell:S' 'WindowManager:S' 'SatelliteController:S' > "$OUT/logcat-live.txt" 2>/dev/null </dev/null &)
 
 API="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
 adb shell dumpsys webviewupdate | grep "Current WebView package" | tee "$OUT/webview-stock.txt"
