@@ -122,6 +122,9 @@ after the UI was ready are reported separately as upper bounds.
 - M-30 View rail by touch, phone and tablet: a tap on the rail opens it, a tap on an item acts at once (one tap, no second confirm), nothing opens by itself while scrolling near the edge, and the rail doesn't cover the page or the FAB when it isn't wanted. Record any hover-only behaviour, since touch has no pointer to "reach" it.
 - AT-37 (tablet Find Enter back to the only match), AT-40 (Back per D-234 (a)), B-41 (sheet counter, SV-27b), AT-42 and AT-43 if fixed, D-232 "Saved → <file>" message after Save, Save as and page operations, on phone and tablet.
 
+## Real phone (D-239)
+One real phone before release, run by Arun: `real-device/CHECKLIST.md` (about 20 minutes) with the test files in `real-device/chuvadi-test-files.zip`. Covers real touch and speed, the real keyboard, Files / Gmail / WhatsApp in and out, the print dialog, gesture Back, interruptions; and Android 15 if the phone is on it.
+
 ## Rounds
 1. Build + audit, startup, design sweep (all four emulators).
 2. Function suite (F-01..F-18).
