@@ -866,3 +866,4 @@ out.
   fix. The kit's depth request now runs on a deep-work thread, so the engine-host smoke checks it: 4 MB and 12 MB of
   nesting must answer (renamed steps `depth-4MB`, `depth-12MB`). Patch 44's run 49222537387 was still going; it is
   superseded by the patch 45 run below.
+  Runs on c622892b: 49225979258 (as shipped, engine off) and 49225993177 (CHVD_MAC_ENGINE=1 for every smoke phase).
