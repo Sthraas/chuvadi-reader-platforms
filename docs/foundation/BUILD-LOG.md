@@ -1669,3 +1669,16 @@ Checked each against the code as it is now:
 - **The cause (Web Test's reading, confirmed):** BUG-02/BUG-10 hold the keys typed while the field opens and put them in a `setTimeout(0)` after it takes the focus. A key typed in that gap went into the field natively first, ahead of the held ones.
 - **The change (shared Ui, `shell.js`):** the held keys stay held until they are put in, so a key typed in that gap joins them, in order. The keydown handler hands it to them even though the field already has the focus. Everything else is as before (Backspace and Escape while held, typing over a field that opens with its text selected).
 - **Proof:** `tools/PixelProof/wt33-typeahead-order.mjs` (Chromium; WebKit and Firefox aren't installed here) opens the field 40–100 ms into "layer", typed 12 ms apart, 20 tries. Before: 16 of 20, with "rlaye" and "elayr" among the misses. After: 20 of 20. Hosting 206 of 206, WebUi 61 of 61. Web Test's `typeahead_probe.py` in WebKit is the live check.
+
+### 131. Patch 45, piece 12: a page left as its stand-in is asked for again (Mac: "the last of ten files opened at once is never drawn") (14 Dec)
+- **The fault (Mac build log, 16 and 18 Nov, three sightings on macOS runners):** ten files handed over at once. The tab on screen (many10.pdf) never drew its page: the "page 1" stand-in, zoom left at 1.000 because the fit was never applied, no error logged, for 20 s.
+- **What the code shows:** the page observer asks for a page once, when it comes into the render zone. A request lost on the way was never made again, because the page never leaves and comes back. It can be lost if the document is still opening, or if another tab is active for that moment while ten tabs arrive. The page then stays a stand-in for good. I could not reproduce the exact loss here; this makes the Reader recover from it whatever its cause.
+- **The change (shared Ui, `reader.js`):**
+  - While the observers are armed, every 1.5 s, a page in the render zone that is still its stand-in is asked for again, up to 3 times per page.
+  - A page drawn, or already being drawn, costs nothing: the Reader answers at once (`EnsureRendered`).
+  - A page that can't be drawn (damaged) is asked for at most 4 times in all.
+  - The timer stops with the observers.
+- **Proof:** `tools/PixelProof/page-ask-again.mjs` (Chromium) loses the first request for page 1, and makes page 3 never draw.
+  - Before: page 1 never drawn (one request).
+  - After: drawn by the second request; page 3 asked for 4 times, then left.
+  - Hosting 206 of 206. The live check is Mac's several-files smoke phase on the runners.
