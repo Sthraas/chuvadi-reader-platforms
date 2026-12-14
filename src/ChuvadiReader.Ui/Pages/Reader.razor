@@ -406,7 +406,7 @@
         @if (_viewerFindOpen)
         {
             <div class="rfind">
-                <input class="rfind-box" placeholder="Find in @tab.Format.Label()…" @bind="_viewerFindInput" @bind:event="oninput"
+                <input class="rfind-box" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Find in @tab.Format.Label()…" @bind="_viewerFindInput" @bind:event="oninput"
                        @ref="_viewerFindBoxRef"
                        @onkeydown="OnViewerFindKey" />
                 <span class="rfind-count">@(_viewerFind is null ? "" : $"{_viewerFindCount} found")</span>
@@ -1228,7 +1228,7 @@
     @if (doc is not null && _findOpen)
     {
         <div class="rfind">
-            <input class="rfind-box" placeholder="Find in document…" @bind="_findQuery" @bind:event="oninput"
+            <input class="rfind-box" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Find in document…" @bind="_findQuery" @bind:event="oninput"
                    @ref="_findBoxRef"
                    @onfocus="OnFindFocus" @onkeydown="OnFindKey" />
             <button class="rfind-chip @(_findWholeWord ? "on" : null)" @onclick="ToggleWholeWord" title="Whole word">word</button>
