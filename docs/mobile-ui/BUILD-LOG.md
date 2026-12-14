@@ -1067,3 +1067,13 @@ Evidence:
   is scrolled to its end. Scrolled to its end, Undo and Redo are clear and tappable. This is how D-150's pinned
   foot was meant to work (the list scrolls under it), so no change.
 - AT-37 and AT-49 now wait on Arun's real-device checklist (step 5e for AT-37 is in my diff for Android Test).
+
+## 14 Dec, 12:51 check-in: patch 46 tried (foundation-pr46 38ed5fa, not yet merged)
+- Android Test took my AT-37 step 5e into their real-device checklist (d77f13b) and records what I asked for
+  (7610c98). Nothing in their BUGS / RESULTS names Mobile UI since.
+- Patch 46 (D-251: the greeting name is kept with the appearance settings, so on the portal it lives in the browser;
+  Web UI N-7 footer wording): Core + PlatformText only, none of my files, no CSS or Razor. Android keeps appearance
+  with everything else, so the phone and tablet Home don't change.
+- Trial merge on 62131daa (/home/claude/p46, 73ecf2e), clean. CI as the workflows run it: 0 warnings,
+  ChuvadiReader.Tests 546 / 10 skipped, TrimProbe 62 / 62, Hosting 206, WebUi 61, MobileUi 16. Touch at the four
+  sizes: checks.py, boxes.py, cards.py all pass (0 controls under 44 px). Nothing for Foundation.
