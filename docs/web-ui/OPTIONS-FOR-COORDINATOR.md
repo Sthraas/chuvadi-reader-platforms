@@ -474,3 +474,10 @@ D-247 keeps appearance settings only (theme, size, name). The footer sits under 
 - **(b) "Appearance is saved in this browser".** Pros: true on every page. Cons: a few more words.
 - **(c) "Saved in this browser" on Appearance; "Lasts until you sign out" on the other pages.** Pros: exact. Cons: two footers to keep in step.
 - **My lean: (b).** My diff does (a), as decided; (b) is a one-word change if Arun prefers it.
+
+### N-8. Ctrl F with words selected: the box shows them, but typing adds to them instead of replacing them (found 14 Dec, shared UI, all platforms)
+**What happens** (Reader main 172d177, and the same with patch 47 piece 9): with words selected on the page, Ctrl F puts them in the Find box with the cursor at the end, not highlighted. Typing then adds to them: select "INSIDE", Ctrl F, type "rate" → the box reads "INSIDErate" and finds nothing. Same on the portal (Chromium, Firefox, WebKit) and the Windows profile. Not caused by M-36; piece 9 makes sure no typed letter is lost, which it does.
+- **(a) Keep as is.** Pros: no change. Cons: unlike most apps; a person who selects by accident and types a new word gets a wrong search.
+- **(b) Highlight the prefilled words, so typing replaces them** (Word, VS Code, Chrome, Edge all do this; Enter still searches the selection). Pros: the usual behaviour; one line in Reader.razor after the box is filled (select the box's text). Cons: a shared-UI change, proved on every host.
+- **(c) Don't prefill from the selection.** Pros: simplest. Cons: loses a useful shortcut (select, Ctrl F, Enter).
+- **Lean (b).** If Arun agrees, I write the exact diff for the Foundation with proofs on all profiles.

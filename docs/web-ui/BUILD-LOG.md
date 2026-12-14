@@ -842,3 +842,9 @@ Branches checked: `platform/foundation-pr` 5e63202, `platform/foundation` e2fb8c
 - Reader main still 172d177 (patch 46 not merged); my branch's CI on 365807c7 green. Web Test bfcdb706: regression clean in four engines on Web's 2d2205c3; Phase 1 sign-off moved to 2d2205c3.
 - `platform/foundation` 8a51404a: patch 47 pieces 4–7. Shared UI: only piece 5 (AT-49 on tablets) — the command bar's box gets `autocapitalize="off" autocorrect="off"`. Dry run: build 0 warnings; tests 546 + 16 + 61 + 216 = **839 pass**.
 - New `test/cmdbar.py` (added to run_all.sh): the box has the three attributes, takes focus, and "settings" + Enter opens Settings — portal desktop, tablet and Windows in three browsers **9 of 9 OK**; the phone has no command button (by design, skipped). No page errors.
+
+## 2026-12-14 — session 55 (check-in 17:24 IST)
+- Reader main still 172d177. CI on 7ff82dbb green. Web Test df0c71b1: Web's 3f9b039a builds clean; W-1 fallback as claimed; regression running.
+- `platform/foundation` 6e162f73 adds patch 47 pieces 8 (rail pointer capture at 0,0 let go, M-30) and 9 (keys typed straight after Ctrl F wait for the Find box, M-36) — both in shared UI. Dry run: build 0 warnings; tests 546 + 16 + 61 + 217 = **840 pass**; `rails.py` and `rail_frames.py` 0 problems.
+- New `test/find_typeahead.py` (in run_all.sh): Ctrl F then typing at once lands in the box; with words selected nothing typed is lost; Ctrl F alone takes the selection. Portal desktop, tablet and Windows, three browsers: **9 of 9 OK**.
+- Found while writing it (pre-existing on 172d177, not from piece 9): the prefilled selection isn't highlighted, so typing adds to it ("INSIDE" + "rate" → "INSIDErate"). Logged as **N-8** for Arun with options and lean (b) in OPTIONS-FOR-COORDINATOR.md.
