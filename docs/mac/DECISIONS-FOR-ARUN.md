@@ -16,7 +16,9 @@ Chuvadi has no right-click menu of its own on desktop (the Ui handles `contextme
 **Lean: a.** It is harmless and platform-native; b removes Copy and Speech for no gain. Mac Test agrees after
 checking seven places (page, left bar, tab strip, rail, status line, Find field, Excel cell) on patch 38.
 
-## 1. Mac engine memory cap (D-198 / D-202, engine step 4) — raised 18 Nov
+## ~~1. Mac engine memory cap~~ — decided: (c), D-249 (14 Dec). Baked cap 1536 MB in `ChuvadiReader.Mac.csproj` plus the watched limit in `MacParseEngineHost`.
+
+### (as raised, 18 Nov)
 macOS cannot cap one child's memory, and on the Mac the .NET start-up code overwrites a cap set by the parent
 (`docs/mac/D-198-helper-process-on-mac.md` §0). A cap baked into the app is honoured, but applies to the app too.
 - a. One baked cap for app and engine (proven; the app is capped as well).
@@ -31,19 +33,24 @@ passed with the app itself under that cap; without a baked cap the kit's memory 
 Direct download, signed and notarised, not sandboxed; App Store later. Still needed: the Apple Developer account
 (after company registration) — until then the app is ad-hoc signed and macOS blocks it on first open.
 
-## 3. Window placement — raised 17 Nov
+## ~~3. Window placement~~ — decided: (a), D-249 (14 Dec). The Mac's own centring stays.
+
+### (as raised, 17 Nov)
 - a. Keep the Mac's own centring (`-[NSWindow center]`: a little above the middle on a large screen; Mac Test
   verified 1100×720 at 410,91 on 1920×1080).
 - b. Exact middle of the screen.
 **Lean: a** — every Mac app does it.
 
-## 4. Help menu — raised 18 Nov (M-01)
+## ~~4. Help menu~~ — decided: (a), D-249 (14 Dec). Left as macOS gives it.
+
+### (as raised, 18 Nov, M-01)
 - a. Keep it as macOS gives it (only the system search field) until the Ui has help to open.
 - b. Add a "Chuvadi Help" item now.
 **Lean: a** — an item that opens nothing is worse.
 
 ## Not a decision, but waiting
-- **D-148 privacy line for the Print panel's Local Network prompt** — `docs/mac/foundation/D-148-privacy-notice-mac-printers.patch`
+- **M-33** (macOS 26 crash in Apple's RemoteTextInput) — D-249: Apple's bug. FB-2 is filed only if it comes back; at sign-off it is listed as a known Apple issue if it has not.
+- **D-148 privacy line for the Print panel's Local Network prompt** — D-249: Foundation lands it in patch 45. — `docs/mac/foundation/D-148-privacy-notice-mac-printers.patch`
   still applies to `legal/PRIVACY-NOTICE.txt` (patch 38) and has not landed. Mac Test notes the line is not visible
   (M-22). Needs Foundation to route it, or Arun to drop it.
 - **Apple Feedback FB-1** (AXPress crashes WebKit's content process on macOS 26, M-18) — `docs/mac/APPLE-FEEDBACK.md`;
