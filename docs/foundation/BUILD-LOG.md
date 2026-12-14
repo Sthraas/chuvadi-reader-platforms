@@ -1601,3 +1601,14 @@ Checked each against the code as it is now:
   - Every engine comparison test (the app's own output, byte for byte) still passes.
   - Debug: MobileUi 16, Hosting 200, WebUi 61, Core 542 (10 skipped). Release: the same 819 pass, 0 warnings.
   - The Mono check is Mac's smoke `TestDepth` on its runners.
+
+### 122. Patch 45, piece 3: a hook that places each engine right after it starts (D-249 (6), Web's W-1 / note item 7) (14 Dec)
+- **Why:** the portal must move each engine into its own memory group right after it starts and before it reads anything (W-1). `IEngineProcess` gives streams, `Exited` and `Kill`, but not the process, and copying the kit's start code would split it in two places.
+- **The change (host kit only; the platform contract is unchanged):** `ProcessParseEngineHost.AfterStart` (`Action<Process>`, init-only).
+  - It is called with each engine's process right after it starts (after the Windows job object, on Windows), before the first request is written.
+  - If it throws, that engine is ended and its start fails as any failed start does, so the request that wanted it says why. A misplaced engine never runs.
+  - The portal: `new ProcessParseEngineHost { Profile = EngineProfile.Portal, AfterStart = p => MoveIntoGroup(p.Id) }`.
+- **Proof:** new `EngineAfterStartTests`, 2 of 2:
+  - the hook gets the live engine before its first request;
+  - a hook that throws ends that engine within 5 s and the start fails with the hook's error.
+  - Hosting 202 of 202.
