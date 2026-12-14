@@ -17,7 +17,12 @@ public sealed class EnginePdfReader : IPdfReader, IDisposable
     private readonly PageImages _images;
     private readonly IPageImageOwner _owner;
 
-    public EnginePdfReader(IParseEngineHost host, PageImages images, IPageImageOwner owner)
+    /// <param name="host">The host's engine, if it has one.</param>
+    /// <param name="images">Where page images are kept.</param>
+    /// <param name="owner">Whose page images they are.</param>
+    /// <param name="ledger">The process's record of engine deaths, shared with the writing jobs' engines (portal contract
+    /// items 1 and 2).</param>
+    public EnginePdfReader(IParseEngineHost host, PageImages images, IPageImageOwner owner, EngineLedger? ledger = null)
     {
         _images = images;
         _owner = owner;
@@ -25,7 +30,7 @@ public sealed class EnginePdfReader : IPdfReader, IDisposable
         if (host.HasEngine)
         {
             var profile = host.Profile;   // W-13: the host's limits and start time (the desktop's unless it says otherwise)
-            _engine = new EngineConnection(host, profile.Limits);
+            _engine = new EngineConnection(host, profile.Limits, ledger);
             if (profile.Starts == EngineStartsWhen.SoonAfterFirstScreen) _engine.WarmUpSoon();   // E1: about a second after the first screen, never in its way; E2 starts with the first document
         }
     }
@@ -179,8 +184,13 @@ public sealed class EngineSession : IPdfSession
     private (string Svg, string[] Tokens) TakeImages(byte[] payload)
     {
         var (head, images) = EngineWire.UnpackPage(payload);
-        Interlocked.Add(ref _received, payload.LongLength);   // 36c: what this document's pages brought into the app
         var svg = head.Svg;
+        // 36c, Linux finding 8: what this document's pages hold in the app, counted as the app's own reader counts it
+        // (the drawing as .NET text, two bytes a character, plus its pictures), not the bytes received: a drawing
+        // received as somewhat under 64 MB held about 100 MB here, and its close asked for no relief.
+        long held = (long)svg.Length * sizeof(char);
+        foreach (var image in images) held += image.Length;
+        Interlocked.Add(ref _received, held);
         var tokens = new string[head.Images.Length];
         for (var i = 0; i < head.Images.Length; i++)
         {
@@ -309,9 +319,12 @@ public sealed class EngineSession : IPdfSession
         ChuvadiReader.Core.Reader.ReaderMemory.AfterClose(Interlocked.Read(ref _received), 0);
     }
 
-    /// <summary>36c: bytes this document's pages and thumbnails brought into the app (its pictures arrive as their own
-    /// bytes, not as text inside the drawing, so this is about what the app held for them).</summary>
+    /// <summary>36c: bytes this document's pages and thumbnails hold in the app: their drawings as .NET text (two bytes a
+    /// character) and their pictures, the same measure as the app's own reader (Linux finding 8).</summary>
     private long _received;
+
+    /// <summary>For tests: what <see cref="_received"/> holds now.</summary>
+    internal long HeldBytes => Interlocked.Read(ref _received);
 
     private static IReadOnlyList<PdfLayerInfo> ToInfo(LayerDto[] layers) =>
         layers.Select(l => new PdfLayerInfo(l.Id, l.Name, l.IsVisibleByDefault, l.IsVisible, l.IsLocked, l.Intents, l.GroupCount)).ToList();

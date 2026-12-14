@@ -17,20 +17,38 @@ namespace ChuvadiReader.Core.Reader;
 public static class DeepWork
 {
     /// <summary>The stack every deep-work thread gets: room for the deepest file (D-202 section 3).</summary>
-    public const int StackBytes = 16 * 1024 * 1024;
+    public const int StackBytes = DeepWorkPool.StackBytes;
 
     /// <summary>How many documents may draw at once.</summary>
     public static readonly int MaxThreads = Math.Clamp(Environment.ProcessorCount, 2, 4);
 
-    private static readonly BlockingCollection<Action> Queue = new();
-    private static int _threads, _idle;
+    private static readonly DeepWorkPool Shared = new(MaxThreads);
 
     /// <summary>Runs <paramref name="work"/> on a deep-work thread and returns its result (or its exception).</summary>
-    public static Task<T> RunAsync<T>(Func<T> work)
+    public static Task<T> RunAsync<T>(Func<T> work) => Shared.RunAsync(work);
+
+    /// <summary>True on a deep-work thread (the tests ask).</summary>
+    public static bool OnDeepThread => Thread.CurrentThread.Name == DeepWorkPool.ThreadName;
+}
+
+/// <summary>The threads behind <see cref="DeepWork"/>: one queue and up to <see cref="MaxThreads"/> threads with a
+/// stated stack. Its own class so a test can have a pool nobody else is using (the shared one is busy with every
+/// other test's pages).</summary>
+public sealed class DeepWorkPool(int maxThreads)
+{
+    public const int StackBytes = 16 * 1024 * 1024;
+    internal const string ThreadName = "chuvadi-deep-work";
+
+    private readonly BlockingCollection<Action> _queue = new();
+    private int _threads, _idle;   // _idle counts threads waiting for work, and threads just made (they will be)
+
+    public int MaxThreads { get; } = Math.Max(1, maxThreads);
+
+    public Task<T> RunAsync<T>(Func<T> work)
     {
         ArgumentNullException.ThrowIfNull(work);
         var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-        Queue.Add(() =>
+        _queue.Add(() =>
         {
             try { done.SetResult(work()); }
             catch (Exception ex) { done.SetException(ex); }
@@ -39,38 +57,36 @@ public static class DeepWork
         return done.Task;
     }
 
-    /// <summary>True on a deep-work thread (the tests ask).</summary>
-    public static bool OnDeepThread => Thread.CurrentThread.Name == ThreadName;
-
-    private const string ThreadName = "chuvadi-deep-work";
-
-    private static void Grow()
+    // A new thread whenever more work waits than there are threads free to take it, up to the limit. Asking only
+    // "is any thread idle?" let a second piece of work wait behind a busy one while a thread could have been made
+    // (CI, macOS, patch 47).
+    private void Grow()
     {
         while (true)
         {
             var threads = Volatile.Read(ref _threads);
-            if (Volatile.Read(ref _idle) > 0 || threads >= MaxThreads) return;
+            if (threads >= MaxThreads || _queue.Count <= Volatile.Read(ref _idle)) return;
             if (Interlocked.CompareExchange(ref _threads, threads + 1, threads) != threads) continue;
+            Interlocked.Increment(ref _idle);   // counted as free from now, so the next look doesn't make another for the same work
             new Thread(Work, StackBytes) { IsBackground = true, Name = ThreadName }.Start();
-            return;
         }
     }
 
-    private static void Work()
+    private void Work()
     {
         while (true)
         {
-            Interlocked.Increment(ref _idle);
             RunNext();
+            Interlocked.Increment(ref _idle);
         }
     }
 
     // Its own frame, so nothing of the work (its closure: the document, the page, the answer) stays referenced from
     // this thread while it waits for the next: a closed document must be free to go (MemoryAfterCloseTests).
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    private static void RunNext()
+    private void RunNext()
     {
-        var next = Queue.Take();
+        var next = _queue.Take();
         Interlocked.Decrement(ref _idle);
         next();
     }
