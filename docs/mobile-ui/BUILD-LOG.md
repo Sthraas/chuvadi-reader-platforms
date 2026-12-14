@@ -1045,3 +1045,9 @@ Evidence:
   failure (GHSA-rqwp-67g9-2w53) is gone here: the Ui takes Components.Web 10.0.16.
 - Outstanding for Foundation: H-37 (AT-49), still applies. Next from D-249: patch 45 piece 1 (M-34, a collapsed
   rail button holds only its icon) touches the tablet rails; I'll check it by finger when it lands.
+- **AT-37 on Arun's real-device checklist** (coordinator, 14 Dec 11:22): step 5e for Android Test's
+  `docs/android-test/real-device/CHECKLIST.md`, as a diff against their df2f81a
+  (`docs/mobile-ui/for-android-test/CHECKLIST-AT-37.patch`): five rounds of clear → swipe 3–4 pages → type → Enter,
+  with the screen recorder on; for a failing round the page box, whether the match is on screen, and whether the
+  keyboard was up. Noted in it that AT-37 has only been seen on the tablets (the phone passed every round), so a
+  tablet is the better place for it. Not pushed to their branch: it's theirs to take.

@@ -1,0 +1,37 @@
+--- a/docs/android-test/real-device/CHECKLIST.md
++++ b/docs/android-test/real-device/CHECKLIST.md
+@@ -1,4 +1,4 @@
+-# Chuvadi Reader — real-phone checklist (about 20 minutes)
++# Chuvadi Reader — real-phone checklist (about 21 minutes)
+ 
+ For Arun, on his own phone. This covers what the emulators can't: real touch and speed, the real keyboard,
+ real Files / Gmail / WhatsApp, the real print dialog, gesture navigation, and (D-239) one real Android 15
+@@ -45,7 +45,7 @@
+ 
+ ---
+ 
+-## The checks (about 20 minutes)
++## The checks (about 21 minutes)
+ 
+ **1. First start (1 min)**
+ - a. Open Chuvadi Reader from the app drawer. Home appears in about a second, with no blank or white flash longer than that.
+@@ -67,11 +67,18 @@
+ - d. Open `big-600p.pdf`. Go to the last page (page box or by flicking); then flick back quickly. No freeze longer than about 2 seconds; no "isn't responding" box.
+ - e. Rotate the phone to landscape and back (auto-rotate on). You stay on the same page.
+ 
+-**5. Find with the real keyboard (2 min)**, on `doc-12p.pdf`
++**5. Find with the real keyboard (3 min)**, on `doc-12p.pdf`
+ - a. Open Find and type `zephyrine`. The keyboard doesn't cover the Find box.
+ - b. The first letter stays lower-case: the keyboard doesn't change it to "Zephyrine" by itself (AT-49 was seen on the tablet emulator).
+ - c. It goes to **page 3** and says 1 match. Press Enter on the keyboard: it stays on page 3.
+ - d. Press Back once: Find closes, the document stays. Back again: Home.
++- e. **(AT-37, 1 min)** Open `doc-12p.pdf` again and Find `zephyrine` (page 3). Now, five times: clear the Find box,
++  swipe down three or four pages, type `zephyrine` again and press Enter. Each time it should come back to
++  **page 3** with the word highlighted on screen. Turn on the phone's screen recorder for this step (Quick
++  Settings › Screen record) so we can see exactly what happens. If any round doesn't come back, note for that
++  round: the number in the page box, whether the highlighted word is on screen, and whether the keyboard was up
++  when you pressed Enter. (So far this has been seen only on the tablet emulators, never on a phone; a clean
++  phone result still helps, and a tablet, if you have one, is the better place to try it.)
+ 
+ **6. Marks with your finger (3 min)**, on `doc-12p.pdf`
+ - a. Highlight a line of text by dragging your finger along it.
