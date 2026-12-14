@@ -872,3 +872,6 @@ out.
   - Patch 45 (c622892b), first legs: run 49225979258 (engine off) 0 failed on macos-26 and macos-15; run 49225993177
     (engine on everywhere) 0 failed on macos-26. Core 555/10 skipped, Mac 23. New check passes: 12 MB of nesting
     answers on the engine's deep-work thread (it crashed at 4 MB on the pool before), and the memory proof passes.
+  - 12:40 IST: run 49225979258 also 0 failed on xcode-27; run 49225993177 also 0 failed on macos-15. Patch 44 run
+    49222537387 finished: all four runners green (Intel too). Still running: Intel in both patch 45 runs, xcode-27 in
+    the engine-on run.
