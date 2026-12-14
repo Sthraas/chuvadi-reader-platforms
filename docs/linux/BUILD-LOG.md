@@ -1155,3 +1155,30 @@ the engine's hard cap on Linux (E-1, `PROPOSAL-engine-hard-cap-linux.md`).
 129/130: only 34f. CI on the c3d8452 push: Windows failed two of Foundation's engine tests (the crash test, and
 `EngineJobTests.The_apps_state_crosses_to_a_job_and_what_it_adds_comes_back`); patch 43's test fixes should cover
 the first, to be seen on this push.
+
+### 77. When the page's process stops, the window recovers, as on Windows (BUG-21, BUG-25) (14 Dec)
+Built on 4 Dec, lost uncommitted when the cloud workspace was replaced during the pause, rebuilt from the same edits
+on 14 Dec and committed as it passed (`8072e006`, then the UI step). Before, a stopped WebKit page process left the
+window frozen on its last picture (§75). Now, as Windows' `MainWindow` does:
+- **The panel.** On `web-process-terminated` the shim hides the page and shows a native GTK panel over it, with
+  Windows' words: "Chuvadi's window stopped working", why, that open files and unsaved changes are kept, and the repeat
+  advice after two losses in 10 minutes; buttons Reopen the window and Close Chuvadi. A page that stops answering
+  (`is-web-process-responsive` false) gets "Chuvadi's window isn't responding" with Keep waiting as well. Colours from
+  the saved theme (dark when its background is dark, Windows' rule). What it says and when: `PageRecovery`.
+- **Reopen** starts a new page over the same app: a new `LinuxWebViewManager` over the same services, attached and
+  pointed at "/"; the old one is let go of. A reload alone doesn't work (Blazor's manager won't take the new page;
+  tried on 4 Dec). Program.cs keeps the page in one holder, so the window wiring, the settings warning and the UI-test
+  driver follow a new page.
+- **Closing with unsaved work and no page** (the panel's Close Chuvadi, or the desktop's close): the page can't ask, so a
+  native question does, with Windows' words: Reopen the window / Close and lose the changes / Cancel. A page that stops
+  while its own question is on screen hands the question over, so the window can always close.
+
+Tests: `PageRecoveryTests` (5) and three new `WindowCloseGuardTests`; Linux 119/119. UI step 43 kills the page
+process, checks the log line and the panel (Reopen and Close, no Keep waiting), presses Reopen, and finds a working page
+with the same tabs: passes. Not in a UI step: "isn't responding" (not caused on purpose here) and the native question
+(unit tests cover both).
+
+**Builds until patch 44:** every fresh restore fails on NuGet's new advisory for `Microsoft.Extensions.Validation`
+10.0.0 (B-47). Local builds here pass `-p:WarningsNotAsErrors=NU1903` on the command line only; nothing in the repo
+changes. CI fails at restore on every push until patch 44 (shared Ui to 10.0.16); Linux's own
+`Components.WebView` pin moves to 10.0.16 in the same merge.

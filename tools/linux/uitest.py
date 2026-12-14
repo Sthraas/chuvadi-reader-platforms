@@ -2067,11 +2067,16 @@ step("42-sign-out-is-held", sign_out_is_held, shot=False)
 
 
 def web_process_gone_is_logged():
-    """AR59 / BUG-25: when the page's web process stops, the error log says so, with the app's memory then."""
+    """AR59 / BUG-21 / BUG-25: when the page's web process stops, the error log says so with the app's memory; the
+    window shows Windows' recovery panel instead of a frozen page; "Reopen the window" starts a new page with the
+    open files still there, and the new page works."""
     env = getattr(app, "env", None) or os.environ
     log = os.path.join(env.get("XDG_CONFIG_HOME") or os.path.join(env.get("HOME", os.path.expanduser("~")), ".config"),
                        "Chuvadi", "startup-error.log")
     before = open(log, errors="replace").read().count("web process stopped") if os.path.exists(log) else 0
+    app.send("open " + os.path.join(FIX, "five-pages.pdf"))
+    app.wait(lambda: "five-pages.pdf" in tab_names(), 15, "the file's tab")
+    tabs = tab_names()
     pages = [int(p) for p in subprocess.run(["pgrep", "-f", "^/usr/lib/.*/webkitgtk-6.0/WebKitWebProcess"],
                                            capture_output=True, text=True).stdout.split()]
     if not pages:
@@ -2085,9 +2090,21 @@ def web_process_gone_is_logged():
     line = [l for l in open(log, errors="replace").read().splitlines() if "web process stopped" in l][-1]
     if not re.search(r"stopped: crashed\. App resident \d+ MB, private \d+ MB\.", line):
         raise AssertionError(f"the log line: {line!r}")
+
+    app.wait(lambda: app.send("recovery-state") == 1, 5, "the recovery panel (Reopen and Close, no Keep waiting)")
+    app.shot("43-recovery-panel")
+    app.send("recovery-press reopen")
+    app.wait(lambda: app.send("recovery-state") == 0, 5, "the panel to go")
+    app.wait(lambda: tab_names() == tabs, 20, f"the new page with the same tabs {tabs}")
+    if app.error_ui_visible():
+        raise AssertionError("Blazor's error bar is showing on the new page")
+    app.send("open " + os.path.join(FIX, "five-pages.pdf"))   # the new page answers: it switches to the open tab
+    time.sleep(1)
+    if tab_names() != tabs:
+        raise AssertionError(f"the new page's tabs changed: {tab_names()}")
     app.restart(log_name="app-after-web-process.log")
     time.sleep(1.5)
-    return line
+    return f"{line.strip()} Panel shown; Reopen gave a new page with the same tabs {tabs}."
 
 
 step("43-web-process-gone-is-logged", web_process_gone_is_logged, shot=False)

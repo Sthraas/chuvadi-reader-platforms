@@ -1,5 +1,8 @@
 # Linux: when WebKit's page process stops, the window freezes (BUG-21/BUG-25 parity gap, 4 Dec)
 
+> **Done, 14 Dec (build log §77):** option A, as on Windows. The window shows Windows' recovery panel; Reopen starts a
+> new page with the open files still there; a close with unsaved work and no page asks natively.
+
 Found while mirroring AR59 (patch 39's log line for a stopped page process).
 
 ## What happens on Linux today
