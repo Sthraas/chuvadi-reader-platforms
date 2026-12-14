@@ -2494,6 +2494,48 @@ def sv36_at45_still_asks():
     cdp.js("Blazor.navigateTo('/')")
 
 
+def sv37_m30_rail_touch():
+    """M-30 by touch (tablet): one tap on a View-rail item acts at once; the rail doesn't stay open after the finger
+    lifts; a vertical page swipe beside the rail doesn't open it."""
+    if phone():
+        R.check("SV-37 M-30 rail by touch", "n/a (the phone has no side rails)", None)
+        return
+    fresh_app()
+    if not pick_open("sv-more.pdf")["opened"]:
+        R.check("SV-37 file opened through the picker", False, None)
+        return
+    cdp.js("Blazor.navigateTo('/reader')")
+    time.sleep(2)
+    RAIL = ("(() => { const r = document.querySelector('.srail-view'); if (!r) return null; const rr = r.getBoundingClientRect();"
+            " const z = [...r.querySelectorAll('button')].find(b => /zoom in/i.test(b.getAttribute('aria-label') || b.title || b.innerText || ''));"
+            " const zr = z ? z.getBoundingClientRect() : null; const pct = (r.innerText.match(/(\\d+)%/) || [])[1];"
+            " return {open: r.classList.contains('open'), rail: [Math.round(rr.left), Math.round(rr.top), Math.round(rr.width), Math.round(rr.height)],"
+            " zoom_in: zr && [zr.left + zr.width / 2, zr.top + zr.height / 2, Math.round(zr.width), Math.round(zr.height)], pct: pct ? +pct : null,"
+            " scale: (document.querySelector('.rpage') || {getBoundingClientRect: () => ({width: 0})}).getBoundingClientRect().width}; })()")
+    a = cdp.js(RAIL)
+    shot("sv37-before")
+    if not a or not a.get("zoom_in"):
+        R.check("SV-37 M-30 a View rail with Zoom in on the tablet", False, a)
+        return
+    tap_xy(a["zoom_in"][0], a["zoom_in"][1])          # one finger tap, nothing before it
+    time.sleep(1.5)
+    b = cdp.js(RAIL)
+    shot("sv37-after-one-tap")
+    R.check("SV-37a M-30 one tap on the View rail's Zoom in acts at once (zoom goes up, the page gets bigger)",
+            bool(b and ((a.get("pct") and b.get("pct") and b["pct"] > a["pct"]) or b["scale"] > a["scale"] + 2)), {"before": a, "after": b})
+    R.check("SV-37b M-30 after the finger lifts the rail doesn't stay open over the page", bool(b and not b["open"]), {"after": b})
+    # a vertical swipe on the page just left of the rail
+    x = a["rail"][0] - 40
+    p1, p2 = to_screen(x, 700), to_screen(x, 300)
+    sh(f"input swipe {p1[0]} {p1[1]} {p2[0]} {p2[1]} 400")
+    time.sleep(1.2)
+    c = cdp.js(RAIL)
+    shot("sv37-after-swipe")
+    R.check("SV-37c M-30 a page swipe beside the rail doesn't open it", bool(c and not c["open"]), {"after_swipe": c})
+    small = a["zoom_in"][3] < 44 if a.get("zoom_in") else None
+    R.check("SV-37d the View rail's buttons are at least 44 px tall", not small, {"zoom_in_size": a["zoom_in"][2:]})
+
+
 def r18_reset():
     """After the round 18 cases: a fresh app, so the regression runs with one tab at a time as in earlier rounds."""
     sh(f"pm clear {PKG}")
@@ -2573,7 +2615,7 @@ if R18:
     # Round 18 (patch 35): the new checks first, so they are covered whatever happens later in the run.
     CASES = [("SV-17", sv17_d205), ("SV-21", sv21_locked), ("SV-19", sv19_tamil_mark), ("SV-22", sv22_moved_or_changed), ("SV-18", sv18_back_cancel)] + ([("SV-23", sv23_b38_mark_password), ("SV-24", sv24_d225_assemble), ("SV-25", sv25_wt32), ("SV-26", sv26_d225_headers), ("SV-27", sv27_b40_hidden_sheet), ("SV-28", sv28_d227_open_session)] if R21 else []) + [("R18-reset", r18_reset)] + CASES + [("SV-20", sv20_desk_numbers), ("SV-20c", lambda: sv20_desk_numbers("Pg ", control=True))]
 if COVER:
-    CASES = [("SV-29", sv29_merge), ("SV-30", sv30_desk_first_look), ("SV-31", sv31_open_with_on_arrange), ("SV-32", sv32_print_range_and_owner), ("SV-33", sv33_desk_tools), ("SV-34", sv34_desk_menu_landscape), ("SV-36", sv36_at45_still_asks)] + CASES
+    CASES = [("SV-29", sv29_merge), ("SV-30", sv30_desk_first_look), ("SV-31", sv31_open_with_on_arrange), ("SV-32", sv32_print_range_and_owner), ("SV-33", sv33_desk_tools), ("SV-34", sv34_desk_menu_landscape), ("SV-36", sv36_at45_still_asks), ("SV-37", sv37_m30_rail_touch)] + CASES
 if only:
     CASES = [c for c in CASES if c[0] in only]
 health("start")
