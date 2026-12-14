@@ -21,6 +21,17 @@ public sealed class WindowCloseGuard(
     Action close,
     Action<Action> onMain)
 {
+    /// <summary>BUG-25: the page that would ask has stopped (its process is gone). Then the question is asked
+    /// without it (<see cref="AskWithoutPage"/>), never through it.</summary>
+    public Func<bool>? PageLost { get; init; }
+
+    /// <summary>BUG-25: completes when the page now showing stops; a question it was asking will never be answered.</summary>
+    public Func<Task>? WhenPageLost { get; init; }
+
+    /// <summary>BUG-25, Windows' <c>AskWithoutPage</c>: asks natively; true = close now and lose the unsaved changes
+    /// (it may also reopen the window, and answer false).</summary>
+    public Func<Task<bool>>? AskWithoutPage { get; init; }
+
     private bool _confirmed;
     private bool _asking;
 
@@ -40,7 +51,30 @@ public sealed class WindowCloseGuard(
         }
 
         _asking = true;
-        _ = AskThenCloseAsync();
+        _ = PageLost?.Invoke() == true && AskWithoutPage is not null ? AskWithoutPageThenCloseAsync() : AskThenCloseAsync();
+    }
+
+    private async Task AskWithoutPageThenCloseAsync()
+    {
+        bool go;
+        try
+        {
+            go = await AskWithoutPage!().ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            go = false;
+        }
+
+        onMain(() =>
+        {
+            _asking = false;
+            if (go)
+            {
+                _confirmed = true;
+                close();
+            }
+        });
     }
 
     private async Task AskThenCloseAsync()
@@ -48,7 +82,16 @@ public sealed class WindowCloseGuard(
         bool go;
         try
         {
-            go = await confirmClose().ConfigureAwait(false);
+            var asked = confirmClose();
+            if (WhenPageLost?.Invoke() is { } lost && AskWithoutPage is not null
+                && await Task.WhenAny(asked, lost).ConfigureAwait(false) != asked)
+            {
+                // BUG-25: the page stopped while its question was on screen; it will never answer. Ask without it.
+                await AskWithoutPageThenCloseAsync().ConfigureAwait(false);
+                return;
+            }
+
+            go = await asked.ConfigureAwait(false);
         }
         catch (Exception)
         {

@@ -116,4 +116,73 @@ public class WindowCloseGuardTests
         Assert.True(w.Request());
         Assert.Equal(1, w.Asked);
     }
+
+    // BUG-25, as on Windows: the page that would ask has stopped.
+    private sealed class LostPageWindow
+    {
+        public bool Lost;
+        public readonly TaskCompletionSource PageLost = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public readonly TaskCompletionSource<bool> PageAnswer = new();
+        public TaskCompletionSource<bool> NativeAnswer = new();
+        public int PageAsked, NativeAsked, Closed, Held;
+        public readonly SemaphoreSlim Acted = new(0);
+        public WindowCloseGuard Guard;
+
+        public LostPageWindow() => Guard = new WindowCloseGuard(
+            () => true,
+            () => { PageAsked++; return PageAnswer.Task; },
+            () => Held++, () => { },
+            () => { Closed++; Guard!.OnCloseRequested(); },
+            a => { a(); Acted.Release(); })
+        {
+            PageLost = () => Lost,
+            WhenPageLost = () => PageLost.Task,
+            AskWithoutPage = () => { NativeAsked++; return NativeAnswer.Task; },
+        };
+    }
+
+    [Fact]
+    public void With_the_page_lost_the_question_is_asked_without_it()
+    {
+        var w = new LostPageWindow { Lost = true };
+        w.Guard.OnCloseRequested();
+        Assert.Equal(1, w.Held);
+        Assert.Equal(0, w.PageAsked);   // never through the dead page
+        Assert.Equal(1, w.NativeAsked);
+        w.NativeAnswer.SetResult(true);   // close and lose the changes
+        Assert.True(w.Acted.Wait(TimeSpan.FromSeconds(5)));
+        Assert.Equal(1, w.Closed);
+    }
+
+    [Fact]
+    public void Cancel_or_reopen_on_the_native_question_keeps_the_window_and_the_next_close_asks_again()
+    {
+        var w = new LostPageWindow { Lost = true };
+        w.Guard.OnCloseRequested();
+        w.NativeAnswer.SetResult(false);
+        Assert.True(w.Acted.Wait(TimeSpan.FromSeconds(5)));
+        Assert.Equal(0, w.Closed);
+
+        w.NativeAnswer = new TaskCompletionSource<bool>();
+        w.Guard.OnCloseRequested();
+        Assert.Equal(2, w.NativeAsked);   // not stuck "already asking"
+    }
+
+    [Fact]
+    public void A_page_that_stops_while_asking_hands_the_question_over_and_the_window_can_still_close()
+    {
+        var w = new LostPageWindow();
+        w.Guard.OnCloseRequested();
+        Assert.Equal(1, w.PageAsked);
+        Assert.Equal(0, w.NativeAsked);
+
+        w.Lost = true;
+        w.PageLost.SetResult();   // the page's question will never be answered
+        var until = DateTime.UtcNow.AddSeconds(5);
+        while (w.NativeAsked == 0 && DateTime.UtcNow < until) Thread.Sleep(20);
+        Assert.Equal(1, w.NativeAsked);
+        w.NativeAnswer.SetResult(true);
+        Assert.True(w.Acted.Wait(TimeSpan.FromSeconds(5)));
+        Assert.Equal(1, w.Closed);
+    }
 }

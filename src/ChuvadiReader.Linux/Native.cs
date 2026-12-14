@@ -21,6 +21,9 @@ internal static unsafe partial class Native
         ButtonLayout = 9,
         SessionEnd = 10,
         WebProcessGone = 11,
+        WebResponsive = 12,
+        Recovery = 13,
+        AskResult = 14,
     }
 
     [LibraryImport(Lib, EntryPoint = "chvd_init")]
@@ -83,6 +86,21 @@ internal static unsafe partial class Native
     /// phase: 0 begin, 1 change, 2 end; scale: since the begin.</summary>
     [LibraryImport(Lib, EntryPoint = "chvd_pinch")]
     public static partial void Pinch(int phase, double scale, double x, double y);
+
+    [LibraryImport(Lib, EntryPoint = "chvd_ask", StringMarshalling = StringMarshalling.Utf8)]
+    public static partial void Ask(string title, string detail, string b0, string? b1, string? b2);
+
+    [LibraryImport(Lib, EntryPoint = "chvd_recovery_show", StringMarshalling = StringMarshalling.Utf8)]
+    public static partial void RecoveryShow(string title, string body, int canWait, int dark);
+
+    [LibraryImport(Lib, EntryPoint = "chvd_recovery_hide")]
+    public static partial void RecoveryHide();
+
+    [LibraryImport(Lib, EntryPoint = "chvd_recovery_state")]
+    public static partial int RecoveryState();
+
+    [LibraryImport(Lib, EntryPoint = "chvd_recovery_press", StringMarshalling = StringMarshalling.Utf8)]
+    public static partial void RecoveryPress(string answer);
 
     [LibraryImport(Lib, EntryPoint = "chvd_navigate", StringMarshalling = StringMarshalling.Utf8)]
     public static partial void Navigate(string uri);

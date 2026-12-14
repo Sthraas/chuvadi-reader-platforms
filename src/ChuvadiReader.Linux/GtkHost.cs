@@ -33,6 +33,26 @@ internal static unsafe class GtkHost
     internal static void SimulateSessionEnding() => SessionEnding?.Invoke();
 #endif
 
+    /// <summary>BUG-25: the page's web process answers again (true) or stopped answering (false).</summary>
+    public static event Action<bool>? WebResponsive;
+
+    /// <summary>BUG-25: a button on the recovery panel: "reopen", "wait" or "close".</summary>
+    public static event Action<string>? RecoveryAnswer;
+
+    /// <summary>BUG-25: the answer to <see cref="AskAsync"/>'s question: the button's index, -1 when dismissed.</summary>
+    private static TaskCompletionSource<int>? _asked;
+
+    /// <summary>A native question (when the page can't ask). Main thread. The answer is the button's index; the last
+    /// button, Escape or closing the question all give the last index's meaning (cancel).</summary>
+    public static Task<int> AskAsync(string title, string detail, string b0, string? b1 = null, string? b2 = null)
+    {
+        _asked?.TrySetResult(-1);
+        _asked = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var task = _asked.Task;
+        Native.Ask(title, detail, b0, b1, b2);
+        return task;
+    }
+
     /// <summary>AR59: the page's web process stopped ("crashed", "memory" or "api").</summary>
     public static event Action<string>? WebProcessGone;
 
@@ -231,6 +251,16 @@ internal static unsafe class GtkHost
                     break;
                 case Native.WindowEvent.FilesDropped when text is not null:
                     FilesDropped?.Invoke(text.Split('\n', StringSplitOptions.RemoveEmptyEntries));
+                    break;
+                case Native.WindowEvent.WebResponsive:
+                    WebResponsive?.Invoke(text == "1");
+                    break;
+                case Native.WindowEvent.Recovery when text is not null:
+                    RecoveryAnswer?.Invoke(text);
+                    break;
+                case Native.WindowEvent.AskResult when text is not null:
+                    _asked?.TrySetResult(int.TryParse(text, out var chosen) ? chosen : -1);
+                    _asked = null;
                     break;
                 case Native.WindowEvent.WebProcessGone:
                     WebProcessGone?.Invoke(text ?? "crashed");

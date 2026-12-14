@@ -110,19 +110,23 @@ public static class Program
             // static-web-assets manifest beside the app, which WebViewManager reads itself.
             IFileProvider files = Directory.Exists(wwwroot) ? new PhysicalFileProvider(wwwroot) : new NullFileProvider();
             // Drawn page images are served from memory by address (D-158), in process, no server.
-            var manager = new LinuxWebViewManager(services, new PageImageFileProvider(files, services))
-            {
-                StartTheme = theme.Length == 0 ? "light" : theme, // the host page's first paint is in the saved theme
-            };
-            GtkHost.Attach(manager);
+            _pageFiles = new PageImageFileProvider(files, services);
+            _page = NewPage(services, storage);
             var incoming = services.GetRequiredService<IncomingFiles>();
-            WireWindow(services, incoming, instance, manager);
+            WireWindow(services, incoming, instance);
+            WireRecovery(services, storage);
 
             // D-190: closing the window with unsaved marks asks first (Save / Save as / Discard / Cancel).
             var unsaved = services.GetRequiredService<IUnsavedWork>();
             var closeGuard = new WindowCloseGuard(
                 () => unsaved.HasUnsavedWork, unsaved.ConfirmCloseAsync,
-                Native.HoldClose, () => Native.Present(null), Native.Close, GtkHost.Post);
+                Native.HoldClose, () => Native.Present(null), Native.Close, GtkHost.Post)
+            {
+                // BUG-25, as on Windows: when the page that would ask has stopped, ask without it.
+                PageLost = () => Recovery.Lost,
+                WhenPageLost = () => _pageLost.Task,
+                AskWithoutPage = () => AskWithoutPageAsync(unsaved),
+            };
             GtkHost.CloseRequested += closeGuard.OnCloseRequested;
 
             // D-194: a sign-out or shutdown with unsaved work is held, and asked about in the window.
@@ -137,10 +141,8 @@ public static class Program
             unsaved.Changed += () => GtkHost.Post(sessionGuard.Refresh);
             sessionGuard.Refresh();
 
-            _ = manager.AddRootComponentAsync(typeof(ChuvadiReader.Ui.App), "#app", ParameterView.Empty);
-            Mark("root component added");
-            manager.Navigate("/");
-            Mark("navigation started");
+            StartPage(_page);
+            Mark("root component added, navigation started");
             Native.Show(maximized: 1);
             Mark("shown");
 
@@ -156,9 +158,9 @@ public static class Program
                 IncomingWay.Opened);   // AT-46: a launch with files opens them (a drop on the window stays a drop)
             // A later launch's files arrive after the first paint (the socket starts then, off the critical path).
             services.GetRequiredService<IAppReadySignal>().Ready += () => instance.StartListening(GtkHost.RunOnMain);
-            WarnWhenSettingsCantBeSaved(services, storage, manager);
+            WarnWhenSettingsCantBeSaved(services, storage);
 #if CHUVADI_UITEST
-            UiTestDriver.Start(services, manager);
+            UiTestDriver.Start(services, () => _page);
 #endif
 
             Native.Run();
@@ -167,7 +169,7 @@ public static class Program
             // The window is gone, so the page can no longer answer. Components that dispose through
             // JS interop would wait for it forever and keep the process alive with no window. Give
             // disposal a moment, then end, as the Windows app ends when its window closes.
-            var disposed = manager.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(1));
+            var disposed = _page.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(1));
             Mark(disposed ? "disposed" : "disposal still waiting on the page; exiting");
             instance.Dispose(); // frees the lock file and socket for the next launch
             return 0;
@@ -236,14 +238,144 @@ public static class Program
     };
 
     // Same list as the Open dialog (Core: DocumentFormatExtensions.OpenableExtensions), as on Windows.
-    private static void WireWindow(IServiceProvider services, IncomingFiles incoming, DesktopSingleInstance instance, LinuxWebViewManager manager)
+    /// <summary>The page now in the window (BUG-25: a new one replaces a page whose process stopped). Main thread.</summary>
+    private static LinuxWebViewManager _page = null!;
+
+    private static IFileProvider _pageFiles = null!;
+
+    /// <summary>A page over the app's services, attached to the window (not yet started).</summary>
+    private static LinuxWebViewManager NewPage(IServiceProvider services, FileAppStorage storage)
+    {
+        var theme = (storage.GetSync("theme") ?? string.Empty).Trim().ToLowerInvariant();
+        var page = new LinuxWebViewManager(services, _pageFiles)
+        {
+            StartTheme = theme.Length == 0 ? "light" : theme, // the host page's first paint is in the saved theme
+        };
+        GtkHost.Attach(page);
+        return page;
+    }
+
+    private static void StartPage(LinuxWebViewManager page)
+    {
+        _ = page.AddRootComponentAsync(typeof(ChuvadiReader.Ui.App), "#app", ParameterView.Empty);
+        page.Navigate("/");
+    }
+
+    private static readonly PageRecovery Recovery = new();
+
+    /// <summary>Completes when the page now showing stops (BUG-25); a new one for each new page.</summary>
+    private static TaskCompletionSource _pageLost = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    private static Action _reopen = () => { };
+
+    /// <summary>Windows' <c>AskWithoutPage</c>, in a native question: true = close now and lose the unsaved changes.
+    /// "Reopen the window" reopens it (and the person saves from there).</summary>
+    private static Task<bool> AskWithoutPageAsync(IUnsavedWork unsaved)
+    {
+        var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        GtkHost.Post(async () =>
+        {
+            try
+            {
+                if (!unsaved.HasUnsavedWork)
+                {
+                    done.TrySetResult(true);
+                    return;
+                }
+
+                var chosen = await GtkHost.AskAsync(
+                    "Chuvadi's window has stopped working, so it can't show you the files with unsaved changes.",
+                    "Your changes are still kept. Reopen the window to save them?",
+                    "Reopen the window", "Close and lose the changes", "Cancel");
+                if (chosen == 0)
+                {
+                    GtkHost.Post(_reopen);
+                }
+
+                done.TrySetResult(chosen == 1);
+            }
+            catch (Exception)
+            {
+                done.TrySetResult(false);
+            }
+        });
+        return done.Task;
+    }
+
+    /// <summary>BUG-21 / BUG-25, as on Windows: a page whose process stopped, or that stopped answering, gives way to a
+    /// native panel; "Reopen the window" starts a new page over the same app (open files and unsaved changes come back,
+    /// starting at Home), "Keep waiting" brings back the page that was slow, "Close Chuvadi" closes as the window's
+    /// close button does (unsaved work is asked about first, natively when the page is gone).</summary>
+    private static void WireRecovery(IServiceProvider services, FileAppStorage storage)
+    {
+        var recovery = Recovery;
+        void Show(PageRecovery.Panel panel)
+        {
+            var theme = (storage.GetSync("theme") ?? string.Empty).Trim().ToLowerInvariant();
+            var hex = PrePaintColour(theme);
+            var dark = 0.299 * Convert.ToInt32(hex[1..3], 16) + 0.587 * Convert.ToInt32(hex[3..5], 16) + 0.114 * Convert.ToInt32(hex[5..7], 16) < 128;
+            Native.RecoveryShow(panel.Title, panel.Body, panel.CanWait ? 1 : 0, dark ? 1 : 0);
+        }
+
+        GtkHost.WebProcessGone += _ =>
+        {
+            _pageLost.TrySetResult();
+            GtkHost.Post(() => Show(recovery.OnLost()));
+        };
+        GtkHost.WebResponsive += answering =>
+        {
+            if (!answering && recovery.OnUnresponsive() is { } panel)
+            {
+                GtkHost.Post(() => Show(panel));
+            }
+        };
+
+        _reopen = () =>
+        {
+            var old = _page;
+            recovery.OnReopened();
+            _pageLost = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _page = NewPage(services, storage);
+            try
+            {
+                // Letting go of a page whose process has stopped can fail; a new page doesn't depend on it.
+                _ = old.DisposeAsync().AsTask().ContinueWith(t => _ = t.Exception, TaskScheduler.Default);
+            }
+            catch
+            {
+                // as above
+            }
+
+            Native.RecoveryHide();
+            StartPage(_page);
+            LogText("The page was reopened after it stopped.");
+        };
+
+        GtkHost.RecoveryAnswer += answer =>
+        {
+            switch (answer)
+            {
+                case "wait" when recovery.OnWait():
+                    Native.RecoveryHide();
+                    break;
+                case "reopen":
+                    _reopen();
+                    break;
+                case "close":
+                    Native.Close();
+                    break;
+            }
+        };
+    }
+
+    private static void WireWindow(IServiceProvider services, IncomingFiles incoming, DesktopSingleInstance instance)
     {
         // A link that left the page as a navigation (a viewer's handler missed it) asks first, as a viewer's link
         // does (B-43, BUG-01).
         var links = services.GetRequiredService<IExternalLinks>();
         var shell = services.GetRequiredService<ShellService>();
         var escaped = new EscapedLinkGuard(IExternalLinks.IsAllowed,
-            (text, isError, label, action) => _ = manager.Dispatcher.InvokeAsync(() => shell.Notify(text, isError, label, action)),
+            (text, isError, label, action) => _ = _page.Dispatcher.InvokeAsync(() => shell.Notify(text, isError, label, action)),
             links.OpenAsync);
         GtkHost.ExternalLinkRequested += escaped.OnLinkRequested;
         GtkHost.WebProcessGone += OnWebProcessGone;   // AR59
@@ -259,7 +391,7 @@ public static class Program
 
     /// <summary>B-16: one notice when settings can't be written (read-only or full home folder); the app keeps
     /// working with them in memory.</summary>
-    private static void WarnWhenSettingsCantBeSaved(IServiceProvider services, FileAppStorage storage, LinuxWebViewManager manager)
+    private static void WarnWhenSettingsCantBeSaved(IServiceProvider services, FileAppStorage storage)
     {
         var shell = services.GetRequiredService<ShellService>();
         var warned = 0;
@@ -267,7 +399,7 @@ public static class Program
         {
             if (Interlocked.Exchange(ref warned, 1) == 0)
             {
-                _ = manager.Dispatcher.InvokeAsync(() => shell.Notify(
+                _ = _page.Dispatcher.InvokeAsync(() => shell.Notify(
                     $"Chuvadi can't save its settings on this computer ({reason.TrimEnd('.', ' ')}). Changes last until you close it.",
                     isError: true));
             }

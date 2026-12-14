@@ -44,6 +44,9 @@ enum
     CHVD_EVENT_BUTTON_LAYOUT = 9,     /* payload: the desktop's new window-button layout (D-101) */
     CHVD_EVENT_SESSION_END = 10,      /* payload "query": the desktop asks before signing out or shutting down (D-194) */
     CHVD_EVENT_WEB_PROCESS_GONE = 11, /* payload "crashed", "memory" or "api": the page's web process stopped (AR59) */
+    CHVD_EVENT_WEB_RESPONSIVE = 12,   /* payload "1" or "0": the page's web process answers again / stopped answering */
+    CHVD_EVENT_RECOVERY = 13,         /* payload "reopen", "wait" or "close": a button on the recovery panel (BUG-25) */
+    CHVD_EVENT_ASK_RESULT = 14,       /* payload: the chosen button's index, or "-1" (chvd_ask) */
 };
 
 typedef void (*chvd_scheme_fn)(void *request, const char *uri);
@@ -67,6 +70,8 @@ static struct
      * first render (chvd_ready), or the fallback time. */
     GtkWidget *cover;
     guint cover_fallback;
+    GtkWidget *overlay;  /* the web view's overlay: the cover, and the recovery panel (BUG-25) */
+    GtkWidget *recovery; /* the recovery panel while it shows */
     int close_held;     /* set by .NET from inside the close-requested event: that request is held */
 
     /* Sign-out and shutdown (D-194): see "the session" below. */
@@ -377,6 +382,156 @@ static void on_web_process_terminated(WebKitWebView *view, WebKitWebProcessTermi
             : reason == WEBKIT_WEB_PROCESS_TERMINATED_BY_API ? "api" : "crashed");
 }
 
+static void on_responsive(GObject *obj, GParamSpec *spec, gpointer data)
+{
+    (void)spec;
+    (void)data;
+    S.event(CHVD_EVENT_WEB_RESPONSIVE, webkit_web_view_get_is_web_process_responsive(WEBKIT_WEB_VIEW(obj)) ? "1" : "0");
+}
+
+/* ── the recovery panel (BUG-21, BUG-25, as on Windows) ──────────────────── */
+
+static void on_recovery_button(GtkButton *button, gpointer data)
+{
+    (void)button;
+    S.event(CHVD_EVENT_RECOVERY, (const char *)data);
+}
+
+static GtkWidget *recovery_button(const char *label, const char *answer, const char *name)
+{
+    GtkWidget *b = gtk_button_new_with_label(label);
+    gtk_widget_set_name(b, name);
+    g_signal_connect(b, "clicked", G_CALLBACK(on_recovery_button), (gpointer)answer);
+    return b;
+}
+
+/* The page stopped (or stopped answering): the page is hidden and a native panel says so, with Windows' words, which
+ * come from .NET. can_wait shows "Keep waiting"; dark picks the dark theme's colours. Replaces any panel showing.
+ * Main thread. */
+CHVD_EXPORT void chvd_recovery_show(const char *title, const char *body, int can_wait, int dark)
+{
+    if (!S.overlay)
+    {
+        return;
+    }
+
+    if (S.recovery)
+    {
+        gtk_overlay_remove_overlay(GTK_OVERLAY(S.overlay), S.recovery);
+        S.recovery = NULL;
+    }
+
+    static GtkCssProvider *css;
+    if (!css)
+    {
+        css = gtk_css_provider_new();
+        gtk_style_context_add_provider_for_display(gdk_display_get_default(), GTK_STYLE_PROVIDER(css),
+                                                   GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+    }
+
+    gtk_css_provider_load_from_string(css, dark
+        ? ".chvd-recovery { background: #1F1A16; color: #F2EAD6; } .chvd-recovery-title { font-size: 20px; font-weight: 600; }"
+        : ".chvd-recovery { background: #F2EAD6; color: #2B211A; } .chvd-recovery-title { font-size: 20px; font-weight: 600; }");
+
+    GtkWidget *panel = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
+    gtk_widget_add_css_class(panel, "chvd-recovery");
+    gtk_widget_set_name(panel, "chvd-recovery");
+    gtk_widget_set_hexpand(panel, TRUE);
+    gtk_widget_set_vexpand(panel, TRUE);
+
+    GtkWidget *inner = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
+    gtk_widget_set_halign(inner, GTK_ALIGN_CENTER);
+    gtk_widget_set_valign(inner, GTK_ALIGN_CENTER);
+    gtk_widget_set_vexpand(inner, TRUE);
+    gtk_widget_set_size_request(inner, 520, -1);
+
+    GtkWidget *t = gtk_label_new(title ? title : "");
+    gtk_widget_add_css_class(t, "chvd-recovery-title");
+    gtk_label_set_xalign(GTK_LABEL(t), 0);
+    gtk_label_set_wrap(GTK_LABEL(t), TRUE);
+    GtkWidget *b = gtk_label_new(body ? body : "");
+    gtk_label_set_xalign(GTK_LABEL(b), 0);
+    gtk_label_set_wrap(GTK_LABEL(b), TRUE);
+    gtk_label_set_max_width_chars(GTK_LABEL(b), 64);
+
+    GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
+    GtkWidget *reopen = recovery_button("Reopen the window", "reopen", "chvd-recovery-reopen");
+    gtk_widget_add_css_class(reopen, "suggested-action");
+    gtk_box_append(GTK_BOX(row), reopen);
+    if (can_wait)
+    {
+        gtk_box_append(GTK_BOX(row), recovery_button("Keep waiting", "wait", "chvd-recovery-wait"));
+    }
+    gtk_box_append(GTK_BOX(row), recovery_button("Close Chuvadi", "close", "chvd-recovery-close"));
+
+    gtk_box_append(GTK_BOX(inner), t);
+    gtk_box_append(GTK_BOX(inner), b);
+    gtk_box_append(GTK_BOX(inner), row);
+    gtk_box_append(GTK_BOX(panel), inner);
+
+    /* The page can't draw over itself once its process is gone, so it is hidden while the panel shows. */
+    gtk_widget_set_visible(GTK_WIDGET(S.view), FALSE);
+    gtk_overlay_add_overlay(GTK_OVERLAY(S.overlay), panel);
+    S.recovery = panel;
+    gtk_window_present(S.window);
+    gtk_widget_grab_focus(reopen);
+}
+
+/* The panel goes and the page shows again (Keep waiting, or a new page). Main thread. */
+CHVD_EXPORT void chvd_recovery_hide(void)
+{
+    if (S.recovery && S.overlay)
+    {
+        gtk_overlay_remove_overlay(GTK_OVERLAY(S.overlay), S.recovery);
+    }
+
+    S.recovery = NULL;
+    if (S.view)
+    {
+        gtk_widget_set_visible(GTK_WIDGET(S.view), TRUE);
+    }
+}
+
+/* The panel's button with this answer ("reopen", "wait", "close"), or NULL. */
+static GtkWidget *recovery_find(const char *answer)
+{
+    if (!S.recovery || !answer)
+    {
+        return NULL;
+    }
+
+    char name[64];
+    g_snprintf(name, sizeof name, "chvd-recovery-%s", answer);
+    for (GtkWidget *w = gtk_widget_get_first_child(gtk_widget_get_first_child(S.recovery)); w; w = gtk_widget_get_next_sibling(w))
+    {
+        for (GtkWidget *c = gtk_widget_get_first_child(w); c; c = gtk_widget_get_next_sibling(c))
+        {
+            if (g_strcmp0(gtk_widget_get_name(c), name) == 0)
+            {
+                return c;
+            }
+        }
+    }
+
+    return NULL;
+}
+
+/* For the UI tests: 0 no panel, 1 the panel, 2 the panel with "Keep waiting". */
+CHVD_EXPORT int chvd_recovery_state(void)
+{
+    return !S.recovery ? 0 : recovery_find("wait") ? 2 : 1;
+}
+
+/* For the UI tests: presses the panel's button with this answer, as a click does. */
+CHVD_EXPORT void chvd_recovery_press(const char *answer)
+{
+    GtkWidget *button = recovery_find(answer);
+    if (button)
+    {
+        g_signal_emit_by_name(button, "clicked");
+    }
+}
+
 /* ── pointer tracking (for chvd_begin_move) ──────────────────────────────── */
 
 static void on_press(GtkGestureClick *gesture, int n_press, double x, double y, gpointer data)
@@ -463,6 +618,8 @@ static void on_destroy(GtkWidget *widget, gpointer data)
     (void)widget;
     (void)data;
     S.view = NULL;
+    S.overlay = NULL;
+    S.recovery = NULL;
     S.window = NULL;
     chvd_quit();
 }
@@ -1072,6 +1229,7 @@ CHVD_EXPORT int chvd_create_window(const char *title, const char *app_id, int wi
     g_signal_connect(S.view, "decide-policy", G_CALLBACK(on_decide_policy), NULL);
     g_signal_connect(S.view, "load-changed", G_CALLBACK(on_load_changed), NULL);
     g_signal_connect(S.view, "web-process-terminated", G_CALLBACK(on_web_process_terminated), NULL);
+    g_signal_connect(S.view, "notify::is-web-process-responsive", G_CALLBACK(on_responsive), NULL);
 
     GtkGesture *click = gtk_gesture_click_new();
     gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(click), 0);
@@ -1095,6 +1253,7 @@ CHVD_EXPORT int chvd_create_window(const char *title, const char *app_id, int wi
 
     /* The web view under the start-up mark (make_cover), which goes at the app's first render. */
     GtkWidget *overlay = gtk_overlay_new();
+    S.overlay = overlay;
     gtk_overlay_set_child(GTK_OVERLAY(overlay), GTK_WIDGET(S.view));
     S.cover = make_cover();
     gtk_overlay_add_overlay(GTK_OVERLAY(overlay), S.cover);
@@ -1530,6 +1689,33 @@ CHVD_EXPORT void chvd_show_error(const char *title, const char *detail)
     g_main_loop_run(loop);
     g_main_loop_unref(loop);
     g_object_unref(dialog);
+}
+
+static void on_ask_done(GObject *source, GAsyncResult *result, gpointer data)
+{
+    (void)data;
+    int chosen = gtk_alert_dialog_choose_finish(GTK_ALERT_DIALOG(source), result, NULL);
+    char text[16];
+    g_snprintf(text, sizeof text, "%d", chosen);
+    g_object_unref(source);
+    S.event(CHVD_EVENT_ASK_RESULT, text);
+}
+
+/* A question in a native window, modal to the main window, for when the page can't ask (BUG-25: its process stopped).
+ * Up to three buttons; the last is the cancel button and the first the default. The answer arrives as
+ * CHVD_EVENT_ASK_RESULT. Main thread. */
+CHVD_EXPORT void chvd_ask(const char *title, const char *detail, const char *b0, const char *b1, const char *b2)
+{
+    GtkAlertDialog *dialog = gtk_alert_dialog_new("%s", title ? title : "");
+    gtk_alert_dialog_set_detail(dialog, detail ? detail : "");
+    const char *buttons[4] = {b0, b1, b2, NULL};
+    int count = b2 ? 3 : b1 ? 2 : 1;
+    buttons[count] = NULL;
+    gtk_alert_dialog_set_buttons(dialog, buttons);
+    gtk_alert_dialog_set_cancel_button(dialog, count - 1);
+    gtk_alert_dialog_set_default_button(dialog, 0);
+    gtk_alert_dialog_set_modal(dialog, TRUE);
+    gtk_alert_dialog_choose(dialog, S.window, NULL, on_ask_done, NULL);
 }
 
 /* Brings the window to the front for a file handed over by another launch (single instance, the kit's

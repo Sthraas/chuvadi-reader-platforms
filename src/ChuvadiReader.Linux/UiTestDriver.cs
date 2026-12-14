@@ -26,7 +26,7 @@ internal static class UiTestDriver
     private static readonly ConcurrentDictionary<int, TaskCompletionSource<string>> Pending = new();
     private static int _next;
 
-    public static void Start(IServiceProvider services, LinuxWebViewManager manager)
+    public static void Start(IServiceProvider services, Func<LinuxWebViewManager> page)
     {
         GtkHost.JsResult += (token, result) =>
         {
@@ -36,14 +36,14 @@ internal static class UiTestDriver
             }
         };
 
-        var thread = new Thread(() => Loop(services, manager)) { IsBackground = true, Name = "uitest" };
+        var thread = new Thread(() => Loop(services, page)) { IsBackground = true, Name = "uitest" };
         thread.Start();
         Console.Error.WriteLine("[uitest] driver ready");
     }
 
     private static readonly object WriteLock = new();
 
-    private static void Loop(IServiceProvider services, LinuxWebViewManager manager)
+    private static void Loop(IServiceProvider services, Func<LinuxWebViewManager> page)
     {
         string? line;
         while ((line = Console.In.ReadLine()) is not null)
@@ -61,7 +61,7 @@ internal static class UiTestDriver
                 string reply;
                 try
                 {
-                    reply = "OK " + await Run(services, manager, command);
+                    reply = "OK " + await Run(services, page(), command);
                 }
                 catch (Exception ex)
                 {
@@ -144,6 +144,12 @@ internal static class UiTestDriver
             case "start-mark":
                 return await GtkHost.InvokeAsync(() => Native.StartMarkShown() != 0) ? "true" : "false";
 
+            case "recovery-state":
+                // BUG-25: 0 no panel, 1 the panel (page lost), 2 with "Keep waiting" (page not answering).
+                return (await GtkHost.InvokeAsync(() => Native.RecoveryState())).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            case "recovery-press":
+                await GtkHost.InvokeAsync(() => { Native.RecoveryPress(arg); return true; });
+                return "true";
             case "gc-count":
                 return JsonSerializer.Serialize(new { reliefPasses = Platform.GlibcTrim.Relieved });
 
