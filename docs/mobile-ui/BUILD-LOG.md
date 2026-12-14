@@ -1166,3 +1166,14 @@ Evidence:
   1280×800: as on patch 45. Every rail button is ≥ 44 px, centre taps land, and opening a rail moves nothing; the only
   flag is the known landscape Mark case (D-150's pinned Save over Undo / Redo until the rail is scrolled). View card:
   41 controls, all 44 px boxes.
+
+## 15 Dec, 00:20: Foundation 063d684 (patch 47, D-255; Reader main 263d085) merged — head 02abbba8, then this log
+- Clean merge, same code as the 14 Dec trial. **H-38 landed as sent**: moved to `proposal/landed/`, `mobile-ui-hooks-22.patch`
+  removed. Nothing is waiting on Foundation; the mobile.js tap type-ahead note in FOR-FOUNDATION is just for their information.
+- CI as the workflows run it: 0 warnings; ChuvadiReader.Tests 546 / 10 skipped (DeepWorkTests passed this time);
+  TrimProbe 63 / 63; Hosting 220, WebUi 61, MobileUi 16 — 843 pass.
+- **N-8 (b) by touch** (`findprefill.py`, rail Find on the tablet): 1280×800 and 800×1280 each pass 5 of 5 — the selected word
+  fills the box highlighted, typing replaces it, and keys typed straight after the tap come out in order ("layer").
+- Full touch suite on fresh hosts (no hooks outstanding), all four sizes: 84 runs, **686 checks pass, 0 fail**.
+- **Stopped here on Arun's instruction (15 Dec 00:38 IST, to save usage):** no new work or runs until told to resume.
+  Check-ins are look-only, every 60 minutes.
