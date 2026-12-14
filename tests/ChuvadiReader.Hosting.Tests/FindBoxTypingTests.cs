@@ -40,3 +40,15 @@ public class SplitStatusTests
         Assert.Contains("ShellService.LockedFirstText", split);
     }
 }
+
+/// <summary>WT-29: in the page-operation card's list, a file that loses nothing reads "nothing is left out".</summary>
+public class PageOpCardWordingTests
+{
+    [Fact]
+    public void A_file_that_loses_nothing_reads_plainly_in_the_list()
+    {
+        var layout = File.ReadAllText(Path.Combine([AppContext.BaseDirectory, "UiSources", "Layout", "MainLayout.razor"]));
+        Assert.Contains(@": ""nothing is left out"";", layout);
+        Assert.DoesNotContain(@": ""none of what is left out""", layout);
+    }
+}

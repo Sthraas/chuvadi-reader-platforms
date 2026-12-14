@@ -782,7 +782,7 @@
     {
         if (f.Lost.Count == 0)
             return one ? $"{f.FileName} has none of what is left out (bookmarks, form fields, links to places in the file, page labels, language, tags)."
-                       : "none of what is left out";
+                       : "nothing is left out";   // WT-29: was "none of what is left out", hard to read in the list
         string items = f.Lost.Count == 1 ? f.Lost[0] : string.Join(", ", f.Lost.Take(f.Lost.Count - 1)) + " and " + f.Lost[^1];
         return one ? $"The new file will not have the {items} of {f.FileName}." : $"its {items}";
     }

@@ -1658,3 +1658,8 @@ Checked each against the code as it is now:
   - The Reader's Find highlights go through it with the page's view turn (`RotationFor`). The F-1 extra depth is added first, in the page's own direction.
   - Find's jump measures the highlight on screen, so it follows.
 - **Proof:** new `ViewTurnTests`, 3 of 3: unturned unchanged; a quarter puts a top-left line at the right, running down the screen ("the fifth column from the right", as Web Test expects); a half and three quarters; a quarter each way is no turn. Hosting 205 of 205 (`TurnedPageUiTests` follows the new markup, in a second commit). The live check is Web Test's WT-37 step.
+
+### 129. Patch 45, piece 10: the page-operation card's list reads "nothing is left out" (WT-29) (14 Dec)
+- **The fault (Web Test WT-29, Low):** in the D-198 card's list, a file that loses nothing read "layered.pdf: none of what is left out", which is hard to read.
+- **The change (shared Ui text, `MainLayout.razor`, Web Test's words):** "layered.pdf: nothing is left out". The one-file sentence is unchanged.
+- **Proof:** new `PageOpCardWordingTests`.
