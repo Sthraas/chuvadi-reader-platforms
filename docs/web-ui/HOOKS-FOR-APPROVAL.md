@@ -368,7 +368,7 @@ Arun chose "Appearance is saved in this browser" (the footer shows under every S
 - **Pros:** true on every Settings page (Reading, Saving etc. are not kept on the portal). **Cons:** a longer line (fits on the 390 px phone on one line).
 - **Heads-up for Web and Web Test:** `platform/web-next` (W-10) and `tests/web-test/wt36_probe.py` on `platform/web-test` look for the exact words "Saved in this browser" (capital S) — the probe would report a failure once this lands. They need the new words.
 
-## For the Foundation, patch 47 — N-8 (b), D-254: Find filled from the selection opens highlighted, so typing replaces it (14 Dec, 20:15 IST)
+## Taken by the Foundation (patch 47 piece 12, commit 9707886e, byte for byte as sent) — N-8 (b), D-254: Find filled from the selection opens highlighted, so typing replaces it (14 Dec, 20:15 IST)
 Exact diff against `platform/foundation` **9687c8c4** (patch 47 pieces 1–11): **`docs/web-ui/proposal/web-ui-n8-find-highlights-selection.patch`** — 4 files, +50 −2:
 - `wwwroot/js/reader.js`: new `focusSelect(el)` — `el.focus(); el.select();` in one step.
 - `Pages/Reader.razor` `OpenFind()` (PDF): when the box was filled from the selection, `focusSelect` in place of `FocusAsync`; otherwise unchanged.
