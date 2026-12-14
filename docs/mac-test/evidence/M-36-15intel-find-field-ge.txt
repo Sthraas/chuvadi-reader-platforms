@@ -1,0 +1,129 @@
+AXApplication title="Chuvadi"
+  AXWindow[AXStandardWindow] title="Chuvadi" @410,88 1100x720
+    AXGroup[iOSContentGroup] @410,88 1100x720
+      AXGroup @410,88 1100x720
+        AXGroup @410,88 1100x720
+          AXGroup @410,88 1100x720
+            AXGroup @410,88 1100x720
+              AXGroup @410,88 1100x720
+                AXWebArea @410,88 1100x720
+                  AXGroup desc="banner" @410,88 1100x40
+                    AXButton desc="Close" @422,100 15x15
+                    AXButton desc="Minimize" @446,100 15x15
+                    AXButton desc="Zoom" @470,100 15x15
+                    AXButton desc="Cசhuvadi" @505,97 75x21
+                    AXStaticText desc="five-pages.pdf" @658,99 94x16
+                    AXButton desc="Close tab" @757,99 18x17
+                    AXButton desc="Open document" @784,94 25x27
+                    AXButton desc="Tab actions" @818,94 25x27
+                    AXButton desc="Previous page" @899,95 25x25 disabled
+                    AXTextField desc="page number" value="1" @925,97 39x21
+                    AXStaticText desc="/" @969,99 15x17
+                    AXStaticText desc="5" @983,99 8x17
+                    AXButton desc="Next page" @996,95 25x25
+                    AXButton desc="Document" @1293,93 102x29
+                    AXButton desc="⌘K" @1402,93 60x29
+                    AXButton desc="Toggle light and dark" @1470,93 28x29
+                  AXGroup desc="Modes and places, navigation" @410,128 208x654
+                    AXButton desc="Read 1" @418,136 191x46
+                    AXButton desc="Mark 2" @418,184 191x46
+                    AXButton desc="Arrange 3" @418,232 191x46
+                    AXButton desc="Protect 4" @418,280 191x46
+                    AXButton desc="Open ⌘O" @418,343 191x40
+                    AXButton desc="Find ⌘F" @418,385 191x40
+                    AXButton desc="Library" @418,427 191x40
+                    AXButton desc="Home" @418,469 191x40
+                    AXButton desc="Settings" @418,692 191x40
+                    AXButton desc="Collapse the side bar" @418,734 191x40
+                  AXGroup desc="main" @618,128 892x654
+                    AXGroup @830,208 91x19
+                      AXStaticText desc="Page 1 of five" @830,193 91x20
+                    AXGroup @830,237 136x11
+                      AXStaticText desc="Chuvadi Mac test phrase marker-1." @830,228 136x12
+                    AXGroup @830,250 175x11
+                      AXStaticText desc="The quick brown fox jumps over the lazy dog." @830,241 175x12
+                    AXGroup @830,263 197x12
+                      AXStaticText desc="Discharge summary - ward 4 - patient record 0042." @830,254 197x12
+                    AXGroup @830,276 212x12
+                      AXStaticText desc="Lorem ipsum dolor sit amet, consectetur adipiscing elit." @830,267 212x12
+                    AXGroup @830,289 142x12
+                      AXStaticText desc="Unique word for find: zebracrossing1" @830,280 142x12
+                    AXButton desc="Send page 1 to a desk" @1180,135 31x30
+                    AXGroup @830,862 91x19
+                      AXStaticText desc="Page 2 of five" @830,847 91x20
+                    AXGroup @830,891 136x11
+                      AXStaticText desc="Chuvadi Mac test phrase marker-2." @830,882 136x12
+                    AXGroup @830,904 175x11
+                      AXStaticText desc="The quick brown fox jumps over the lazy dog." @830,895 175x12
+                    AXGroup @830,917 197x12
+                      AXStaticText desc="Discharge summary - ward 4 - patient record 0042." @830,908 197x12
+                    AXGroup @830,930 212x12
+                      AXStaticText desc="Lorem ipsum dolor sit amet, consectetur adipiscing elit." @830,921 212x12
+                    AXGroup @830,943 142x12
+                      AXStaticText desc="Unique word for find: zebracrossing2" @830,934 142x12
+                    AXButton desc="Send page 2 to a desk" @1180,789 31x30
+                    AXGroup @830,1516 91x19
+                      AXStaticText desc="Page 3 of five" @830,1501 91x20
+                    AXGroup @830,1545 136x11
+                      AXStaticText desc="Chuvadi Mac test phrase marker-3." @830,1536 136x12
+                    AXGroup @830,1558 175x11
+                      AXStaticText desc="The quick brown fox jumps over the lazy dog." @830,1549 175x12
+                    AXGroup @830,1571 197x12
+                      AXStaticText desc="Discharge summary - ward 4 - patient record 0042." @830,1562 197x12
+                    AXGroup @830,1584 212x12
+                      AXStaticText desc="Lorem ipsum dolor sit amet, consectetur adipiscing elit." @830,1575 212x12
+                    AXGroup @830,1597 142x12
+                      AXStaticText desc="Unique word for find: zebracrossing3" @830,1588 142x12
+                    AXButton desc="Send page 3 to a desk" @1180,1443 31x30
+                    AXStaticText desc="page" @983,2407 37x18
+                    AXStaticText desc="4" @1019,2407 8x18
+                    AXButton desc="Send page 4 to a desk" @1126,2097 31x30
+                    AXStaticText desc="page" @983,3061 37x18
+                    AXStaticText desc="5" @1019,3061 8x18
+                    AXButton desc="Send page 5 to a desk" @1126,2751 31x30
+                    AXTextField value="ge" @800,147 220x31
+                    AXButton desc="word" @1026,149 44x27
+                    AXButton desc="Previous (Shift+Enter)" @1120,149 27x27 disabled
+                    AXButton desc="Next (Enter)" @1152,149 27x27 disabled
+                    AXButton desc="Close (Esc)" @1184,149 27x27
+                    AXGroup desc="This page" @753,738 504x42
+                      AXStaticText desc="p" @763,748 14x17
+                      AXStaticText desc="1" @776,748 8x17
+                      AXButton desc="Rotate page" @793,742 109x30
+                      AXButton desc="To desk" @903,742 86x30
+                      AXButton desc="Snapshot" @989,742 94x30
+                      AXButton desc="Bookmark" @1085,742 98x30
+                      AXButton desc="Peek" @1184,742 69x30 disabled
+                    AXGroup desc="READ, complementary" @1392,128 64x654
+                      AXStaticText desc="TOOLS" @1409,138 31x12
+                      AXButton desc="Pages & outline" @1401,158 47x38
+                      AXButton desc="Add bookmark" @1401,198 47x38
+                      AXButton desc="Snapshot" @1401,238 47x38
+                      AXButton desc="Layers" @1401,278 47x38
+                      AXButton desc="Measure" @1401,318 47x38
+                      AXButton desc="Signatures" @1401,358 47x38
+                      AXButton desc="Find" @1401,398 47x38
+                      AXButton desc="Print" @1401,451 47x38
+                      AXButton desc="Immersive" @1401,491 47x38
+                    AXGroup desc="VIEW, complementary" @1456,128 54x654
+                      AXStaticText desc="VIEW" @1471,138 25x12
+                      AXButton desc="Zoom in" @1463,158 41x36
+                      AXStaticText desc="54" @1474,201 13x14
+                      AXStaticText desc="%" @1486,201 7x14
+                      AXButton desc="Zoom out" @1463,222 41x36
+                      AXButton desc="Fit width" @1463,273 41x36
+                      AXCheckBox[AXSwitch] desc="Fit page" value="1" @1463,311 41x36
+                      AXCheckBox[AXSwitch] desc="Single page" value="1" @1463,362 41x36
+                      AXButton desc="Two-page" @1463,400 41x36
+                      AXButton desc="Cover alone" @1463,438 41x36
+                      AXButton desc="Rotate view" @1463,489 41x36
+                      AXButton desc="Hand" @1463,527 41x36
+                      AXButton desc="Loupe" @1463,565 41x36
+                      AXButton desc="More view options" @1463,616 41x36
+                  AXGroup desc="content information" @410,782 1100x26
+                    AXStaticText desc="offline · on this device" @435,788 152x14
+                    AXStaticText desc="RU" @614,789 10x12
+                    AXStaticText desc="Runner" @633,788 39x14
+                    AXStaticText desc="Read · page 1 of 5" @696,788 114x14
+                    AXStaticText desc="v1.0.0-preview" @1347,788 89x14
+                    AXStaticText desc="10:48:25" @1447,788 51x14
