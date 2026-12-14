@@ -1736,3 +1736,8 @@ Checked each against the code as it is now:
   - The M-30 twin-click replays stay 9 of 9, and WT-33 stays 20 of 20.
   - Platforms solution 0 warnings. Core 546 of 556 (10 skipped as before), WebUi 61, Mobile 16, Hosting 207 of 207. One full run had a single `SingleInstanceTests` stalled-launch timing miss under load; it passed on two full reruns and on its own, and nothing it touches changed.
 - **Live check:** Mac Test's P26 control step on macOS 26, both variants. Whether WebKit still holds the stand-in pointer down after the release is Apple's side (FB-1 family).
+
+### 140. Patch 47, piece 4: an engine's last words are its own (Android's P-14) (14 Dec)
+- **The fault (Android's engine proofs, run 113):** after an engine ended for memory, every later crash of a new engine read "memory" ("it needed too much memory") instead of "stopped". `EngineConnection.LastDyingLine` was kept from the engine before and decided the reason for the next stop. Every host has it (a desktop job-object or RLIMIT stop that writes "Out of memory", then a crash); Android saw it first.
+- **The change (Android's exact patch, `docs/android/proposal/P-14-dying-line-per-engine.patch` on platform/android fba6e6ce):** `LastDyingLine = null` when a new engine starts.
+- **Proof:** Android's `EngineReasonPerEngineTests` (a memory stop, then a crash; the second reads "stopped"). It fails without the line (Expected "stopped", Actual "memory") and passes with it. Hosting 208 of 208, Core 546 of 556 (10 skipped as before), WebUi 61, Mobile 16; Platforms solution 0 warnings. Android's composition can drop its copy once patch 47 lands.
