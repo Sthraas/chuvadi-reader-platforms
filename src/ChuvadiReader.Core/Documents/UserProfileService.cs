@@ -10,16 +10,18 @@ namespace ChuvadiReader.Core.Documents;
 /// </summary>
 public sealed class UserProfileService
 {
-    private const string StorageKey = "name";
+    public const string StorageKey = "name";
     private readonly IAppStorage _storage;
     private string? _preferred;
 
     private readonly IAccount? _account;
 
     /// <param name="account">Who is using the app (desktop: the OS account; Web: the Sangam identity).</param>
-    public UserProfileService(IAppStorage storage, IAccount? account = null)
+    /// <param name="appearance">D-251: where the host keeps appearance settings, if apart from the rest (the portal:
+    /// the person's browser); the greeting name goes with them.</param>
+    public UserProfileService(IAppStorage storage, IAccount? account = null, IAppearanceStorage? appearance = null)
     {
-        _storage = storage;
+        _storage = AppearanceSettings.Route(storage, appearance);
         _account = account;
     }
 

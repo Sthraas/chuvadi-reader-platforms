@@ -1691,3 +1691,19 @@ Checked each against the code as it is now:
 ### 133. Took Reader main 5b1efb8: patch 44 merged (PR #38, D-250) (14 Dec)
 - **The merge:** a plain merge, no rebase or force. Reader main's code equals this branch's patch 44 state (2f12320a) file for file, so every conflict resolved to this branch: the build log, and `ProcessParseEngineHost` where patch 45's `AfterStart` sits beside patch 44's profile. The merge changes no code here.
 - **Patch 45's PR branch** (platform-foundation-45) takes 5b1efb8 the same way, so it opens against main showing only patch 45.
+
+### 134. Patch 46, piece 1: the greeting name is kept with the appearance settings (D-251) (14 Dec)
+- **Decision (D-251, as D-247 said):** on the portal the greeting name lives in the person's browser with the appearance settings, not with the session.
+- **The change:**
+  - `AppearanceSettings.Keys` gains `name` (`UserProfileService.StorageKey`).
+  - `UserProfileService` routes its storage through `AppearanceSettings.Route` with the host's `IAppearanceStorage` (an optional parameter, as `ThemeService` and `PreferencesService` have).
+  - Desktop hosts are unchanged: their store isn't apart, so everything stays where it was.
+- **Proof:** `AppearanceStorageTests`: the key list now includes `name`, and a greeting name set on a host that keeps appearance apart goes to the browser store and not to the session's. Hosting 206 of 206; the profile tests 6 of 6.
+
+### 135. Patch 46, piece 2: the portal's Settings footer says what is kept, "Appearance is saved in this browser" (Web UI N-7 (b), D-250 (1)) (14 Dec)
+- **Why:** the footer shows under every Settings page, but on the portal only appearance (and, from piece 1, the greeting name) is kept in the browser. "Saved in this browser" read as if every setting were.
+- **The change (Web UI's exact diff, `docs/web-ui/proposal/web-ui-n7-settings-footer-appearance.patch`; Web UI owns the text):** `PlatformText.SettingsSaved` reads "Appearance is saved in this browser" on the portal; the desktop apps keep "Changes save automatically".
+- **Proof:** `PortalWordingTests` (Web UI's update), WebUi 61 of 61; Platforms solution 0 warnings.
+
+### 136. Took Reader main 172d177: patch 45 merged (PR #39, D-252) (14 Dec)
+- **The merge:** a plain merge. Reader main's code equals this branch's patch 45 state (5d759a11) file for file, so only the build log conflicted; it resolved to this branch. Patch 46's pieces 1 and 2 sit on top unchanged.
