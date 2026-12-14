@@ -51,6 +51,19 @@ in the app's own storage. So it opens the same path the desktop engine does.
 
 **Lean (a).**
 
+**E-C (for Foundation; found in run 103). Pool threads keep Android's default stack.** Mono on Android doesn't apply
+`System.Threading.DefaultStackSize` to thread-pool threads: 8 MB of recursion on one ended the engine (SIGSEGV on ".NET TP
+Worker"). It is contained (the app lived; the next request had a new engine in 0.6 s), but the deep files that 16 MB
+makes safe on the desktop would stop the engine on Android. The proofs now measure how deep a pool thread goes.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Foundation: the engine does its library work on its own 16 MB threads, not the pool** (a small worker in `EngineServer`) | Same depth on every host, Mono or CoreCLR; doesn't rely on a runtime setting | A shared change in Foundation's engine |
+| (b) Accept it on Android | Nothing to change | Deep but legitimate files stop the engine on Android only |
+| (c) Wait for CoreCLR on Android (.NET 11 makes it MAUI's default) | No work now | Months away; Android ships on .NET 10 |
+
+**Lean (a)**, as an ask to Foundation with the measured depths once run 104 has them.
+
 ## Not in this step
 
 - **D-221's tiles and size check** for pages bigger than about A2: shared rendering in the Ui and Core, Foundation's

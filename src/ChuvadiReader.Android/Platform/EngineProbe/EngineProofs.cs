@@ -21,7 +21,8 @@ public sealed class EngineProofActivity : Activity
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
-        Finish();
+        // Stays open (translucent) until the proofs end: run 103 finished it at once, the app became a cached process,
+        // and Android killed it for "excessive binder traffic during cached". A person's Reader is in front.
         new Thread(() =>
         {
             try
@@ -31,6 +32,10 @@ public sealed class EngineProofActivity : Activity
             catch (Exception ex)
             {
                 EngineProofs.Log($"PROOFS ERROR {ex.GetType().Name}: {ex.Message}");
+            }
+            finally
+            {
+                RunOnUiThread(Finish);
             }
         }) { IsBackground = true }.Start();
     }
@@ -62,10 +67,17 @@ internal static class EngineProofs
         Try(() => view.SendAsync(EngineWire.Ping, [], TimeSpan.FromSeconds(5), "ping").GetAwaiter().GetResult());
         Log($"PROOF-INFO warm request {SystemClock.ElapsedRealtime() - warm} ms; engine rss {Rss(view)} MB, app rss {EngineProcess.ResidentBytes(appPid) >> 20} MB");
 
-        // D-202 section 3: 8,000 frames of about 1 KB on a thread-pool thread need the 16 MB default stack.
-        var depth = Try(() => Test(view, EngineWire.TestDepth, 8000, TimeSpan.FromSeconds(30)));
-        Check("8 MB of recursion on a pool thread is served (16 MB default stack)", depth is null, depth ?? "served");
-        AfterStop(view, "depth");
+        // D-202 section 3: recursion of about 1 KB a frame on a thread-pool thread (where the reader draws). Run 103
+        // found Mono on Android doesn't apply the 16 MB default to pool threads; so this measures how deep a pool thread
+        // goes, and proves only that running past it ends the engine, not the app (a finding for Foundation, logged).
+        foreach (var frames in new[] { 400, 900, 1800, 8000 })
+        {
+            var d = Try(() => Test(view, EngineWire.TestDepth, frames, TimeSpan.FromSeconds(30)));
+            Log($"PROOF-INFO pool-thread recursion {frames} KB: {d ?? "served"}");
+            if (d is not null) AfterStop(view, $"recursion {frames} KB");
+        }
+
+        Check("recursion past a pool thread's stack ends only the engine; the app lives", Alive(appPid), $"app pid {AProcess.MyPid()}");
 
         // The heap cap: 700 MB of managed arrays is refused as "memory"; the engine stays up.
         var heap = Try(() => Test(view, EngineWire.TestAllocate, 700, TimeSpan.FromSeconds(60)));

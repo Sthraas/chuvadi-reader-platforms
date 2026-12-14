@@ -1388,3 +1388,22 @@ Design and proofs: `docs/android/ENGINE-STEP-4.md`. Host only, no shared file ch
   here, so the device proofs run in CI.
 - Questions logged for Arun (E-A heap cap on low-memory phones, E-B paths vs handles), leans (a) and (a); working on
   the leans meanwhile.
+
+**Run 102** ([49214205102](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/49214205102), full, head
+dde8f71): **green on all four with every document read in the engine.** Phone API 36 53/53 platform checks, tablet API
+36 55/55, API 35 WebView gate 4/4 on both, gestures 11/11 and 13/13. E2 holds on all four (no engine before the first
+document), and check 10 passes on both API 36 devices (engine killed from outside; the next PDF drew on a new engine in
+the same app process).
+
+**Run 103** ([49214222726](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/49214222726), engine proofs):
+4 of 7 on the phone, and two findings:
+- **The proofs' own fault:** the proof activity finished at once, so the app became a cached process, and Android
+  killed it for "excessive binder traffic during cached" during the native-memory case. Fixed: the activity stays in
+  front until the proofs end, as a person's Reader is.
+- **A real finding for Foundation: Mono on Android doesn't apply `System.Threading.DefaultStackSize` to thread-pool
+  threads.** 8 MB of recursion on a pool thread ended the engine with SIGSEGV on ".NET TP Worker" (contained: the app
+  lived and the next request got a new engine in 586 ms). The engine's own parse thread has 16 MB, but the reader draws
+  on pool threads, so on Android those keep the platform default. The proof now measures how deep a pool thread goes
+  (400, 900, 1800, 8000 KB) and checks only containment; the ask goes to Foundation (ENGINE-STEP-4.md, E-C).
+- Also seen: the emulators count as low-memory phones (the 512 MB stop applies), and the first engine start took 1.6 s
+  on a just-booted phone-36 emulator, 0.5 s for the next.
