@@ -886,3 +886,6 @@ out.
   the workflow's `mac_engine` input becomes `mac_no_engine` (comparison runs reading in the app); the smoke drops
   `CHVD_MAC_ENGINE` and adds a check that a plain launch reads its PDFs in the engine (or, with `CHVD_NO_ENGINE=1`,
   that none starts). On the go: apply it, delete the patch file, CI on all four, head to the coordinator.
+  - Trial run 49259132370 (0ba91abf + the patch): **0 failed on macos-26, macos-15 and xcode-27**. The new check
+    passes (a plain launch reads its PDFs in the engine); single instance, ⌘Q close guard and quit-without-crash pass
+    with engines running; deep nesting and memory proofs pass. Intel still running.
