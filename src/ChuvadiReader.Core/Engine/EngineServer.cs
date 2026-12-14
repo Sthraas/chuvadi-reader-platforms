@@ -344,8 +344,9 @@ public sealed partial class EngineServer
         switch (op)
         {
             case EngineWire.TestDepth:
-                // On a thread-pool thread, as the reader's own render worker is: proves the default stack applies there.
-                Task.Run(() => Recurse(amount)).GetAwaiter().GetResult();
+                // D-249 (5): on a deep-work thread, where the reader draws pages: proves its stated 16 MB stack (on every
+                // runtime, Mono's pool included, whose stack the engine's runtime setting can't raise).
+                DeepWork.RunAsync(() => Recurse(amount)).GetAwaiter().GetResult();
                 return [];
             case EngineWire.TestAllocate:
                 for (var i = 0; i < amount; i++) _held.Add(GC.AllocateUninitializedArray<byte>(1024 * 1024));

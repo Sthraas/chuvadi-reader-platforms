@@ -1,0 +1,54 @@
+using System.Text.RegularExpressions;
+using Xunit;
+using Path = System.IO.Path;
+
+namespace ChuvadiReader.Hosting.Tests;
+
+/// <summary>AT-49 (Mobile UI's H-37): a phone or tablet keyboard leaves a search word as it was typed. Every Find box
+/// asks for no capitals, no corrections and no spell-check.</summary>
+public class FindBoxTypingTests
+{
+    private static string Ui(params string[] path) => File.ReadAllText(Path.Combine([AppContext.BaseDirectory, "UiSources", .. path]));
+
+    [Theory]
+    [InlineData("Reader.razor", "rfind-box", 2)]
+    [InlineData("Bench.razor", "sf-input", 1)]
+    public void Every_find_box_takes_the_word_as_typed(string page, string box, int count)
+    {
+        var inputs = Regex.Matches(Ui("Pages", page), $@"<input class=""{box}""[^>]*").Select(m => m.Value).ToList();
+        Assert.Equal(count, inputs.Count);
+        Assert.All(inputs, i =>
+        {
+            Assert.Contains(@"autocapitalize=""off""", i);
+            Assert.Contains(@"autocorrect=""off""", i);
+            Assert.Contains(@"spellcheck=""false""", i);
+        });
+    }
+}
+
+/// <summary>AT-43: Split says why a chosen file wasn't taken while no file is in (its status line was only drawn
+/// once a file was in, so the WT-32 sentence never showed).</summary>
+public class SplitStatusTests
+{
+    [Fact]
+    public void Split_shows_its_status_before_a_file_is_in_and_names_a_lock()
+    {
+        var split = File.ReadAllText(Path.Combine([AppContext.BaseDirectory, "UiSources", "Pages", "Split.razor"])).ReplaceLineEndings("\n");   // Windows checks out CRLF
+        var empty = split[split.IndexOf("@if (_sourcePath is null)", StringComparison.Ordinal)..split.IndexOf("    else\n    {\n        <div class=\"ssource\">", StringComparison.Ordinal)];
+        Assert.Contains("@_status", empty);
+        Assert.Contains("PdfPasswordRequiredException", split);
+        Assert.Contains("ShellService.LockedFirstText", split);
+    }
+}
+
+/// <summary>WT-29: in the page-operation card's list, a file that loses nothing reads "nothing is left out".</summary>
+public class PageOpCardWordingTests
+{
+    [Fact]
+    public void A_file_that_loses_nothing_reads_plainly_in_the_list()
+    {
+        var layout = File.ReadAllText(Path.Combine([AppContext.BaseDirectory, "UiSources", "Layout", "MainLayout.razor"]));
+        Assert.Contains(@": ""nothing is left out"";", layout);
+        Assert.DoesNotContain(@": ""none of what is left out""", layout);
+    }
+}
