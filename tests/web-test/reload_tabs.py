@@ -55,7 +55,10 @@ with sync_playwright() as p:
     n1 = pg.evaluate("document.querySelectorAll('.mk-shape.rect:not(.draft)').length")
     check("reload: an unsaved mark is NOT kept (documented in the Web build log §34) — recorded, see WT-23", n0 == 1 and n1 == 0, (n0, n1, [l for l in pg.evaluate("document.body.innerText").splitlines() if "unsaved" in l or "shape" in l][:2]))
     # second browser tab of the same person sees the same tabs
-    p2 = c.new_page(); goto_new_tab(p2, B + "/", wait_until="commit"); p2.wait_for_selector("nav.leftbar", timeout=30000)   # OBS-1: wait for the page, not the load event; p2.wait_for_timeout(2500)
+    p2 = c.new_page(); goto_new_tab(p2, B + "/", wait_until="commit"); p2.wait_for_selector("nav.leftbar", timeout=30000)   # OBS-1: wait for the page, not the load event
+    for _ in range(20):  # the tabs arrive with the session (~1.4 s with the portal's engine, 14 Dec); wait up to 10 s
+        if len(p2.evaluate(TABS)) == 2: break
+        p2.wait_for_timeout(500)
     check("a second browser tab of the same person shows the same tabs", len(p2.evaluate(TABS)) == 2, p2.evaluate(TABS))
     # another person sees none
     c2 = b.new_context(); sign_in_as(c2, B, "rl2-" + engine); q = c2.new_page(); q.goto(B + "/"); q.wait_for_selector("nav.leftbar"); q.wait_for_timeout(2000)
@@ -78,7 +81,10 @@ with sync_playwright() as p:
     held = wp()[mine]; imgs = pg.evaluate(IMGS)
     live = [c.request.get(BS + "/" + h).status for h in imgs[:2]]
     pg.wait_for_url("**/signed-out*", timeout=120000); pg.wait_for_timeout(2500)
-    after = [c.request.get(BS + "/" + h).status for h in imgs[:2]]; w = wp(); now = w.get(mine)
+    after = [c.request.get(BS + "/" + h).status for h in imgs[:2]]; t_end = time.time(); now = wp().get(mine)
+    while now is not None and now >= held - 100 and time.time() - t_end < 30:  # the worker stops (or gives memory back) a little after the session ends
+        pg.wait_for_timeout(2000); now = wp().get(mine)
+    print(f"INFO [{engine}] after expiry: worker {'stopped' if now is None else str(now) + ' MB'} {time.time() - t_end:.0f} s after the signed-out page")
     check("after two reloads: both tabs shown", len(tabs) == 2, tabs)
     check("after two reloads and expiry: images gone", tabs and live and all(s == 200 for s in live) and all(s == 404 for s in after), (tabs, live, after))
     check("after two reloads and expiry: memory given back", now is None or now < held - 100, f"idle {idle} MB, with documents {held} MB, after {now if now is not None else 'worker stopped'} MB")

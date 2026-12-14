@@ -63,6 +63,8 @@ Development sign-in in scripts: `pdfs.sign_in_as(context, base, name)` sets the 
 - **Runner names:** the repo's `env/queue-*.sh` use `/tmp/queue.txt`, `/tmp/queue.idx`, `/tmp/queue.log` and need `PUB` and `OUT` set: `PUB=/tmp/pubNN OUT=/tmp/outNN bash /tmp/queue-go.sh 100000`.
 - **Clean restore (WT-39):** while GHSA-rqwp-67g9-2w53 is unfixed in Ui, add `-p:NuGetAudit=false` to build/test/publish on the command line (test only; no file change).
 - **.NET workloads:** after installing the SDK, run `dotnet workload update --version 10.0.403` from outside the repo, or the build fails with MSB4242.
+- **Fixtures made by `env/make-small-corpora.py`:** also `/tmp/p35` (session_path, with the marker words) and `/tmp/pis/large-6.pdf` (reload_tabs, page_image_sec). A probe that prints `0 pass, 0 fail` in the queue log has not run: look at its output before counting it.
+- **`mark_position`** prints JSON lines; summarise with `python3 tests/web-test/mpsum.py <mp-*.txt>` (16 cases; Text rows have no saved size by design).
 - **Memory:** don't run extra portals (6097/6098) beside the queue; on 4 Dec that ran the sandbox out of memory and the kernel killed Sangam.
 
 - **OBS-1:** Firefox under Playwright sometimes never reports "load" for a later page in the same context; the page is fine. Shows as `Page.goto` time-outs (1–3 of 16 M-27 cases, some `comeback.py` runs).

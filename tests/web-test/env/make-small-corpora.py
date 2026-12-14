@@ -32,3 +32,8 @@ for path, words in (("/tmp/p35/secret-of-a.pdf", "SECRET OF PERSON A"), ("/tmp/p
     cv = canvas.Canvas(path); cv.setFont("Helvetica-Bold", 36); cv.drawString(72, 700, words); cv.showPage(); cv.save()
 Image.new("RGB", (200, 120), (200, 60, 60)).save("/tmp/p35/server-pic.png")
 print("made /tmp/p35")
+
+# /tmp/pis/large-6.pdf — reload_tabs.py and page_image_sec.py (large-format colour pages, drawn as images)
+src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "page_image_sec.py")).read()
+i = src.index("def large_pdf"); j = src.index("\n\n", i); ns = {}; exec("import os\n" + src[i:j], ns)
+os.makedirs("/tmp/pis", exist_ok=True); ns["large_pdf"]("/tmp/pis/large-6.pdf"); print("made /tmp/pis")
