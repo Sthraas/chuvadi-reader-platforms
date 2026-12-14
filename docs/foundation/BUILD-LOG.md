@@ -1699,3 +1699,8 @@ Checked each against the code as it is now:
   - `UserProfileService` routes its storage through `AppearanceSettings.Route` with the host's `IAppearanceStorage` (an optional parameter, as `ThemeService` and `PreferencesService` have).
   - Desktop hosts are unchanged: their store isn't apart, so everything stays where it was.
 - **Proof:** `AppearanceStorageTests`: the key list now includes `name`, and a greeting name set on a host that keeps appearance apart goes to the browser store and not to the session's. Hosting 206 of 206; the profile tests 6 of 6.
+
+### 135. Patch 46, piece 2: the portal's Settings footer says what is kept, "Appearance is saved in this browser" (Web UI N-7 (b), D-250 (1)) (14 Dec)
+- **Why:** the footer shows under every Settings page, but on the portal only appearance (and, from piece 1, the greeting name) is kept in the browser. "Saved in this browser" read as if every setting were.
+- **The change (Web UI's exact diff, `docs/web-ui/proposal/web-ui-n7-settings-footer-appearance.patch`; Web UI owns the text):** `PlatformText.SettingsSaved` reads "Appearance is saved in this browser" on the portal; the desktop apps keep "Changes save automatically".
+- **Proof:** `PortalWordingTests` (Web UI's update), WebUi 61 of 61; Platforms solution 0 warnings.
