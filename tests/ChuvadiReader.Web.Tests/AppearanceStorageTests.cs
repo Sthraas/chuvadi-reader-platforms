@@ -102,6 +102,19 @@ public sealed class AppearanceStorageTests
     }
 
     [Fact]
+    public async Task The_greeting_name_is_kept_in_the_persons_browser_D251()
+    {
+        // D-251 (patch 46): the name the greeting uses is one of the appearance keys, so it lives in the browser too.
+        Assert.Contains(ChuvadiReader.Core.Documents.UserProfileService.StorageKey, ChuvadiReader.Core.Storage.AppearanceSettings.Keys);
+
+        var browser = new FakeBrowser();
+        await For(browser, "asha").SetAsync(ChuvadiReader.Core.Documents.UserProfileService.StorageKey, "ஆஷா");
+
+        Assert.Equal("ஆஷா", await For(browser, "asha").GetAsync(ChuvadiReader.Core.Documents.UserProfileService.StorageKey));
+        Assert.Null(await For(browser, "ravi").GetAsync(ChuvadiReader.Core.Documents.UserProfileService.StorageKey));
+    }
+
+    [Fact]
     public async Task A_value_too_long_for_a_setting_is_not_kept()
     {
         var browser = new FakeBrowser();
