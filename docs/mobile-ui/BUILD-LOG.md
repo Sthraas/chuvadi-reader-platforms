@@ -1159,3 +1159,10 @@ Evidence:
   one fail was checks.py's "→ moves the page" at 1280×800, "8 → 8": the preview had left that tab on its last page,
   where → has nowhere to go (it passes from page 4, and from 3 in portrait). checks.py now steps back a page first when
   it starts on the last one (checked: left on 8 / 8 → "7 → 8" PASS). Arrow keys are never held by the type-ahead.
+
+## 14 Dec, 21:53 check-in
+- Patch 47 not merged yet (Reader main at 6993d58, its PR body); no foundation-pr48; Android test unchanged since round 30e.
+- Rails on the patch 47 trial (pieces 3 and 8 change rail pointer capture), by finger with `rails34.py` at 800×1280 and
+  1280×800: as on patch 45. Every rail button is ≥ 44 px, centre taps land, and opening a rail moves nothing; the only
+  flag is the known landscape Mark case (D-150's pinned Save over Undo / Redo until the rail is scrolled). View card:
+  41 controls, all 44 px boxes.
