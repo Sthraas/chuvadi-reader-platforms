@@ -1364,3 +1364,8 @@ the host (touch handling on API 36), it comes back to me.
 phone 36 this time (2 of 5 failed; they think their two-finger path, still watching). Tablet 36 stalls at SV-23 for
 the fourth round: restarting adb doesn't bring it back, so the emulator itself hangs. 28d re-runs only those cases
 with a host memory record. If it turns out to be the app at a particular save case, it comes to me.
+
+**Check-in, 14 Dec 09:45 IST (status for Arun).** Main 38c40fe, patch 44 c48fed0, Mobile UI 55f656e: unchanged; run
+101 still the current build. Android Test 28d (4512c05): tablet-36's stall is the emulator after about an hour, not a
+save case (72 PASS on a fresh emulator, host memory steady); they now split that suite in two. B-41 and AT-42 closed.
+Nothing for Android. Status sent: questions are FOR-ARUN-MORNING item 6 (engine step timing) and item 3 (Play inputs).
