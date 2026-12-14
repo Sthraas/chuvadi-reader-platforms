@@ -199,6 +199,9 @@ public sealed class EngineConnection : IDisposable
         }
 
         var process = await _host.StartAsync(_limits, ct).ConfigureAwait(false);
+        // Android's proofs (run 113): the last words are this engine's own. Kept from the one before, a stop for memory
+        // made every later crash read "it needed too much memory".
+        LastDyingLine = null;
         var dying = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         var watching = Task.Run(() => WatchErrors(process, dying));
         // Linux finding 3: the exit can be seen before the engine's last error line is read ("Stack overflow", "Out of
