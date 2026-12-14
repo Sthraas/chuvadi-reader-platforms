@@ -1182,3 +1182,6 @@ with the same tabs: passes. Not in a UI step: "isn't responding" (not caused on 
 10.0.0 (B-47). Local builds here pass `-p:WarningsNotAsErrors=NU1903` on the command line only; nothing in the repo
 changes. CI fails at restore on every push until patch 44 (shared Ui to 10.0.16); Linux's own
 `Components.WebView` pin moves to 10.0.16 in the same merge.
+- **Full UI pass on the rebuilt recovery (`90bb5924`'s build), on the fresh workspace:** 128/130. 34f is the error
+  Details fix that comes with patch 44. Step 23 lost the end of a typed password once ("Chuvadi-Lin"), and passes 3 of 3
+  on its own: keyboard timing, not the app. Step 43 (recovery) passes in the full pass too.
