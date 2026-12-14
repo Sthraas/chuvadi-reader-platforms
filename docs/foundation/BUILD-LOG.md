@@ -1640,3 +1640,13 @@ Checked each against the code as it is now:
   - new `SplitChooseLockedTests`: a locked file's page count stops with the library's password question, and the words are Android Test's expected ones.
   - new `SplitStatusTests`: the empty state draws the status, and the lock is named. It fails on the old page.
   - The live check is Android Test's AT-43 step.
+
+### 127. Patch 45, piece 8: Find's Enter lands on the match even when its scroll is cut short (AT-37) (14 Dec)
+- **The fault (Android Test AT-37, tablet only, R19 1 of 5, R20 3 of 5):**
+  - Find a word on page 3 only, swipe a few pages down, type it again and press Enter: the bar says "1/1", but the view stays where the swipes left it.
+  - Mobile UI couldn't reproduce it in the preview (6 of 6), so it is the Android WebView's own scroll handling: a smooth scroll on a touch screen can be cut short, by the fling of the swipe before it or by the WebView.
+- **The change (shared Ui, `reader.js`):** after `scrollToMatch`'s smooth scroll, the desk waits until it is quiet (at most 1.5 s). If the current match isn't on screen then, it goes there at once (`behavior: 'auto'`) and reports the page as usual. A jump that lands is untouched.
+- **Proof:** `tools/PixelProof/at37-find-lands.mjs` (Chromium) puts the match on page 3, the view on page 6, presses Enter, and cuts the smooth scroll short 60 ms in.
+  - Before: the match off screen (scrollTop 3518).
+  - After: on screen (1979), the same place as an uninterrupted jump.
+  - Hosting 202 of 202. The live check is Android Test's AT-37 step on the tablet.
