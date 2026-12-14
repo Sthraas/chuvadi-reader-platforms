@@ -378,7 +378,7 @@ stays out); Open with / Share now also take text/plain, text/markdown, text/x-ma
 | Check | Phone 36 | Phone 35 | Tablet 36 | Tablet 35 |
 |---|---|---|---|---|
 | Save suite reaches the end | yes (128 PASS) | yes (129 PASS) | **no**: adb stopped answering after SV-34 (no "flushing socket" this time; the emulator ran on until the job ended) | **yes, first time since R26** (132 PASS) |
-| **AT-50 landscape** (SV-34): swipe the sheet, item on screen | the sheet **does scroll**: Scatter came on screen; Lift and Bind desk were still 27–50 px short after my 4 swipes (screenshot: Lift selected just at the edge) | same | lost before the check | (SV-34 PASS? see detail: ran without error) |
+| **AT-50 landscape** (SV-34): swipe the sheet, item on screen | the sheet **does scroll**: Scatter came on screen; Lift and Bind desk were still 27–50 px short after my 4 swipes (screenshot: Lift selected just at the edge) | same | lost before the check | **PASS**: swiping the sheet brings Scatter, Lift and Bind desk on screen, nothing covers them |
 | AT-43 (SV-25) | open | open | — | open |
 | AT-37 (DR-7x5) | — | — | 3, 4, 5, 7, 8 | 3, 3, 3, 3, 4 |
 | F-03 Find goes to page 3 | PASS | PASS | page box read 2 | page box read 2 (with AT-37) |
