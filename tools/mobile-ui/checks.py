@@ -30,9 +30,13 @@ async def main():
 
         # 1. → on a fresh load (focus on the page body, as after Open with)
         c0 = await pg.evaluate(COUNTER)
+        num = lambda c: int((c.split("/")[0].strip() or "0"))   # the preview keeps a tab's page between runs
+        tot = await pg.evaluate("(document.querySelector('.tb-pg-total')?.textContent || document.querySelector('.ph-pager')?.textContent || '').split('/').pop().trim()")
+        if num(c0) and tot.isdigit() and num(c0) == int(tot):   # left on its last page by an earlier run: → has nowhere to go, so step back first
+            await pg.keyboard.press("ArrowLeft"); await pg.wait_for_timeout(1200)
+            c0 = await pg.evaluate(COUNTER)
         await pg.keyboard.press("ArrowRight"); await pg.wait_for_timeout(1200)
         c1 = await pg.evaluate(COUNTER)
-        num = lambda c: int((c.split("/")[0].strip() or "0"))   # the preview keeps a tab's page between runs
         report("→ moves the page and the counter follows", num(c1) == num(c0) + 1, f"{c0} → {c1}")
 
         # 1b. The first fit of a new document, measured before its pages render (slow device), must

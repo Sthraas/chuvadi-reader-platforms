@@ -3,7 +3,16 @@
 **Android's `compose.sh` does not apply these patches** (since 9 Nov). A hook reaches Android builds only when
 Foundation lands it. (Earlier rounds here said otherwise; that was wrong.)
 
-## Outstanding for Foundation: H-38 (`proposal/mobile-ui-hooks-22.patch`, 14 Dec)
+## Notes for Foundation (14 Dec, patch 47 trial), nothing to land
+- **H-38 landed in patch 47 (piece 5) exactly as sent.** It moves to `proposal/landed/` when patch 47 is merged here.
+- **Flaky test:** `DeepWorkTests.Several_documents_can_draw_at_once_up_to_the_limit` (changed by patch 47 piece 2) failed once
+  in three full ChuvadiReader.Tests runs on a 2-core box (passed in the other two, and 5 / 5 alone). It looks timing-bound
+  under load.
+- **A tap on Find now holds keys typed before the box has the focus, as Ctrl F does** (my mobile.js, touch shells): see
+  BUILD-LOG 14 Dec 20:02. If you'd rather the Find and command-bar tap paths call `expectTyping` themselves (which would
+  cover a mouse click on the desktop too), say so and I'll send it as a diff and take mine out.
+
+## Was outstanding: H-38 (`proposal/mobile-ui-hooks-22.patch`, 14 Dec)
 Applies on Reader main 172d177 (merged here) and on foundation-pr46 38ed5fa (tried).
 
 ### H-38: the command bar's box doesn't capitalise or correct either (AT-49 reopened, round 30)

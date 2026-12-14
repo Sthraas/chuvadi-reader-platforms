@@ -18,6 +18,8 @@
 //   * phone Arrange: the Shelf rests as a peek; tap it or swipe up to open, swipe down to close; a page
 //     long-pressed out of the open Shelf drops it back to the peek so the desks are reachable.
 
+import * as shell from './shell.js';   // the same instance MainLayout loads (same folder); a name it lacks is just undefined
+
 let net = null;          // DotNetObjectReference<TouchSupport>
 let attached = false;
 let tap = null;              // pointer tap candidate {x, y, t, id, moved, target}
@@ -42,6 +44,7 @@ export function initTouch(dotnetRef) {
     document.addEventListener('pointercancel', onCancel, true);
     document.addEventListener('contextmenu', onContextMenu, true);
     document.addEventListener('click', onClickNear, true);
+    document.addEventListener('click', onOpensTyping, true);
     document.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
     document.addEventListener('touchmove', onTouchMove, { capture: true, passive: true });
     document.addEventListener('touchend', onTouchEnd, { capture: true, passive: true });
@@ -58,6 +61,7 @@ export function disposeTouch() {
     document.removeEventListener('pointermove', onMove, true);
     document.removeEventListener('pointerup', onUp, true);
     document.removeEventListener('pointercancel', onCancel, true);
+    document.removeEventListener('click', onOpensTyping, true);
     document.removeEventListener('contextmenu', onContextMenu, true);
     document.removeEventListener('click', onClickNear, true);
     document.removeEventListener('touchstart', onTouchStart, true);
@@ -282,6 +286,24 @@ function onClickNear(e) {
     if (typing) { c.focus(); return; }
     if (tag === 'SELECT') { c.focus(); try { c.showPicker(); } catch { /* older WebView: focused */ } return; }
     c.click();
+}
+
+// A tap on Find (rail, left bar, the phone's Find row or search) or on the command bar opens a text box that takes the
+// focus a moment later. With a hardware keyboard (a tablet's keyboard cover), a key typed in that moment reached the
+// button and was lost ("layer" came out "ayer"). Ctrl F and Ctrl K already hold such keys for the box (shell.js
+// expectTyping, M-36 / BUG-02); a tap does the same now. The on-screen keyboard only rises once the box has the focus,
+// so it never sends keys in that moment, and with no keys held this changes nothing.
+const OPENS_FIND = '.rb[aria-label="Find"], .lb-btn[title^="Find (Ctrl"], .ph-search';
+function onOpensTyping(e) {
+    const t = e.target instanceof Element ? e.target : null;
+    if (!t) return;
+    try {
+        if (typeof shell.expectTyping !== 'function') return;
+        const findMs = shell.FindTypeAheadMs || 3000;
+        if (t.closest(OPENS_FIND)) shell.expectTyping(findMs);
+        else if (t.closest('.tb-cmd')) shell.expectTyping();
+        else { const r = t.closest('.ph-row'); if (r && r.querySelector('.ph-row-l')?.textContent.trim() === 'Find') shell.expectTyping(findMs); }
+    } catch { /* shell.js not ready: the tap works as before */ }
 }
 
 function call(method, arg) {

@@ -1127,3 +1127,35 @@ Evidence:
   `tools/mobile-ui/findprefill.py` (tablet, by touch via the rail's Find). Today, as expected before patch 47: Find
   reopens with "zephyrine" focused, caret at the end (9, 9), and typing appends ("zephyrinerot"). After patch 47 it
   should show 0–9 selected and "rot" replacing.
+
+## 14 Dec, 20:02 check-in: patch 47 tried (foundation-pr47, not yet merged); round 30e; first key after a tap (mobile.js)
+- **Round 30e:** the tablet Find box's `inputType=0xa1` (no CAP_SENTENCES), so the page asks for no capitals. Gboard
+  capitalises keys that come in through the emulator's virtual hardware keyboard. AT-49 lowered to S4, and a real tablet
+  decides. New AT-54 (tablet-36: first letter doubled in a just-opened Find box) is Foundation's type-ahead (M-36).
+- **Patch 47 trial** (/home/claude/p47 = 681301d + foundation-pr47 063d684, then H-38 moved to `landed/`): clean merge,
+  **H-38 landed as sent** (piece 5); none of my files. CI: 0 warnings; ChuvadiReader.Tests 545 + **1 fail** in the first run
+  (`DeepWorkTests.Several_documents_can_draw_at_once_up_to_the_limit`, changed by piece 2), then 546 / 10 skipped in two
+  full reruns and 5 / 5 alone. It fails under load on this 2-core box: a note for Foundation, not a blocker.
+  TrimProbe 63 / 63; Hosting 220, WebUi 61, MobileUi 16.
+- **N-8 (b) by touch on the tablet** (`tools/mobile-ui/findprefill.py`, rewritten for what D-254 actually covers: Find
+  opened with **words selected on the page**): with a word selected, a tap on the rail's Find fills the box with it
+  highlighted (0 – 4), and typing replaces it ("rot"). Both 1280×800 and 800×1280 pass. Without a selection, Find reopens
+  with the last words and the caret at the end, as before (outside N-8).
+- **Found while checking, and older than patch 47:** a key typed in the moment between a **tap** on Find and the box
+  taking the focus reached the button and was lost ("layer" → "ayer", 6 / 6; patch 46 the same; with a word selected,
+  patch 46 gave "Discayer"). Ctrl F and Ctrl K hold such keys for the box (shell.js `expectTyping`, M-36 / BUG-02), but a
+  tap didn't. It matters only with a hardware keyboard (a tablet's keyboard cover); the on-screen keyboard rises only
+  once the box has the focus.
+- **Fixed in my mobile.js** (touch shells only; no Foundation file): a capture-phase click listener starts the same hold
+  when a tap lands on Find (rail `.rb[aria-label="Find"]`, left bar, the phone's Find row and search) or on the command bar
+  (`.tb-cmd`). shell.js is imported as a namespace (same folder, so the same instance MainLayout loads), so a name it
+  lacks (`FindTypeAheadMs` only arrives in patch 47) is just undefined and the tap works as before.
+  **For:** keys typed fast after a tap keep their order; no shared file; desktop untouched. **Against:** the list of
+  controls that open Find lives here as well as in the shell (I'd hand it to Foundation if they'd rather the tap paths
+  call `expectTyping` themselves, which would also cover a mouse click on the desktop).
+  After the fix: "layer" every time (tablet rail and command bar, phone Find row; patch 46 and patch 47 builds), and
+  findprefill's "typed straight after the tap" passes at both tablet sizes.
+- Full touch suite on the patch 47 trial + this mobile.js (fresh hosts, all four sizes): 84 runs, **685 pass, 1 fail**. The
+  one fail was checks.py's "→ moves the page" at 1280×800, "8 → 8": the preview had left that tab on its last page,
+  where → has nowhere to go (it passes from page 4, and from 3 in portrait). checks.py now steps back a page first when
+  it starts on the last one (checked: left on 8 / 8 → "7 → 8" PASS). Arrow keys are never held by the type-ahead.
