@@ -20,9 +20,14 @@ internal sealed class EngineWorkbook : IWorkbookCells
     private int _id, _generation;
     private bool _closed;
 
-    public EngineWorkbook(EngineConnection engine, WorkbookRequest request, int id, int sheets)
+    private readonly Func<byte[]> _reread;
+
+    // reread (B-45): the workbook's bytes again (read by the app, with its time limit), for reopening it in the
+    // engine after a restart.
+    public EngineWorkbook(EngineConnection engine, WorkbookRequest request, int id, int sheets, Func<byte[]> reread)
     {
         _engine = engine;
+        _reread = reread;
         _request = request;
         _name = Path.GetFileName(request.Path);
         _id = id;
@@ -39,7 +44,7 @@ internal sealed class EngineWorkbook : IWorkbookCells
     {
         ObjectDisposedException.ThrowIf(_closed, this);
         if (_generation == _engine.Generation && _engine.IsRunning) return _id;
-        var payload = Send(EngineWire.LoadWorkbook, JsonSerializer.SerializeToUtf8Bytes(_request with { MaxBytes = 0 }, EngineJson.Default.WorkbookRequest));
+        var payload = Send(EngineWire.LoadWorkbook, EngineJobs.Pack(JsonSerializer.SerializeToUtf8Bytes(_request with { MaxBytes = 0 }, EngineJson.Default.WorkbookRequest), _reread()));
         if (payload.Length == 0 || payload[0] != EngineWire.LayoutOnly) throw new InvalidDataException("The engine didn't keep the workbook open.");
         _id = JsonSerializer.Deserialize(payload.AsSpan(1), EngineJson.Default.WorkbookLayout)!.Id;
         _generation = _engine.Generation;

@@ -24,6 +24,10 @@ public sealed partial class ProcessParseEngineHost : IParseEngineHost
     /// <summary>The engine is beside the app, and CHVD_NO_ENGINE=1 doesn't ask to read in the app instead.</summary>
     public bool HasEngine => File.Exists(_engine) && System.Environment.GetEnvironmentVariable("CHVD_NO_ENGINE") != "1";
 
+    /// <summary>W-13 (D-247 (a)): this host's engine limits and start time; the desktop's by default. The portal
+    /// registers its host with <see cref="EngineProfile.Portal"/>.</summary>
+    public EngineProfile Profile { get; init; } = EngineProfile.Desktop;
+
     /// <summary>Extra environment for the engine (the crash proofs set CHVD_ENGINE_TESTS).</summary>
     public Dictionary<string, string> Environment { get; } = new(StringComparer.Ordinal);
 
@@ -40,6 +44,12 @@ public sealed partial class ProcessParseEngineHost : IParseEngineHost
         };
         // The runtime reads its settings as hex without "0x".
         if (start.HeapLimitBytes > 0) info.Environment["DOTNET_GCHeapHardLimit"] = start.HeapLimitBytes.ToString("x");
+        // E-1 (D-240): on Linux the engine sets its own hard cap (RLIMIT_DATA) from this; Windows uses a job object.
+        if (start.HardLimitBytes > 0 && !OperatingSystem.IsWindows())
+        {
+            info.Environment["CHVD_ENGINE_HARD_LIMIT"] = start.HardLimitBytes.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         info.Environment["CHVD_ENGINE_PARENT"] = System.Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture);
         foreach (var (k, v) in Environment) info.Environment[k] = v;
 

@@ -10,10 +10,12 @@ namespace ChuvadiReader.Core.Theme;
 /// </summary>
 public sealed class ThemeService
 {
-    private const string StorageKey = "theme";
+    public const string StorageKey = "theme";
     private readonly IAppStorage _storage;
 
-    public ThemeService(IAppStorage storage) => _storage = storage;
+    /// <param name="appearance">W-10: where the host keeps appearance settings, if apart from the rest (the portal).</param>
+    public ThemeService(IAppStorage storage, ChuvadiReader.Platform.IAppearanceStorage? appearance = null) =>
+        _storage = AppearanceSettings.Route(storage, appearance);
 
     public ChuvadiTheme Current { get; private set; } = ChuvadiTheme.Light;
 
