@@ -1585,3 +1585,19 @@ Checked each against the code as it is now:
   - `tools/PixelProof/m34-rail-button-frame.mjs`: a collapsed Rectangle button's content reached x=961 against the rail's 854 before; 834 after. Open, the label still shows.
   - Web UI's `test/rail_frames.py` on the portal: 20 of 20 buttons outside before, 0 of 20 after, in Chromium, Firefox and WebKit. Its 63-screen sweep: 0 screens move.
   - The real check is Mac Test's Accessibility-press probe on macOS 26.
+
+### 121. Patch 45, piece 2: the library's deep work runs on threads with a stated 16 MB stack, on every runtime (D-249 (5), Mac's D-198 §0b item 2) (14 Dec)
+- **Why (Mac's finding, checked in the code):**
+  - Opening a PDF, drawing a page and drawing a thumbnail left the engine's 16 MB thread for the thread pool (`ChuvadiPdfReader`).
+  - On desktop .NET the engine's `System.Threading.DefaultStackSize` gives pool threads 16 MB. Mono (Mac, Android) ignores it, so a deeply nested page could overflow a small pool stack: in the Mac engine, and in the whole app where there is no engine yet (Android today).
+  - Word, Excel, text, markup and writing jobs already stayed on the engine's own thread.
+- **The change (Core, one code path on every host, in the app and in the engine):**
+  - `Core.Reader.DeepWork`: up to 2–4 threads made with `new Thread(…, 16 MB)` as work arrives, fed by a queue, with `RunAsync(Func<T>)`. Each worker runs an item in its own frame, so nothing of a closed document stays referenced from the thread (`MemoryAfterCloseTests` caught that in the first version).
+  - `ChuvadiPdfReader.OpenAsync` reads the file itself, cancellable as the library's own buffer fill was. The library then opens it from memory on a deep-work thread: from memory its open never waits, so all of it runs there.
+  - Page drawing (`RenderInGate`) and thumbnails (`DrawThumbnail`) run on a deep-work thread. The gate, the queue order, keep-near (36a), the stop (36b), the generation checks and the render-allocation count stay where they were.
+  - The engine's `TestDepth` hook now recurses on a deep-work thread, so Mac's smoke measures what the reader uses.
+- **Proof:**
+  - new `DeepWorkTests`, 4 of 4: 8 MB of stack on a deep-work thread; answers and exceptions come back; two pieces of work run side by side; a page and a thumbnail are drawn.
+  - Every engine comparison test (the app's own output, byte for byte) still passes.
+  - Debug: MobileUi 16, Hosting 200, WebUi 61, Core 542 (10 skipped). Release: the same 819 pass, 0 warnings.
+  - The Mono check is Mac's smoke `TestDepth` on its runners.
