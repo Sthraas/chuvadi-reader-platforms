@@ -148,8 +148,12 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
     /// <summary>W-2: how long a lost worker is still told about on the person's next page.</summary>
     internal static readonly TimeSpan LostNoteKept = TimeSpan.FromMinutes(15);
 
-    public WorkerPool(IOptions<PortalOptions> portal, IHostEnvironment env, ILoggerFactory logs)
+    private readonly CgroupTree? _groups;
+
+    public WorkerPool(IOptions<PortalOptions> portal, IHostEnvironment env, ILoggerFactory logs, CgroupTree? groups = null)
     {
+        _groups = groups;
+        _groups?.PrepareGateway();   // W-1: the gateway into its leaf, controllers on below the service (or logged off)
         _portal = portal.Value;
         _options = _portal.Workers;
         _env = env;
@@ -270,6 +274,7 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
         var process = new Process { StartInfo = psi, EnableRaisingEvents = true };
         var started = Stopwatch.StartNew();
         process.Start();
+        _groups?.PlaceWorker(process.Id, key);   // W-1: before it reads anything (it waits for the secret below)
         var log = _logs.CreateLogger("ChuvadiReader.Web.Worker." + key[..8]);
         process.OutputDataReceived += (_, e) => { if (e.Data is { Length: > 0 } line) log.LogInformation("{Line}", line); };
         process.ErrorDataReceived += (_, e) => { if (e.Data is { Length: > 0 } line) log.LogWarning("{Line}", line); };
@@ -489,6 +494,7 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
             {
                 DeleteFolder(worker.Folder);
                 File.Delete(worker.Socket);
+                _groups?.RemoveWorker(worker.Key);   // W-1: its groups, once empty
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

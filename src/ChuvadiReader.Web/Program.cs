@@ -297,6 +297,7 @@ public static class Program
         if (gateway)
         {
             // Each person's Reader runs in their own worker process (D-24).
+            builder.Services.AddSingleton<CgroupTree>();   // W-1
             builder.Services.AddSingleton<WorkerPool>();
             builder.Services.AddSingleton<ITabControl>(sp => sp.GetRequiredService<WorkerPool>());
             builder.Services.AddHostedService<WorkerSupervisor>();
@@ -389,7 +390,17 @@ public static class Program
         // W-13 (D-247 (a)): files are read, and file tools run, in engine processes: 768 MB heap under a 1 GB cap (which
         // the engine sets on itself on Linux), the viewing engine started with the person's first document, so a person
         // who opens nothing holds none. A file that crashes or exhausts the reader ends its engine, not the worker.
-        s.AddSingleton<IParseEngineHost>(new ChuvadiReader.Hosting.Engine.ProcessParseEngineHost { Profile = EngineProfile.Portal });
+        // W-1 (D-252): each engine goes into its own memory group beside its worker, right after it starts.
+        s.AddSingleton<CgroupTree>();
+        s.AddSingleton<IParseEngineHost>(sp =>
+        {
+            var groups = sp.GetRequiredService<CgroupTree>();
+            return new ChuvadiReader.Hosting.Engine.ProcessParseEngineHost
+            {
+                Profile = EngineProfile.Portal,
+                AfterStart = engine => groups.PlaceEngine(engine, EngineProfile.Portal.Limits.HardLimitBytes),
+            };
+        });
         s.AddScoped<IAppStorage, SessionAppStorage>();
         s.AddScoped<IFilePicker, WebFilePicker>();
         s.AddScoped<IDroppedFiles, WebDroppedFiles>(); // D-89 A: files dropped on the portal window

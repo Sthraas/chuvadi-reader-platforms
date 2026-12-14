@@ -156,7 +156,14 @@ ProtectHome=yes
 ReadWritePaths=/srv/chuvadi/data /var/lib/chuvadi
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
-ProtectControlGroups=yes
+# W-1 (D-202, D-252): the service owns its part of the cgroup v2 tree, and the gateway puts itself, each worker and
+# each engine in their own memory groups. On Ubuntu 24.04's systemd (255) ProtectControlGroups is yes or no only, and
+# yes makes /sys/fs/cgroup read-only to the service, so it must be no; the service runs as the unprivileged chuvadi
+# user, and outside its own delegated part the cgroup files belong to root, so it can change nothing else.
+Delegate=memory pids
+ProtectControlGroups=no
+# One process ended for memory (an engine, a worker) never stops the service; MemoryMax stays the last line for all.
+OOMPolicy=continue
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 RestrictNamespaces=yes
 LockPersonality=yes
@@ -166,7 +173,7 @@ TasksMax=4096
 [Install]
 WantedBy=multi-user.target
 ```
-`systemctl daemon-reload && systemctl enable --now chuvadi-portal`. When the service stops, each worker sees its standard input close and stops. `KillMode=control-group` catches any worker that doesn't.
+`systemctl daemon-reload && systemctl enable --now chuvadi-portal`. Check W-1: `journalctl -u chuvadi-portal | grep 'Memory groups'` says "on, under …"; after a person opens a document, `systemd-cgls -u chuvadi-portal` shows `gateway`, `workers/<key8>/worker` and `workers/<key8>/engine-<pid>`, and `cat /sys/fs/cgroup/system.slice/chuvadi-portal.service/workers/*/engine-*/memory.max` is 1073741824. When the service stops, each worker sees its standard input close and stops. `KillMode=control-group` catches any worker that doesn't.
 
 ## 8. Checks after install (in this order)
 1. `systemctl status chuvadi-portal`: running, with no start-up refusal. A D-28 refusal names the problem.

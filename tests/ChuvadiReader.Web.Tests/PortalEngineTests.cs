@@ -26,11 +26,15 @@ public sealed class PortalEngineTests : IDisposable
     private static ProcessParseEngineHost PortalHost()
     {
         var services = new ServiceCollection();
+        services.AddLogging();
         Program.AddReader(services);
-        var host = services.Last(d => d.ServiceType == typeof(IParseEngineHost));
-        Assert.Equal(ServiceLifetime.Singleton, host.Lifetime);
-        return Assert.IsType<ProcessParseEngineHost>(host.ImplementationInstance);
+        Assert.Equal(ServiceLifetime.Singleton, services.Last(d => d.ServiceType == typeof(IParseEngineHost)).Lifetime);
+        return Assert.IsType<ProcessParseEngineHost>(services.BuildServiceProvider().GetRequiredService<IParseEngineHost>());
     }
+
+    [Fact]
+    public void Each_engine_is_offered_to_the_memory_groups_right_after_it_starts()
+        => Assert.NotNull(PortalHost().AfterStart);   // W-1 (D-252); CgroupTreeTests covers what placing does
 
     [Fact]
     public void The_portal_registers_an_engine_with_the_portals_limits_and_start()
