@@ -19,6 +19,7 @@ Kept by the Web chat. "Decided" items record who decided and when; "Open" items 
 | — | Portal look (sign-in page, account menu, status bar, gating) moves to the Web portal UI chat; this chat integrates its components from `platform/web-ui`. | Coordinator, 6 Nov |
 | — | Rebase on `platform/foundation` when its Group A lands. | Coordinator, 6 Nov |
 | W-10 | **(b)** Appearance settings (theme, size, name) are kept in the person's own browser through Web's bridge, once the Foundation's settings seam (`IAppearanceStorage`, patch 44 piece 10) is on Reader main. | Arun, D-247, 13 Dec |
+| W-10 (name) | The greeting name is kept in the browser too; the Foundation adds it to `AppearanceSettings.Keys` in patch 46, and Web's bridge already stores any key it is sent. | Arun, D-251, 14 Dec |
 | W-11 | A session ends after **30 minutes idle or 8 hours in all**, and its files are deleted. Web builds it. | Arun, D-247, 13 Dec |
 | W-12 | **(a)** Keep W-2's words (with Web UI's N-5 phrase, BUILD-LOG step 54). | Arun, D-247, 13 Dec |
 | W-13 | **(a)** The Foundation adds per-host engine start and limits to the kit (patch 44 piece 9); then the portal registers its engine: start on the first document, 768 MB heap under a 1 GB cap. | Arun, D-247, 13 Dec |
