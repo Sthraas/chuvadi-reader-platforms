@@ -909,3 +909,6 @@ out.
     ready 20974 ms after sheet 1 left; one whole sheet takes 8159 ms". It is a Core unit test (no engine, no Mac
     host) on the slow Intel VM, in the deep-work scheduling patch 47 changes (`DeepWorkPool.Grow`); the same test
     passed on Intel in the patch-47-alone run. Leg re-run to see whether it is intermittent; for Foundation.
+  - 21:46 IST. Run 49303586802 attempt 2: macos-26 and macos-15 0 failed, so **patch 47 alone is green on all four
+    runners**. Run 49303609279 attempt 2 (47 + engine on): macos-26, macos-15, xcode-27 green again; Intel re-run
+    still going (the sheet-timing test's second try).
