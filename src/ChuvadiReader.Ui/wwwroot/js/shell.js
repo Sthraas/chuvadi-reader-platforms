@@ -227,8 +227,12 @@ export function watchRails() {
         const r = railOf(e.target);
         if (r && !r.contains(e.relatedTarget)) r.classList.remove('open');
     }, true);
+    // M-30 (15-Intel, Mac Test run 49253385084) shares the shape: the VM's touch pointer takes capture at 0,0 on a
+    // rail control, and in the misses the next real clicks are lost. A capture taken at 0,0 on a rail, by any pointer,
+    // is never a real finger or mouse there, so it is let go too.
     document.addEventListener('gotpointercapture', e => {
-        if (!recentStandIn(e, e.pointerId)) return;
+        const atOrigin = e.clientX === 0 && e.clientY === 0 && !e.movementX && !e.movementY && railOf(e.target) !== null;
+        if (!recentStandIn(e, e.pointerId) && !atOrigin) return;
         try { e.target.releasePointerCapture(e.pointerId); } catch { /* already gone */ }
     }, true);
     document.addEventListener('pointerdown', e => {
