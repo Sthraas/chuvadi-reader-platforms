@@ -1,12 +1,12 @@
-# Chuvadi Reader — real-phone checklist (about 20 minutes)
+# Chuvadi Reader — real-device checklist (phone about 21 minutes, tablet about 8 more)
 
-For Arun, on his own phone. This covers what the emulators can't: real touch and speed, the real keyboard,
+For Arun, on his own Android phone, and on a tablet at home if there is one (D-250: option (a), no device-farm service). This covers what the emulators can't: real touch and speed, the real keyboard,
 real Files / Gmail / WhatsApp, the real print dialog, gesture navigation, and (D-239) one real Android 15
 phone before release. Everything else is already covered on the four emulators every round.
 
-**How to report back:** reply in the Android Test chat with the step numbers that failed or felt wrong,
+**How to report back:** reply in the chat with the step numbers (tablet steps start with T) that failed or felt wrong,
 one line each (e.g. "6c: ink lags behind my finger"). A screenshot helps for anything visual
-(Power + Volume down). Anything not mentioned I'll take as a pass.
+(Power + Volume down); for 5e and T1, the screen recording (it's in Photos/Gallery). Anything not mentioned I'll take as a pass.
 
 ---
 
@@ -32,20 +32,20 @@ Then in **Files** (Files by Google): Downloads › `chuvadi-test-files.zip` › 
 
 Also email `doc-12p.pdf` to yourself (Gmail) or send it to yourself on WhatsApp now; step 9 opens it from there.
 
-**C. Get the app.** I'll name the exact build in the chat when you're ready (it will be the newest one).
-Today's is run 49153046115:
-https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/49153046115
-Signed in to GitHub, scroll to **Artifacts** › **android-packages** (a 143 MB zip). Extract it in Files and
+**C. Get the app.** I'll post the exact build link in the chat when you're ready: it will be the newest one that
+has passed my emulator round (from patch 44, Reader main 5b1efb8, onward). On that run's page, signed in to GitHub, scroll to **Artifacts** › **android-packages** (a 143 MB zip). Extract it in Files and
 tap **`chuvadi-reader-release.apk`**. Android asks to allow installs from Files: allow it once.
 Play Protect may warn that the app is unknown: that's expected for a test build (it's signed with a test
 key). Tap **More details › Install anyway**.
 
+> On a tablet, do A to C on the tablet too.
+>
 > If an older test build of Chuvadi Reader is already on the phone, **uninstall it first**. Each test build
 > is signed with a different test key, so Android refuses to install one over another ("App not installed").
 
 ---
 
-## The checks (about 20 minutes)
+## The checks (about 21 minutes)
 
 **1. First start (1 min)**
 - a. Open Chuvadi Reader from the app drawer. Home appears in about a second, with no blank or white flash longer than that.
@@ -67,11 +67,18 @@ key). Tap **More details › Install anyway**.
 - d. Open `big-600p.pdf`. Go to the last page (page box or by flicking); then flick back quickly. No freeze longer than about 2 seconds; no "isn't responding" box.
 - e. Rotate the phone to landscape and back (auto-rotate on). You stay on the same page.
 
-**5. Find with the real keyboard (2 min)**, on `doc-12p.pdf`
+**5. Find with the real keyboard (3 min)**, on `doc-12p.pdf`
 - a. Open Find and type `zephyrine`. The keyboard doesn't cover the Find box.
 - b. The first letter stays lower-case: the keyboard doesn't change it to "Zephyrine" by itself (AT-49 was seen on the tablet emulator).
 - c. It goes to **page 3** and says 1 match. Press Enter on the keyboard: it stays on page 3.
 - d. Press Back once: Find closes, the document stays. Back again: Home.
+- e. **(AT-37, 1 min)** Open `doc-12p.pdf` again and Find `zephyrine` (page 3). Now, five times: clear the Find box,
+  swipe down three or four pages, type `zephyrine` again and press Enter. Each time it should come back to
+  **page 3** with the word highlighted on screen. Turn on the phone's screen recorder for this step (Quick
+  Settings › Screen record) so we can see exactly what happens. If any round doesn't come back, note for that
+  round: the number in the page box, whether the highlighted word is on screen, and whether the keyboard was up
+  when you pressed Enter. (So far this has been seen only on the tablet emulators, never on a phone; a clean
+  phone result still helps, and a tablet, if you have one, is the better place to try it.)
 
 **6. Marks with your finger (3 min)**, on `doc-12p.pdf`
 - a. Highlight a line of text by dragging your finger along it.
@@ -107,6 +114,31 @@ key). Tap **More details › Install anyway**.
 **12. Overall (30 s)**
 - a. Did the phone get noticeably warm, or did anything feel slow or odd? A sentence is enough.
 - b. Settings › Apps › Chuvadi Reader › Storage: note **App size** and **Data**.
+
+---
+
+## Tablet (about 8 minutes, only if there's an Android tablet at home)
+Do steps 2a, 4a–b and 6b on the tablet first (open `doc-12p.pdf`, swipe and pinch, draw with your finger), then:
+
+**T1. Find, AT-37 (3 min), tablet upright.** Same as step 5e, with the screen recorder on: Find `zephyrine` (page 3); then
+five times: clear the Find box, swipe down three or four pages, type `zephyrine`, press Enter. Each time it should come
+back to **page 3** with the word highlighted. This is where the bug has been seen (only on the tablet emulators so far).
+For any round that doesn't come back: the number in the page box, whether the highlighted word is on screen, and
+whether the keyboard was up when you pressed Enter. Also check the first letter stays lower-case (AT-49).
+
+**T2. The right-hand rails by touch (2 min).**
+- a. Upright: the right-hand Tools rail has a **View** button (three sliders). One tap opens the View card. One tap on a
+  bigger zoom size (e.g. 125%) zooms at once; no second tap needed.
+- b. Turn the tablet sideways: a second rail, **VIEW**, appears at the far right. One tap on its **+** (Zoom in) zooms at once.
+- c. After your finger lifts, neither rail stays opened out over the page. Scrolling the page close to the rails
+  doesn't open them by itself.
+
+**T3. Arrange and the shelf (2 min).** Arrange › open the Shelf. Tap **Press** on a file's row: a small card appears
+with buttons big enough for a finger; Press → asks where to save; the file is where you chose. Then open the desk's ⋯
+menu: every item can be reached and tapped, upright and sideways.
+
+**T4. Split screen (1 min).** With Chuvadi open, open Recents and put Chuvadi beside another app (split screen). The
+page and the controls fit the half-width window; drag the divider: it switches cleanly to the phone layout when narrow.
 
 ---
 
