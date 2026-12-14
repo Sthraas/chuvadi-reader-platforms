@@ -1,0 +1,110 @@
+diff --git a/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs b/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs
+index 50520984..4b97b27b 100644
+--- a/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs
++++ b/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs
+@@ -70,6 +70,7 @@ public partial class Reader
+     private string _viewerFindInput = string.Empty;
+     private bool _viewerFindOpen;
+     private bool _focusViewerFind;   // set when the person opens Find; OnAfterRenderAsync then focuses the box
++    private bool _selectViewerFind;  // D-254 (N-8 (b)): Find was filled from the selection, so the focus highlights it
+     private int _viewerFindCount;
+     private string? _viewerStatus;
+     private int _textSize = 100;
+@@ -1506,6 +1507,7 @@ public partial class Reader
+         {
+             _viewerFindInput = sel;
+             _viewerFind = sel;
++            _selectViewerFind = true;
+         }
+ 
+         _viewerFindOpen = true;
+diff --git a/src/ChuvadiReader.Ui/Pages/Reader.razor b/src/ChuvadiReader.Ui/Pages/Reader.razor
+index 3e019c4f..8d69a10b 100644
+--- a/src/ChuvadiReader.Ui/Pages/Reader.razor
++++ b/src/ChuvadiReader.Ui/Pages/Reader.razor
+@@ -2433,7 +2433,13 @@
+         _findOpen = true;
+         StateHasChanged();
+         await Task.Yield();
+-        try { await _findBoxRef.FocusAsync(); } catch { }
++        try
++        {
++            // D-254 (N-8 (b)): words filled from the selection are highlighted, so typing replaces them.
++            if (sel is not null && _js is not null) await _js.InvokeVoidAsync("focusSelect", _findBoxRef);
++            else await _findBoxRef.FocusAsync();
++        }
++        catch { }
+         if (sel is not null) await RunFindSearch();
+     }
+ 
+@@ -4012,7 +4018,14 @@
+         if (_focusViewerFind && _viewerFindOpen)
+         {
+             _focusViewerFind = false;
+-            try { await _viewerFindBoxRef.FocusAsync(); } catch { }
++            var highlight = _selectViewerFind;   // D-254 (N-8 (b)): filled from the selection, so highlighted
++            _selectViewerFind = false;
++            try
++            {
++                if (highlight && _js is not null) await _js.InvokeVoidAsync("focusSelect", _viewerFindBoxRef);
++                else await _viewerFindBoxRef.FocusAsync();
++            }
++            catch { }
+         }
+ 
+         // Pinch and Ctrl + wheel on the Word, Excel, Markdown and text viewers (asked for until the script says it is
+diff --git a/src/ChuvadiReader.Ui/wwwroot/js/reader.js b/src/ChuvadiReader.Ui/wwwroot/js/reader.js
+index 93b2133d..4da5857e 100644
+--- a/src/ChuvadiReader.Ui/wwwroot/js/reader.js
++++ b/src/ChuvadiReader.Ui/wwwroot/js/reader.js
+@@ -1494,6 +1494,13 @@ export function focusQuery(sel) {
+     try { el.focus({ preventScroll: true }); el.select(); } catch { }
+ }
+ 
++// D-254 (N-8 (b)): a Find box filled from the page's selection opens with those words highlighted, so typing replaces
++// them and Enter still looks for them. Focus and highlight in one step: keys typed straight after Ctrl F (held by the
++// shell's expectTyping until the box has the focus, M-36) then type over the words as well.
++export function focusSelect(el) {
++    try { el.focus(); el.select(); } catch { }
++}
++
+ // B-39 (A): before a file dialog, a Mark text box being typed in lets go of the focus, so it doesn't come back to it.
+ export function blurTyping() {
+     const a = document.activeElement;
+diff --git a/tests/ChuvadiReader.Hosting.Tests/FindBoxTypingTests.cs b/tests/ChuvadiReader.Hosting.Tests/FindBoxTypingTests.cs
+index 655c7e61..27d5f675 100644
+--- a/tests/ChuvadiReader.Hosting.Tests/FindBoxTypingTests.cs
++++ b/tests/ChuvadiReader.Hosting.Tests/FindBoxTypingTests.cs
+@@ -60,6 +60,32 @@ public class FindCountShowsAtOnceTests
+     }
+ }
+ 
++/// <summary>D-254 (N-8 (b)): Find filled from the page's selection opens with those words highlighted, so typing replaces
++/// them; focus and highlight are one step, so keys held for the box (M-36) type over them too.</summary>
++public class FindFromSelectionHighlightsTests
++{
++    private static string Ui(string path) => File.ReadAllText(Path.Combine([AppContext.BaseDirectory, "UiSources", .. path.Split('/')])).ReplaceLineEndings("\n");
++
++    [Fact]
++    public void The_script_focuses_then_highlights_in_one_step()
++    {
++        var js = Ui("wwwroot/js/reader.js");
++        var fn = js[js.IndexOf("export function focusSelect(el)", StringComparison.Ordinal)..];
++        fn = fn[..fn.IndexOf("\n}", StringComparison.Ordinal)];
++        Assert.True(fn.IndexOf("el.focus()", StringComparison.Ordinal) is var f and > 0 && fn.IndexOf("el.select()", StringComparison.Ordinal) > f);
++    }
++
++    [Fact]
++    public void Both_find_boxes_highlight_a_query_taken_from_the_selection()
++    {
++        var reader = Ui("Pages/Reader.razor");
++        var open = reader[reader.IndexOf("public async Task OpenFind()", StringComparison.Ordinal)..];
++        open = open[..open.IndexOf("private void ToggleWholeWord()", StringComparison.Ordinal)];
++        Assert.Contains("if (sel is not null && _js is not null) await _js.InvokeVoidAsync(\"focusSelect\", _findBoxRef);", open);
++        Assert.Contains("_js.InvokeVoidAsync(\"focusSelect\", _viewerFindBoxRef)", reader);   // Word, Excel, Markdown, text
++    }
++}
++
+ /// <summary>AT-43: Split says why a chosen file wasn't taken while no file is in (its status line was only drawn
+ /// once a file was in, so the WT-32 sentence never showed).</summary>
+ public class SplitStatusTests

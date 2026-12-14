@@ -23,8 +23,8 @@ SCREENS = [('signin', '/_preview/sign-in', '.app, body', 1200), ('gate', '/_prev
 STILL = r"""() => { const re = /\b\d{1,2}:\d{2}(:\d{2})?\b/g;
  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n;
  while ((n = w.nextNode())) if (re.test(n.nodeValue)) { re.lastIndex = 0; n.nodeValue = n.nodeValue.replace(re, m => m.replace(/\d/g, '0')); }
- for (const e of document.querySelectorAll('h1, h2, .greet, [class*=greet]'))      // Home greets by time of day
-   for (const t of e.childNodes) if (t.nodeType === 3) t.nodeValue = t.nodeValue.replace(/Good (morning|afternoon|evening)/, 'Good day');
+ const g = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);   // Home greets by time of day
+ while ((n = g.nextNode())) if (/Good (morning|afternoon|evening)/.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(/Good (morning|afternoon|evening)/, 'Good day');
  document.documentElement.style.caretColor = 'transparent'; }"""
 NOISE = 16   # a same-build sweep shows up to ~10 stray pixels at the account chip in Chromium
 GREET = re.compile(r'Good (morning|afternoon|evening)')

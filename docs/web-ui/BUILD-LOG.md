@@ -848,3 +848,14 @@ Branches checked: `platform/foundation-pr` 5e63202, `platform/foundation` e2fb8c
 - `platform/foundation` 6e162f73 adds patch 47 pieces 8 (rail pointer capture at 0,0 let go, M-30) and 9 (keys typed straight after Ctrl F wait for the Find box, M-36) — both in shared UI. Dry run: build 0 warnings; tests 546 + 16 + 61 + 217 = **840 pass**; `rails.py` and `rail_frames.py` 0 problems.
 - New `test/find_typeahead.py` (in run_all.sh): Ctrl F then typing at once lands in the box; with words selected nothing typed is lost; Ctrl F alone takes the selection. Portal desktop, tablet and Windows, three browsers: **9 of 9 OK**.
 - Found while writing it (pre-existing on 172d177, not from piece 9): the prefilled selection isn't highlighted, so typing adds to it ("INSIDE" + "rate" → "INSIDErate"). Logged as **N-8** for Arun with options and lean (b) in OPTIONS-FOR-COORDINATOR.md.
+
+## 2026-12-14 — session 56 (coordinator 18:12: patch 46 merged, D-253; 18:13: N-8 (b), D-254)
+
+### 1. Patch 46 taken
+- Reader main **52ad1de** (PR #40) = foundation-pr46 38ed5fa9; clean merge (c57341f6), shared code equal to Reader main. Restore clean (audit on); build 0 warnings; tests 546 + 16 + 61 + 206 = **829 pass**. Pushed.
+- `run_all.sh r46 r45` on the portal, three browsers: settings_footer 12/12 — the portal reads **"Appearance is saved in this browser"**, Windows unchanged; xfoot, drop_overlay, rails, rail_frames, signout_card, session_roundtrip, wt35_settings, at50_desk_sheet — **0 problems each**. `cmdbar` 9 and `find_typeahead` 6 problems: expected — they check patch 47 pieces 5 and 9, not in Reader main yet (confirmed: the command box lacks the two attributes; letters typed straight after Ctrl F can be lost — what patch 47 fixes; both pass on the patch 47 dry runs).
+- Sweep vs 172d177: the 12 Settings screens (footer words), 9 Home screens (greeting only: the r45 baseline was taken before the greeting was masked — "Good afternoon" vs "Good evening"; `sweep.py` now masks it wherever it is), 1 noise. Nothing else moved.
+
+### 2. N-8 (b) for patch 47
+- Diff on foundation 9687c8c4 with proofs (843 tests; new `test/find_selection.py` 9/9 on PDF; type-ahead, command bar, rails unchanged) — HOOKS-FOR-APPROVAL.md.
+- Found on the way, for the Foundation: M-36's held keys cover the PDF's Find only; and **N-9** for Arun: the viewers' text can't be selected (app.css), so their Find is never filled from a selection — options and lean (b) in OPTIONS-FOR-COORDINATOR.md.

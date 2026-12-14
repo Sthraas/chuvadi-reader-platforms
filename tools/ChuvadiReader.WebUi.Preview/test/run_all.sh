@@ -4,7 +4,7 @@
 #   -> "<check>: <tag> problems: N" per check, then the sweep against the baseline if one is given.
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"; PY="${PY:-/home/claude/pw/bin/python}"; TAG="${1:?tag}"
-for c in settings_footer xfoot drop_overlay rails rail_frames signout_card session_roundtrip wt35_settings at50_desk_sheet cmdbar find_typeahead; do
+for c in settings_footer xfoot drop_overlay rails rail_frames signout_card session_roundtrip wt35_settings at50_desk_sheet cmdbar find_typeahead find_selection; do
   out="$(timeout 900 "$PY" "$HERE/$c.py" "$TAG" 2>&1)"
   last="$(printf '%s\n' "$out" | tail -1)"
   case "$c" in settings_footer) last="$(printf '%s\n' "$out" | grep -c "errors \[\]") of 12 lines without errors";; esac

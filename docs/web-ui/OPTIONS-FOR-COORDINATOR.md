@@ -481,3 +481,11 @@ D-247 keeps appearance settings only (theme, size, name). The footer sits under 
 - **(b) Highlight the prefilled words, so typing replaces them** (Word, VS Code, Chrome, Edge all do this; Enter still searches the selection). Pros: the usual behaviour; one line in Reader.razor after the box is filled (select the box's text). Cons: a shared-UI change, proved on every host.
 - **(c) Don't prefill from the selection.** Pros: simplest. Cons: loses a useful shortcut (select, Ctrl F, Enter).
 - **Lean (b).** If Arun agrees, I write the exact diff for the Foundation with proofs on all profiles.
+**14 Dec 18:12: Arun chose (b) (D-254). Diff with proofs for patch 47: `proposal/web-ui-n8-find-highlights-selection.patch` (HOOKS-FOR-APPROVAL.md).**
+
+### N-9. The Word, Excel, Markdown and text viewers' words can't be selected (found 14 Dec while proving N-8; shared UI, all platforms)
+**What happens:** `app.css` makes the whole app not selectable and turns selection back on only for the PDF page ("only the rendered PDF page stays selectable"). In the Word, Excel, Markdown and text viewers a mouse drag selects nothing, so a person can't copy a sentence from a Word file, and those viewers' Find is never filled from a selection, though RD39 (D-236) says it should be.
+- **(a) Leave as is.** Pros: no change; nothing gets highlighted by accident while scrolling or tapping. Cons: no copying from a Word, Excel, Markdown or text file; RD39 works only for PDFs.
+- **(b) Make the viewers' document text selectable** (the page content only, not the app around it — one CSS rule next to `.rpage`'s). Pros: copy works as people expect; RD39 and N-8 work in the viewers too. Cons: a shared-UI change to prove on every host, including touch (a long press selects words on phones and tablets, as it does on PDF pages).
+- **(c) Selectable on desktop and portal desktop only.** Pros: no long-press selection on touch. Cons: two behaviours to keep; touch users can't copy.
+- **Lean (b).** If Arun agrees, I write the exact CSS diff for the Foundation with proofs on all profiles.
