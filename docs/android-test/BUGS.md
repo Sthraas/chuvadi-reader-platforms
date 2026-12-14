@@ -1162,7 +1162,7 @@ but the Reader screen comes up empty after a restart, where every earlier round 
 easy to miss or to hit the neighbour.
 **Fix:** on touch (coarse pointer), give `.fc-chip` at least 44 px height (or 44 px tap area), as AT-48 did.
 
-## AT-53 · S3 · Android host / Foundation (engine step 4) · **open** (R30, R30b, both tablets) — Find's count takes more than 2 s on the tablets
+## AT-53 · S3 · Foundation (Find's search) · **open** (R30, R30b, R30c, both tablets) — not the engine: Android's run 119 (6cfe041) times Enter-to-count at 4.3–4.9 s with or without the engine, on phone and tablet alike; back to Foundation (the search itself)
 **Seen:** tablet, `doc-12p.pdf` (12 pages), Find `zephyrine`, Enter: 2 s later the count still shows "…"; by 7 s it shows "1/1" with the
 match highlighted. Phones show it within 2 s; tablets did too in round 29 and earlier.
 **Why it matters:** 12 small pages should search at once; on longer files the wait grows, and "…" with no highlight reads as "not found".
