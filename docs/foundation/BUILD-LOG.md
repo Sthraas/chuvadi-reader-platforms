@@ -1704,3 +1704,6 @@ Checked each against the code as it is now:
 - **Why:** the footer shows under every Settings page, but on the portal only appearance (and, from piece 1, the greeting name) is kept in the browser. "Saved in this browser" read as if every setting were.
 - **The change (Web UI's exact diff, `docs/web-ui/proposal/web-ui-n7-settings-footer-appearance.patch`; Web UI owns the text):** `PlatformText.SettingsSaved` reads "Appearance is saved in this browser" on the portal; the desktop apps keep "Changes save automatically".
 - **Proof:** `PortalWordingTests` (Web UI's update), WebUi 61 of 61; Platforms solution 0 warnings.
+
+### 136. Took Reader main 172d177: patch 45 merged (PR #39, D-252) (14 Dec)
+- **The merge:** a plain merge. Reader main's code equals this branch's patch 45 state (5d759a11) file for file, so only the build log conflicted; it resolved to this branch. Patch 46's pieces 1 and 2 sit on top unchanged.
