@@ -337,6 +337,12 @@ html[data-shell="tablet"] .enc-row, html[data-shell="phone"] .enc-row { min-heig
 .rb-k { font-family: var(--chvd-mono); font-size: 10px; color: var(--chvd-ink-muted); opacity: 0; transition: opacity var(--chvd-quick); }
 .rb.primary .rb-k { color: var(--chvd-surface-mid); }
 .srail:hover .rb-l, .srail.open .rb-l, .srail:hover .rb-k, .srail.open .rb-k { opacity: 1; }
+/* M-34: a rail button holds only its icon while its label isn't shown (the rail collapsed, or narrow beside a card).
+   The label and key take no room then, so the button's own box, which accessibility reports (macOS 26 turns VoiceOver's
+   press into a click at its centre), is what is on screen, and the press lands on the button, not on the View rail. */
+.srail:not(:hover):not(.open) .rb, .mview.has-card .srail .rb { overflow: hidden; }
+.srail:not(:hover):not(.open) .rb-l, .srail:not(:hover):not(.open) .rb-k,
+.mview.has-card .srail .rb-l, .mview.has-card .srail .rb-k { min-width: 0; max-width: 0; overflow: hidden; }
 .rsepx { height: 0.5px; background: var(--chvd-border-soft); margin: 5px 4px; flex: none; }
 .rspacer { flex: 1; min-height: 8px; }
 .rtext { height: 24px; flex: none; display: flex; align-items: center; justify-content: center; font-family: var(--chvd-mono); font-size: 10px; color: var(--chvd-ink); white-space: nowrap; }

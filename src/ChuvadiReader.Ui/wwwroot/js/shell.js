@@ -64,11 +64,16 @@ function typeAheadKey(e) {
 function typeAheadFocus(e) {
     const t = e.target;
     if (!typeAhead || !t || (t.tagName !== 'INPUT' && t.tagName !== 'TEXTAREA') || t.classList.contains('mk-caret-hold')) return;
-    const held = typeAhead; typeAhead = null;
-    if (!held.buf || performance.now() > held.until) return;
+    const held = typeAhead;
+    if (performance.now() > held.until) { typeAhead = null; return; }
     // After the focus has settled (a field that selects its text on focus has done so): a field that opens with
     // its text selected (a new bookmark's "Page 13") is typed over, as a person would.
+    // WT-33: keys typed in that moment are still held (typeAheadKey keeps taking them until the timer below), so they
+    // go in after the ones before them. Let through, they reached the field first and the word came out of order
+    // ("alyer" for "layer", WebKit at 30 ms between keys).
     setTimeout(() => {
+        if (typeAhead === held) typeAhead = null;
+        if (!held.buf) return;
         const selectedAll = t.selectionStart === 0 && t.selectionEnd === t.value.length && t.value.length > 0;
         t.value = selectedAll ? held.buf : t.value + held.buf;
         try { t.setSelectionRange(t.value.length, t.value.length); } catch { }
@@ -89,6 +94,8 @@ export function init(dotnetRef) {
         if (!c) return;
         if (radioKey(e)) return;
         if (c === 'Ctrl K') { e.preventDefault(); e.stopPropagation(); expectTyping(); ref.invokeMethodAsync('OnShellKey', c); return; }
+        // WT-33: while keys held for a field that has just taken the focus are put in, the next ones join them there.
+        if (editing && typeAhead && typeAheadKey(e)) return;
         if (editing) {
             // NEW-4 (Windows Test re-test, 2 Dec): in a text box the app's own Save, Save as, Open and Print were
             // swallowed. They go to the app now; the field's value is handed over first (a field bound on "change"

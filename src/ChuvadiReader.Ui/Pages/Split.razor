@@ -28,6 +28,11 @@
             <button class="tbtn" @onclick="ChooseFile"><Icon Name="upload" Size="15" /> Choose file…</button>
         </div>
         <div class="tool-empty">Choose a PDF to split.</div>
+        @if (_status is not null)
+        {
+            @* AT-43: a file that couldn't be taken says why here; the status line below shows only once a file is in. *@
+            <div class="tool-actions"><span class="tool-status @(_error ? "err" : "ok")" role="alert">@_status</span></div>
+        }
     }
     else
     {
@@ -166,9 +171,14 @@
         }
         catch (Exception ex)
         {
+            var name = _sourceName;
             _sourcePath = null;
+            _sourceName = null;
             _error = true;
-            _status = $"Couldn't open that PDF: {ex.Message}";
+            // AT-43 (WT-32): a file locked with an open password nobody gave says so, as the other page operations do.
+            _status = ex is Chuvadi.Pdf.Primitives.PdfPasswordRequiredException
+                ? ChuvadiReader.Core.Reader.ShellService.LockedFirstText(name ?? "This file")
+                : $"Couldn't open that PDF: {ex.Message}";
             return;
         }
 
