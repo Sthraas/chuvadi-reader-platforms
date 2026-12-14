@@ -758,3 +758,14 @@ Branches checked: `platform/foundation-pr` 5e63202, `platform/foundation` e2fb8c
 
 ### 3. Next
 - Take patch 44 when it reaches Reader main and re-run all five checks (settings_footer, xfoot, drop_overlay, rails, sweep).
+
+## 2026-12-14 — session 46 (check-in 07:53 IST)
+
+### 1. Where things stand
+- Reader main 38c40fe; platforms main 2591f4b0 (patch 44 not merged). `platform/foundation` 5a1372a4 adds the M-34 proposal (not applied). Web Test d0edd404: D-247 probes ready for Web's patch 44 build (wt36_probe reproduces WT-36 on 80948c0a as expected; W-11 holds). CI on 22af313c: NU1903 only.
+
+### 2. M-34 checked on the portal
+- New `test/rail_frames.py`: with the rails collapsed, each rail button's box and content must sit inside its rail and its centre must hit the button. Without M-34: portal desktop and Windows fail (20 of 20 buttons' content past the rail, to x=1380 in a 1280 window); portal tablet passes. With M-34: 0 problems in three browsers. Sweep dry run vs dry run + M-34: 0 of 63 differ (2 noise). `rails.py`: all OK. Accessible names unchanged (aria-label). Written up for the Foundation in HOOKS-FOR-APPROVAL.md. Dry run back to the Foundation's code afterwards.
+
+### 3. Next
+- Take patch 44 when it reaches Reader main; the sign-out card and session round-trip checks into `test/`.

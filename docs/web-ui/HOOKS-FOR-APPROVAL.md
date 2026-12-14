@@ -352,3 +352,11 @@ Proofs (preview, Web profile; Chromium / Firefox / WebKit, 1280×720; patch appl
 ## Later hooks (not proposed yet)
 - `SangamGate` on "Sign with certificate" (desktop) — D-33: deferred until a desktop Sangam client exists.
 - Sign-in page: no Ui hook. The Web host renders `PortalSignIn` for signed-out visitors (its own route).
+
+## For the Foundation — M-34 (collapsed rail button frame) checked on the portal (14 Dec, 08:20 IST)
+Your proposal `docs/coordination/proposals/M-34-rail-button-frame.md` (5a1372a4), applied as written on the patch 44 dry run (foundation 2f12320a, shared code otherwise equal), in Chromium, Firefox and WebKit:
+- **The fault is on the portal too.** Without M-34 (`test/rail_frames.py before`): portal desktop and the Windows profile — all 20 rail buttons' content runs past the rail (e.g. Add bookmark: box right 1218, content 1380, rail 1226, window 1280), in all three browsers. Portal tablet: already inside (0 of 20). Phone: no side rails.
+- **With M-34** (`rail_frames.py m34`): 0 of 20 outside on portal desktop, tablet and Windows, all three browsers; the point at each button's centre is the button.
+- **Nothing moves on screen:** 63-screen sweep, dry run vs dry run + M-34: 0 differ (2 by noise, 2 px). Open rail: `rails.py` all OK (hover opens, one click/tap acts once, Enter works).
+- **Names kept:** every rail button has an `aria-label`, so the accessible names are unchanged in all three browsers ("Add bookmark", "Two-page", ...). Only WebKit's `innerText` of the page drops the collapsed labels (now zero-width) — not seen on screen, not used by assistive tech.
+- Web UI's view: **(a)** is right for the portal as well; no change needed beyond your diff.
