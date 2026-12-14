@@ -38,11 +38,18 @@ public class DeepWorkTests
     [Fact]
     public async Task Several_documents_can_draw_at_once_up_to_the_limit()
     {
+        // A pool of its own: the shared one is busy with every other test's pages (CI, macOS, patch 47).
+        var pool = new DeepWorkPool(2);
         using var gate = new Barrier(2);
-        var a = DeepWork.RunAsync(() => gate.SignalAndWait(TimeSpan.FromSeconds(10)));
-        var b = DeepWork.RunAsync(() => gate.SignalAndWait(TimeSpan.FromSeconds(10)));
+        var a = pool.RunAsync(() => gate.SignalAndWait(TimeSpan.FromSeconds(10)));
+        var b = pool.RunAsync(() => gate.SignalAndWait(TimeSpan.FromSeconds(10)));
         Assert.True(await a && await b, "two pieces of work didn't run side by side");
         Assert.True(DeepWork.MaxThreads >= 2);
+
+        // Past the limit, work waits for a thread and still runs.
+        var one = new DeepWorkPool(1);
+        var results = await Task.WhenAll(Enumerable.Range(0, 5).Select(i => one.RunAsync(() => i * 2)));
+        Assert.Equal([0, 2, 4, 6, 8], results);
     }
 
     [Fact]
