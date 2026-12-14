@@ -841,3 +841,8 @@ out.
   - Patch 44 trial, macos-15-intel leg: the same single note-to-be (engine memory proof without a baked cap); every
     other phase passes. So patch 44 breaks nothing Mac-side on three runners (xcode-27's leg was cancelled by GitHub).
     Mac Test ran its own early check of patch 44 on 6a4337fb (its run 49180217328).
+- **14 Dec, 08:42 IST check-in.** Reader main still 38c40fe; no CI run. Mac Test's patch 44 early check is done:
+  M-30 and M-32 fixed on all three runners. Two new macOS 26 items. M-33 (app crash in Apple's RemoteTextInput) asked
+  the Mac chat two questions. Answered in its BUGS status (a3df9145): the host sets no text-input state, the Find
+  field is a plain input, lean Apple; FB-2 drafted in APPLE-FEEDBACK.md, to file if it recurs. M-34 (Accessibility
+  press on a collapsed rail button) is Foundation's Ui plus Apple (FB-1's crash signature).

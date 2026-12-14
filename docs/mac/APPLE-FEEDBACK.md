@@ -41,3 +41,15 @@ Full report: `docs/mac-test/evidence/M-18-83207af-WebContent-crash-AXPress-macos
 
 **What the app does meanwhile.** It catches the termination callback, logs it, reopens the same screen in a fresh web
 view and shows a plain message (D-154). See Mac Test M-18.
+
+## FB-2 (candidate, not filed) — macOS 26.7.3: Mac Catalyst app crashes in RemoteTextInput as a text-input session begins
+
+Mac Test M-33, seen once (run 49183539292, macOS 26.7.3 25G342). SIGSEGV on the main thread, possible
+pointer-authentication failure: `objc_msgSend` ← `-[RTITextStyling copyWithZone:]` ← `-[RTIDocumentState copyWithZone:]`
+← `-[NSTextInputContext(NSTextInputContext_RemoteTextInput_UIKitOnMac) inputSessionDidBegin:]`, called from the run loop.
+No app code in the stack. Steps then: a text field in the WKWebView takes focus, Esc, a click on a page button.
+The app sets no text styling, input context or text-input attributes. To be filed only if Mac Test sees it again, with
+its crash report `docs/mac-test/evidence/M-33-RemoteTextInput-crash-macos26-49183539292.ips` (branch platform/mac-test).
+
+Related to FB-1: Mac Test M-34 (14 Dec) shows the same `_synthesizeMouseClick:` crash after an Accessibility press on a
+collapsed rail button, whose accessibility frame is its expanded layout (Foundation's to fix in the Ui).
