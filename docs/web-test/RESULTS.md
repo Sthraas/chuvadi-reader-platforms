@@ -569,3 +569,10 @@ Run on 4 Dec; the container was replaced before the results were pushed, so the 
 - Tests: Reader 546 (+10 skipped), Hosting 206, WebUi 61, MobileUi 16, Web 235; check-package PASS.
 - `wt36_probe.py` × Chromium, Firefox, WebKit: 5/7 each. The footer says "Saved in this browser" and nothing is written on the server, **but nothing is kept in the browser yet** (local storage empty; Light again after sign-out and sign-in). Expected: the portal's `IAppearanceStorage` (browser storage) is Web's piece of D-247. **For Web:** if the portal's build takes patch 44 without that piece, the footer would promise something the portal doesn't do; keep them together.
 - The real re-test (and the sign-off move under D-249) runs on Web's own head when it lands.
+
+## 14 Dec — dry run with patch 45: platform/web 80948c0a + platform/foundation f90c4bb2 (Reader main 172d177) — local merge, NOT Web's build
+- Clean build (no `-p:NuGetAudit=false`): 0 warnings, 0 errors; published `/tmp/pubdry45`.
+- **WT-37 fixed here:** `wt37_probe.py` 3/3 × Chromium, Firefox, WebKit (the hit on a turned page is upright on "Line 5:" at the right).
+- **WT-29 fixed here:** the Merge card now reads "layered.pdf: nothing is left out" (was "none of what is left out").
+- **WT-33 fixed here:** `typeahead_probe.py` (20 tries, no gap) 22/22 × Chromium, Firefox, WebKit (WebKit was 18/20).
+- To confirm on Web's own head with WT-36 (browser storage is Web's piece), WT-38 and the full regression.
