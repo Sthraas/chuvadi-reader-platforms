@@ -99,6 +99,8 @@ Sangam__Authority=http://localhost:5100/ Sangam__ClientId=chuvadi-portal Sangam_
 python3 tests/web-e2e/sangam_signin.py http://localhost:5600 http://localhost:5100 <out folder>
 ```
 
+`tests/web-e2e/sangam_local.sh` does the Sangam start and the back-channel line above; `tests/web-e2e/portal.sh` starts the portal. Sangam's own build fails NuGet's audit since about 10 Dec (Identity.Core 10.0.15: GHSA-fq9x-gv3c-8fxr, GHSA-47j5-f64q-w7xc); the local test copy is built with `-p:NuGetAudit=false`, which is for this test copy only.
+
 Package, install and production deployment: `DEPLOYMENT-RUNBOOK.md`.
 
 ## Blockers
