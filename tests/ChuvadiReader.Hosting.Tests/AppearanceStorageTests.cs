@@ -59,6 +59,11 @@ public class AppearanceStorageTests
         Assert.True(state.Values.ContainsKey(PreferencesService.NamingKey));   // not appearance: stays with the app's state
         Assert.False(browser.Values.ContainsKey(PreferencesService.NamingKey));
 
+        var profile = new ChuvadiReader.Core.Documents.UserProfileService(state, null, browser);   // D-251: the greeting name goes there too
+        await profile.SetPreferredNameAsync("Arun");
+        Assert.Equal("Arun", browser.Values["name"]);
+        Assert.False(state.Values.ContainsKey("name"));
+
         // A new visit reads them back from the browser.
         var again = new ThemeService(new Store(), browser);
         await again.HydrateAsync();
@@ -80,9 +85,8 @@ public class AppearanceStorageTests
     public void The_appearance_keys_are_appearance_only()
     {
         Assert.Equal(
-            ["bench.perRow", "greeting.tamil", "page-stepper", "reading.default-fit", "reduce-motion", "theme", "ui-scale"],
+            ["bench.perRow", "greeting.tamil", "name", "page-stepper", "reading.default-fit", "reduce-motion", "theme", "ui-scale"],
             AppearanceSettings.Keys.Order(StringComparer.Ordinal));
-        Assert.DoesNotContain("name", AppearanceSettings.Keys);           // the greeting name: personal, not appearance
         Assert.DoesNotContain("save-folder", AppearanceSettings.Keys);    // paths never go to the browser
         Assert.DoesNotContain(PreferencesService.SplashKey, AppearanceSettings.Keys);   // the desktop host reads it before Blazor
     }
