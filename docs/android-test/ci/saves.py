@@ -2411,11 +2411,24 @@ def sv33_desk_tools():
         shot("sv33-combine-question")
         tap("Continue", "Combine", "OK", "Yes", sel=".closeq button, .pageopq button")
         time.sleep(2)
-    desks = cdp.js("document.querySelectorAll('.desk-drop').length")
     shot("sv33-combine")
+    # Round 28/28b tablet: Combine opens Android's save picker ("Combined.pdf"). It was left open, so the Press
+    # taps below landed on the picker's file list (that is what the "Press" failure was). Save it and record where it went.
+    cw = {}
+    if in_picker():
+        mark_time()
+        save_picker()
+        time.sleep(4)
+        cw = output_where("combine")
+    if in_picker():
+        sh("input keyevent KEYCODE_BACK")
+        time.sleep(1)
     R.check("SV-33c Combine into one (recorded): with two desks it is offered and joins them",
-            "n/a (recorded)", {"add_desk": bool(add), "button": comb, "pressed": bool(hit), "question": cq, "desks_after": cdp.js("document.querySelectorAll('.desk-drop').length"), "says": says()})
+            "n/a (recorded)", {"add_desk": bool(add), "button": comb, "pressed": bool(hit), "question": cq, "desks_after": cdp.js("document.querySelectorAll('.desk-drop').length"), "says": says(), **cw})
     # Press from the shelf: card size and where the pressed file goes (AT-23's route)
+    if in_picker():
+        sh("input keyevent KEYCODE_BACK")
+        time.sleep(1)
     st = cdp.js(BENCH)
     if not st["shelfVisible"] and st["shelfHead"]:
         tap_xy(st["shelfHead"]["x"], st["shelfHead"]["y"])
