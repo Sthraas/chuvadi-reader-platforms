@@ -374,6 +374,15 @@ stays out); Open with / Share now also take text/plain, text/markdown, text/x-ma
 | Combine into one | — (one desk on the phone) | offered with two desks; asks the D-198 question listing "none of what is left out" (AT-45, decided) |
 | Press (from the shelf) | **writes** `Documents/Chuvadi Documents/Compressed/sv-desk-pressed.pdf`, visible in Files; card controls 14–34 px (**AT-48**) | card not found by my script |
 
+## Round 28d (run 49192578961): platform/android 897f99d — tablet-36, the save cases it hadn't reached since R26
+Run first, these cases all ran on tablet-36 in about 50 minutes: **72 PASS**. The one failure is AT-43 (SV-25), which is already open. The host record shows nothing wrong at any point: memory steady (about 1 GB free, 9 GB available), load under 5, qemu up throughout.
+
+So the stall is about **time, not a case**: the tablet-36 emulator stops answering after roughly an hour of the save suite, whatever it is doing. Next full round I'll split tablet-36's save suite in two (two emulator jobs), so every case runs on a fresh emulator.
+
+**Fixed, seen here and in R28b/R28c:**
+- **B-41:** the sheet counter now counts only shown sheets (SV-27b: 1 / 2, 2 / 2, back to 1 / 2) on both tablets and both phones.
+- **AT-42:** the refused Tamil/emoji save now says so on the phone (SV-19a passes on phone 36 and phone 35).
+
 ## Round 28c (run 49183423001): platform/android 897f99d — saves on phone-36 and tablet-36
 | Check | Phone 36 | Tablet 36 |
 |---|---|---|

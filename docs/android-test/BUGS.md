@@ -28,7 +28,7 @@ run [42518447149](https://github.com/Sthraas/chuvadi-reader-platforms/actions/ru
 ## Decisions recorded (D-234, 1 Dec 2026, platforms main 210f602)
 - **AT-40:** option (a). Back in the Reader goes to Home; Back on Home leaves, asking first if anything is unsaved. Comes in the patch after engine step 1.
   - Re-test then, phone and tablet: 12 files open, an unsaved mark. Expect Reader → Home on the first Back, the question on the second, and Cancel keeps the app (P-10). Also with nothing unsaved: the second Back leaves with no question.
-- **B-41:** (confirmed again R23/R23b on phone and tablet: "3 / 3" on SheetThree) with hidden sheets off, the Excel sheet counter counts only the shown sheets. Same patch.
+- **B-41: CLOSED (R28b–d, all four: the counter counts only shown sheets).**  (confirmed again R23/R23b on phone and tablet: "3 / 3" on SheetThree) with hidden sheets off, the Excel sheet counter counts only the shown sheets. Same patch.
   - I already see it on patch 37: on `sv-hidden.xlsx` (3 sheets, 1 hidden) the counter read "sheet 3 / 3" on SheetThree (R22, RESULTS.md). Expected "2 / 2".
   - New automatic check SV-27b from round 23: SheetOne 1 / 2, Next → SheetThree 2 / 2, Previous → 1 / 2. It will fail until the patch lands; that is expected, not a new bug.
 
@@ -907,7 +907,7 @@ Recommendation: (a). It needs the Ui's BackRequested to close Find, so it's Foun
 **Expected (patch 36, WT-32):** "sv-locked2.pdf is locked with a password. Open and unlock it first, then try again." at once, with nothing written.
 **Note:** the tab already open for this file (still locked) isn't offered as "Use current", which is right. The silent case is only Split's own file choice.
 
-## AT-42 · S3 · Foundation / Mobile UI (phone shell) · **open** (R21b, R21c, R22 on patch 37; phone, 3 of 3) — Phone: a save refused for Tamil or emoji is silent
+## AT-42 · **CLOSED (R28b, R28c: phone 36 and phone 35 now say the save was refused)** | S3 · Foundation / Mobile UI (phone shell) · **open** (R21b, R21c, R22 on patch 37; phone, 3 of 3) — Phone: a save refused for Tamil or emoji is silent
 **Steps (phone):**
 1. Add a text mark with "சுவடி 😀".
 2. Tap ⋮ › **Save as new PDF** (button hit, at x 368, y 653).
