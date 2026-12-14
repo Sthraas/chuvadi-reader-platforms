@@ -1462,3 +1462,11 @@ The fill now catches and logs, and the proof log keeps AndroidRuntime and Mono's
 leaves its engine's managed heap full (the engine's test keeps what it allocated), so the fill's own 1 MB buffer was
 refused with OutOfMemoryException on the Binder thread, which Android turns into a kill. The native case now runs before
 the heap case, on an engine that has just started.
+
+**Run 113** ([49236362015](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/49236362015), engine
+proofs): **the whole-process stop is proven on all four:** "Out of memory: the engine used 528 / 570 MB (stop at 512 MB)"
+on the phones and 850 / 990 MB (stop 768 MB) on the tablets, ended in 1.4–3.3 s, the app untouched, a new engine next.
+Two cases then failed for a **shared kit bug**: the stack overflow and fast-fail were reported as "memory", because
+`EngineConnection.LastDyingLine` carries the earlier engine's "Out of memory" into the next engine's stop. **P-14** (exact
+patch with a test that fails without it) proposed to Foundation and applied in the composition. Mobile UI moves to
+d7666f1 (patch 45 merged in; clean).

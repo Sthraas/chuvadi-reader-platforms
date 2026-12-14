@@ -316,3 +316,14 @@ applies it until Foundation takes it.
 | (c) Suppress NU1903 | Nothing moves | Hides a real high-severity advisory; a workaround — not offered |
 
 **Lean: (a).** Foundation's to take into the next combined patch; Windows and Linux CI should confirm.
+
+## P-14 · `src/ChuvadiReader.Hosting/Engine/EngineConnection.cs`: an engine's last words are its own (14 Dec)
+
+**Why.** Android's engine proofs (run 113): after an engine ended for memory, every later crash of a new engine was
+reported as "memory" ("it needed too much memory") instead of "stopped". `LastDyingLine` is kept from the engine before
+and decides the reason of the next stop. Any host is affected (desktop: a job-object or RLIMIT stop that writes "Out of
+memory", then a crash); Android saw it first because its engine says "Out of memory" when it ends itself (D-221's stop).
+
+**Patch.** `docs/android/proposal/P-14-dying-line-per-engine.patch`: `LastDyingLine = null` when a new engine starts,
+plus `EngineReasonPerEngineTests` (a memory stop, then a crash; the second reads "stopped"). The test fails without the
+line and passes with it. Android's composition applies it until Foundation takes it. No option to choose: it is a bug.

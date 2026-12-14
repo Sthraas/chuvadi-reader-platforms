@@ -32,8 +32,8 @@ on:
 env:
   # platform/foundation-pr45 f3b5917: patch 45 (PR #39, D-252), the same code as Reader main 172d177.
   FOUNDATION_REF: f3b591730fa3b419a662d49d62b8e330c6bde0aa
-  # platform/mobile-ui 0e1eea2; merges cleanly with patch 45.
-  MOBILEUI_REF: 0e1eea282e28292216e7b6d9074021cf06227fe9
+  # platform/mobile-ui d7666f1 (patch 45 merged in); merges cleanly with patch 45.
+  MOBILEUI_REF: d7666f16ed44eedebec330e3e252c184d9bedb5a
   DOTNET_NOLOGO: '1'
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
 
