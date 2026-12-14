@@ -545,3 +545,9 @@ Patch 43 (not on Reader main yet; build log 101 there) proves Linux Test's B-42,
 - Tests: `CgroupTreeTests` (8, against a stand-in tree in a temp folder); `PortalEngineTests` checks `AfterStart` is set. Limits actually enforced, and an engine ended alone by the kernel, can only be shown on the real host: that is W-5.
 - Whole solution 0 warnings; all tests pass (Reader 546 + 10 skipped, Hosting 206, WebUi 61, MobileUi 16, Web 263). The whole browser set green in all four engines, `reload.py` WebKit included (11/11 in the set); load 3/3, package check; `sangam_signin.py` 18/18 in all three. Pushed as `3f9b039a`.
 - After the push: `reload.py`'s first-page wait is 120 s (was 60 s), for WebKit on a loaded runner (TEST-PLAN run log, 14 Dec); 11/11 in WebKit and Chrome with it. Goes with the next push.
+
+### 60. Patch 46 (D-253): the greeting name kept in the browser, the Settings footer's words — 14 Dec
+- Took `platform/foundation-pr46` @ `38ed5fa9` (Reader main `52ad1de`): `git merge --no-ff -X theirs`; the shared code is Reader main's to the byte. No change in Web's own code: patch 46 adds the name (`UserProfileService.StorageKey`) to `AppearanceSettings.Keys`, and `PortalAppearanceStorage` keeps every key it is given (W-10). The footer now reads "Appearance is saved in this browser" (Web UI N-7 (b)). WT-36 can be closed on this head.
+- Test: `AppearanceStorageTests.The_greeting_name_is_kept_in_the_persons_browser_D251` (a Tamil name, kept per account, another account reads nothing).
+- W-15's option (a) (`web-w6a`) is not in this push: it waits on the decision.
+- Whole solution 0 warnings; all tests pass (Reader 546 + 10 skipped, Hosting 206, WebUi 61, MobileUi 16, Web 264). The whole browser set green in all four engines, `reload.py` WebKit 11/11 in the set; load 3/3, package check; `sangam_signin.py` 18/18 in Chrome, Firefox and WebKit.
