@@ -1537,3 +1537,9 @@ on all four (55/55, 57/57, WebView gate 4/4 ×2).
 - **Cold start, runs 118 and 119 together (10 each way):** phone 36 median 7.9 s with the engine, 7.2 s without; tablet
   36 9.6 s and 9.9 s. The spread is 6–15 s either way, so the honest reading is: no cost on the tablet, at most about
   0.5–0.7 s on the phone, within the noise of these emulators.
+
+**Check-in, 14 Dec 20:25 IST.** Main 52ad1de (patch 46); `platform/foundation-pr47` 063d684 not merged yet. Patch 47 takes
+P-14 in its own form (pieces 4, 6, 10: the reason comes from the dying engine's own words, with my
+`EngineReasonPerEngineTests`), so P-14 retires to `applied/` when it lands; it also carries AT-53's count (piece 11) and
+AT-49. Android Test 30e (d04b460): AT-51 closed, AT-53 passed to Foundation, AT-54 new (Foundation's Find type-ahead).
+Nothing open for Android. Mobile UI 681301d.
