@@ -29,6 +29,7 @@ C[remote-cups]="LX:remote-cups-test.py \$APP /home/claude/lt/five-pages.pdf $M/r
 C[d205]="t_d205.py \$APP /home/claude/lt/five-pages.pdf $M/d205 \$LX"
 for s in links narrow; do C[bl67-$s]="t_bl67.py $M/p38 $M/bl67w $s"; done
 C[bl67-press]="t_bl67.py $M/p35 $M/bl67w press"
+for s in reopen repeat close hang; do C[recover-$s]="t_recover.py $M/p38 $s"; done
 C[bl67-held-pdf]="t_bl67.py $M/p38 $M/bl67w held pdf"; C[linkorder]="t_linkorder.py"
 case "$PART" in
   list) printf '%s\n' "${!C[@]}" | sort; exit 0 ;;
