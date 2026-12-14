@@ -1,13 +1,17 @@
-# Mobile app UI → Foundation: hooks and hand-off (updated 14 Dec)
+# Mobile app UI → Foundation: hooks and hand-off (updated 14 Dec, patch 45)
 
 **Android's `compose.sh` does not apply these patches** (since 9 Nov). A hook reaches Android builds only when
 Foundation lands it. (Earlier rounds here said otherwise; that was wrong.)
 
-## Outstanding for Foundation: H-37 (`proposal/mobile-ui-hooks-21.patch`, 14 Dec)
+## None outstanding (14 Dec, patch 45)
+H-37 landed in patch 45 (Reader main 172d177, D-252) exactly as sent; its patch is in `proposal/landed/`
+and `mobile-ui-hooks-21.patch` is removed. The section below is kept for the record.
+
+## Landed: H-37 (was `proposal/mobile-ui-hooks-21.patch`, 14 Dec; landed in patch 45)
 Applies on foundation-pr43 (merged here) and on foundation-pr44 c48fed0 (tried).
 
 ### H-37: the Find boxes don't capitalise, correct or spell-check (AT-49)
-(`Ui/Pages/Reader.razor` 2 lines, `Ui/Pages/Bench.razor` 1 line: `proposal/H37-find-boxes-no-autocapitalize.patch`)
+(`Ui/Pages/Reader.razor` 2 lines, `Ui/Pages/Bench.razor` 1 line: `proposal/landed/H37-find-boxes-no-autocapitalize.patch`)
 - **AT-49** (Android test R24j, tablet API 35, Gboard): Find, type `burstwordtest` quickly → the box holds
   "Burstwordtest". The keyboard capitalises the first letter of a field it takes for a sentence. Find is
   case-insensitive today, so results don't change, but the box shows what the person didn't type, and a

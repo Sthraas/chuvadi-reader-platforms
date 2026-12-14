@@ -1051,3 +1051,19 @@ Evidence:
   with the screen recorder on; for a failing round the page box, whether the match is on screen, and whether the
   keyboard was up. Noted in it that AT-37 has only been seen on the tablets (the phone passed every round), so a
   tablet is the better place for it. Not pushed to their branch: it's theirs to take.
+
+## 14 Dec, 12:10: Foundation f3b5917 (patch 45, PR #39, D-252; Reader main 172d177) merged — head f2dec12a
+- Clean merge; none of my files in it. **H-37 landed exactly as sent** (AT-49): moved to `proposal/landed/`,
+  `mobile-ui-hooks-21.patch` removed. **Nothing outstanding for Foundation.** Patch 45 also carries the AT-37 fix
+  (piece 8, 6c7db783: Find's jump lands on the match when its smooth scroll is cut short) and M-34 (piece 1, c75d6603).
+- CI as the workflows run it: build 0 warnings; ChuvadiReader.Tests 546 pass / 10 skipped; TrimProbe 62 / 62 clean;
+  Hosting 206, WebUi 61, MobileUi 16 — 829 pass.
+- Touch suite on fresh hosts (hooks: none outstanding), 21 scripts at 412×915, 915×412, 800×1280, 1280×800:
+  84 runs, **686 checks pass, 0 fail**.
+- **M-34 on the tablet rails, by finger** (new `tools/mobile-ui/rails34.py`, Mark / Protect / Arrange at 800×1280 and
+  1280×800): every rail button on screen is ≥ 44 px, holds only its icon, stays inside its rail, a tap at its centre
+  lands on it, and opening the rail moves no button. One note, not from patch 45: on a landscape tablet the Mark
+  rail is taller than the screen, and its pinned Save / Save as new PDF (D-150) sit over Undo / Redo until the rail
+  is scrolled to its end. Scrolled to its end, Undo and Redo are clear and tappable. This is how D-150's pinned
+  foot was meant to work (the list scrolls under it), so no change.
+- AT-37 and AT-49 now wait on Arun's real-device checklist (step 5e for AT-37 is in my diff for Android Test).
