@@ -5,17 +5,19 @@ using Path = System.IO.Path;
 namespace ChuvadiReader.Hosting.Tests;
 
 /// <summary>AT-49 (Mobile UI's H-37): a phone or tablet keyboard leaves a search word as it was typed. Every Find box
-/// asks for no capitals, no corrections and no spell-check.</summary>
+/// asks for no capitals, no corrections and no spell-check. The command bar's box too: on a tablet the top bar's
+/// "Find or do anything" is a way into Find (Android Test R30: AT-49 on both tablets came through it).</summary>
 public class FindBoxTypingTests
 {
-    private static string Ui(params string[] path) => File.ReadAllText(Path.Combine([AppContext.BaseDirectory, "UiSources", .. path]));
+    private static string Ui(string path) => File.ReadAllText(Path.Combine([AppContext.BaseDirectory, "UiSources", .. path.Split('/')]));
 
     [Theory]
-    [InlineData("Reader.razor", "rfind-box", 2)]
-    [InlineData("Bench.razor", "sf-input", 1)]
+    [InlineData("Pages/Reader.razor", "rfind-box", 2)]
+    [InlineData("Pages/Bench.razor", "sf-input", 1)]
+    [InlineData("Components/Shell/CommandBar.razor", "cmd-in", 1)]
     public void Every_find_box_takes_the_word_as_typed(string page, string box, int count)
     {
-        var inputs = Regex.Matches(Ui("Pages", page), $@"<input class=""{box}""[^>]*").Select(m => m.Value).ToList();
+        var inputs = Regex.Matches(Ui(page), $@"<input\b[^>]*\bclass=""{box}""[^>]*").Select(m => m.Value).ToList();
         Assert.Equal(count, inputs.Count);
         Assert.All(inputs, i =>
         {
