@@ -1,7 +1,8 @@
 // M-34 (macOS 26, rail-open path) proof: replays Mac Test's event log from run 49232918547 against the real shell.js
 // in Chromium. An Accessibility press brings a touch on the icon, a stand-in mouse pointer at 0,0 that takes capture,
 // then a pointerless click. The stand-in must not open the rail, must not keep capture, and the rail must be closed
-// once the click has acted. A real mouse still opens the rail and keeps it open through its own click.
+// once the click has acted. A real mouse still opens the rail and keeps it open through its own click. M-30's
+// 15-Intel shape (a touch capture at 0,0 on a rail) is let go too.
 import pw from 'playwright';   // node tools/PixelProof/m34-stand-in-pointer.mjs src/ChuvadiReader.Ui/wwwroot/js
 import http from 'node:http';
 import fs from 'node:fs';
@@ -52,12 +53,24 @@ const press = await run([
 ]);
 check('macOS 26 press', !press.open && press.released.includes(1) && press.tool === 'rect' && !press.seen.slice(0, 6).some(s => s.endsWith('open')), press);
 await p.waitForTimeout(400);
+// M-30, 15-Intel (run 49253385084's working press): a mouse already pressed, the touch pointer taking capture at 0,0,
+// one click with the touch's id. The capture is let go; the click still acts.
+const intel = await run([
+  ['pointerover', '#rect', { pointerType: 'mouse', pointerId: 1, clientX: 30, clientY: 20, movementX: 2, buttons: 1 }],
+  ['gotpointercapture', '#rect', { pointerType: 'touch', pointerId: 7, clientX: 0, clientY: 0 }],
+  ['click', '#rect', { pointerType: 'mouse', pointerId: 7, clientX: 30, clientY: 20 }],
+]);
+check('15-Intel M-30', intel.released.includes(7) && intel.tool === 'rect', intel);
+await p.waitForTimeout(450);   // past the M-30 twin-click window, so the next case's click is its own
+// A real touch that takes capture where it landed keeps it.
+const tap = await run([['gotpointercapture', '#rect', { pointerType: 'touch', pointerId: 9, clientX: 30, clientY: 20 }]]);
+check('real touch  ', tap.released.length === 0, tap);
 // A still mouse at 0,0 with no touch just before it is a real mouse: it opens the rail and keeps capture.
 const still = await run([
   ['pointerover', '#rect', { pointerType: 'mouse', pointerId: 1, clientX: 0, clientY: 0 }],
   ['gotpointercapture', '#rect', { pointerType: 'mouse', pointerId: 1, clientX: 0, clientY: 0 }],
 ]);
-check('still mouse ', still.open && still.released.length === 0, still);
+check('still mouse ', still.open, still);   // opens; a capture at 0,0 on the rail is let go either way (M-30)
 // A real mouse: hover opens, its own click acts and the rail stays out under it; nothing is released.
 const mouse = await run([
   ['pointerover', '#rect', { pointerType: 'mouse', pointerId: 1, clientX: 30, clientY: 20, movementX: 3 }],

@@ -1771,3 +1771,12 @@ Checked each against the code as it is now:
   - a throwing listener doesn't reach the reader;
   - one ledger per process under both lifetimes.
   - `TypedRegistrationTests` lists the new per-process registration. Hosting 216 of 216 (engine tests three runs clean), Core 546 of 556 (10 skipped as before), WebUi 61, Mobile 16; Platforms solution 0 warnings.
+
+### 144. Patch 47, piece 8: a pointer capture taken at 0,0 on a rail is let go, whatever the pointer (M-30 on 15-Intel, with M-34) (14 Dec)
+- **The finding (Mac Test, diagnostic run 49253385084, rail event log on c622892b; coordinator's list item 3):** M-30 is back on 15-Intel, intermittently (P26 today 7 passes, 1 fail: run 49238110754). The diagnostic run didn't miss. Its log of a working press shows the VM's two pointers again: a mouse pointer id 1 arriving already pressed, and the **touch** pointer taking capture at x=0, y=0 on the rail button, then one click that passes the M-30 guard. Mac Test's suggestion: the miss and M-34's remaining case share a shape, a capture taken at 0,0 on a rail control with the next real clicks lost, so let go of any capture taken at 0,0.
+- **The change (shell.js `watchRails`, on top of piece 3):** `gotpointercapture` also lets go when the capture is taken at 0,0 with no movement on a rail, by any pointer type. Piece 3 only let go of a stand-in *mouse* just after a touch. A real finger or mouse taking capture where it actually is keeps it.
+- **Proof (Chromium):** `tools/PixelProof/m34-stand-in-pointer.mjs` gets two more cases, 7 of 7:
+  - the 15-Intel shape: the touch's capture at 0,0 is let go and the click still acts. It fails with piece 3 alone.
+  - a real touch's capture where it landed is kept.
+  - The M-30 replays stay 9 of 9 and WT-33 20 of 20.
+- **Live check:** Mac Test offered a runner-only trial before merge. P26 on 15-Intel over several runs, since the miss is about 1 in 5. This is a shared Ui change, so Mobile UI and Web UI should know: touch and real mouse captures are unchanged.
