@@ -152,7 +152,9 @@ public class EngineClientTests
         var stopped = await Assert.ThrowsAsync<EngineStoppedException>(() =>
             engine.SendAsync(EngineWire.TestSpin, Json(new TestRequest(60_000)), TimeSpan.FromMilliseconds(800), "slow.pdf"));
         Assert.Equal("time", stopped.Reason);
-        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(4), $"{clock.Elapsed.TotalMilliseconds:0} ms");
+        // Patch 48 (Web UI saw 4 s missed once on a busy Windows runner): the spin is 60 s, so anything well under it
+        // proves the 800 ms limit ended the request; ending the engine itself can take seconds on a loaded runner.
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(15), $"{clock.Elapsed.TotalMilliseconds:0} ms");
 
         using var session = await reader.OpenAsync(Pdf("After"), "a.pdf");
         Assert.Equal(1, session.Document.PageCount);

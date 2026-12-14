@@ -348,15 +348,23 @@ public sealed class MemoryAfterCloseTests
         Assert.True(started.Wait(TimeSpan.FromSeconds(10)));
         await Task.Delay(whole.Elapsed / 4);   // a quarter of the way into sheet 1
         var stop = Stopwatch.StartNew();
+        var secondStarted = TimeSpan.Zero;
+        session.BeforeRenderForTests = page => { if (page == 1 && secondStarted == TimeSpan.Zero) secondStarted = stop.Elapsed; };
         left.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first.WaitAsync(TimeSpan.FromSeconds(30)));
-        session.BeforeRenderForTests = null;
         var next = await session.RenderPageSvgAsync(1).WaitAsync(TimeSpan.FromSeconds(60));
         stop.Stop();
+        session.BeforeRenderForTests = null;
 
         Assert.Contains("<svg", next);
         Assert.False(session.TryGetRenderedSvg(0, out _));   // the stopped sheet isn't kept
-        Assert.True(stop.Elapsed < whole.Elapsed * 1.4, $"sheet 2 was ready {stop.ElapsedMilliseconds} ms after sheet 1 left; one whole sheet takes {whole.ElapsedMilliseconds} ms");
+        // Patch 48 (Mac's Intel VM, 20.9 s against 8.2 s for a sheet): judged against sheet 2's own drawing time, both
+        // measured under the same load, not against a sheet drawn earlier. Stopped, sheet 2 starts almost at once; not
+        // stopped, it would wait for the rest of sheet 1 (about three quarters of a sheet) before starting.
+        var drawing = stop.Elapsed - secondStarted;
+        Assert.True(secondStarted > TimeSpan.Zero, "sheet 2 never started");
+        Assert.True(secondStarted < drawing * 0.4,
+            $"sheet 2 started {secondStarted.TotalMilliseconds:0} ms after sheet 1 left and took {drawing.TotalMilliseconds:0} ms to draw (a whole sheet, measured before: {whole.ElapsedMilliseconds} ms)");
     }
 
     [Fact]
