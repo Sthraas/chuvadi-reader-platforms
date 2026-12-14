@@ -50,3 +50,7 @@ Everything 80948c0a claims passes and the regression is clean; only a clean buil
 - **(b) Sign off 80948c0a now with WT-39 as a named condition for release.** Pro: records that the behaviour is clean. Con: a signed head that doesn't build clean is easy to misread.
 - **(c) Treat WT-39 as a Foundation/CI matter outside the Web sign-off.** Pro: keeps the sign-off about the portal's behaviour. Con: it hits every platform and the portal is the internet-facing one.
 - **My lean: (a)**, and ask the Foundation for the bump now (it also applies to every platform that builds Ui).
+
+## Settled 14 Dec — D-249
+- **Item 5 (WT-39) → (a):** WT-39 holds the Web sign-off until a clean build passes (no `-p:NuGetAudit=false`). The fix is in patch 44 (PR #38).
+- **WT-38 → (a):** Web wires the phone browser's Back so it closes Find first, then goes Home, as Android's Back does (AT-44/H-36). Re-test with `at44_browser_back.py` on Web's build.
