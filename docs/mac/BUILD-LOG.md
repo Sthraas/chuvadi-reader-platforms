@@ -851,3 +851,5 @@ out.
   Built (c): `ChuvadiReader.Mac.csproj` bakes `MONO_GC_PARAMS=major=marksweep,max-heap-size=1536m` into the bundle
   (the value proven in D-198 §0b and equal to the kit's desktop hard limit); the engine host keeps its watched limit.
   The smoke's engine memory proof is a failure again, not a note.
+  - Run 49212415149 failed at restore: MSB4025, my comment in `ChuvadiReader.Mac.csproj` had `--` inside an XML
+    comment (Mac Test M-35 caught it first). Fixed; every csproj now parsed as XML before push.
