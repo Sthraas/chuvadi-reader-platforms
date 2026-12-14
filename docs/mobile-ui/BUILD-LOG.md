@@ -1023,3 +1023,16 @@ Evidence:
   10 skipped; TrimProbe 62 / 62 clean; Hosting 200, WebUi 61, MobileUi 16 pass.
 - **AT-49** (tablet Find box capitalises): H-37 for Foundation (both Find boxes and the shelf's search box get
   autocapitalize / autocorrect off, spellcheck false). Outstanding: hooks-21 = H-37.
+- **Patch 44 trial, touch:** fresh hosts from /home/claude/p44 (patch 44 merged locally, no hooks): 21 scripts at
+  the four sizes, 686 checks pass, 0 fail.
+- **Android test round 28** (Reader main 38c40fe + Mobile UI 55f656e): AT-47 30 / 30 and 42 / 42, AT-48 passes,
+  AT-50 sheet works, AT-44 / AT-40 pass, AT-42 no longer listed; AT-37 still on both tablets (pages 3, 3, 3, 3, 4 and
+  3, 4, 4, 4, 4).
+- **AT-37, tried harder in the preview (tablet, patch-44 trial):** the same steps (a file whose word is on page 3
+  only; Find, Enter; clear, swipe down; type, Enter; 5 rounds) — at CPU ×1 and ×6; with Chrome's own fling and Enter
+  pressed while the page glides; with the keyboard rising as the box is tapped and dropping on Enter (400 and 560 px
+  keyboards); and at 800×1280, 800×1180, 800×1100, 1280×720, 1280×680. Every round: Find 1 / 1, the match centred on
+  screen, the page box 3. Not reproduced. mobile.js has no scrolling of its own (the desk scrolls natively), so a
+  touch-layer glide can't be overriding Find. Asked of Android test, to tell where it goes wrong on the device: in
+  each failing round, the page box, whether the highlighted match is on screen (and where), the desk's scrollTop
+  before and 1 s after Enter, and whether the keyboard was up — a screenshot at 0.5 s and 3 s after Enter.
