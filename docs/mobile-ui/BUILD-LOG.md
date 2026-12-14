@@ -1010,3 +1010,16 @@ Evidence:
   560 px sheet), all 23 items 44 px rows, on top, once scrolled to; Done closes, the desk keeps its pages. 4 / 4 at
   each of the four sizes; joins the suite.
 - closework.py tidy-up (my list): its clean-up now also deletes a desk it added (when Desk 1 already held pages), so the host is left with one desk; checked at 412×915 with Desk 1 pre-filled: 1 desk, 0 pages after; 13 / 13.
+
+## 14 Dec: picking up after the pause (new cloud environment)
+- The environment was replaced during the pause: worktree, .NET, test fixtures gone. Set up again: worktree at
+  /home/claude/mui on platform/mobile-ui (55f656e, unchanged since 4 Dec), .NET 10.0.403 + `dotnet workload update`,
+  fixtures made again (four-turns PDF, signed PDF with pyhanko, assembly-locked PDF, hidden-parts workbook).
+- **Builds fail at restore on the branch as it is** (and on every chat): NuGet audit flags
+  `Microsoft.Extensions.Validation` 10.0.0 (GHSA-rqwp-67g9-2w53, high), treated as an error (NU1903). Foundation's
+  patch 44 piece 2 moves the Ui to `Microsoft.AspNetCore.Components.Web` 10.0.16, which clears it.
+- **Patch 44 tried ahead** (foundation-pr44 c48fed0, not yet merged into Reader main; local worktree /home/claude/p44,
+  not pushed): merges cleanly, none of my files in it. CI there: build 0 warnings; ChuvadiReader.Tests 538 pass,
+  10 skipped; TrimProbe 62 / 62 clean; Hosting 200, WebUi 61, MobileUi 16 pass.
+- **AT-49** (tablet Find box capitalises): H-37 for Foundation (both Find boxes and the shelf's search box get
+  autocapitalize / autocorrect off, spellcheck false). Outstanding: hooks-21 = H-37.

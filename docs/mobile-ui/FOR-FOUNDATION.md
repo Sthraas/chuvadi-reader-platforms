@@ -1,9 +1,26 @@
-# Mobile app UI → Foundation: hooks and hand-off (updated 4 Dec, patch 43 merged)
+# Mobile app UI → Foundation: hooks and hand-off (updated 14 Dec)
 
 **Android's `compose.sh` does not apply these patches** (since 9 Nov). A hook reaches Android builds only when
 Foundation lands it. (Earlier rounds here said otherwise; that was wrong.)
 
-## Outstanding for Foundation: none (4 Dec, patch 43)
+## Outstanding for Foundation: H-37 (`proposal/mobile-ui-hooks-21.patch`, 14 Dec)
+Applies on foundation-pr43 (merged here) and on foundation-pr44 c48fed0 (tried).
+
+### H-37: the Find boxes don't capitalise, correct or spell-check (AT-49)
+(`Ui/Pages/Reader.razor` 2 lines, `Ui/Pages/Bench.razor` 1 line: `proposal/H37-find-boxes-no-autocapitalize.patch`)
+- **AT-49** (Android test R24j, tablet API 35, Gboard): Find, type `burstwordtest` quickly → the box holds
+  "Burstwordtest". The keyboard capitalises the first letter of a field it takes for a sentence. Find is
+  case-insensitive today, so results don't change, but the box shows what the person didn't type, and a
+  case-sensitive option later would search the wrong thing.
+- The change: `autocapitalize="off" autocorrect="off" spellcheck="false"` on both `rfind-box` inputs (a PDF's Find
+  and a viewer's Find) and on the shelf's "Search this file…" (`sf-input`) — Android test's suggested fix.
+- **For:** standard attributes, no code; a phone or tablet keyboard leaves a search word as typed. **Against:** on
+  the desktop the Find box no longer draws spell-check squiggles (a search word shouldn't have them anyway);
+  nothing else changes there.
+- Not checkable in headless Chrome (it has no Gboard); built and the attributes present. Android test's
+  re-test is the proof.
+
+## Earlier: none outstanding (4 Dec, patch 43)
 H-35, H-34 and H-36 landed in patch 43 (foundation-pr43 3286c0f, Reader main 38c40fe), exactly as sent; moved to
 `proposal/landed/`. Merged here as edebe60c.
 
