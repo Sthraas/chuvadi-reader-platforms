@@ -846,3 +846,8 @@ out.
   the Mac chat two questions. Answered in its BUGS status (a3df9145): the host sets no text-input state, the Find
   field is a plain input, lean Apple; FB-2 drafted in APPLE-FEEDBACK.md, to file if it recurs. M-34 (Accessibility
   press on a collapsed rail button) is Foundation's Ui plus Apple (FB-1's crash signature).
+- **14 Dec, 10:00 IST — D-249 (platforms main b92234b0).** Item 1: (c). Item 3: the Mac's own centring. Item 4: Help
+  menu as macOS gives it. D-148 lands in Foundation's patch 45, with the engine's own 16 MB threads. M-33: Apple's.
+  Built (c): `ChuvadiReader.Mac.csproj` bakes `MONO_GC_PARAMS=major=marksweep,max-heap-size=1536m` into the bundle
+  (the value proven in D-198 §0b and equal to the kit's desktop hard limit); the engine host keeps its watched limit.
+  The smoke's engine memory proof is a failure again, not a note.
