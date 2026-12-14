@@ -73,7 +73,10 @@ with sync_playwright() as p:
         fc.value.set_files(f)
         page.wait_for_url("**/reader**", timeout=30000)
         wait_tabs(page, names[: names.index(os.path.basename(f)) + 1])
-    page.wait_for_function("() => (" + IMAGE + ")() !== null", timeout=60000)
+    # The first page of the larger file, drawn by an engine that has just started: in WebKit on a loaded
+    # two-core runner this has passed 60 s (3, 4 and 14 Dec, never alone), so it gets 120 s. A page that
+    # never comes still fails here.
+    page.wait_for_function("() => (" + IMAGE + ")() !== null", timeout=120000)
     before = base + "/" + page.evaluate(IMAGE)
     check("two documents are open", page.evaluate(TABS) == names, page.evaluate(TABS))
     check("the active page's image is served", ctx.request.get(before).status == 200)
