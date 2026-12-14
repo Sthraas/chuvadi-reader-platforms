@@ -597,3 +597,7 @@ Run on 4 Dec; the container was replaced before the results were pushed, so the 
 - **Full regression (115 items, `/tmp/pub31`) clean.** Known only: arrange_signout 15/16 × 3 (Web's test expects `sample.pdf`), WebKit verify_fixes 10/12 (print checks headless WebKit can't run). By hand: `mark_position` Chromium 16/16 (0.0 px, 0.4 %), WebKit 26.6 16/16 (0.9 px, 0.4 %), WebKit 17.4 16/16 (0.9 px, 0.4 %), Firefox 13/16 with 3 unfinished cases (OBS-1, top of its usual 1–3); `reload_tabs` 11/11 × 3; `zoom_tools` WebKit 17.4 4/4. Every other line had checks.
 - **Sign-off moved to 3f9b039a.**
 - Next: patch 46 (Reader main 52ad1de, D-253) when Web pushes it — WT-36 again with the greeting name kept in the browser and the footer "Appearance is saved in this browser" (`wt36_probe.py` now accepts either wording).
+
+## 14 Dec — platform/web 3025f37a (patch 46, Reader main 52ad1de, D-253)
+- Clean build: 0 warnings, 0 errors; tests Reader 546 (+10 skipped), Hosting 206, WebUi 61, MobileUi 16, Web 264; `/tmp/pub32`; check-package PASS.
+- **WT-36 closed on this head:** `wt36_probe.py` (now with the greeting name) 10/10 × Chromium, Firefox, WebKit — footer "Appearance is saved in this browser"; Night paper and a Tamil greeting name ("அருண் Tester", set in Settings › Language) kept in the browser's storage; both still there after sign-out and sign-in; the same person in another browser gets neither (nothing on the server).

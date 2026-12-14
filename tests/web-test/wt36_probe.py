@@ -22,8 +22,12 @@ with sync_playwright() as p:
           [l for l in body.splitlines() if "browser" in l.lower() or "save" in l.lower()][:3])
     pg.get_by_text("Night paper", exact=True).first.click(); pg.wait_for_timeout(1200)
     check("Night paper turns the page dark", theme(pg) == "dark", (start, theme(pg)))
+    NAME = "அருண் Tester"  # D-251: the greeting name is kept in the browser with appearance (a Tamil name, as Web's test)
+    pg.get_by_text("Language", exact=True).first.click(); pg.wait_for_timeout(800)
+    pg.fill("input[aria-label='Preferred name']", NAME); pg.wait_for_timeout(1200)
     ls = pg.evaluate("() => Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)]))")
     check("D-247 the choice is kept in this browser's storage", any("dark" in str(v).lower() for v in ls.values()), ls)
+    check("D-251 the name is kept in this browser's storage too", any(NAME in str(v) for v in ls.values()), ls)
     on_server = [f for f in glob.glob(ROOT + "/**/*", recursive=True) if who in f or f.endswith((".json", ".prefs"))]
     hits = []
     for f in on_server:
@@ -38,7 +42,11 @@ with sync_playwright() as p:
     c.add_cookies([{"name": "chvd-dev-user", "value": who, "url": B}])
     pg.goto(B + "/settings", wait_until="commit"); pg.wait_for_selector("text=Appearance", timeout=30000); pg.wait_for_timeout(1500)
     check("WT-36 sign out and in again in the same browser: still Night paper", theme(pg) == "dark", theme(pg))
+    pg.goto(B + "/", wait_until="commit"); pg.wait_for_timeout(3000)
+    check("D-251 the greeting name is kept after sign-out and sign-in in the same browser", NAME in pg.inner_text("body"), pg.inner_text("body")[:120].replace(chr(10), " | "))
     c2 = b.new_context(); c2.add_cookies([{"name": "chvd-dev-user", "value": who, "url": B}]); p2 = c2.new_page()
     p2.goto(B + "/settings", wait_until="commit"); p2.wait_for_selector("text=Appearance", timeout=30000); p2.wait_for_timeout(1500)
     check("D-247 the same person in another browser starts with the default (nothing came from the server)", theme(p2) == start, (start, theme(p2)))
+    p2.goto(B + "/", wait_until="commit"); p2.wait_for_timeout(3000)
+    check("D-251 ... and without the name (it was never on the server)", NAME not in p2.inner_text("body"), p2.inner_text("body")[:120].replace(chr(10), " | "))
     sign_out(c, B); b.close()
