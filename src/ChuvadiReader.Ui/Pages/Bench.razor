@@ -143,7 +143,7 @@
                         {
                             <div class="shelf-filter">
                                 <div class="sf-row">
-                                    <input class="sf-input" placeholder="Search this file…" @bind:get="GetSrcQuery(s.Index)" @bind:set="(string? v) => SetSrcQuery(s.Index, v)" @bind:event="oninput"
+                                    <input class="sf-input" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Search this file…" @bind:get="GetSrcQuery(s.Index)" @bind:set="(string? v) => SetSrcQuery(s.Index, v)" @bind:event="oninput"
                                            @onkeydown="e => OnSearchKey(e, s.Index)" />
                                     <button class="sf-go" @onclick="() => RunSrcSearch(s.Index)" disabled="@_srcSearching.Contains(s.Index)" title="Search this file" aria-label="Search">
                                         @if (_srcSearching.Contains(s.Index)) { <span class="bspin sf-spin"></span> } else { <Icon Name="loupe" Size="13" /> }
