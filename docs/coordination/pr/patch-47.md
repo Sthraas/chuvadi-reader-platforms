@@ -1,6 +1,6 @@
 # Patch 47: for Arun to open (complete except N-8, which lands as the last piece)
 
-Based on Reader main 52ad1de (patch 46 merged, PR #40, D-253). Pieces 1–10 are built, proved and pushed; N-8 (D-254) follows as piece 11 when Web UI's diff arrives, and this text will say "complete" then.
+Based on Reader main 52ad1de (patch 46 merged, PR #40, D-253). Pieces 1–11 are built, proved and pushed; N-8 (D-254) follows as piece 12 when Web UI's diff arrives, and this text will say "complete" then.
 
 **Compare link for the PR (against main):**
 https://github.com/arunshivab/chuvadi-reader/compare/main...platform-foundation-47
@@ -11,7 +11,7 @@ https://github.com/arunshivab/chuvadi-reader/compare/main...platform-foundation-
 
 **Description:**
 
-    The coordinator's list of 14 Dec 15:22 with pieces 1–4, then what the test chats found today. Build log sections 137 to 147.
+    The coordinator's list of 14 Dec 15:22 with pieces 1–4, then what the test chats found today. Build log sections 137 to 148.
 
     - Linux finding 8 (36c): an engine document's close counts what its pages hold in the app (the drawing's characters x 2 plus its pictures), as the app's own reader does, so a heavy close asks for memory relief. EngineMemoryTests.
     - Deep work: a thread is made whenever more work waits than threads are free (2 to 4, 16 MB stack as before), in a DeepWorkPool. Found by CI on macOS. DeepWorkTests use a pool of their own.
@@ -21,13 +21,14 @@ https://github.com/arunshivab/chuvadi-reader/compare/main...platform-foundation-
     - AT-49 on tablets (Mobile UI's H-38, the same line): the command bar's box ("Find or do anything") doesn't capitalise or correct. FindBoxTypingTests.
     - Portal contract items 1 and 2 (Web's W-3, W-4): EngineLedger, one per process, shared by the viewing engine and every writing job's engine. Died tells each engine death (reason, purpose, file name and path, times, SHA-256 fingerprint); Seed takes the gateway's recent deaths and refused fingerprints at worker start, so the back-off carries on and a refused file never reaches an engine. A writing job's death has the file name but not yet its path or fingerprint. EngineLedgerTests (7).
     - M-36 (15-Intel): keys typed straight after Ctrl F are held until the Find box takes the focus, as for Ctrl K (WT-33); the box's focus no longer replaces letters typed while it reads the page's selection. tools/PixelProof/m36-find-typeahead.mjs (0 of 5 before, 5 of 5 after); FindFocusKeepsTypingTests. M-36 stays open until Mac Test's event log shows whether the VM's lost letters are all of this.
+    - AT-53 and AT-49's count that stayed "…" on the tablets: Find's count shows as soon as the search has its matches, not after the jump to the first one (which waits for the page to be drawn and the scroll to land, seconds on a slow device). The search itself takes 31–107 ms for 12 pages; Android showed the engine isn't the cause. FindCountShowsAtOnceTests.
     - N-8 (D-254): when Ctrl F fills the Find box from the selection, the words are highlighted, so typing replaces them; Enter still searches the selection. Web UI's diff. [to land]
 
-    Proof (Linux bench, on platform-foundation-47 5981ed8a): both solutions 0 warnings; Core 546 (10 skipped), Hosting 217, WebUi 61, Mobile 16; full runs clean twice. Browser proofs (Chromium): m34-stand-in-pointer 7 of 7, m36-find-typeahead 6 of 6, M-30 replays 9 of 9, WT-33 20 of 20.
+    Proof (Linux bench, on platform-foundation-47 36acc76e): both solutions 0 warnings; Core 546 (10 skipped), Hosting 218, WebUi 61, Mobile 16; full runs clean twice. Browser proofs (Chromium): m34-stand-in-pointer 7 of 7, m36-find-typeahead 6 of 6, M-30 replays 9 of 9, WT-33 20 of 20.
 
 **For the other chats:**
 - Mac Test: P26 control on macOS 26 (M-34), P26 on 15-Intel over several runs (M-30), the m36 suite on all three, and the Find-box event log for M-36.
 - Android: drop its own copy of P-14.
 - Web: register a Died listener and call Seed at worker start (W-3, W-4); say whether a job's death needs its path now.
 - Mobile UI and Web UI: shell.js's watchRails and Ctrl F hold changed (stand-in pointers and captures at 0,0 only; touch and real mouse unchanged).
-- Android Test: the tablet's real Find (rail) and the command bar's Find, separately; AT-53's count time is the next item (not in this patch).
+- Android Test and Android: the tablet's real Find (rail) and the command bar's Find, separately; F-03's count after 2 s and AT-53's timing.
