@@ -34,13 +34,25 @@ internal static class InstanceChannel
             }
 
             var message = Encode(files.Take(MaxFiles).ToArray(), activationToken);
-            stream.Write(message);
-            stream.Flush();
 
-            using var cts = new CancellationTokenSource(ackWait);
-            var reply = new byte[1];
-            var read = stream.ReadAsync(reply, cts.Token).AsTask().GetAwaiter().GetResult();
-            return read == 1 && reply[0] == 1;
+            // D-249 (7), Windows' finding: the write and its Flush can block for good when the running copy is frozen
+            // and doesn't read (a pipe's Flush waits for the reader). The whole exchange (write, flush, the reply) gets
+            // ackWait; past it the stream is closed, which ends the blocked call, and this launch opens its own window.
+            var exchange = Task.Run(() =>
+            {
+                stream.Write(message);
+                stream.Flush();
+                var reply = new byte[1];
+                return stream.Read(reply, 0, 1) == 1 && reply[0] == 1;
+            });
+            if (Task.WhenAny(exchange, Task.Delay(ackWait)).GetAwaiter().GetResult() != exchange)
+            {
+                stream.Dispose();
+                _ = exchange.ContinueWith(static t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+                return false;
+            }
+
+            return exchange.GetAwaiter().GetResult();
         }
         catch (Exception e) when (e is IOException or OperationCanceledException or SocketException or UnauthorizedAccessException or TimeoutException)
         {

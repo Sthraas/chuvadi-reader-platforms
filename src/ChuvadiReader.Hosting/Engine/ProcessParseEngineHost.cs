@@ -28,6 +28,11 @@ public sealed partial class ProcessParseEngineHost : IParseEngineHost
     /// registers its host with <see cref="EngineProfile.Portal"/>.</summary>
     public EngineProfile Profile { get; init; } = EngineProfile.Desktop;
 
+    /// <summary>D-249 (6), W-1: called with each engine's process right after it starts and before it is sent anything,
+    /// so a host can place it (the portal moves it into its own memory group). If it throws, that engine is ended and
+    /// its start fails, as any failed start does (the request that wanted it says why).</summary>
+    public Action<Process>? AfterStart { get; init; }
+
     /// <summary>Extra environment for the engine (the crash proofs set CHVD_ENGINE_TESTS).</summary>
     public Dictionary<string, string> Environment { get; } = new(StringComparer.Ordinal);
 
@@ -55,6 +60,20 @@ public sealed partial class ProcessParseEngineHost : IParseEngineHost
 
         var process = Process.Start(info) ?? throw new InvalidOperationException("The reader's engine didn't start.");
         if (OperatingSystem.IsWindows()) WindowsJob.Put(process, start.HardLimitBytes);
+        if (AfterStart is { } placed)
+        {
+            try
+            {
+                placed(process);
+            }
+            catch
+            {
+                try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { /* already gone */ }
+                process.Dispose();
+                throw;
+            }
+        }
+
         return Task.FromResult<IEngineProcess>(new Running(process));
     }
 
