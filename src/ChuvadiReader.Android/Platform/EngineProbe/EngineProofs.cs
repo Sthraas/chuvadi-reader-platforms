@@ -73,16 +73,9 @@ internal static class EngineProofs
         Check("8 MB of recursion on the engine's deep-work thread is served (16 MB stack)", depth is null, depth ?? "served");
         AfterStop(view, "depth");
 
-        // The heap cap: 700 MB of managed arrays is refused as "memory"; the engine stays up.
-        var heap = Try(() => Test(view, EngineWire.TestAllocate, 700, TimeSpan.FromSeconds(60)));
-        Check("a runaway managed heap is refused or stopped as memory; the app lives", heap is "memory" or "stopped:memory" && Alive(appPid), heap ?? "no refusal");
-        AfterStop(view, "heap");
-
         // Memory outside the heap (the cap doesn't see it), every page written: the engine's whole-process stop ends it.
-        // Run 107: on a low-memory phone the stop (512 MB) can end the heap case's engine just after it answers, so this
-        // starts from a fresh, idle engine.
-        Thread.Sleep(2000);
-        AfterStop(view, "the heap case, settled");
+        // Before the heap case (run 111): that case leaves its engine's heap full (the test holds what it allocated),
+        // and the fill's own buffer was then refused, which Android turned into a kill.
         var generation = view.Generation;
         var filledAt = SystemClock.ElapsedRealtime();
         host.TestFillNative(1500);
@@ -92,6 +85,11 @@ internal static class EngineProofs
               $"{view.LastDyingLine} after {SystemClock.ElapsedRealtime() - filledAt} ms");
         AfterStop(view, "native");
         Check("the stopped engine was replaced by a new one", view.Generation > generation, $"generation {generation} -> {view.Generation}");
+
+        // The heap cap: 700 MB of managed arrays is refused as "memory"; the engine stays up.
+        var heap = Try(() => Test(view, EngineWire.TestAllocate, 700, TimeSpan.FromSeconds(60)));
+        Check("a runaway managed heap is refused or stopped as memory; the app lives", heap is "memory" or "stopped:memory" && Alive(appPid), heap ?? "no refusal");
+        AfterStop(view, "heap");
 
         // An endless loop: the kit's clock ends it.
         var spin = Try(() => Test(view, EngineWire.TestSpin, 20000, TimeSpan.FromSeconds(2)));

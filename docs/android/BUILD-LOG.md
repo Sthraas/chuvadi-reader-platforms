@@ -1457,3 +1457,8 @@ f3b5917 + Mobile UI 0e1eea2 + engine): **green on all four** (53/53, 55/55, WebV
 (diagnostics): the native case's engine dies 45 ms into the fill with only 176 MB resident and no signal: not the
 memory stop and not a crash record, so most likely an exception on the Binder thread (which Android turns into a kill).
 The fill now catches and logs, and the proof log keeps AndroidRuntime and Mono's tags.
+
+**Run 111** (engine proofs): the native case's cause found, and it's the proof's order, not the engine: the heap case
+leaves its engine's managed heap full (the engine's test keeps what it allocated), so the fill's own 1 MB buffer was
+refused with OutOfMemoryException on the Binder thread, which Android turns into a kill. The native case now runs before
+the heap case, on an engine that has just started.
