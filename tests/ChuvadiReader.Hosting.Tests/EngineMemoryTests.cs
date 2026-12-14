@@ -116,7 +116,9 @@ public sealed class EngineMemoryTests
         }
 
         var whole = clock.Elapsed;
-        Assert.True(whole > TimeSpan.FromSeconds(2), $"the sheet drew in {whole.TotalMilliseconds:F0} ms: too quick to show the wait");
+        // Faster runners draw the sheet in under 2 s (1.87 s on CI, 13 Dec), so the wait is judged against the sheet's own
+        // time here: without the stop the next file waits for the rest of the draw, most of it.
+        Assert.True(whole > TimeSpan.FromSeconds(1), $"the sheet drew in {whole.TotalMilliseconds:F0} ms: too quick to show the wait");
 
         var sheet = await reader.OpenAsync(heavy, "sheet.pdf");
         var drawing = sheet.RenderPageSvgAsync(0);
@@ -127,7 +129,7 @@ public sealed class EngineMemoryTests
         using var next = await reader.OpenAsync(light, "next.pdf");
         Assert.NotEmpty(await next.RenderPageSvgAsync(0));
         var waited = clock.Elapsed;
-        Assert.True(waited < TimeSpan.FromSeconds(2) && waited < whole, $"the next file waited {waited.TotalMilliseconds:F0} ms (the sheet draws in {whole.TotalMilliseconds:F0} ms)");
+        Assert.True(waited < TimeSpan.FromSeconds(2) && waited < whole / 2, $"the next file waited {waited.TotalMilliseconds:F0} ms (the sheet draws in {whole.TotalMilliseconds:F0} ms)");
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => drawing);   // the closed sheet's render was stopped
         Assert.NotEmpty(await next.RenderPageSvgAsync(1));   // and the engine answers in step after it

@@ -8,7 +8,7 @@
 <div class="txv">
     @if (_error is not null)
     {
-        <ViewerMessage IconName="warning" Error="true" Text="@_error" Detail="@_errorDetail" OnClose="OnStopOpening" />
+        <ViewerMessage IconName="warning" Error="true" Text="@_error" Detail="@_errorDetail" OnClose="OnStopOpening" OnRetry="RetryCallback" />
     }
     else if (_doc is null)
     {
@@ -73,4 +73,11 @@
 
     /// <summary>The file's text exactly as decoded (line breaks and spacing untouched).</summary>
     public override string GetAllText() => _doc?.Text ?? "";
+
+    /// <summary>B-44: Try again after the file stopped the reader (the same path and encoding, read again).</summary>
+    protected override Task RetryAsync()
+    {
+        _loaded = null;
+        return OnParametersSetAsync();
+    }
 }

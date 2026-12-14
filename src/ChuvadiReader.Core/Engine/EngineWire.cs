@@ -48,12 +48,16 @@ public static class EngineWire
 
     /// <summary>Testing only: recurse this deep on a thread-pool thread (proves the 16 MB stacks); allocate this
     /// many MB and hold it (proves the heap cap); spin this many ms (proves the time limit).</summary>
-    public const byte TestDepth = 60, TestAllocate = 61, TestSpin = 62, TestCrash = 63;
+    public const byte TestDepth = 60, TestAllocate = 61, TestSpin = 62, TestCrash = 63, TestNativeAllocate = 64;
 
     public const byte Ok = 0x80, Failed = 0x81;
 
     /// <summary>The largest frame either side accepts (a drawn page is at most a few MB; images by address).</summary>
     public const int MaxFrame = 256 * 1024 * 1024;
+
+    /// <summary>Requests that carry a whole file (a job's; B-45: a viewer's, read by the app), read up to
+    /// <see cref="MaxJobFrame"/>: the file's own limits apply before it is sent.</summary>
+    public static bool CarriesFile(byte code) => code is RunJob or LoadWord or LoadWorkbook or LoadText;
 
     /// <summary>The largest frame a writing job's engine may send back: a bound file, as large as the app itself could
     /// hold it (step 3, piece 3).</summary>
@@ -172,7 +176,7 @@ public sealed record TestRequest(int Amount);
 
 /// <summary>Why a request failed, by kind, so the app can say it as it does today: "password" (with Supplied),
 /// "damaged", "notfound", "io", "memory", "failed".</summary>
-public sealed record ErrorReply(string Kind, string Message, bool Supplied = false, string? Reason = null);
+public sealed record ErrorReply(string Kind, string Message, bool Supplied = false, string? Reason = null, string? Detail = null);
 
 /// <summary>Engine step 2: a Word document to read, with the password given and whether the limits are a shared server's.</summary>
 public sealed record WordRequest(string Path, string? Password, bool ServerSide);
@@ -261,6 +265,12 @@ public sealed record EngineStop(string Reason, bool EachTime)
     };
 
     public string Text => EachTime ? EachTimeText : Title;
+
+    /// <summary>B-44 (D-247 A): a Word, Excel, text, Markdown or web-page tab says only that the file stopped the
+    /// reader; it has no marks or changes to keep.</summary>
+    public const string ViewerTitle = "This file stopped Chuvadi's reader.";
+
+    public string ViewerText => EachTime ? EachTimeText : ViewerTitle;
 
     public string Detail => Why(Reason);
 }

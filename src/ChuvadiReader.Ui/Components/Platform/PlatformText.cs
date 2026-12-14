@@ -68,6 +68,11 @@ public static class PlatformText
     /// tap and its card shows the reason in place of its fields.</summary>
     public static bool ReasonOnTap(IPlatformInfo platform) => platform.Input.HasFlag(InputKinds.Touch);
 
+    /// <summary>D-247 (W-10 (b)): where Settings keep what is changed. The portal keeps appearance settings in the
+    /// person's own browser, nothing on the server; the desktop apps save them on the device.</summary>
+    public static string SettingsSaved(IPlatformInfo platform) =>
+        platform.Kind == PlatformKind.Web ? "Saved in this browser" : "Changes save automatically";
+
     /// <summary>WT-35: settings that belong to the desktop app (kiosk, local sign-in and roles, the audit trail, crash
     /// drafts, a diagnostics file on the Desktop) are left out where processing is on a shared server (the portal).</summary>
     public static bool HidesDesktopOnlySettings(IPlatformInfo platform) => platform.Capabilities.ServerSide;

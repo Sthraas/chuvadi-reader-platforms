@@ -307,7 +307,7 @@ public sealed class XlsxViewService
         try
         {
             var book = _engine?.LoadWorkbook(path, password, Culture ?? CultureInfo.CurrentCulture, cancellationToken)
-                       ?? LoadCore(path, password, cancellationToken);
+                       ?? LoadCore(() => SharedRead.Open(path), password, cancellationToken);
             return book with { LoadedBytes = GC.GetAllocatedBytesForCurrentThread() - before };
         }
         catch
@@ -325,11 +325,13 @@ public sealed class XlsxViewService
     /// own zip reader) go beyond the library's limits: a part's size, the total, the number of parts, or the
     /// compression ratio. Asked only after the library has refused the file, to word that refusal; it never
     /// refuses a file by itself. A file that is not a zip (or whose table cannot be read) is not "too large".</summary>
-    internal static bool BeyondPackageLimits(string path, XlsxReaderOptions limits)
+    internal static bool BeyondPackageLimits(string path, XlsxReaderOptions limits) => BeyondPackageLimits(() => SharedRead.Open(path), limits);
+
+    private static bool BeyondPackageLimits(Func<Stream> open, XlsxReaderOptions limits)
     {
         try
         {
-            using var zip = new System.IO.Compression.ZipArchive(SharedRead.Open(path), System.IO.Compression.ZipArchiveMode.Read, leaveOpen: false);
+            using var zip = new System.IO.Compression.ZipArchive(open(), System.IO.Compression.ZipArchiveMode.Read, leaveOpen: false);
             if (zip.Entries.Count > limits.MaxPackageEntries) return true;
             long total = 0;
             foreach (var entry in zip.Entries)
@@ -347,12 +349,23 @@ public sealed class XlsxViewService
         }
     }
 
-    private WorkbookView LoadCore(string path, string? password, CancellationToken cancellationToken)
+    /// <summary>B-45 (D-247 B): the engine's reader for a workbook's bytes, which the app read (with a cancel) and sent.</summary>
+    internal WorkbookView LoadBytes(byte[] bytes, string? password, CancellationToken cancellationToken = default) =>
+        LoadCore(() => new MemoryStream(bytes, writable: false), password, cancellationToken);
+
+    /// <summary>B-45: the most bytes the app reads for a workbook before sending them. The library has no limit on the
+    /// file itself, only on what it unpacks to; a package larger than that total is past it too.</summary>
+    public static long MaxFileBytes => ReadOptions(default).MaxTotalUncompressedBytes ?? Array.MaxLength;   // no total set: only what a byte array holds
+
+    /// <summary>B-45: a file past <see cref="MaxFileBytes"/>, refused with the viewer's "too large" words.</summary>
+    public static DocumentViewException FileTooLarge() => new(ViewErrorReason.TooLarge, TooLargeText);
+
+    private WorkbookView LoadCore(Func<Stream> open, string? password, CancellationToken cancellationToken)
     {
         Workbook wb;
         try
         {
-            using var file = SharedRead.Open(path);   // open in Excel too: shared, never "used by another process"
+            using var file = open();   // a path's is shared, never "used by another process", so files open in Excel open too
             wb = Workbook.Load(file, string.IsNullOrEmpty(password) ? null : password, ReadOptions(cancellationToken));
         }
         catch (XlsxLimitExceededException ex)
@@ -364,7 +377,7 @@ public sealed class XlsxViewService
             throw new DocumentViewException(ViewErrorReason.PasswordProtected,
                 "This workbook is password-protected.", ex);
         }
-        catch (InvalidDataException ex) when (BeyondPackageLimits(path, ReadOptions(default)))
+        catch (InvalidDataException ex) when (BeyondPackageLimits(open, ReadOptions(default)))
         {
             // WT-18: the library refuses a part that is too big with a plain "invalid data" error (library item
             // SH-L2), which reads as "damaged". The file's own table of contents says whether it is a size refusal.

@@ -70,6 +70,7 @@ public sealed class TypedRegistrationTests
         "IPageImageOwner = LocalPageImageOwner", // D-158
         "ISessionSources = OwnSessionSources", // WT-34
         "IParseEngineHost = NoParseEngineHost", // D-202
+        "IAppearanceStorage = NoAppearanceStorage", // W-10 (D-247)
         "PageImages = PageImages",               // D-158: one per process
     ];
 

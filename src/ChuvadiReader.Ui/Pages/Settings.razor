@@ -38,7 +38,7 @@
         }
         <div class="snav-foot">
             Chuvadi @AppInfo.Version · chuvadi-pdf @AppInfo.Libraries[0].Version<br />
-            Changes save automatically<br />
+            @ChuvadiReader.Ui.Components.Platform.PlatformText.SettingsSaved(Platform)<br />
             @(Platform.Capabilities.ServerSide ? ChuvadiReader.Ui.Components.Platform.PlatformText.ServerPrivacy : "Stored on this device only")
         </div>
     </nav>

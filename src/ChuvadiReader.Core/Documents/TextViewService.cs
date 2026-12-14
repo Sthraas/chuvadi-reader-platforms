@@ -82,6 +82,13 @@ public sealed class TextViewService
             throw new DocumentViewException(ViewErrorReason.Other, $"Couldn't read this file: {ex.Message}", ex);
         }
 
+        return FromBytes(path, bytes, codePage);
+    }
+
+    /// <summary>B-45 (D-247 B): decodes bytes the app read (with a cancel) and sent to the engine; the engine never
+    /// touches the disk. The same size limit, encodings and checks as a read from the path.</summary>
+    public TextDocument FromBytes(string path, byte[] bytes, int? codePage)
+    {
         if (bytes.LongLength > MaxBytes) throw TooLarge(bytes.LongLength); // grew since the stat
 
         if (codePage is int chosen)
@@ -105,7 +112,7 @@ public sealed class TextViewService
         };
     }
 
-    private DocumentViewException TooLarge(long size) =>
+    public DocumentViewException TooLarge(long size) =>
         new(ViewErrorReason.Other,
             string.Format(CultureInfo.InvariantCulture,
                 "This file is too large to view here ({0:0.0} MB; the limit is {1:0} MB).",
