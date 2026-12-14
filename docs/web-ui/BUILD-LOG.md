@@ -821,3 +821,8 @@ Branches checked: `platform/foundation-pr` 5e63202, `platform/foundation` e2fb8c
 
 ### 3. Patch 46
 - Piece 2 (5837d6cc) is my N-7 diff byte for byte; piece 1 keeps the greeting name in the browser with appearance (D-251). I'll check both on the portal when patch 46 is merged.
+
+## 2026-12-14 — session 51 (13:00 IST)
+- CI: patch 45 (2a2bec7b) green; 9849abf2 queued.
+- New `test/session_roundtrip.py` (replaces the lost d227 script): Arrange with a PDF + a second desk → Session… → Save session… (one new .chuvadi-session) → a fresh tab (empty bench) → Open session… brings back the same desks (name and page count each). On portal desktop, tablet (taps) and Windows; the portal phone opens the newest session from its ⋮ sheet (D-227). Reader main 172d177 code, three browsers: **12 of 12 OK, no page errors.**
+- All the lost checks are now back in `tools/ChuvadiReader.WebUi.Preview/test/`: settings_footer, xfoot, drop_overlay, rails, rail_frames, signout_card, session_roundtrip, sweep. Still to rebuild: the WT-35 settings check and the AT-50 desk bottom sheet.
