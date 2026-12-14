@@ -133,3 +133,10 @@ I would recommend **A** to Foundation: it is the one shape all hosts can share.
 5. The memory cap as "watched and killed within N ms", since macOS cannot enforce it in the kernel.
 6. Where today's in-process parsing on the Mac host goes: the print PDF builder and the page-image hook also read
    documents in the app's process.
+
+### §0c — 14 Dec: option (c) adopted (D-249) and in the build
+The cap is in `src/ChuvadiReader.Mac/ChuvadiReader.Mac.csproj` (`MONO_GC_PARAMS=major=marksweep,max-heap-size=1536m`,
+baked by the bundler), with `MacParseEngineHost`'s watched footprint limit on top. Run 49214444287: on macOS 26,
+Xcode 27 and macOS 15 the kit's 1800 MB request is refused in 39–68 ms and the same engine answers the next request;
+the whole app smoke passes under the cap. Still for Foundation (patch 45): the engine's own threads with a stated
+16 MB stack, since Mono ignores `System.Threading.DefaultStackSize`.
