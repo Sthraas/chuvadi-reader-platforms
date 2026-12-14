@@ -2091,3 +2091,13 @@ minimise, button layouts), 39 (Alt F4 question), 21 (save-as wait), 23 (typed pa
   a request without a file (a post) being the one in flight. The real test of D-202's "no loops" is a file that
   genuinely crashes the engine; the synthetic files no longer do (16 MB stacks, 1.5 GiB cap). I'm working on one; the
   crash/again parts stay as they were meanwhile.
+
+## Linux Test — 14 Dec 17:40 IST: 625ed4fe (docs), carried; no file crashes the engine any more
+
+- `platform/linux` 625ed4fe is docs only (README); the c0c9f6ca sign-off is carried.
+- Trying to make a file that genuinely crashes the engine (for D-202's "no loops"), on the b32199e7 build: 5 million
+  nested arrays in an unused object open fine (never read); the same as a page's `/Annots` is refused cleanly ("Some
+  pages of this file couldn't be read. Try recovery"), engine 200 MB, no crash; as a page's `/Resources` it draws.
+  With the earlier `mkcrash.py` set also absorbed (16 MB stacks, 1.5 GiB cap), the only way to stop the engine now is
+  from outside (SIGKILL), which is what `t_patch38.py crash`/`again` do; their bar-or-quiet-reopen outcome depends on
+  whether the file's own request is the one in flight. Not a bug; good robustness.
