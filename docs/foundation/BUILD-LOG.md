@@ -1663,3 +1663,9 @@ Checked each against the code as it is now:
 - **The fault (Web Test WT-29, Low):** in the D-198 card's list, a file that loses nothing read "layered.pdf: none of what is left out", which is hard to read.
 - **The change (shared Ui text, `MainLayout.razor`, Web Test's words):** "layered.pdf: nothing is left out". The one-file sentence is unchanged.
 - **Proof:** new `PageOpCardWordingTests`.
+
+### 130. Patch 45, piece 11: keys typed straight after Ctrl K keep their order (WT-33) (14 Dec)
+- **The fault (Web Test WT-33, Low):** Ctrl K and "layer" typed at once now and then gave "alyer" or "elayr". WebKit did it 2 times in 20 at 30 ms between keys; the portal made it likelier, because the key that opens the bar goes through the server.
+- **The cause (Web Test's reading, confirmed):** BUG-02/BUG-10 hold the keys typed while the field opens and put them in a `setTimeout(0)` after it takes the focus. A key typed in that gap went into the field natively first, ahead of the held ones.
+- **The change (shared Ui, `shell.js`):** the held keys stay held until they are put in, so a key typed in that gap joins them, in order. The keydown handler hands it to them even though the field already has the focus. Everything else is as before (Backspace and Escape while held, typing over a field that opens with its text selected).
+- **Proof:** `tools/PixelProof/wt33-typeahead-order.mjs` (Chromium; WebKit and Firefox aren't installed here) opens the field 40–100 ms into "layer", typed 12 ms apart, 20 tries. Before: 16 of 20, with "rlaye" and "elayr" among the misses. After: 20 of 20. Hosting 206 of 206, WebUi 61 of 61. Web Test's `typeahead_probe.py` in WebKit is the live check.
