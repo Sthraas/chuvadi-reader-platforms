@@ -218,6 +218,13 @@ public static class SangamSignIn
             return await Fail(http, "Sangam's answer couldn't be verified.");
         }
 
+        // D-205 (5): a private deploy signs in only the people named; anyone else stops here, before any sign-in.
+        if (o.AllowedSubjects.Count > 0 && !o.AllowedSubjects.Contains(id.Claim("sub")!, StringComparer.Ordinal))
+        {
+            log.LogWarning("Sign-in refused: this portal is open only to the accounts in Sangam:AllowedSubjects");
+            return await Fail(http, NotOpenYet, StatusCodes.Status403Forbidden);
+        }
+
         var claims = new List<Claim> { new("sub", id.Claim("sub")!) };
         foreach (var name in new[] { "name", "email", "sid", "acr" })
         {
@@ -399,6 +406,9 @@ public static class SangamSignIn
     /// <summary>A sign-in that didn't complete: the sign-in page again, with the reason under the button.</summary>
     private static Task<IResult> Fail(HttpContext http, string message, int status = StatusCodes.Status400BadRequest)
         => StaticPages.SignInAsync(http, message, status);
+
+    /// <summary>D-205 (5): the sign-in page's line for an account a private deploy doesn't let in.</summary>
+    public const string NotOpenYet = "This portal isn't open to your account yet.";
 
     public const string SangamUnreachable = "Sangam can't be reached right now. Please try again in a moment.";
 

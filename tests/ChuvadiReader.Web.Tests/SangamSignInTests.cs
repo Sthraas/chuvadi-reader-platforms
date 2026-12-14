@@ -23,7 +23,7 @@ public sealed class SangamSignInTests : IAsyncLifetime
         await StartPortalAsync();
     }
 
-    private async Task StartPortalAsync(bool privateKey = false)
+    private async Task StartPortalAsync(bool privateKey = false, params string[] allowed)
     {
         if (_portal is not null)
         {
@@ -50,6 +50,11 @@ public sealed class SangamSignInTests : IAsyncLifetime
         else
         {
             args.AddRange(["--Sangam:ClientSecret", FakeSangam.ClientSecret]);
+        }
+
+        for (var i = 0; i < allowed.Length; i++)
+        {
+            args.AddRange(["--Sangam:AllowedSubjects:" + i, allowed[i]]);
         }
 
         _portal = Program.Build(args.ToArray());
@@ -160,6 +165,35 @@ public sealed class SangamSignInTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/")).StatusCode);
         Assert.DoesNotContain("client_assertion", _sangam.TokenRequests.Single(), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task A_private_deploy_turns_away_an_account_not_named_before_any_sign_in()
+    {
+        await StartPortalAsync(false, "someone-else");   // D-205 (5): Arun only
+        var (c, cookies) = Browser();
+
+        var r = await c.GetAsync("/signin/sangam?returnUrl=/library");
+
+        Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
+        var html = await r.Content.ReadAsStringAsync();
+        Assert.Contains(System.Text.Encodings.Web.HtmlEncoder.Default.Encode(SangamSignIn.NotOpenYet), html);
+        Assert.Contains("Continue with Sangam", html);
+        Assert.DoesNotContain(cookies.GetAllCookies(), k => k.Name.StartsWith("__Host-chvd", StringComparison.Ordinal) || k.Name == ".AspNetCore.Cookies");
+        var (again, _) = Browser(follow: false);
+        Assert.Equal(HttpStatusCode.Redirect, (await again.GetAsync("/")).StatusCode);   // still not signed in
+    }
+
+    [Fact]
+    public async Task A_private_deploy_lets_in_the_account_it_names()
+    {
+        await StartPortalAsync(false, "someone-else", _sangam.Subject);
+        var c = await SignedInAsync();
+        Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/")).StatusCode);
+    }
+
+    [Fact]
+    public void Without_a_list_the_portal_is_open_to_anyone_sangam_signs_in()
+        => Assert.Empty(new SangamOptions().AllowedSubjects);   // the normal case; the full sign-in tests above run this way
 
     [Fact]
     public async Task A_full_sign_in_with_private_key_jwt()
