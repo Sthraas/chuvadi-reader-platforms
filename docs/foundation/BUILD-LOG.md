@@ -1572,3 +1572,16 @@ Checked each against the code as it is now:
   - 36b: the sheet must take over 1 s, and the next file must draw within 2 s **and** within half the sheet's own draw time. Without the stop, the next file waits for most of the draw. The test still fails without the Cancel.
   - The portal test looks for its own engine (by its marker) on Linux only. On other systems it checks that the first document opens under the portal profile.
 - **Proof:** Hosting 200 of 200, twice here; CI on the push is the real check.
+
+### 120. Patch 45, piece 1: a rail button whose label isn't shown holds only its icon (M-34) (14 Dec)
+- **The fault (Mac Test's M-34, S2, accessibility):**
+  - On macOS 26, VoiceOver's press on a collapsed rail button is turned into a click at the centre of the button's accessibility frame.
+  - A collapsed button reported the frame of its expanded layout (Rectangle 179×38 against a 46 pt rail), because its label (`min-width: 120px`) and key stayed in the layout at opacity 0 and overflowed the button.
+  - So the press landed on the View rail: the flyout opened, the next drag drew nothing, and sometimes WebKit's content process ended.
+  - It failed P26 and P29 on macOS 26 (run 49183539292). Web UI found the same overflow on the portal desktop and the Windows profile: all 20 buttons, in three browsers.
+- **Decision:** D-249 (2), option (a), the first piece of patch 45.
+- **The change (shared Ui, shell.css, 5 lines):** while the label isn't shown (the rail collapsed, or narrow beside a card), the label and key take no room and the button clips its own overflow. Its box, and so its accessibility frame, is what is on screen. The open rail is unchanged, label fade included.
+- **Proof:**
+  - `tools/PixelProof/m34-rail-button-frame.mjs`: a collapsed Rectangle button's content reached x=961 against the rail's 854 before; 834 after. Open, the label still shows.
+  - Web UI's `test/rail_frames.py` on the portal: 20 of 20 buttons outside before, 0 of 20 after, in Chromium, Firefox and WebKit. Its 63-screen sweep: 0 screens move.
+  - The real check is Mac Test's Accessibility-press probe on macOS 26.
