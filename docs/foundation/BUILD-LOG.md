@@ -1707,3 +1707,10 @@ Checked each against the code as it is now:
 
 ### 136. Took Reader main 172d177: patch 45 merged (PR #39, D-252) (14 Dec)
 - **The merge:** a plain merge. Reader main's code equals this branch's patch 45 state (5d759a11) file for file, so only the build log conflicted; it resolved to this branch. Patch 46's pieces 1 and 2 sit on top unchanged.
+
+### 137. Patch 47, piece 1: an engine document's close counts what it held in the app, as the app's own reader does (Linux finding 8, 36c) (14 Dec)
+- **The fault (Linux finding 8, CI x64 on patch 45):** 36c failed. The app kept 102 MB 91 s after closing the 5-sheet drawing, against its 100 MB line, with no memory relief pass.
+  - `EngineSession` asked for relief when the bytes it *received* reached 64 MB.
+  - The app keeps the drawing as .NET text (two bytes a character) plus its pictures, so a drawing received as somewhat under 64 MB held about 100 MB, and nothing was asked.
+- **The change (Linux's option A, its lean):** `EngineSession` counts each page and thumbnail as the app's own reader counts it, the drawing's characters × 2 plus its pictures' bytes. A heavy close asks for the same relief as before; light files stay well under the line.
+- **Proof:** new `EngineMemoryTests.A_closed_engine_document_is_measured_as_the_app_holds_it`. Under the old count (the bytes received, about one byte a character) it fails. Hosting 207 of 207. Linux's 36c on CI is the live check.
