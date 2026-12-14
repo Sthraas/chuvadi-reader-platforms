@@ -50,6 +50,13 @@ public sealed class SangamOptions
     /// <summary>O-2: how long a probe's answer (up or down) is reused, so Sangam isn't asked on every sign-in.</summary>
     public TimeSpan ProbeCacheFor { get; set; } = TimeSpan.FromSeconds(30);
 
+    /// <summary>
+    /// D-205 (5): the Sangam ids (<c>sub</c>) allowed to sign in, for a private deploy (Arun only, for his own testing on
+    /// today's libraries). Empty: anyone Sangam signs in, as normal. Anyone else is turned away at the callback, before
+    /// a sign-in, session or worker exists. Set as <c>Sangam__AllowedSubjects__0=…</c>.
+    /// </summary>
+    public IList<string> AllowedSubjects { get; } = new List<string>();
+
     /// <summary>Absolute portal session lifetime (D-30).</summary>
     public TimeSpan AbsoluteSessionLifetime { get; set; } = TimeSpan.FromHours(8);
 

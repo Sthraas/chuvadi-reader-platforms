@@ -37,6 +37,7 @@ Beyond `MaxWorkers`, a newcomer sees "The portal is busy". Raise the VM before r
 
 ## 3. Server preparation (once)
 1. **OS**: Ubuntu 24.04 LTS on the E2E VM. Enable unattended security updates.
+   **.NET**: the ASP.NET Core 10 runtime at **10.0.16 or later** (GHSA-rqwp-67g9-2w53, a denial of service in validation, is fixed there; patch 44 builds with Components.Web 10.0.16). Check with `dotnet --list-runtimes`.
 2. **No unencrypted swap**: `swapoff -a` and remove swap lines from `/etc/fstab`. Or use an encrypted swap (`/etc/crypttab`: `cryptswap /dev/<part> /dev/urandom swap,cipher=aes-xts-plain64,size=256`) or zram.
 3. **LUKS volume** (an attached E2E block volume):
    ```
@@ -114,6 +115,9 @@ Portal__Tls__Acme__Domains__0=<domain>
 Portal__Tls__Acme__ContactEmails__0=<address>
 Portal__Tls__Acme__AgreeToTermsOfService=<true, once Arun agrees>
 Portal__Tls__Acme__AccountFolder=/var/lib/chuvadi/acme
+# D-205 (5), the private Arun-only deploy: only these Sangam ids may sign in; anyone else is turned away at the callback,
+# before any session or worker ("This portal isn't open to your account yet."). Remove for Phase 2 go-live.
+# Sangam__AllowedSubjects__0=<Arun's Sangam id (sub)>
 # Staging first; production after step 8 passes:
 # Portal__Tls__Acme__DirectoryUrl=https://acme-v02.api.letsencrypt.org/directory
 Sangam__Authority=<https://sangam issuer/>
