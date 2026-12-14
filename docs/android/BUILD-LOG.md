@@ -1501,3 +1501,12 @@ the address was still "/" with no tab: the `Blazor.navigateTo('/reader')` had go
 did nothing. Every other check passed (phone 54/55, tablet 57/57). Next run tells the two apart: check 11 now navigates
 only after Blazor has rendered Home and records both times after launch; three extra "navigate at first sight" runs
 (diagnosis only) show whether an early navigate gives Android Test's picture (address /reader, Home on screen).
+
+**Run 117** ([49264223805](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/49264223805), full):
+**AT-51 is the test's timing, not a lost tab.** Navigating once Blazor has rendered Home: 10 of 10 painted the restored
+document (phone 36 and tablet 36), and every check passed (55/55, 57/57). Navigating at first sight: one of three
+navigates was refused (Blazor not up yet) and that run stayed on Home, the same picture as Android Test's. Their DR-6
+step should wait for Home to be rendered before `Blazor.navigateTo('/reader')`; told to them through the coordinator.
+**But the cold start itself is slow:** Home rendered 6.6–13 s after launch with a restored tab. Next run compares the
+same five cold starts without the engine (debug build only: `files/no-engine`, as the desktop's CHVD_NO_ENGINE=1), to see
+whether the engine starting during start-up is what costs it.

@@ -38,6 +38,7 @@ this script again and run every check twice — round 3, run 42314548860.)
 import json
 import os
 import re
+import statistics
 import subprocess
 import sys
 import time
@@ -1487,6 +1488,24 @@ for i in range(AT51_RUNS):
                  "navError": nav_error, "log": log if not ok else []})
     print(f"AT-51 run {i + 1}: {'painted' if ok else 'NOT painted'} route {painted.get('route')} pages {painted.get('pages')} "
           f"home {home}; page seen {t_page:.1f} s, Home rendered {t_home:.1f} s after launch; navigate error {nav_error}")
+# For the diagnosis (not a check): cold start to Home rendered, five times without the engine (debug build:
+# files/no-engine) against the five runs above, to see what the engine's start costs a cold start with a restored tab.
+no_engine = []
+adb("shell", f"run-as {PKG} touch files/no-engine")
+for i in range(AT51_RUNS):
+    adb("shell", "am", "force-stop", PKG)
+    time.sleep(1)
+    t0 = time.time()
+    launch()
+    wait_for(lambda s: s.get("route") is not None, 40, "the app after a cold start (no engine)")
+    wait_for(lambda s: s.get("active") == "H1.greet-line" or "greet-line" in str(s.get("active")) or
+             bool(re.search(r"Good (morning|afternoon|evening)", s.get("text") or "")), 40, "Home rendered (no engine)")
+    no_engine.append(round(time.time() - t0, 1))
+adb("shell", f"run-as {PKG} rm files/no-engine")
+with_engine = [r["homeReadyS"] for r in at51]
+print(f"AT-51 cold start to Home rendered, s: with the engine {with_engine} (median {statistics.median(with_engine)}), "
+      f"without {no_engine} (median {statistics.median(no_engine)})")
+
 # For the diagnosis (not a check): the same with the navigate sent the moment the page is first seen, as early as a
 # script can, to see whether that gives Android Test's picture (address /reader, Home on screen, no page).
 early = []

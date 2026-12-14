@@ -47,8 +47,20 @@ public sealed class AndroidParseEngineHost : IParseEngineHost
         Profile = new EngineProfile(new EngineStart(HeapCapBytes, stop), EngineStartsWhen.FirstDocument);
     }
 
-    /// <summary>Always: the engine is part of the app.</summary>
-    public bool HasEngine => true;
+    /// <summary>Always in a shipped build: the engine is part of the app. A debug build reads files in the app instead
+    /// while <c>files/no-engine</c> exists (set with run-as by the device checks, to compare with and without the
+    /// engine, as the desktop's CHVD_NO_ENGINE=1 does).</summary>
+    public bool HasEngine
+    {
+        get
+        {
+#if DEBUG
+            return !File.Exists(Path.Combine(global::Android.App.Application.Context.FilesDir!.AbsolutePath, "no-engine"));
+#else
+            return true;
+#endif
+        }
+    }
 
     public EngineProfile Profile { get; }
 
