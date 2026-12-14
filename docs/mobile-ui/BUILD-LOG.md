@@ -1077,3 +1077,28 @@ Evidence:
 - Trial merge on 62131daa (/home/claude/p46, 73ecf2e), clean. CI as the workflows run it: 0 warnings,
   ChuvadiReader.Tests 546 / 10 skipped, TrimProbe 62 / 62, Hosting 206, WebUi 61, MobileUi 16. Touch at the four
   sizes: checks.py, boxes.py, cards.py all pass (0 controls under 44 px). Nothing for Foundation.
+
+## 14 Dec, 15:18–16:30 check-in: Android test round 30 — AT-49 reopened (command bar), View card boxes
+- Round 30 (patch 45): AT-37 **closed** (5 of 5 on page 3 on all four emulators, with my capture). AT-51 (cold restart
+  shows Home) is the Android host's. **AT-49 reopened on the tablets**: the box they typed into had only
+  `spellcheck="false"`.
+- **Why:** that box is the command bar's `cmd-in`, not a Find box. On the tablet the first visible control whose
+  title starts with "Find" is the top bar's "Find or do anything (Ctrl K)", and their `tap()` takes the first
+  match. H-37 is landed and works (the phones pass through the ⋮ sheet's Find). In the preview, Enter from the command
+  bar runs Find (1 / 1, page 3), so the count that stayed "…" on the device isn't reproduced here.
+- **H-38 to Foundation** (`proposal/mobile-ui-hooks-22.patch`, CommandBar.razor 1 line): `autocapitalize="off"
+  autocorrect="off"` on `cmd-in`, since a person tapping the magnifier types there too. Applies on 172d177 and on
+  foundation-pr46. Checked in the preview with the hook. Note for Android test:
+  `docs/mobile-ui/for-android-test/AT-49-R30.md` (which control `tap("Find")` hits, how to reach the real Find).
+- **Round 30 note, portrait tablet View card (37g), fixed here (mobile.css):** zoom chips and Reset were 23 px high;
+  Full screen / reading was squeezed to 34 px by the card's scrolling column; the custom page-colour input was
+  50 × 27 inside its 44 px swatch (phone and tablet). Now: chips are a 45 px box with 11 px transparent bands (a
+  border rounds to whole device pixels, so not 10.5), padding + 1 px for the border the box no longer draws, and the
+  outline as a 1 px inset line; `.fc-btn` keeps `min-height: 44px` and doesn't shrink; the colour input is 44 × 44.
+  Drawn as before: chips at the same place and size (only the smoothing at the rounded ends differs, as for the
+  card buttons). The one visible change is Full screen / reading, which is back to its designed height, so the card
+  scrolls a few px further. Desktop untouched (all under `html[data-shell]`).
+- New `tools/mobile-ui/viewcard.py`: 41 View-card controls, each a 44 px box (800×1280); at 1280×800 the View rail is
+  on screen instead. My `boxes.py` never opened this card, which is why it hadn't caught it.
+- Full touch suite after the change (fresh hosts, hooks-22): 84 runs, **686 checks pass, 0 fail**. Rails (M-34) as
+  before. Ui build 0 warnings; MobileUi tests 16 pass.

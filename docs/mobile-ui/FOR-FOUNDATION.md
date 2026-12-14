@@ -1,9 +1,31 @@
-# Mobile app UI → Foundation: hooks and hand-off (updated 14 Dec, patch 45)
+# Mobile app UI → Foundation: hooks and hand-off (updated 14 Dec, 15:40)
 
 **Android's `compose.sh` does not apply these patches** (since 9 Nov). A hook reaches Android builds only when
 Foundation lands it. (Earlier rounds here said otherwise; that was wrong.)
 
-## None outstanding (14 Dec, patch 45)
+## Outstanding for Foundation: H-38 (`proposal/mobile-ui-hooks-22.patch`, 14 Dec)
+Applies on Reader main 172d177 (merged here) and on foundation-pr46 38ed5fa (tried).
+
+### H-38: the command bar's box doesn't capitalise or correct either (AT-49 reopened, round 30)
+(`Ui/Components/Shell/CommandBar.razor` 1 line: `proposal/H38-command-bar-no-autocapitalize.patch`)
+- **What round 30 saw:** on both tablets the box holding "zephyrine" had `spellcheck="false"` but no `autocapitalize`
+  or `autocorrect`, and on tablet-36 (Android 16) it held "Zephyrine". That box is **not** a Find box: it is the
+  command bar's `cmd-in` ("Find or do anything…"). On the tablet three controls have titles starting "Find" —
+  the top bar's `tb-cmd` "Find or do anything (Ctrl K)", the left bar's "Find (Ctrl F)" and the rail's "Find
+  (Ctrl F)" — and Android test's `tap()` takes the first visible one, which is the command bar. H-37 covered the
+  real Find boxes (`rfind-box`, `sf-input`); it is landed and works (the phones pass, where `command()` reaches the
+  ⋮ sheet's Find).
+- A person on a tablet who taps the top bar's magnifier types into this box too, so it should leave words as typed.
+- The change: `autocapitalize="off" autocorrect="off"` beside the existing `spellcheck="false"` on `cmd-in`.
+- **For:** the same standard attributes as H-37, no code; the last text box a person searches in that still had
+  capitals on. **Against:** none on the desktop (these attributes do nothing with a hardware keyboard).
+- Checked in the preview (tablet, 1280×800): tap the top bar's "Find or do anything", type, Enter → the box has
+  `autocapitalize="off"`; Enter runs Find for the word (1 / 1, page 3, the command bar closes).
+- **The count staying "…" on the device (F-03):** not reproduced here — from the command bar, Enter finds 1 / 1 and goes
+  to page 3 in the preview. Android test's 30b records whether it finishes after 7 s; if it doesn't, that is the
+  command bar's Find on Android (Foundation / Android host), not the touch layer.
+
+## Landed: none outstanding before H-38 (14 Dec, patch 45)
 H-37 landed in patch 45 (Reader main 172d177, D-252) exactly as sent; its patch is in `proposal/landed/`
 and `mobile-ui-hooks-21.patch` is removed. The section below is kept for the record.
 

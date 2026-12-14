@@ -868,7 +868,19 @@ html[data-shell="tablet"] .fc-sw {
 html[data-shell="phone"] .fc-sw.on,
 html[data-shell="tablet"] .fc-sw.on { outline-offset: -10px; }
 html[data-shell="phone"] .fc-sw input[type=color],
-html[data-shell="tablet"] .fc-sw input[type=color] { inset: -12px; }
+html[data-shell="tablet"] .fc-sw input[type=color] { inset: -12px; width: 44px; height: 44px; }   /* a colour input keeps its own 50 × 27 size unless told (AT-49 round 30 note) */
+/* Round 30 note (Android test, portrait tablet View card): the zoom chips and Reset were 23 px high, and Full
+   screen / reading was squeezed to 34 px by the card's scrolling column. The chips get the 44 px box drawn as
+   before (bands above and below that the margins take back; outline as an inset shadow); a card button no
+   longer shrinks below its box. */
+html[data-shell="tablet"] .fc-btn { min-height: 44px; flex-shrink: 0; }
+html[data-shell="tablet"] .fc-chip {
+    margin-block: -11px; border: solid transparent; border-width: 11px 0;      /* 23 px drawn + 2 × 11 = 45 (a border rounds to whole device px, so not 10.5) */
+    padding: calc(3px + max(1px, var(--chvd-stroke))) calc(9px + max(1px, var(--chvd-stroke))); background-clip: padding-box; border-radius: 12px / 23px;   /* a 0.5 px border draws 1 px */
+    box-shadow: inset 0 0 0 max(1px, var(--chvd-stroke)) var(--chvd-border);
+}
+html[data-shell="tablet"] .fc-chip.on { border-color: transparent; box-shadow: inset 0 0 0 max(1px, var(--chvd-stroke)) var(--chvd-binding); }
+html[data-shell="tablet"] .fc-chip:disabled { border-style: solid; box-shadow: none; outline: max(1px, var(--chvd-stroke)) dashed var(--chvd-border); outline-offset: -11px; }
 html[data-shell="phone"] .fc-toggle,
 html[data-shell="tablet"] .fc-toggle { box-sizing: border-box; min-height: 44px; margin-block: -12px -13px; }
 /* The ask-before-closing card (D-190). Phone: it never grows past the screen (a long file name, the keyboard
