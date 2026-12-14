@@ -23,11 +23,21 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # D-240 (L-1): Ubuntu 24.04 and 26.04, both architectures. 24.04's packages keep their artifact names
+        # (Linux Test's checklist uses them); 26.04's carry the release.
         include:
           - arch: x64
             runner: ubuntu-24.04
+            artifact: linux-x64
           - arch: arm64
             runner: ubuntu-24.04-arm
+            artifact: linux-arm64
+          - arch: x64
+            runner: ubuntu-26.04
+            artifact: linux-x64-26.04
+          - arch: arm64
+            runner: ubuntu-26.04-arm
+            artifact: linux-arm64-26.04
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 75
     env:
@@ -167,7 +177,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: linux-${{ matrix.arch }}
+          name: ${{ matrix.artifact }}
           path: |
             first-launch.txt
             no-userns
