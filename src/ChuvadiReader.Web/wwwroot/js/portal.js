@@ -503,6 +503,16 @@
         }
     }
 
+    // WT-38 (D-249 (a)): marks a browser Back or Forward (popstate), so the portal can tell it from the app's own
+    // navigation and offer it to the Ui first. Read once, and only within a moment of the event.
+    var backAt = 0;
+    window.addEventListener('popstate', function () { backAt = Date.now(); }, true);
+    function takeBack() {
+        var recent = backAt !== 0 && Date.now() - backAt < 500;
+        backAt = 0;
+        return recent;
+    }
+
     // W-10 (D-247 (b)): the person's appearance settings, kept in their own browser. Keys come already scoped to
     // the signed-in person (a hash, never their id), so two people sharing a browser don't see each other's.
     // Storage may be blocked or full (private modes, policies): reading then gives nothing and writing does nothing.
@@ -516,5 +526,5 @@
         try { window.localStorage.setItem(key, value); return true; } catch (e) { return false; }
     }
 
-    window.chvdPortal = { appearanceGet: appearanceGet, appearanceSet: appearanceSet, guardLeave: guardLeave, pick: pick, download: function (u, n) { return download(u, n); }, leaveWhenSettled: leaveWhenSettled, print: print, copyImage: copyImage, copyText: copyText, openLink: openLink, watchViewport: watchViewport, leave: leave, trackActivity: trackActivity, stillHere: stillHere, dropCatcherLive: function () { return !!catcherInput(); } };
+    window.chvdPortal = { takeBack: takeBack, appearanceGet: appearanceGet, appearanceSet: appearanceSet, guardLeave: guardLeave, pick: pick, download: function (u, n) { return download(u, n); }, leaveWhenSettled: leaveWhenSettled, print: print, copyImage: copyImage, copyText: copyText, openLink: openLink, watchViewport: watchViewport, leave: leave, trackActivity: trackActivity, stillHere: stillHere, dropCatcherLive: function () { return !!catcherInput(); } };
 })();

@@ -38,6 +38,10 @@ public sealed class BrowserBridge
 
     /// <summary>Sends the browser to another address of the portal (sign-out, expiry).</summary>
     /// <summary>D-181: turns the browser's own "Leave site?" question on or off for this tab.</summary>
+    /// <summary>WT-38: true when the navigation now under way came from the browser's Back or Forward.</summary>
+    public ValueTask<bool> TakeBackAsync(CancellationToken ct)
+        => _js.InvokeAsync<bool>("chvdPortal.takeBack", ct);
+
     /// <summary>W-10: one appearance setting from the person's browser (null when absent or storage is blocked).</summary>
     public ValueTask<string?> AppearanceGetAsync(string key, CancellationToken ct)
         => _js.InvokeAsync<string?>("chvdPortal.appearanceGet", ct, key);
