@@ -135,6 +135,14 @@ Here nothing covers them; they are simply off the screen. Screenshot: `screensho
 **My lean: (b)** for touch shells, with (a) as the quick fix if (b) can't make the next patch. Foundation / Mobile UI.
 
 ## AT-49 · S3 (raised from S4) · Foundation / Mobile UI (tablet Find box) · **reopened** R30, R30b — the attributes are now on the tablet Find box, and it still capitalises the first letter; there the count also takes more than 2 s
+**Mobile UI's reading (`docs/mobile-ui/for-android-test/AT-49-R30.md` on platform/mobile-ui, 14 Dec 17:10):** on the tablet my
+`command("Find")` taps the first control whose label starts with "Find", which is the top bar's "Find or do anything (Ctrl K)":
+the command bar's `.cmd-in`, which has no `autocapitalize`. Typing there and pressing Enter runs Find for that word, so the Find bar
+then shows what the command bar capitalised. That fits "only a fresh box". Mobile UI's H-38 (with Foundation) gives `.cmd-in`
+the attributes too. **My side (4d2f03b):** F-03 and DR-9 now reach the real Find through the rail on the tablet; new F-03c checks
+the command bar separately; both record the focused editor's `inputType` (`dumpsys input_method`) and the keyboard devices, the
+two readings Mobile UI asked for. The tablet AVDs already run with `hw.keyboard=no` (workflow, pre-launch), and the image is
+`google_apis` (no Gboard). Round 30e has the readings.
 **Steps:** tablet, Android 15 (API 35, Gboard), Find, type `burstwordtest` quickly.
 **Seen:** the Find box holds "Burstwordtest". A plain text field typed the same way keeps "burstwordtest". Every character is kept, so it's not AT-04's lost-typing bug. Android 16 doesn't do it in the same check.
 **Why it matters:** Find is case-insensitive today, so results don't change. But the box shows something the person didn't type, and a case-sensitive option later would make it a wrong search.
@@ -1118,7 +1126,7 @@ They covered a third of the Home screen and the **Open a document** button, so m
 - **Q-R12-1 AT-27:** is two-finger pinch meant to zoom in Mark mode on the phone (as it does on the tablet)?
 - **Q-R12-2 AT-23:** Reduce file size through the picker — recommended (a); who decides, Arun?
 
-## AT-51 · S2 · Android host (engine step 4) — to confirm the cause · **open, confirmed** (R29 tablet-36, R30 tablet-35; not in R30b or R30c: 2 of 12 tablet runs since the engine moved out of the app; 0 of 12 before) — after a cold restart the Reader shows Home, not the document
+## AT-51 · — · my test (DR-6) · **closing as my test, to confirm in R30e** — Android's runs 116–118 (2ca05e1): the restored tab is always there; my step navigated before Blazor had drawn Home, so the router showed Home under '/reader'. The engine costs a cold start nothing (Home with a restored tab 7.3 s with vs 6.9 s without, phone 36; 9.5 vs 9.7 s, tablet 36). DR-6 now waits for Home before going to the Reader
 **Seen:** round 29 (run 49218393608, platform/android 661e8a4: patch 44 + engine in its own process), tablet API 36, DR-6: force-stop, start,
 open the Reader: for the whole 8-second watch the page box and the page on screen were both empty (16 samples of `(null, null)`).
 The same check passed on the other three emulators, and on all four in rounds 27, 28 and 28b (before the engine moved out of the app).
