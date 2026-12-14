@@ -859,3 +859,4 @@ Branches checked: `platform/foundation-pr` 5e63202, `platform/foundation` e2fb8c
 ### 2. N-8 (b) for patch 47
 - Diff on foundation 9687c8c4 with proofs (843 tests; new `test/find_selection.py` 9/9 on PDF; type-ahead, command bar, rails unchanged) — HOOKS-FOR-APPROVAL.md.
 - Found on the way, for the Foundation: M-36's held keys cover the PDF's Find only; and **N-9** for Arun: the viewers' text can't be selected (app.css), so their Find is never filled from a selection — options and lean (b) in OPTIONS-FOR-COORDINATOR.md.
+- CI: patch 46 merge (c57341f6) **green**. One red run on e3a4a58e (docs-only, 172d177 code): Windows `EngineClientTests.A_request_past_its_time_ends_the_engine_and_the_next_one_works` [4 s] — the Foundation's known timing flake; the same code was green on 7ff82dbb. Not ours.
