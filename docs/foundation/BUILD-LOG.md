@@ -1780,3 +1780,5 @@ Checked each against the code as it is now:
   - a real touch's capture where it landed is kept.
   - The M-30 replays stay 9 of 9 and WT-33 20 of 20.
 - **Live check:** Mac Test offered a runner-only trial before merge. P26 on 15-Intel over several runs, since the miss is about 1 in 5. This is a shared Ui change, so Mobile UI and Web UI should know: touch and real mouse captures are unchanged.
+
+- **14 Dec 16:12, piece 5 is Mobile UI's H-38:** Mobile UI sent the same one line as H-38 (`docs/mobile-ui/proposal/mobile-ui-hooks-22.patch` on platform/mobile-ui 1f7a9621), and the diff is identical. It confirms the tablet's `command("Find")` reaches the top bar's "Find or do anything (Ctrl K)" first. In its preview the command bar's Enter finds 1 of 1 on page 3, so a count that stays "…" on the device would be the command bar's Find on Android; Android Test's 30b decides. CI for pieces 7 and 8 (run 49267252105 on 645f0031): green on every leg, trimmed Release launches included.
