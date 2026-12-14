@@ -1622,3 +1622,8 @@ Checked each against the code as it is now:
 - **Why (Mac's M-22 / D-148):** on macOS the system Print panel looks for network printers inside the app, so macOS asks once whether Chuvadi may find devices on the local network. The Mac app's `NSLocalNetworkUsageDescription` says why (Mac, 55bf376); the privacy notice needed the same line.
 - **The change:** Mac's exact diff (`docs/mac/foundation/D-148-privacy-notice-mac-printers.patch` on platform/mac): `legal/PRIVACY-NOTICE.txt` gains A2b. The app's Legal page reads the notice from that file (embedded as `Chuvadi.Legal.PRIVACY-NOTICE.txt`), so every host shows it.
 - **Proof:** the patch applies as written. Platforms solution 0 warnings; WebUi 61 of 61 (licence and legal texts).
+
+### 125. Patch 45, piece 6: the Find boxes take a word as typed (AT-49, Mobile UI's H-37) (14 Dec)
+- **The fault (Android Test AT-49, tablet API 35, Gboard):** typing `burstwordtest` in Find gave "Burstwordtest". The keyboard capitalises the first letter of a field it takes for a sentence. Find is case-insensitive today, so results didn't change, but the box showed what the person didn't type.
+- **The change (Mobile UI's exact diff, `docs/mobile-ui/proposal/H37-find-boxes-no-autocapitalize.patch`; shared Ui):** `autocapitalize="off" autocorrect="off" spellcheck="false"` on both Find boxes (a PDF's and a viewer's) and on the shelf's "Search this file…". On the desktop the Find box no longer draws spell-check squiggles.
+- **Proof:** new `FindBoxTypingTests`, 2 of 2: every Find box asks for no capitals, corrections or spell-check. The live check is Android Test's AT-49 step.
