@@ -49,6 +49,7 @@ function radioKey(e) {
 // and the field is drawn and focused a moment later. Keys typed in that moment went to the page: lost, or taken as
 // one-key commands ("layer" searched "ayer"). They are held here and put into the field when it takes the focus.
 let typeAhead = null;
+export const FindTypeAheadMs = 3000;   // M-36: the Intel VM took over 1.5 s to focus the Find box
 export function expectTyping(ms) { typeAhead = { buf: '', until: performance.now() + (ms || 1500) }; }
 function typeAheadKey(e) {
     if (!typeAhead) return false;
@@ -118,6 +119,9 @@ export function init(dotnetRef) {
             const box = document.querySelector('.mk-text.sel .mk-ta');
             if (box) { try { box.focus({ preventScroll: true }); } catch { } return; }
         }
+        // M-36 (15-Intel, Mac Test run 49264851389): Ctrl F's Find box is drawn, then focused a moment later (on the VM,
+        // more than 1.5 s); the first letters typed went to the page. Held as for Ctrl K until the box takes the focus.
+        if (c === 'Ctrl F' && document.querySelector('.rdesk')) expectTyping(FindTypeAheadMs);
         if (READER_OWNED.has(c)) return;
         if (c === 'Ctrl O' || c === 'Ctrl P' || c === 'Ctrl S' || c === 'Ctrl Shift S' || c === 'Ctrl B' || c === 'F11' || c === 'Ctrl Y') {
             e.preventDefault();
