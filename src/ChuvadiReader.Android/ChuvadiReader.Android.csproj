@@ -101,11 +101,23 @@
   <ItemGroup Condition="'$(ChuvadiEngineProbe)' != 'true'">
     <Compile Remove="Platform/EngineProbe/**" />
   </ItemGroup>
-  <ItemGroup Condition="'$(ChuvadiEngineProbe)' == 'true' and '$(ChuvadiProbeHeapCap)' != ''">
-    <AndroidEnvironment Include="$(IntermediateOutputPath)chuvadi-probe-env.txt" />
+  <!--
+    D-202 step 4 / D-221: the managed-heap cap. Mono reads it once per app from this environment file, so it applies to
+    every process of the app, the Reader's own included (D-198 note, part 4, option (i)); the engines also have the app's
+    whole-process stop (AndroidParseEngineHost). 512 MB as D-221; a test build can set another (ChuvadiProbeHeapCap).
+  -->
+  <PropertyGroup>
+    <ChuvadiHeapCap Condition="'$(ChuvadiHeapCap)' == ''">512m</ChuvadiHeapCap>
+    <ChuvadiHeapCap Condition="'$(ChuvadiEngineProbe)' == 'true' and '$(ChuvadiProbeHeapCap)' != ''">$(ChuvadiProbeHeapCap)</ChuvadiHeapCap>
+  </PropertyGroup>
+  <ItemGroup>
+    <AndroidEnvironment Include="$(IntermediateOutputPath)chuvadi-env.txt" />
+    <!-- D-202 section 3: 16 MB for the runtime's own threads, the thread pool's included (the reader draws on a pool
+         worker); the engine's parse thread asks for 16 MB itself. -->
+    <RuntimeHostConfigurationOption Include="System.Threading.DefaultStackSize" Value="16777216" />
   </ItemGroup>
-  <Target Name="_ChuvadiProbeEnv" BeforeTargets="PrepareForBuild" Condition="'$(ChuvadiEngineProbe)' == 'true' and '$(ChuvadiProbeHeapCap)' != ''">
-    <WriteLinesToFile File="$(IntermediateOutputPath)chuvadi-probe-env.txt" Lines="MONO_GC_PARAMS=max-heap-size=$(ChuvadiProbeHeapCap)" Overwrite="true" />
+  <Target Name="_ChuvadiEnv" BeforeTargets="PrepareForBuild">
+    <WriteLinesToFile File="$(IntermediateOutputPath)chuvadi-env.txt" Lines="MONO_GC_PARAMS=max-heap-size=$(ChuvadiHeapCap)" Overwrite="true" WriteOnlyWhenDifferent="true" />
   </Target>
 
   <!-- AT-14 test variant: full AOT for Chuvadi's own assemblies (-p:ChuvadiFullAot=true); off by default. -->

@@ -14,7 +14,8 @@
 #   SUITE=timeline (AT-14): instead of the checks, cold_open_timeline.py — 10 cold Open with runs of the
 #     Release as shipped, then of the Chuvadi-only full AOT variant, stage by stage
 #
-#   SUITE=engine (D-202): instead of the checks, engine_probe.py on the test-only probe builds beside the
+#   SUITE=engine (D-202): instead of the checks, engine_proofs.py (step 4: the real engine host's containment proofs),
+#     then engine_probe.py on the test-only probe builds beside the
 #     Debug .apk (chuvadi-reader-engine-probe*.apk): the ":engine" process's start, memory, pipe, and crashes
 #
 #   [SUITE=smoke|timeline|engine] emulator-tests.sh <debug-apk> <results-dir> [<release-apk>] [<variant-apk>]
@@ -42,6 +43,8 @@ if [ "${SUITE:-full}" = engine ]; then
     mkdir -p "$OUT"
     rc=0
     sleep 60   # let the emulator settle after boot, so the first build's cold starts aren't charged for it
+    # D-202 step 4: the real engine host's containment proofs (test build, honours the engine's testing requests).
+    python3 "$HERE/engine_proofs.py" "$(dirname "$APK")/chuvadi-reader-engine-probe.apk" "$OUT/engine" || rc=1
     for P in "$(dirname "$APK")"/chuvadi-reader-engine-probe.apk "$(dirname "$APK")"/chuvadi-reader-engine-probe-cap*.apk; do
         L="$(basename "$P" .apk)"; L="${L#chuvadi-reader-engine-probe}"; L="engine${L:-}"
         python3 "$HERE/engine_probe.py" "$P" "$L" "$OUT/engine" 10 || rc=1

@@ -109,6 +109,15 @@ elif ! grep -qE "$MARKERS" "$OUT/ui-rotated.xml"; then
 fi
 adb shell cmd window user-rotation lock 0 2>/dev/null || adb shell settings put system user_rotation 0
 
+# D-202 step 4, E2: on a fresh install nothing is open, so no engine process runs (it starts with the first document).
+engine_pid="$(adb shell pidof "$PKG:engine" | tr -d '\r' || true)"
+if [ -n "$engine_pid" ]; then
+  echo "::error::an engine process runs before any document was opened (pid $engine_pid); E2 says it starts with the first"
+  fail=1
+else
+  echo "PASS no engine process before the first document (E2)"
+fi
+
 adb logcat -d > "$OUT/logcat.txt"
 # Only our app's own failures count: a managed crash ("Process: <pkg>"), a native crash
 # ("Fatal signal … (<pkg>)") or an ANR. Other processes' crashes (e.g. the uiautomator tool itself)

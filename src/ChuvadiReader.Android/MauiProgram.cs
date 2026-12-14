@@ -37,6 +37,8 @@ public static class MauiProgram
         builder.Services.AddSingleton<AndroidLifecycle>();
         builder.Services.AddSingleton<IAppLifecycle>(sp => sp.GetRequiredService<AndroidLifecycle>());
 
+        // D-202 step 4 (D-249): the parse engine in processes of its own; registered before the kit resolves its seams.
+        builder.Services.AddSingleton<IParseEngineHost>(new Platform.Engine.AndroidParseEngineHost { Tests = Platform.Engine.EngineProof.Allowed });
         builder.Services.AddSingleton<DocumentLinks>();
         builder.Services.AddSingleton<IFileWriteBack, AndroidFileWriteBack>();
         builder.Services.AddSingleton<IPathLabels, AndroidPathLabels>();

@@ -30,10 +30,11 @@ on:
         default: ""
 
 env:
-  # platform/foundation-pr38 e5aa4cd: patch 38, engine step 1 (PR #32, D-238), the same code as Reader main 6ca4c94.
-  FOUNDATION_REF: 3286c0fe0d50afad30928c8f10cd10a3975f2ddf
-  # platform/mobile-ui: fc468cd (patch 37 merged; merges cleanly with patch 38).
-  MOBILEUI_REF: 55f656ea7cf3b9cd9b0b6ac60655712b0dbda08a
+  # platform/foundation-pr44 c48fed0: patch 44 (PR #38, not merged yet). Pinned ahead of its merge because Android's
+  # engine step (D-249) needs its host seam (IParseEngineHost.Profile, W-13); re-pinned to the merged ref when it lands.
+  FOUNDATION_REF: c48fed0f80e1c1451241594e901dfcea47faace3
+  # platform/mobile-ui 8163664 (AT-49, patch 44 tried ahead); merges cleanly with patch 44.
+  MOBILEUI_REF: 81636646608bb9ee8e1806b2f31ff99dfc593916
   DOTNET_NOLOGO: '1'
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
 

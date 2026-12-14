@@ -1369,3 +1369,22 @@ with a host memory record. If it turns out to be the app at a particular save ca
 101 still the current build. Android Test 28d (4512c05): tablet-36's stall is the emulator after about an hour, not a
 save case (72 PASS on a fresh emulator, host memory steady); they now split that suite in two. B-41 and AT-42 closed.
 Nothing for Android. Status sent: questions are FOR-ARUN-MORNING item 6 (engine step timing) and item 3 (Play inputs).
+
+## D-202 step 4 started, 14 Dec (D-249: Arun chose option (a), start Android's engine step now)
+
+Design and proofs: `docs/android/ENGINE-STEP-4.md`. Host only, no shared file changed.
+- `Platform/Engine/`: `ViewEngine` (`:engine`), `ToolEngine1`/`ToolEngine2` (`:tool1`/`:tool2`) services; three pipes over
+  one Binder call; `EngineServer.Serve` on a 16 MB thread; one engine per process life. `AndroidParseEngineHost`
+  (E2: `FirstDocument`; D-221: 512 MB heap cap for every process of the app, plus a whole-process stop at 768 MB, 512 MB
+  on a low-memory phone, read every 100 ms; Binder death = Exited; Kill unbinds then ends the pid).
+- `MainApplication`: engine processes build a bare MAUI app, never the Reader.
+- Proofs: `engine_proofs.py` (engine suite, test build: 7 containment cases plus processes), smoke (no engine before the
+  first document), platform check 10 (engine killed from outside, next PDF draws on a new engine, same app process),
+  `manifest-check.sh` (services in their processes, not exported; proof activity never ships).
+- **Pins moved ahead of the merge:** Foundation `platform/foundation-pr44` c48fed0 (PR #38, not merged; the step needs its
+  `IParseEngineHost.Profile` seam), Mobile UI 8163664 (merges cleanly with it). P-13 retired to `applied/` (patch 44
+  carries it). Re-pinned to the merged ref when PR #38 lands.
+- Local: Debug builds, shipped and test variants, `-warnaserror` 0/0; manifest check passes the engine services. No KVM
+  here, so the device proofs run in CI.
+- Questions logged for Arun (E-A heap cap on low-memory phones, E-B paths vs handles), leans (a) and (a); working on
+  the leans meanwhile.

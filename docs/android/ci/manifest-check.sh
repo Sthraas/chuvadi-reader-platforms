@@ -15,7 +15,7 @@ fail=0
 # Must be gone (AT-02): web sign-in, Essentials' file provider, connectivity / battery / energy-saver receivers.
 # And the D-202 test probe (EngineProbeService / EngineProbeActivity) never ships.
 for name in WebAuthenticatorIntermediateActivity '\.IntermediateActivity' microsoft.maui.essentials.fileProvider \
-            ConnectivityBroadcastReceiver BatteryBroadcastReceiver EnergySaverBroadcastReceiver EngineProbeService EngineProbeActivity; do
+            ConnectivityBroadcastReceiver BatteryBroadcastReceiver EnergySaverBroadcastReceiver EngineProbeService EngineProbeActivity EngineProofActivity; do
     if grep -Eq "android:name\(0x01010003\)=\"[^\"]*${name}\"" <<<"$TREE"; then
         echo "FAIL still declared: $name"; fail=1
     else
@@ -40,6 +40,17 @@ for type in application/pdf application/vnd.openxmlformats-officedocument.wordpr
         echo "PASS in Open with and Share: $type"
     else
         echo "FAIL $type in $n of the 2 filters (Open with, Share)"; fail=1
+    fi
+done
+
+# D-202 step 4: the engine services, each in its own process, none exported (only the app binds them).
+for pair in ViewEngine=:engine ToolEngine1=:tool1 ToolEngine2=:tool2; do
+    svc="${pair%%=*}"; proc="${pair#*=}"
+    block="$(grep -F -A3 "\"in.chuvadi.reader.$svc\"" <<<"$TREE" || true)"
+    if grep -Fq "\"$proc\"" <<<"$block" && grep -Eq 'android:exported\(0x01010010\)=false' <<<"$block"; then
+        echo "PASS engine service $svc in $proc, not exported"
+    else
+        echo "FAIL engine service $svc: not in $proc, or exported"; fail=1
     fi
 done
 

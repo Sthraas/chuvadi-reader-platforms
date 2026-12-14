@@ -26,6 +26,7 @@ app produced. Screenshots and raw evidence go to the results folder.
   8. Split screen → the app re-lays out to the half window, same process, no sideways overflow;
      back to full screen
   9. AT-46: Open with a PDF and a .txt while Arrange is showing → a new tab in the Reader (not the shelf)
+  10. D-202 step 4: the viewing engine runs as :engine; killed, the next PDF draws on a new engine in the same app
 Writes platform.json; exits 1 if any check fails.
 
     platform_checks.py <results-dir>
@@ -1397,6 +1398,48 @@ for name, mime in ((AT46_PDF, "application/pdf"), (AT46_TXT, "text/plain")):
           (a.get("route") or "").startswith("/bench") and st.get("tab") == name
           and (st.get("route") or "").startswith("/reader") and (st.get("tabs") or 0) == (r0.get("tabs") or 0) + 1,
           {"from": a.get("route"), "to": st.get("route"), "tab": st.get("tab"), "tabs": [r0.get("tabs"), st.get("tabs")]})
+
+# ── 10. D-202 step 4: the parse engine runs in its own process; its death costs the app nothing ──
+# Documents are open by now, so the viewing engine runs (E2). It is ended from outside (kill -9, as Android's
+# low-memory killer would, or a crash), and the next file still opens and draws in the same app process, on a new engine.
+def engine_pid():
+    return adb("shell", "pidof", f"{PKG}:engine").strip()
+
+
+e0 = engine_pid()
+check("D-202: with documents open, the viewing engine runs in its own process (:engine)", bool(e0) and e0 != pid(),
+      {"engine": e0, "app": pid()})
+ENGINE_PDF = "chuvadi-after-engine.pdf"
+subprocess.run([sys.executable, os.path.join(HERE, "make-test-pdf.py"), os.path.join(OUT, ENGINE_PDF), "3"], check=True)
+adb("push", os.path.join(OUT, ENGINE_PDF), f"/sdcard/Download/{ENGINE_PDF}")
+app0 = pid()
+if e0:
+    adb("shell", f"run-as {PKG} kill -9 {e0}")
+    time.sleep(1)
+gone = engine_pid() != e0
+tabs0 = safe_state().get("tabs") or 0
+am_as_shell("start", "-a", "android.intent.action.VIEW", "-d", str(media_uri(ENGINE_PDF)), "-t", "application/pdf", "-p", PKG,
+            "--grant-read-uri-permission")
+st = wait_for(lambda s: s.get("tab") == ENGINE_PDF and (s.get("pages") or 0) == 3, 60, f"{ENGINE_PDF} opened on a new engine")
+# A drawn page holds its SVG; one not drawn yet shows "page N" (.rpage-load).
+DRAWN_JS = "[...document.querySelectorAll('.rpage')].some(e => e.querySelector('svg') && !e.querySelector('.rpage-load'))"
+drawn = False
+for _ in range(20):
+    try:
+        drawn = bool(cdp.evaluate(DRAWN_JS))
+    except SystemExit:
+        drawn = False
+    if drawn:
+        break
+    time.sleep(1)
+e1 = engine_pid()
+shot("p15-after-engine-kill")
+check("D-202: after the engine is killed, the next PDF opens and draws on a new engine, in the same app process",
+      gone and st.get("tab") == ENGINE_PDF and st.get("pages") == 3 and drawn and pid() == app0 and bool(e1) and e1 != e0,
+      {"engine": [e0, e1], "app": [app0, pid()], "tab": st.get("tab"), "pages": st.get("pages"), "drawn": drawn,
+       "tabs": [tabs0, st.get("tabs")]})
+engine_log = [ln for ln in adb("logcat", "-d", "-s", "Chuvadi:I").splitlines() if "Engine view started" in ln]
+print("engine starts:", engine_log[-3:])
 
 # ── No crash in our process during all of this ──────────────────────────────
 log = adb("logcat", "-d")

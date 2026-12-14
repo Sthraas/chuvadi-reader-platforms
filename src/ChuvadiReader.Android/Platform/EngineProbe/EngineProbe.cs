@@ -20,7 +20,7 @@ namespace ChuvadiReader.Android.Platform.EngineProbe;
 internal static class Probe
 {
     public const string Tag = "ChuvadiProbe";
-    public const string EngineSuffix = ":engine";
+    public const string EngineSuffix = ":probe";
 
     /// <summary>ElapsedRealtime of the first managed code in this process (set by MainApplication's constructor).</summary>
     public static long RuntimeAt;
@@ -46,11 +46,6 @@ internal static class Probe
 
         return -1;
     }
-}
-
-/// <summary>A minimal MAUI application for the engine process: no window, no Blazor, no Chuvadi services.</summary>
-internal sealed class EngineApp : Microsoft.Maui.Controls.Application
-{
 }
 
 /// <summary>The engine: a bound service in its own process, answering over a hand-written Binder.</summary>

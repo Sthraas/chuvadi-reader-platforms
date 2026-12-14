@@ -26,14 +26,14 @@ public sealed class MainApplication : MauiApplication
 
     protected override MauiApp CreateMauiApp()
     {
-#if CHUVADI_ENGINE_PROBE
-        if (Platform.EngineProbe.Probe.InEngineProcess)
+        // D-202 step 4: an engine's process (":engine", ":tool1", ":tool2") runs only the engine, never the Reader.
+        if (Platform.Engine.EngineProcess.IsEngine)
         {
             var bare = MauiApp.CreateBuilder();
-            bare.UseMauiApp<Platform.EngineProbe.EngineApp>();
+            bare.UseMauiApp<Platform.Engine.EngineApp>();
             return bare.Build();
         }
-#endif
+
         var app = MauiProgram.CreateMauiApp();
         Platform.StartupTimeline.Mark("maui");
         return app;

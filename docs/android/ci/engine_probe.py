@@ -23,7 +23,7 @@ import time
 APK, LABEL, OUT = sys.argv[1:4]
 RUNS = int(sys.argv[4]) if len(sys.argv) > 4 else 10
 PKG = "in.chuvadi.reader"
-ENGINE = PKG + ":engine"
+ENGINE = PKG + ":probe"   # the measuring probe's own process (the real engine is ":engine")
 PROBE = f"{PKG}/in.chuvadi.reader.EngineProbeActivity"
 os.makedirs(OUT, exist_ok=True)
 

@@ -80,7 +80,7 @@ copies would find nothing. Not a Phase 1 blocker for short tests; it matters for
 keeps it working. About half a day in the host, plus a device check (open, save, close, restart: the cache shrinks;
 Recent still opens).
 
-## 6. B-42 stays open on Android until the library fix or Android's engine step (patch 43 note, 3 Dec)
+## 6. B-42 stays open on Android until the library fix or Android's engine step (patch 43 note, 3 Dec) — **decided (D-249, 14 Dec): (b), the engine step started; see item 8**
 
 **What.** A crafted PDF with a very deep form-field tree makes the library's signature check grow with the depth. On
 Linux, 10,000 levels took 576 MB and 100,000 levels took the app to 4–5 GB. Since patch 41, desktop and Linux run that
@@ -110,6 +110,17 @@ error, so main 38c40fe no longer builds as it stands (Android run 99; the deskto
 | (c) Silence the warning | Nothing moves | Hides a real advisory — not offered |
 
 **Lean: (a).** Android's composition applies P-13 meanwhile, so Android stays testable; Foundation takes it for main.
+
+## 8. Android's engine step (D-202 step 4, D-249): two small questions — details in `ENGINE-STEP-4.md`
+
+- **E-A. Heap cap on low-memory phones.** Mono's cap is one per app, so D-221's 384 MB for low-memory phones can't
+  be set per phone. **Lean (a):** 512 MB heap everywhere, with the per-phone whole-process stop (768 MB, or 512 MB on a
+  low-memory phone) doing the low-memory job. (b) 384 MB everywhere; (c) no heap cap, the stop alone.
+- **E-B. Files by path, not as open handles.** The engine runs as the app's own user and documents are already copies in
+  the app's storage, so it opens paths as the desktop engine does. **Lean (a):** paths; (b) handles would change the
+  shared contract for no gain now.
+
+I'm building on the leans meanwhile.
 
 ## Information only (no decision needed)
 - **GitHub's runners moved to Ubuntu 26.04** (the handover's watch item). CI is green on it; I'm keeping
