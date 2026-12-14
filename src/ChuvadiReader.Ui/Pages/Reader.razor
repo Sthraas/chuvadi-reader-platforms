@@ -2433,7 +2433,13 @@
         _findOpen = true;
         StateHasChanged();
         await Task.Yield();
-        try { await _findBoxRef.FocusAsync(); } catch { }
+        try
+        {
+            // D-254 (N-8 (b)): words filled from the selection are highlighted, so typing replaces them.
+            if (sel is not null && _js is not null) await _js.InvokeVoidAsync("focusSelect", _findBoxRef);
+            else await _findBoxRef.FocusAsync();
+        }
+        catch { }
         if (sel is not null) await RunFindSearch();
     }
 
@@ -4012,7 +4018,14 @@
         if (_focusViewerFind && _viewerFindOpen)
         {
             _focusViewerFind = false;
-            try { await _viewerFindBoxRef.FocusAsync(); } catch { }
+            var highlight = _selectViewerFind;   // D-254 (N-8 (b)): filled from the selection, so highlighted
+            _selectViewerFind = false;
+            try
+            {
+                if (highlight && _js is not null) await _js.InvokeVoidAsync("focusSelect", _viewerFindBoxRef);
+                else await _viewerFindBoxRef.FocusAsync();
+            }
+            catch { }
         }
 
         // Pinch and Ctrl + wheel on the Word, Excel, Markdown and text viewers (asked for until the script says it is

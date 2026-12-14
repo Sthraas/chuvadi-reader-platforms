@@ -70,6 +70,7 @@ public partial class Reader
     private string _viewerFindInput = string.Empty;
     private bool _viewerFindOpen;
     private bool _focusViewerFind;   // set when the person opens Find; OnAfterRenderAsync then focuses the box
+    private bool _selectViewerFind;  // D-254 (N-8 (b)): Find was filled from the selection, so the focus highlights it
     private int _viewerFindCount;
     private string? _viewerStatus;
     private int _textSize = 100;
@@ -1506,6 +1507,7 @@ public partial class Reader
         {
             _viewerFindInput = sel;
             _viewerFind = sel;
+            _selectViewerFind = true;
         }
 
         _viewerFindOpen = true;

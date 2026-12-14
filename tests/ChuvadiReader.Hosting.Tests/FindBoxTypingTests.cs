@@ -60,6 +60,32 @@ public class FindCountShowsAtOnceTests
     }
 }
 
+/// <summary>D-254 (N-8 (b)): Find filled from the page's selection opens with those words highlighted, so typing replaces
+/// them; focus and highlight are one step, so keys held for the box (M-36) type over them too.</summary>
+public class FindFromSelectionHighlightsTests
+{
+    private static string Ui(string path) => File.ReadAllText(Path.Combine([AppContext.BaseDirectory, "UiSources", .. path.Split('/')])).ReplaceLineEndings("\n");
+
+    [Fact]
+    public void The_script_focuses_then_highlights_in_one_step()
+    {
+        var js = Ui("wwwroot/js/reader.js");
+        var fn = js[js.IndexOf("export function focusSelect(el)", StringComparison.Ordinal)..];
+        fn = fn[..fn.IndexOf("\n}", StringComparison.Ordinal)];
+        Assert.True(fn.IndexOf("el.focus()", StringComparison.Ordinal) is var f and > 0 && fn.IndexOf("el.select()", StringComparison.Ordinal) > f);
+    }
+
+    [Fact]
+    public void Both_find_boxes_highlight_a_query_taken_from_the_selection()
+    {
+        var reader = Ui("Pages/Reader.razor");
+        var open = reader[reader.IndexOf("public async Task OpenFind()", StringComparison.Ordinal)..];
+        open = open[..open.IndexOf("private void ToggleWholeWord()", StringComparison.Ordinal)];
+        Assert.Contains("if (sel is not null && _js is not null) await _js.InvokeVoidAsync(\"focusSelect\", _findBoxRef);", open);
+        Assert.Contains("_js.InvokeVoidAsync(\"focusSelect\", _viewerFindBoxRef)", reader);   // Word, Excel, Markdown, text
+    }
+}
+
 /// <summary>AT-43: Split says why a chosen file wasn't taken while no file is in (its status line was only drawn
 /// once a file was in, so the WT-32 sentence never showed).</summary>
 public class SplitStatusTests
