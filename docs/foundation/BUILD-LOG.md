@@ -1627,3 +1627,16 @@ Checked each against the code as it is now:
 - **The fault (Android Test AT-49, tablet API 35, Gboard):** typing `burstwordtest` in Find gave "Burstwordtest". The keyboard capitalises the first letter of a field it takes for a sentence. Find is case-insensitive today, so results didn't change, but the box showed what the person didn't type.
 - **The change (Mobile UI's exact diff, `docs/mobile-ui/proposal/H37-find-boxes-no-autocapitalize.patch`; shared Ui):** `autocapitalize="off" autocorrect="off" spellcheck="false"` on both Find boxes (a PDF's and a viewer's) and on the shelf's "Search this file…". On the desktop the Find box no longer draws spell-check squiggles.
 - **Proof:** new `FindBoxTypingTests`, 2 of 2: every Find box asks for no capitals, corrections or spell-check. The live check is Android Test's AT-49 step.
+
+### 126. Patch 45, piece 7: Split's own "Choose file…" says why a locked file wasn't taken (AT-43, WT-32) (14 Dec)
+- **The fault (Android Test AT-43, phone and tablet, 2 of 2):** Split › Choose file… with a file locked by an open password nobody gave left the page saying "Choose a PDF to split.", with no message.
+  - The page count failed, as it should, and Split set its status ("Couldn't open that PDF: …").
+  - But it drew its status line only once a file was in, so nothing showed.
+- **The change (shared Ui, `Split.razor`):**
+  - Split's empty state shows its status line too.
+  - A file locked with an open password gets WT-32's sentence, the same one the other page operations use: "<file> is locked with a password. Open and unlock it first, then try again." (`ShellService.LockedFirstText`).
+  - Other failures keep "Couldn't open that PDF: …".
+- **Proof:**
+  - new `SplitChooseLockedTests`: a locked file's page count stops with the library's password question, and the words are Android Test's expected ones.
+  - new `SplitStatusTests`: the empty state draws the status, and the lock is named. It fails on the old page.
+  - The live check is Android Test's AT-43 step.
