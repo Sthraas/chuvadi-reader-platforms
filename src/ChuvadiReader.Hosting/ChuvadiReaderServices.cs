@@ -113,6 +113,9 @@ public static class ChuvadiReaderServices
         // D-158: one page-image store per process, whatever the lifetime of the rest (the portal's endpoint reads it).
         Shared<PageImages>(services);
 
+        // Portal contract items 1 and 2: one record of engine deaths per process (the viewing engine and every job's).
+        Shared<ChuvadiReader.Hosting.Engine.EngineLedger>(services);
+
         return services;
     }
 

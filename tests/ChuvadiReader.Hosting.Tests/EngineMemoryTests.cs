@@ -204,4 +204,18 @@ public sealed class EngineMemoryTests
         Assert.True(refused is null or ChuvadiReader.Core.Engine.EngineStoppedException, $"the check ended with {refused?.GetType().Name}: {refused?.Message}");
         Assert.NotEmpty(await tab.RenderPageSvgAsync(0));   // the tab still draws afterwards ({clock.Elapsed})
     }
+
+    [Fact]
+    public async Task A_closed_engine_document_is_measured_as_the_app_holds_it()
+    {
+        // Linux finding 8 (36c): what a document's pages hold in the app is counted as the app's own reader counts it,
+        // the drawing as .NET text (two bytes a character) plus its pictures, so a heavy close asks for its relief.
+        var file = Pdf(1, _ => (600, 600, Noise(300, 300)));
+        using var reader = new EnginePdfReader(Host(), new PageImages(), new Owner());
+        var session = (EngineSession)await reader.OpenAsync(file, "sheet.pdf");
+        var svg = await session.RenderPageSvgAsync(0);
+        Assert.True(session.HeldBytes >= (long)svg.Length * sizeof(char), $"{session.HeldBytes} held for {svg.Length} characters");
+        // (A picture this small travels inside the drawing; a large one comes as its own bytes and is added to it.)
+        session.Dispose();
+    }
 }

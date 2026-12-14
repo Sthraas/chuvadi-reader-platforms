@@ -19,19 +19,25 @@ public sealed class EngineConnection : IDisposable
 
     // Linux 36b: a Cancel is written beside a request waiting for its answer, so every write to the engine takes this.
     private readonly object _writing = new();
-    private readonly Dictionary<string, int> _stopsByFile = new(OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
-    private readonly Queue<DateTime> _deaths = new();
-    private int _restStage;
+    private readonly EngineLedger _ledger;
     private IEngineProcess? _process;
     private TaskCompletionSource<string>? _dying;
     private int _generation;
     private bool _disposed;
 
-    public EngineConnection(IParseEngineHost host, EngineStart limits)
+    /// <param name="host">Starts the engine processes.</param>
+    /// <param name="limits">The limits each engine runs under, and its purpose.</param>
+    /// <param name="ledger">The process's record of engine deaths (portal contract items 1 and 2), shared by every
+    /// engine; a ledger of this connection's own when none is given (tests).</param>
+    public EngineConnection(IParseEngineHost host, EngineStart limits, EngineLedger? ledger = null)
     {
         _host = host;
         _limits = limits;
+        _ledger = ledger ?? new EngineLedger();
     }
+
+    /// <summary>The record of engine deaths this connection reports to.</summary>
+    public EngineLedger Ledger => _ledger;
 
     /// <summary>Counts engine starts; a session opened on an earlier one opens its file again.</summary>
     public int Generation => _generation;
@@ -87,6 +93,9 @@ public sealed class EngineConnection : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             ct.ThrowIfCancellationRequested();   // CR21: its tab closed while it waited for its turn
+            // Portal contract item 2: a file refused for this person (stopped engines twice, here or in a worker before
+            // this one) never reaches an engine; it says what a second stop says.
+            if (path is not null && _ledger.IsRefused(path)) throw new EngineStoppedException("stopped", fileName, Math.Max(2, _ledger.StopsOf(path)));
             var process = await EnsureStartedAsync(ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
             Requests++;
@@ -108,17 +117,15 @@ public sealed class EngineConnection : IDisposable
             }
 
             // Past its time, dying, or gone: end it now; the next request starts another.
+            // Android's P-14 (run 113): the reason comes from this engine's own last words (its dying line, or "exited"),
+            // never the engine before's: kept across engines, a stop for memory made every later crash read "memory".
+            var said = dying.IsCompletedSuccessfully ? dying.Result : null;
             var reason = first == exchange || first == dying
-                ? (LastDyingLine is { } line && line.Contains("memory", StringComparison.OrdinalIgnoreCase) ? "memory" : "stopped")
+                ? (said is not null && said.Contains("memory", StringComparison.OrdinalIgnoreCase) ? "memory" : "stopped")
                 : "time";
             Stops++;
             EndProcess();
-            lock (_deaths) _deaths.Enqueue(DateTime.UtcNow);
-            var times = 1;
-            if (path is not null)
-            {
-                lock (_stopsByFile) _stopsByFile[path] = times = _stopsByFile.GetValueOrDefault(path) + 1;
-            }
+            var times = _ledger.NoteDeath(reason, _limits.Purpose, fileName, path);   // portal contract item 1: the event follows
 
             StartInBackground(TimeSpan.Zero);   // the replacement, ready for the next file (it waits for this turn to end)
             throw new EngineStoppedException(reason, fileName, times);
@@ -157,26 +164,12 @@ public sealed class EngineConnection : IDisposable
     /// <summary>How many times <paramref name="path"/> has stopped the engine in this run.</summary>
     public int StopsOf(string path)
     {
-        lock (_stopsByFile) return _stopsByFile.GetValueOrDefault(path);
+        return _ledger.StopsOf(path);
     }
 
     /// <summary>D-202 section 6: after 3 engine deaths in a minute, the next start waits 5 s, then 20 s, then 60 s, so
     /// a hostile file can't keep a processor busy restarting. Zero when there's no wait.</summary>
-    public TimeSpan RestBeforeStart()
-    {
-        lock (_deaths)
-        {
-            var now = DateTime.UtcNow;
-            while (_deaths.Count > 0 && now - _deaths.Peek() > TimeSpan.FromMinutes(1)) _deaths.Dequeue();
-            if (_deaths.Count < 3)
-            {
-                _restStage = 0;
-                return TimeSpan.Zero;
-            }
-
-            return _restStage switch { 0 => TimeSpan.FromSeconds(5), 1 => TimeSpan.FromSeconds(20), _ => TimeSpan.FromSeconds(60) };
-        }
-    }
+    public TimeSpan RestBeforeStart() => _ledger.RestBeforeStart();
 
     /// <summary>When the engine is resting before its next start (the tabs waiting can say so); null when not.</summary>
     public DateTime? RestingUntil { get; private set; }
@@ -195,7 +188,7 @@ public sealed class EngineConnection : IDisposable
             RestingUntil = DateTime.UtcNow + rest;
             try { await Task.Delay(rest, ct).ConfigureAwait(false); }
             finally { RestingUntil = null; }
-            lock (_deaths) _restStage++;
+            _ledger.Rested();
         }
 
         var process = await _host.StartAsync(_limits, ct).ConfigureAwait(false);
@@ -224,8 +217,10 @@ public sealed class EngineConnection : IDisposable
                 if (DyingLines.Any(d => line.Contains(d, StringComparison.OrdinalIgnoreCase)))
                 {
                     LastDyingLine = line.Trim();
-                    process.Kill();   // don't wait for it to finish dying
+                    // Its words are recorded before it is ended: ending it closes its pipe, and the request may see that
+                    // first, so the reason must already be there to read (P-14, piece 6).
                     dying.TrySetResult(line);
+                    process.Kill();   // don't wait for it to finish dying
                     return;
                 }
             }
