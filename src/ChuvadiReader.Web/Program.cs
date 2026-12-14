@@ -384,6 +384,7 @@ public static class Program
         s.AddScoped<IAccount>(sp => sp.GetRequiredService<WebAccount>());
         s.AddScoped<IAppPaths, SessionAppPaths>();
         s.AddScoped<ISessionSources, PortalSessionSources>(); // WT-34, D-230: a session file opens only this session's uploads, by name
+        s.AddScoped<IAppearanceStorage, PortalAppearanceStorage>(); // W-10 (D-247): appearance kept in the person's browser
         s.AddScoped<IAppStorage, SessionAppStorage>();
         s.AddScoped<IFilePicker, WebFilePicker>();
         s.AddScoped<IDroppedFiles, WebDroppedFiles>(); // D-89 A: files dropped on the portal window
