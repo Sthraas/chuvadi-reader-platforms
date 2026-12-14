@@ -22,8 +22,8 @@ internal static class MacEngineProbe
             using var engine = new EngineConnection(host, EngineLimits.Desktop);
             Step(engine, "ping", EngineWire.Ping, null, 30_000);
             Step(engine, "ping-again", EngineWire.Ping, null, 30_000);
-            Step(engine, "depth-4MB-pool", EngineWire.TestDepth, 4_000, 30_000);
-            Step(engine, "depth-12MB-pool", EngineWire.TestDepth, 12_000, 30_000);
+            Step(engine, "depth-4MB", EngineWire.TestDepth, 4_000, 30_000);
+            Step(engine, "depth-12MB", EngineWire.TestDepth, 12_000, 30_000);
             Step(engine, "after-depth", EngineWire.Ping, null, 30_000);
             Step(engine, "overflow", EngineWire.TestCrash, 1, 30_000);
             Step(engine, "after-overflow", EngineWire.Ping, null, 30_000);

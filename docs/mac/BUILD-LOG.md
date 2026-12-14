@@ -860,3 +860,9 @@ out.
 - **14 Dec, 11:20 IST — patch 44 taken in (D-250).** Reader main 5b1efb8 (PR #38) = `platform/foundation-pr44` c48fed0f
   (same tree). platform/mac rebased onto it; `docs/mac/trial-patch-44.patch` deleted. The branch builds as pushed again
   (NU1903 fixed by Components.Web 10.0.16 in patch 44). CI on all four runners: see the next entry.
+- **14 Dec, 11:50 IST — patch 45 taken in (D-252).** Reader main 172d177 (PR #39) = `platform/foundation-pr45` f3b59173
+  (same tree). platform/mac rebased onto it. Brings the engine's deep-work threads with a stated 16 MB stack
+  (`DeepWork`, D-249 item 5), D-148's privacy line (A2b; my patch moved to `foundation/landed/`) and the never-drawn tab
+  fix. The kit's depth request now runs on a deep-work thread, so the engine-host smoke checks it: 4 MB and 12 MB of
+  nesting must answer (renamed steps `depth-4MB`, `depth-12MB`). Patch 44's run 49222537387 was still going; it is
+  superseded by the patch 45 run below.

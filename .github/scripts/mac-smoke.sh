@@ -654,6 +654,8 @@ echo "--- engine host proofs"; grep -E "CHUVADI (enginehost|engine-start|engine-
 eh() { grep -qE "CHUVADI enginehost $1" "$LOG"; }
 eh "ping: answered" && eh "ping-again: answered" && pass "D-202 the Mac engine host starts an engine and it answers" || fail "D-202 the Mac engine host's engine did not answer"
 eh "overflow: stopped reason=stopped" && eh "after-overflow: answered" && pass "D-202 a stack overflow ends the engine, the app stays up and a new engine answers" || fail "D-202 stack overflow in the engine not handled as the kit expects"
+# Patch 45 (D-249 item 5): the kit's depth request runs on a deep-work thread with a stated 16 MB stack, which Mono honours.
+eh "depth-4MB: answered" && eh "depth-12MB: answered" && pass "D-202 deep nesting (12 MB of stack) answers on the engine's deep-work thread" || fail "D-202 deep nesting in the engine did not answer (deep-work thread stack)"
 eh "spin-over-limit: stopped reason=time" && eh "after-spin: answered" && pass "D-202 a request past its time limit ends the engine and a new one answers" || fail "D-202 time limit in the engine not handled as the kit expects"
 # Memory: the kit's request is refused under the heap cap baked into the app (D-249, option c; D-198 §0b).
 eh "allocate-1800MB: stopped reason=memory" && eh "after-allocate: answered" && pass "D-202 memory past the cap is refused and the engine answers again" || fail "D-202 memory past the cap not refused (is the baked heap cap in the bundle?)"
