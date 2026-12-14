@@ -889,3 +889,6 @@ out.
   - Trial run 49259132370 (0ba91abf + the patch): **0 failed on macos-26, macos-15 and xcode-27**. The new check
     passes (a plain launch reads its PDFs in the engine); single instance, ⌘Q close guard and quit-without-crash pass
     with engines running; deep nesting and memory proofs pass. Intel still running.
+  - Intel leg also 0 failed: **the engine-on-by-default change is green on all four runners**, ready to apply on the
+    go. Mac Test's M-36 (first letters after ⌘F lost on 15-Intel): answered in its status — not the host (⌘F goes
+    to the page; the Find field's focus is the Ui's), Foundation's.
