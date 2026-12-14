@@ -902,3 +902,10 @@ out.
   - Run 49303586802 (patch 47 alone): xcode-27 0 failed; macos-26 and macos-15 were not run (GitHub could not get an
     arm64 Mac runner: "not acquired … capacity"); re-run once Intel finishes. Run 49303609279 (patch 47 + engine on
     by default): macos-26 0 failed, engine-on, deep nesting and memory pass; others running.
+  - 21:00 IST. Run 49303586802 (patch 47 alone): xcode-27 and macos-15-intel 0 failed; the two arm64 legs re-run.
+    Run 49303609279 (47 + engine on): macos-26, macos-15, xcode-27 0 failed (engine-on check passes everywhere);
+    macos-15-intel: smoke 0 failed, but one shared Core test failed —
+    `MemoryAfterCloseTests.A_sheet_that_left_the_view_while_drawing_stops_and_the_next_page_starts`: "sheet 2 was
+    ready 20974 ms after sheet 1 left; one whole sheet takes 8159 ms". It is a Core unit test (no engine, no Mac
+    host) on the slow Intel VM, in the deep-work scheduling patch 47 changes (`DeepWorkPool.Grow`); the same test
+    passed on Intel in the patch-47-alone run. Leg re-run to see whether it is intermittent; for Foundation.
