@@ -2959,6 +2959,98 @@ def new4():
            f"field had the typing: {ev.get('cmd+o-field_focused')}/{ev.get('cmd+p-field_focused')}", **ev)
 
 
+def webcontent_reports():
+    d = os.path.expanduser("~/Library/Logs/DiagnosticReports")
+    try:
+        return sorted(f for f in os.listdir(d) if f.startswith("com.apple.WebKit.WebContent"))
+    except OSError:
+        return []
+
+
+@case("D-252 ten files at once: the tab on screen draws its page (patch 45 piece 12)")
+def ten_files():
+    """Mac build log 16/18 Nov: ten files handed over at once, the tab on screen (the tenth) kept its 'page 1'
+    stand-in and its zoom at 100 % (the fit was never applied) for 20 s. Patch 45 piece 12 asks again for a page
+    left as its stand-in. Six rounds: cold launch with ten files, and ten files handed to a running app, alternating."""
+    names = [f"many{i:02d}.pdf" for i in range(1, 11)]
+    for n in names:
+        shutil.copy(f"{FX}/five-pages.pdf", f"{FX}/{n}")
+    rounds, bad = [], []
+    for r in range(6):
+        reset_state({"theme": "light"})
+        quit_app()
+        cold = r % 2 == 0
+        if cold:
+            launch(*[f"{FX}/{n}" for n in names], settle=1)
+        else:
+            launch(settle=4)
+            sh(["open", "-a", APP, *[f"{FX}/{n}" for n in names]], timeout=30)
+        t0 = time.time()
+        z, t, drawn = None, "", False
+        while time.time() - t0 < 25:
+            time.sleep(2)
+            t = axdump(f"ten-{r}")
+            z = zoom_percent(f"ten-{r}-z")
+            if z is not None and z != 100 and re.search(r"of 5\b", t):
+                drawn = True
+                break
+        tabs = [n for n in names if n in t]
+        rd = {"round": r, "how": "cold launch" if cold else "handed to running app", "tabs": len(tabs), "zoom": z,
+              "drawn": drawn, "seconds": round(time.time() - t0, 1), "error": ui_error(), "shot": shot(f"ten-{r}")}
+        rounds.append(rd)
+        if not drawn or len(tabs) != 10 or rd["error"]:
+            bad.append(f"round {r} ({rd['how']}): drawn={drawn} zoom={z} tabs={len(tabs)}")
+        quit_app()
+    record("D-252 ten files at once: the tab on screen draws its page (patch 45 piece 12)", "fail" if bad else "pass",
+           f"failed: {bad}" if bad else "6 of 6 rounds: ten tabs, the tab on screen drawn and fitted (" +
+           ", ".join(f"{x['zoom']}% in {x['seconds']} s" for x in rounds) + ")", rounds=rounds)
+
+
+@case("M-34 an Accessibility press on a collapsed rail button lands on it (patch 45 piece 1)")
+def m34_probe():
+    """What VoiceOver's VO-Space does: AXPress on the collapsed Mark rail's Rectangle button, then a real drag on
+    the page. Before patch 45 (macOS 26): the press became a touch on the View rail, the drag drew nothing, and
+    WebKit's content process sometimes crashed in _synthesizeMouseClick. Three fresh launches."""
+    tries, bad = [], []
+    before = webcontent_reports()
+    for k in range(3):
+        work = f"{FX}/m34-{k}.pdf"
+        shutil.copy(f"{FX}/five-pages.pdf", work)
+        reset_state({"theme": "light"})
+        launch(settle=4)
+        open_doc(work, settle=4)
+        press("Mark 2")
+        time.sleep(1.5)
+        park()
+        t = axdump(f"m34-{k}-before")
+        frame = None
+        for rail, its in rail_groups(t).items():
+            for kind, lab, bx, by, bw, bh, dis, on in its:
+                if lab == "Rectangle":
+                    frame = [bx, by, bw, bh]
+        rc, o = press("Rectangle", role="AXButton")
+        time.sleep(1.2)
+        park()
+        _, _, win = main_centre()
+        drive("drag", win[0] + 450, win[1] + 200, win[0] + 570, win[1] + 300)
+        time.sleep(1.5)
+        st = [re.sub(r"\s*@.*$", "", l.strip())[:90] for l in axdump(f"m34-{k}-after").splitlines() if "shape" in l][:2]
+        d = {"try": k, "frame": frame, "press": o[:90], "status": st, "drew": any("1 shape" in x for x in st),
+             "frame_is_icon": bool(frame and frame[2] <= 60), "shot": shot(f"m34-{k}")}
+        tries.append(d)
+        if not d["drew"]:
+            bad.append(f"try {k}: no rectangle after the Accessibility press ({st})")
+        if not d["frame_is_icon"]:
+            bad.append(f"try {k}: collapsed Rectangle button's frame is {frame}, wider than its icon")
+        quit_app()
+    new = [f for f in webcontent_reports() if f not in before]
+    if new:
+        bad.append(f"WebKit content process crash reports: {new}")
+    record("M-34 an Accessibility press on a collapsed rail button lands on it (patch 45 piece 1)", "fail" if bad else "pass",
+           f"failed: {bad}" if bad else "3 of 3: the press selects Rectangle, the next drag draws it, the button's frame is its icon, no WebKit crash",
+           tries=tries, new_webcontent_reports=new)
+
+
 def main():
     if A.suite == "pw":
         t4_6()
@@ -2990,6 +3082,11 @@ def main():
         new4()
         p36()
         right_click()
+        return
+    if A.suite == "p45":
+        ten_files()
+        m34_probe()
+        p26()
         return
     if A.suite == "rclick":
         right_click()
