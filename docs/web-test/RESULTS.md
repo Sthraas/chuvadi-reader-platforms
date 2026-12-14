@@ -601,3 +601,5 @@ Run on 4 Dec; the container was replaced before the results were pushed, so the 
 ## 14 Dec — platform/web 3025f37a (patch 46, Reader main 52ad1de, D-253)
 - Clean build: 0 warnings, 0 errors; tests Reader 546 (+10 skipped), Hosting 206, WebUi 61, MobileUi 16, Web 264; `/tmp/pub32`; check-package PASS.
 - **WT-36 closed on this head:** `wt36_probe.py` (now with the greeting name) 10/10 × Chromium, Firefox, WebKit — footer "Appearance is saved in this browser"; Night paper and a Tamil greeting name ("அருண் Tester", set in Settings › Language) kept in the browser's storage; both still there after sign-out and sign-in; the same person in another browser gets neither (nothing on the server).
+- **Targeted regression** (patch 46 changes only which settings go to the browser and the footer's words; Web ran its whole browser set on this head): flows 13/13 × Chrome, Firefox, WebKit; sangam_signin 18/18; wt35 12/12 (Chromium desktop, WebKit phone); p36 32/32; at50 14/14; session_path 11/11; wt37 3/3 — all clean. The full queue ran clean on 3f9b039a a few hours earlier.
+- **Sign-off moved to 3025f37a.** No open WT bugs.
