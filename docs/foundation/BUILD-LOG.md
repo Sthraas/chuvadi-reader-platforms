@@ -1612,3 +1612,8 @@ Checked each against the code as it is now:
   - the hook gets the live engine before its first request;
   - a hook that throws ends that engine within 5 s and the start fails with the hook's error.
   - Hosting 202 of 202.
+
+### 123. Patch 45, piece 4: a second launch's hand-over can't hang on a frozen running copy's pipe (D-249 (7), Windows' finding) (14 Dec)
+- **The fault (Windows):** `InstanceChannel.TrySend` wrote the files and called `Flush()` with no time limit, and only the reply read had `ackWait`. On Windows a pipe's Flush waits for the reader, so a running copy frozen hard enough not to read held the new launch for good. That blocks proving the D-240 fallback copy.
+- **The change:** the whole exchange (write, flush, the one-byte reply) runs together under `ackWait` (6 s). Past it the stream is closed, which ends the blocked call, and the launch opens its own window as D-240 intends. A failure inside the exchange is reported as before (false), never thrown.
+- **Proof:** `SingleInstanceTests` 21 of 21, among them the frozen running copy (the new launch opens its own window in 5–6 s and the file isn't taken). A Flush that blocks can't be made on Linux's sockets, so Windows' fallback proof is the real check.
