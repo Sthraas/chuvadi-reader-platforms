@@ -1748,3 +1748,8 @@ Checked each against the code as it is now:
 - **The change:** `CommandBar.razor`'s input gets `autocapitalize="off" autocorrect="off"`.
 - **Proof:** `FindBoxTypingTests` now covers `cmd-in`. Without the change it fails; with it, 3 of 3. Hosting 209 of 209, Core 546 of 556 (10 skipped as before), WebUi 61, Mobile 16; Platforms solution 0 warnings.
 - **Still to see (Android Test 30b, which records every visible input's class):** which box the tablets really typed into, and why the count stayed "…" after Enter. If it is the command bar, the Find opened from it is the path to look at.
+
+### 142. Patch 47, piece 6: P-14 without the race: the reason comes from the dying engine's own words (CI, ARM) (14 Dec)
+- **The fault (CI run 49256982895, ubuntu-24.04-arm, on piece 5):** `EngineClientTests.A_crash_ends_only_the_engine_is_noticed_at_once_and_open_files_come_back` found `LastDyingLine` empty. Piece 4 cleared it when an engine started, and after a crash the replacement starts at once in the background, so on a quick runner it cleared the line before anyone read it.
+- **The change:** `LastDyingLine` goes back to being what the last engine to die said (for the bar's detail and the logs). The reason is now decided from this engine's own dying task (its dying line, or "exited"), which no other engine can touch. P-14's fault stays fixed.
+- **Proof:** `EngineReasonPerEngineTests` (Android's), `EngineClientTests` and `EngineMemoryTests`, 18 of 18 three runs running. Hosting 209 of 209, Core 546 of 556 (10 skipped as before), WebUi 61, Mobile 16; Platforms solution 0 warnings.

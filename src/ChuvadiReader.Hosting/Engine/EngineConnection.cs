@@ -108,8 +108,11 @@ public sealed class EngineConnection : IDisposable
             }
 
             // Past its time, dying, or gone: end it now; the next request starts another.
+            // Android's P-14 (run 113): the reason comes from this engine's own last words (its dying line, or "exited"),
+            // never the engine before's: kept across engines, a stop for memory made every later crash read "memory".
+            var said = dying.IsCompletedSuccessfully ? dying.Result : null;
             var reason = first == exchange || first == dying
-                ? (LastDyingLine is { } line && line.Contains("memory", StringComparison.OrdinalIgnoreCase) ? "memory" : "stopped")
+                ? (said is not null && said.Contains("memory", StringComparison.OrdinalIgnoreCase) ? "memory" : "stopped")
                 : "time";
             Stops++;
             EndProcess();
@@ -199,9 +202,6 @@ public sealed class EngineConnection : IDisposable
         }
 
         var process = await _host.StartAsync(_limits, ct).ConfigureAwait(false);
-        // Android's proofs (run 113): the last words are this engine's own. Kept from the one before, a stop for memory
-        // made every later crash read "it needed too much memory".
-        LastDyingLine = null;
         var dying = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         var watching = Task.Run(() => WatchErrors(process, dying));
         // Linux finding 3: the exit can be seen before the engine's last error line is read ("Stack overflow", "Out of
