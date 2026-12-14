@@ -15,6 +15,12 @@ Started 14 Dec on Arun's word (D-249, choosing option (a) of FOR-ARUN-MORNING it
 | AT-14 (C) | `DocumentImport` + host | When an Open with or a Share arrives, the viewing engine starts at once (`Prestart`), beside the copy and the Ui; the kit's first start takes it. E2 holds: still nothing without a document. The cold-open timeline has `engine-bind` and `engine-ready`. |
 | Engine processes run no Reader | `MainApplication` | In `:engine`/`:tool*` it builds a bare MAUI app (as the probe measured: 45–48 MB PSS idle). |
 
+## Status, 14 Dec
+
+All built pieces proven: engine proofs 18/18 and the full suite on all four emulators (runs 114 and 115, head
+fba6e6c); AT-14 (C) measured (run 112: the engine is ready before the Ui). Left: Android Test's round on this build,
+Foundation taking P-14 (applied in the composition meanwhile), and D-221's real-phone measurements.
+
 ## Proofs
 
 - **Test build, engine suite** (`engine_proofs.py`, `Platform/EngineProbe/EngineProofs.cs`, never shipped): the real host

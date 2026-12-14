@@ -1470,3 +1470,20 @@ Two cases then failed for a **shared kit bug**: the stack overflow and fast-fail
 `EngineConnection.LastDyingLine` carries the earlier engine's "Out of memory" into the next engine's stop. **P-14** (exact
 patch with a test that fails without it) proposed to Foundation and applied in the composition. Mobile UI moves to
 d7666f1 (patch 45 merged in; clean).
+
+## Engine step: proofs and full suite green (14 Dec)
+
+- **Run 114** ([49239555140](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/49239555140), engine
+  proofs, head fba6e6c, patch 45 + Mobile UI d7666f1 + P-14): **18/18 on all four emulators.** First start, 8 MB on the
+  deep-work thread, the whole-process stop ("Out of memory", app untouched), the heap cap, an endless loop, a stack
+  overflow and a fast-fail (each now said as "stopped"), a writing job's `:tool1` engine, and every process gone when quit.
+- **Run 115** ([49239578059](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/49239578059), full):
+  **green on all four.** Phone API 36 54/54, tablet API 36 56/56, API 35 WebView gate 4/4 on both, gestures 11/11 and
+  13/13. Under D-251's 512 MB cap, no OutOfMemoryException in the app or the engine after the whole suite: app PSS
+  222–238 MB, engine PSS 89–92 MB.
+- **Run 112** (cold-open timeline, AT-14 (C)): on phone API 36 the engine started early is ready at 1.2 s median
+  (shipped; 1.0 s with Chuvadi-only AOT), well before the Ui (2.2 s / 1.7 s), so its start is hidden. First page painted
+  at 4.4 s median shipped (4.6 s in R11, before the engine) and 4.0 s with AOT. The tablet API 36 job ran past the
+  workflow's time limit after 8 good runs (its runs show the same pattern: engine ready about 1 s, before the Ui); the
+  API 35 jobs stop at the WebView update screen, as designed, so they have no Reader stages.
+- **This head (fba6e6c) is the build for Android Test's engine round.**
