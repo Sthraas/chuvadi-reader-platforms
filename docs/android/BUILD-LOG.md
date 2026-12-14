@@ -1358,3 +1358,9 @@ their re-test.
 **SV-12a pinch on phone API 36** failed again (388 → 388 px), 2 of their last 4 rounds; it passes on phone 35, and my
 own gesture round (pinch included) passed 11/11 on phone 36 in run 101. They're investigating first; if it points at
 the host (touch handling on API 36), it comes back to me.
+
+**Check-in, 14 Dec 08:30 IST.** Main 38c40fe, patch 44 c48fed0, Mobile UI 55f656e: unchanged. Android Test 28c
+(de536f6): AT-50 closed; save suite 130 PASS on the phones (only Foundation's AT-43 open); SV-12a pinch passed on
+phone 36 this time (2 of 5 failed; they think their two-finger path, still watching). Tablet 36 stalls at SV-23 for
+the fourth round: restarting adb doesn't bring it back, so the emulator itself hangs. 28d re-runs only those cases
+with a host memory record. If it turns out to be the app at a particular save case, it comes to me.
