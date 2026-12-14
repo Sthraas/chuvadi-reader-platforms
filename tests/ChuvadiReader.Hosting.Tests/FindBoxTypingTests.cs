@@ -43,6 +43,23 @@ public class FindFocusKeepsTypingTests
     }
 }
 
+/// <summary>AT-53 (AT-49's count that stayed "…" on the tablets): the count shows as soon as the search has its matches,
+/// not after the jump to the first one, which waits for the page to be drawn and the scroll to land.</summary>
+public class FindCountShowsAtOnceTests
+{
+    [Fact]
+    public void The_count_is_shown_before_the_jump()
+    {
+        var reader = File.ReadAllText(Path.Combine([AppContext.BaseDirectory, "UiSources", "Pages", "Reader.razor"])).ReplaceLineEndings("\n");
+        var run = reader[reader.IndexOf("private async Task RunFindSearch()", StringComparison.Ordinal)..];
+        run = run[..run.IndexOf("catch (OperationCanceledException)", StringComparison.Ordinal)];
+        var shown = run.IndexOf("_findSearching = false;", StringComparison.Ordinal);
+        var jump = run.IndexOf("await JumpToFindMatch()", StringComparison.Ordinal);
+        Assert.True(shown > 0 && jump > shown, "the count waits for the jump");
+        Assert.Contains("StateHasChanged();", run[shown..jump]);
+    }
+}
+
 /// <summary>AT-43: Split says why a chosen file wasn't taken while no file is in (its status line was only drawn
 /// once a file was in, so the WT-32 sentence never showed).</summary>
 public class SplitStatusTests
