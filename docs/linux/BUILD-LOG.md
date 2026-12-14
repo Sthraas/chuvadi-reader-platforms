@@ -1240,3 +1240,6 @@ host kit 206/206; Web Ui 61/61; Mobile Ui 16/16; Linux 119/119. Full UI pass fol
     test home now sends folders to a handler that does nothing (`mimeapps.list`), so the runner's apps can't step in.
     The app itself behaves as the desktop says.
 - 36c on 26.04 ARM64 and 24.04 x64: finding 8 (the engine close's relief), Foundation's.
+- **CI on `0f15711b`: all green.** Ubuntu 24.04 and 26.04, x64 and ARM64: build, unit tests, both packages and their
+  checks, the installed app and engine, and the full UI pass 132/132 on each of the four. D-240's L-1 (24.04 + 26.04)
+  is now built and tested on every push. (36c passed on all four this time; finding 8 stands, it sits on its line.)
