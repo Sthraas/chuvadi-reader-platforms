@@ -1,5 +1,7 @@
 # Proposal to Foundation: an engine-read file's error keeps its Details (WT-10), patch 40
 
+> **Status, 14 Dec:** Taken: in patch 44 (Reader main 5b1efb8, build log §78); UI step 34f passes. Kept as a record; not to be applied.
+
 Linux chat, 4 Dec, on `platform/linux` with Reader main `c3d8452` merged. Shared Core and host-kit files: an exact diff.
 
 ## What happens

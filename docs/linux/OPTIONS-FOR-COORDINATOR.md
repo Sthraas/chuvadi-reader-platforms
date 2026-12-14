@@ -3,15 +3,15 @@
 ## Decided 3 Dec 23:45 IST (D-240, Arun on the morning note)
 | Item | Decision | Linux action |
 |---|---|---|
-| E-1 engine hard cap | **B now**: `RLIMIT_DATA` at D-219's 1.5 GiB, after a measurement; C (cgroup) later | Measured and sent: `PROPOSAL-engine-hard-cap-linux.md` (§74) |
-| L-1 Ubuntu releases | **24.04 + 26.04** | as built |
+| E-1 engine hard cap | **B now**: `RLIMIT_DATA` at D-219's 1.5 GiB, after a measurement; C (cgroup) later | Measured and sent (§74); in with patch 44 and checked on Linux (§78). C later |
+| L-1 Ubuntu releases | **24.04 + 26.04** | Built and tested on both, x64 and ARM64, in CI on every push (§80–81) |
 | L-2 .NET in the .deb | **self-contained** | the default already |
 | L-4 AppImage | **no; .deb only** | none |
 | Splash on Linux | **leave as is** | none |
 | Package placeholders | **OK for now**; recheck before any public release (coordinator reminds Arun) | none |
 | B-37's second lock (option C) | **yes, once the secure printing design is done** | waits on the Print design |
-| B-42 / HO33 | **Linux Test's leans**; Foundation has both in patch 43 | take patch 43 when asked |
-| Sign-outs that can't be held | **accept as OS limits; say so in the help** | man page: UNSAVED WORK (§74) |
+| B-42 / HO33 | **Linux Test's leans**; Foundation has both in patch 43 | In with patch 43 (§76); Linux Test closed both |
+| Sign-outs that can't be held | **accept as OS limits; say so in the help** | man page: UNSAVED WORK (§74); in-app help when Foundation adds a help page |
 
 The tables below are kept as the record of what was asked.
 

@@ -1,5 +1,8 @@
 # Patch 38 on Linux: findings for Foundation (3 Dec)
 
+> **Status, 14 Dec:** 1 (36a), 2 (36b), 5 (36c relief), 3 and 6 (flaky tests) taken in patch 43; 7 (Windows tests)
+> fixed in patch 44; 4 (B-43 on Windows) with Foundation; **8 (36c still on its line) open with Foundation.**
+
 Linux chat, `platform/linux` with Reader main `6ca4c94` merged. The Linux-only bug (the engine killed when its
 starting pool thread retired) is fixed in the Linux host (`LinuxParseEngineHost`, build log §70). These four are
 in shared code or on Windows.

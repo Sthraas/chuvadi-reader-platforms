@@ -1,5 +1,7 @@
 # Proposal to Foundation: the engine keeps the page it has just drawn (patch 38, UI step 36a)
 
+> **Status, 14 Dec:** Taken: in patch 43 (Reader main 38c40fe, build log §76); UI step 36a passes. Kept as a record; not to be applied.
+
 Linux chat, 3 Dec, on `platform/linux` with Reader main `6ca4c94` (patch 38) merged. Shared host kit
 (`src/ChuvadiReader.Hosting/Engine/EnginePdfReader.cs`) and its tests: Foundation's files, so here as an exact diff.
 

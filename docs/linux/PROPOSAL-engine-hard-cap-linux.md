@@ -1,5 +1,7 @@
 # Proposal to Foundation: E-1, the engine's hard memory cap on Linux (D-240 1)
 
+> **Status, 14 Dec:** Taken: in patch 44 (Reader main 5b1efb8, build log §78); the engine shows `Max data size 1610612736`. Kept as a record; not to be applied.
+
 Linux chat, 3 Dec, on `platform/linux` with Reader main `6ca4c94` (patch 38). Arun's decision D-240 1: option B now.
 The engine sets the kernel's data limit (`RLIMIT_DATA`) on itself, at D-219's hard cap, after a measurement; a
 cgroup cap (C) comes later. Shared engine and host-kit code, so here as an exact diff.
