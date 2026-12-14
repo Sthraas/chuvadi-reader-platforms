@@ -87,14 +87,14 @@ Runs on c622892b, no test patches: **49226361196** (p45: ten files, M-34, P26), 
 | Build, universal bundle, ad-hoc signature, minimum macOS 14, third-party audit, NuGet audit on (M-32 fixed) | ✅ (Mac build 49225979258) |
 | Ten files at once: the tab on screen is drawn (D-252, patch 45 piece 12) | ✅ 6/6 rounds on all three |
 | VoiceOver-style press on a collapsed rail button (M-34, patch 45 piece 1) | ✅ 3/3 on all three |
-| Rail items act on the first click (M-30, patch 44) | rails run to fill in; bisect 12/12 on all three in every run today |
+| Rail items act on the first click (M-30, patch 44) | ✅ rails 250/250 on all three (49281682209); bisect 12/12 on all three in every run today; Intel P26 8 of 9 |
 | Shared suite (⌘O states, tab keys, Immersive, Details, marks kept, ask before closing, Finder opens, stall) | ✅ macOS 26 and 15; 15-Intel ✅ apart from one P26 miss (M-30, below) |
 | Full suite (17 cases on 15 and 15-Intel, 32 on 26) | ✅ apart from the two known harness items |
 | p42: ⌘O/⌘P from the Find field, P36, right-click | ✅ on all three (Intel: see M-36) |
 | M-33 (Apple text-input crash) | not seen again in any run since 49183539292 |
 
 **Known items (each per Arun's answer):**
-- **M-30, Intel VM only, intermittent:** one P26 run in eight today missed both clicks on a View rail item. Bisect 12/12 every run.
+- **M-30, Intel VM only, intermittent:** one P26 run in nine today missed both clicks on a View rail item. Bisect 12/12 every run.
 - **M-34, macOS 26 only, VoiceOver:** the collapsed-rail press now works; in one path the press's stand-in pointer keeps the rail open and the next real drag is lost (cause and fix suggestion in BUGS.md).
 - **M-36, Intel VM only, every time:** letters typed straight after ⌘F are lost or come in the wrong order in the Find field (`page` → `ge`). macOS 26 and 15: never.
 - **M-33:** known Apple issue (D-249); seen once, not since.
@@ -139,7 +139,8 @@ platform/mac was rebased twice today: onto Reader main 5b1efb8 (patch 44, D-250;
 - M-30 diagnostic 49253385084 (only=m31 with the rail event log): **no miss** — bisect 12/12 and P26 pass on all three; no crash reports. P26 on 15-Intel today: 7 passes, 1 fail. Details and a fix suggestion in BUGS.md M-30.
 - only=p42: 49259068007 never started (GitHub could not give it a macOS runner: "The job was not acquired by Runner of type hosted even after multiple attempts"); dispatched once more as 49264851389 — **macOS 15 and 15-Intel pass** NEW-4, P36 and right-click. But on 15-Intel the NEW-4 evidence shows **M-36 (new, S3)**: the Find field held `ge` after typing `page` straight after ⌘F (both tries); macOS 15 held `page`. macOS 26 never ran (GitHub: "not acquired … capacity constraints"); p42 dispatched once more (now with the M-36 case first).
 - only=p42 49276291612: **macOS 26 and macOS 15 pass all four** (M-36 6/6, NEW-4, P36, right-click); **15-Intel: M-36 fails again (6/6 lost letters), NEW-4, P36 and right-click pass.** No crash reports. p42 is done.
-- only=rails: run 49281682209, in progress. only=m30: 49287389959, queued.
+- only=rails 49281682209: **all pass on all three** — rails 250/250 first click everywhere (passes a–e, no `app_ended`), P29 pass, P26 pass (15-Intel P26 today: 8 pass, 1 fail). P26's control step on macOS 26 still draws nothing (the known M-34 remainder). No crash reports.
+- only=m30: 49287389959, running.
 - Ahead (from the Mac build log, 18:15 IST): patch 46 is merged (Reader main 52ad1de, D-253, portal-only) and will be taken together with **patch 47 (M-30/M-36 for Intel)** in one Mac run. If so, the sign-off moves to that head (likely 15 Dec): the c622892b runs here become its baseline, and on the new head I re-run p45, m36, rails and m30 (the cases patch 47 touches), then shared and all.
 - only=m36 49270689812: **macOS 26 and macOS 15 pass 6/6; 15-Intel fails 6/6** (`ge`, `ge`, `e`, `ge`, `eg`, `ge`) — M-36 raised to S2.
 - M-30 is therefore still intermittent on 15-Intel with patch 44 merged (1 fail in about 5 P26 runs today). Diagnostic 49253385084: only=m31 with the rail event log on c622892b.
