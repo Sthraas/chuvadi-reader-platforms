@@ -576,3 +576,7 @@ Run on 4 Dec; the container was replaced before the results were pushed, so the 
 - **WT-29 fixed here:** the Merge card now reads "layered.pdf: nothing is left out" (was "none of what is left out").
 - **WT-33 fixed here:** `typeahead_probe.py` (20 tries, no gap) 22/22 × Chromium, Firefox, WebKit (WebKit was 18/20).
 - To confirm on Web's own head with WT-36 (browser storage is Web's piece), WT-38 and the full regression.
+
+## 14 Dec — platform/web 2d2205c3 (patches 44 and 45; Reader main 172d177)
+- **WT-39 fixed:** clean restore (no NU1903) and `dotnet build -warnaserror` with nothing switched off: 0 warnings, 0 errors. Tests: Reader 546 (+10 skipped; one test failed once in 4 runs, passed 3 times alone — the flaky one Web reported to the Foundation), Hosting 206, WebUi 61, MobileUi 16, Web 254. Published `/tmp/pub30`; check-package PASS.
+- Portal re-test in progress (W-10/WT-36, WT-38, W-13 engine on the portal, D-205 (5), WT-29/33/37, regression).
