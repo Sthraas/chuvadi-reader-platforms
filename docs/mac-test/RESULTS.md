@@ -76,13 +76,14 @@ Plan, one run pending at a time:
 
 The sign-off follows if everything passes on all three runners.
 
-## platform/mac 3771b4df (patch 44 merged = Reader main 5b1efb8, D-250; D-249 heap cap; M-35 fix) — sign-off re-test in progress
+## platform/mac c622892b (patch 45 = Reader main 172d177, D-252; includes patch 44, D-249 heap cap, M-35 fix) — sign-off re-test in progress
 
-platform/mac was rebased onto Reader main 5b1efb8 (the earlier shas 6a4337fb/61453331 are no longer on the branch). 3771b4df carries patch 44 (twin-click guard, Components.Web 10.0.16), the 1536 MB Mono heap cap (b31b329a) and the M-35 fix (892145a2). 85b8f582 on top is docs only. Mac build 49222537387 on 3771b4df in progress at 11:25 IST.
+platform/mac was rebased twice today: onto Reader main 5b1efb8 (patch 44, D-250; head was 3771b4df, now 2902fb7f) and then onto 172d177 (patch 45, D-252). The sign-off target is **c622892b** (ad8dd5af on top is docs only). Mac chat's builds on it were queued at 11:50 IST.
 
-- Superseded: my re-test of 61453331 (run 49219799654) stopped at restore on NU1903, as expected without patch 44 (M-32); nothing app-side was tested on that head.
-- Plan, no app_patch and no nuget_audit_off: only=shared → only=all → only=p42 → only=rails → only=m30 (P26 twice on Intel), then the SIGN-OFF section.
-- only=shared: run 49222875083, in progress.
+- Superseded, not app results: 49219799654 (61453331, no patch 44: stopped at restore on NU1903, M-32 as expected); 49222875083 (only=shared on 3771b4df, cancelled when patch 45 landed).
+- New suite **p45** (harness b5fec8ce): *D-252 ten files at once* (six rounds, cold and warm: ten tabs, the tab on screen drawn and fitted within 25 s; patch 45 piece 12, the Mac chat's never-drawn tab) and *M-34* as a judged case (three fresh launches: Accessibility press on the collapsed Rectangle button, then a real drag must draw; the button's frame must be its icon; no WebKit crash report), then P26.
+- Plan, no app_patch and no nuget_audit_off: only=p45 → only=shared → only=all → only=p42 → only=rails → only=m30, then the SIGN-OFF section.
+- only=p45: run 49226361196, in progress.
 
 ## Patch 44 early check (14 Dec) — runner-only trial, NOT a sign-off
 
