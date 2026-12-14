@@ -153,6 +153,9 @@ keyboard ignoring the attribute there or the shell's own code. The command bar `
 **The count:** 2 s after Enter it still shows "…"; by 7 s it shows "1/1" with the one match highlighted and on screen. Round 29 (before
 patch 45) showed the count within 2 s. Searching itself works; it is slower on the tablets in this build. Logged as AT-53.
 **Asks:** Foundation / Mobile UI: what changes the tablet Find box's first letter; add the attributes to `.cmd-in`.
+**R30c (fba6e6c, Mobile UI d7666f1):** unchanged. A freshly opened tablet Find box gets "Zephyrine" (F-03, both tablets) and
+"Burstwordtest" (F-03b, tablet-35; tablet-36 kept it this time). Once the box already holds text and is retyped, it keeps
+"zephyrine" (DR-7x5, 10 of 10): it's the first letter of an empty box, as a keyboard's sentence-start capital would do.
 
 ## AT-03 · S1 · Foundation (+ Android CI) · **verified** (Foundation f88f9ef + Mobile UI d34d542 + Android d134c74, run 42739175820: as-built Release 0 crashes in 3 launches on phone API 35, phone API 36, tablet API 36) — The Release app crashes at every launch (trimmed constructor)
 **Steps:** install the Release `.apk` from the build above (the same build as the Play `.aab`) on any emulator; tap the icon,
@@ -357,6 +360,17 @@ Release once AT-03 lands. **Evidence:** R4 › results-phone-api36 › robust/; 
 results.jsonl with PSS and `top`).
 
 ## AT-14 · S3 · Foundation (open sequencing) · **partly fixed** (D-164 A works; C not done): cold Open-with to page 1, trace build — phone 5,150 (R7b) → 4,074 (R10) → 4,586 ms (R11); tablet 7,572 → 9,149 → 6,505 ms. Tables below — Cold "Open with" takes 3.9 s (phone) / 6.0 s (tablet) to paint page 1 on Release
+**R30d (run 49265731197, platform/android fba6e6c, engine in its own process), as-built Release, 12 runs, median (worst):**
+| | phone-36 | tablet-36 | R11 (before the engine step), phone / tablet |
+|---|---|---|---|
+| Cold start → ready | 3,503 (5,718) ms | 3,238 (5,473) ms | 2,212 / 2,650 ms |
+| Cold Open with → ready | 5,525 (5,783) ms | 6,575 (7,239) ms | 5,036 (5,430) / 5,370 (6,279) ms |
+| Cold first frame | 2,122 ms | 2,234 ms | — |
+| Open with first frame | 1,629 ms | 1,824 ms | — |
+| Warm / hot first frame | 256 / 228 ms | 311 / 362 ms | 305 ms warm (tablet) |
+CI emulators share runners, so a month apart is a rough comparison, but every cold number is higher, none lower: cold start +58 % phone,
++22 % tablet; cold Open with +10 % phone, +22 % tablet. **The engine step hasn't brought AT-14 (C)'s gain yet; if anything it adds the
+second process's start.** For Android, with their own AT-14 (C) timeline (their run 112).
 **Evidence:** R4e (run 42741617577), table in RESULTS §2: from the launch to page 1 painted, median 3,920 ms phone and 6,028 ms
 tablet over 12 cold runs, while the activity's first frame is ~1.2–1.5 s. The Release uses MAUI's default **profiled AOT**: the
 startup profile covers MAUI and the BCL, but Chuvadi's assemblies get 4–14 KB AOT images each (B-08), i.e. the PDF open, parse
@@ -942,7 +956,7 @@ Recommendation: (a). It needs the Ui's BackRequested to close Find, so it's Foun
 **But my test may have caused it:** SV-23 (B-38) had just given this same file its permissions password, and patch 36 keeps that password with the file's working copy ("NewFileLock: the permissions password goes with a working copy only when the source's was given"). So R21/R21b don't show whether Split asks on a file nobody has unlocked. **Unconfirmed until R21c**, which uses a fresh copy and a restarted app.
 **Mark (B-38) on the same file asks correctly** (PASS, phone and tablet), so the file and its permissions are read right.
 
-## AT-37 · S3 · Foundation (Find on the tablet) · **fix in (patch 45, Reader main 172d177); not verified: my check was unreliable** — R30 5 of 5, R30b tablet-35 3 of 5, tablet-36 1 of 5, but in R30b the Find box had lost focus after my swipes, so the Find wasn't made (details below); fixed in drift.py, re-run in 30c
+## AT-37 · S3 · Foundation (Find on the tablet) · **fixed (patch 45), verified on the tablets** R30c (run 49265627729, platform/android fba6e6c): with the box tapped first, 10 of 10 Finds on page 3 with the match on screen, 3 of them from page 4–5 (desk 2508 → 1672). One more look in the next full round, then closed
 **R30b (run 49254358147) capture, for Mobile UI:** in the rounds that "missed", the desk's scroll position was the same before Enter,
 1 s after and 3 s after (e.g. 4688, 4688, 4688: page 5), and the keyboard was down at Enter. The Find box had lost focus after my swipes,
 so my clear-and-type went nowhere and Enter didn't run a Find: that is my test, not the app. Round 30's 5 of 5 may have been the same
@@ -1104,7 +1118,7 @@ They covered a third of the Home screen and the **Open a document** button, so m
 - **Q-R12-1 AT-27:** is two-finger pinch meant to zoom in Mark mode on the phone (as it does on the tablet)?
 - **Q-R12-2 AT-23:** Reduce file size through the picker — recommended (a); who decides, Arun?
 
-## AT-51 · S2 · Android host (engine step 4) — to confirm the cause · **open, confirmed** (R29 tablet-36, R30 tablet-35; not in R30b: 2 of 10 tablet runs since the engine moved out of the app; 0 of 12 before) — after a cold restart the Reader shows Home, not the document
+## AT-51 · S2 · Android host (engine step 4) — to confirm the cause · **open, confirmed** (R29 tablet-36, R30 tablet-35; not in R30b or R30c: 2 of 12 tablet runs since the engine moved out of the app; 0 of 12 before) — after a cold restart the Reader shows Home, not the document
 **Seen:** round 29 (run 49218393608, platform/android 661e8a4: patch 44 + engine in its own process), tablet API 36, DR-6: force-stop, start,
 open the Reader: for the whole 8-second watch the page box and the page on screen were both empty (16 samples of `(null, null)`).
 The same check passed on the other three emulators, and on all four in rounds 27, 28 and 28b (before the engine moved out of the app).
@@ -1119,7 +1133,7 @@ but the Reader screen comes up empty after a restart, where every earlier round 
 **Ask (Android):** why the restored tab isn't shown when the Reader opens after a cold start, only on tablets so far, since engine step 4
 (dde8f71). My lean: the restore waits on the engine's first document and the Reader renders before it's ready, then doesn't re-render.
 
-## AT-52 · S3 · Foundation (View card, shell) · **open** (R30b, both tablets) — the View card's zoom chips are 22 px tall
+## AT-52 · S3 · Foundation (View card, shell) · **open** (R30b, R30c, both tablets; one tap on a chip does act at once, SV-37f) — the View card's zoom chips are 22 px tall
 **Seen:** tablet upright, Tools rail › View: the card opens on one tap, but its zoom chips (50%, 75%, 100%, 125%, 150%, 200%, 400%) and
 "Reset" are **22 px** tall (SV-37e record; screenshot `saves/27-sv37-port-view-card.png` in round 30). The rest of the card's buttons
 (Width, Page, Single…) look full height.
@@ -1133,3 +1147,4 @@ match highlighted. Phones show it within 2 s; tablets did too in round 29 and ea
 **Why it matters:** 12 small pages should search at once; on longer files the wait grows, and "…" with no highlight reads as "not found".
 **Asks:** Android (and Foundation if it's the search itself): how long the engine call for Find takes on the tablets; whether search now
 goes to the engine process per page. Round 30c times it (count shown, in seconds).
+**R30c (fba6e6c):** the count showed after **2.14 s** (tablet-35) and **3.06 s** (tablet-36), 12 pages, one match. Phones: within 2 s.

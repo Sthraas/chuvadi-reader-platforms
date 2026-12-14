@@ -839,3 +839,15 @@ With the host-loop fix the jobs ended when the suites did.
 - **AT-53 (new):** the Find count shows "…" 2 s after Enter on both tablets, "1/1" with the match highlighted by 7 s. F-03 now times it.
 - **AT-52 (new):** View card zoom chips and "Reset" are 22 px tall (SV-37e). The card itself opens on one tap. 37f–g didn't run: my script stopped on the "Reset" chip (fixed).
 - **AT-37: my test, not a verdict.** In the rounds that missed (tablet-35 3 of 5, tablet-36 1 of 5) the desk didn't move at all from before Enter to 3 s after, with the keyboard down: the Find box had lost focus after my swipes, so no Find was made. **Correction to round 30:** its "AT-37 closed" stands withdrawn until round 30c, where each round taps the box first and records the focused box and its text.
+
+## Round 30c (run 49265627729): tablets, platform/android fba6e6c (patch 45 + Mobile UI d7666f1 + P-14) — drift, function, SV-37
+- **AT-37 verified on the tablets:** with the Find box tapped first, 10 of 10 Finds land on page 3 with the match on screen (3 of them from pages 4–5). One more look in the next full round, then closed.
+- **AT-49 unchanged:** a fresh tablet Find box still capitalises the first letter (F-03 both, F-03b tablet-35), though `autocapitalize="off"` is on it; retyping into a box with text keeps lower case.
+- **AT-53:** count shown after 2.14 s (tablet-35) and 3.06 s (tablet-36). F-03 now waits for it and passes.
+- **M-30 View card (portrait):** one tap opens it, one tap on a chip zooms at once (SV-37e, f PASS); chips 22 px (SV-37g FAIL → AT-52).
+- **AT-51 not seen** (DR-6 PASS, page in 2.8 s and 6.0 s): 2 of 12 tablet runs.
+- **F-12 tablet-35:** my step didn't open a sheet (before: no sheet, no card), so Back went Home, which is right with nothing open. My script; it has happened before on tablet-35. Rework pending.
+
+## Round 30d (run 49265731197): startup, phone-36 and tablet-36, platform/android fba6e6c
+Cold start → ready 3,503 / 3,238 ms; cold Open with → ready 5,525 / 6,575 ms (medians of 12); every cold number higher than R11's
+before the engine step (table in BUGS.md › AT-14). Warm ready n = 0 is my probe, as before.
