@@ -1687,3 +1687,7 @@ Checked each against the code as it is now:
 - **Found on this branch's CI (windows-latest only):** `SplitStatusTests` looked for the page's `else` block by a `\n`-joined string. Windows checks out CRLF, so the search missed and the test failed (`length ('-715')`).
 - **The change (test only):** the page is read with its line endings made `\n` first.
 - **Proof:** the test and its neighbours pass here; Windows CI on the push is the check.
+
+### 133. Took Reader main 5b1efb8: patch 44 merged (PR #38, D-250) (14 Dec)
+- **The merge:** a plain merge, no rebase or force. Reader main's code equals this branch's patch 44 state (2f12320a) file for file, so every conflict resolved to this branch: the build log, and `ProcessParseEngineHost` where patch 45's `AfterStart` sits beside patch 44's profile. The merge changes no code here.
+- **Patch 45's PR branch** (platform-foundation-45) takes 5b1efb8 the same way, so it opens against main showing only patch 45.
