@@ -37,14 +37,14 @@ Each signed-in person keeps their own worker process; nothing changes for the ga
 - Measured before building: after a worker death, Blazor's own reconnect reaches a fresh worker, is turned away and reloads the page, so without W-2 the person landed on an empty Home with no word of why. That reload now shows the page by itself.
 - **WT-28 fixed with it:** a reload in the moment before the gateway hears of the death reached the dead worker and got "Your session stopped. Please reload". The gateway now waits up to 2 s for the death to be reported and shows the same page. The new worker's "antiforgery token could not be decrypted" errors went too: that page expires the dead worker's antiforgery cookie.
 
-**W-3. A per-person crash ledger in the gateway**
+**W-3. A per-person crash ledger in the gateway** (built 15 Dec on patch 47, BUILD-LOG step 62)
 
 - Worker deaths (seen by the gateway), plus engine deaths, which the worker reports to the gateway as they happen.
 - Three in a minute: the next worker start for that person waits 5, then 20, then 60 s. The page says so and until when.
 - The ledger is handed to each new worker at start, so the kit's engine back-off carries on where it was rather than starting at zero.
 - It is per person, in memory only, and dropped when the session ends. Other people are never affected.
 
-**W-4. Refusing at upload a file that stopped an engine twice**
+**W-4. Refusing at upload a file that stopped an engine twice** (built 15 Dec on patch 47, BUILD-LOG step 62)
 
 - The kit tells the worker which file a dead engine was reading. The worker sends the gateway that file's fingerprint (SHA-256 of the whole file, computed in the worker) with the death.
 - After the second death, the fingerprint goes on that person's refused list. The gateway hands the list to the worker at start and on every change, so it survives a worker's death.
@@ -58,7 +58,7 @@ Each signed-in person keeps their own worker process; nothing changes for the ga
 3. Then the design's prototype bench on the portal's server (design section 9: `dotnet run -c Release --project tools/ParseProcessPrototype -- bench <folder>`).
 4. Update the runbook's sizing table. Per person the worst case becomes a worker (lowered) plus a viewing engine (1 GB cap) plus a tool engine during a job (1 GB cap).
 
-**W-6. Lowering the worker's cap**
+**W-6. Lowering the worker's cap** (measured 14 Dec: W-15; built 15 Dec as W-15 (a), BUILD-LOG step 62: the heap cap stays 1,536 MB until a Word view shown a part at a time lets it come down)
 
 Measure the worker's memory with the engine in place (10 people, the usual files), then set the worker's heap and cgroup caps from that. Measure before deciding; my guess is in W-1.
 

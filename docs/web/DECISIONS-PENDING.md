@@ -114,3 +114,5 @@ Measured on `3f9b039a` (W-1), Release publish, figures are each process's peak r
 | (d) A lower Word limit on the portal only (for example 20,000 paragraphs, refused at open with the "too large" words) | Small, Web's own; lets the cap come down to about 512 MB | Refuses real long documents the desktop opens |
 
 Recommendation: (a) now, with (c) asked of the Foundation for after release; revisit the cap (W-6) when (c) lands. (d) only if the server sizing for 40 people can't carry (a).
+
+Decided: built as (a), Web's lean, on the coordinator's 15 Dec 00:17 message to build W-6 (overnight rule: Arun confirms or corrects). (c) stays an ask of the Foundation for after release. BUILD-LOG step 62.
