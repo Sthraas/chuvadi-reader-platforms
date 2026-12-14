@@ -18,7 +18,7 @@
     }
     else if (_error is not null)
     {
-        <ViewerMessage IconName="warning" Error="true" Text="@_error" Detail="@_errorDetail" OnClose="OnStopOpening" />
+        <ViewerMessage IconName="warning" Error="true" Text="@_error" Detail="@_errorDetail" OnClose="OnStopOpening" OnRetry="RetryCallback" />
     }
     else if (_wb is null)
     {
@@ -1114,4 +1114,7 @@
         // Traffic lights, signs and anything else: a disc in the rank's colour.
         return @<svg viewBox="0 0 16 16" width="14" height="14"><circle cx="8" cy="8" r="6.5" fill="@colour" stroke="rgba(0,0,0,.25)" /></svg>;
     }
+
+    /// <summary>B-44: Try again after the file stopped the reader.</summary>
+    protected override Task RetryAsync() => LoadAsync();
 }

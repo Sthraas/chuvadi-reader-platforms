@@ -66,6 +66,18 @@ public sealed class DocxViewService
     internal static WordView ReadHere(string path, string? password, bool serverSide, CancellationToken cancellationToken) =>
         new DocxViewService(serverSide).Load(path, password, cancellationToken);
 
+    /// <summary>B-45 (D-247 B): the engine's reader for a file's bytes, which the app read (with a cancel) and sent; the
+    /// engine never touches the disk, so a stuck one can't hold it. <paramref name="path"/> names the file only.</summary>
+    internal static WordView ReadHere(string path, byte[] bytes, string? password, bool serverSide, CancellationToken cancellationToken) =>
+        new DocxViewService(serverSide).LoadCore(path, () => new MemoryStream(bytes, writable: false), password, cancellationToken);
+
+    /// <summary>B-45: the most bytes the app reads for a Word file before sending them: the library's own package
+    /// limit, so nothing it would refuse is read whole.</summary>
+    public static long MaxFileBytes(bool serverSide) => ReadOptions(serverSide).MaxPackageBytes ?? LocalTotalBytes;
+
+    /// <summary>B-45: a file past <see cref="MaxFileBytes"/>, refused in the library's own words.</summary>
+    public static DocumentViewException FileTooLarge() => new(ViewErrorReason.TooLarge, RefusalText(DocxLimit.PackageBytes));
+
     private DocxViewService(bool serverSide) => _serverSide = serverSide;
 
     /// <summary>On a shared server (the Web portal): at most 20 MB per part, 64 MB in total (D-136).</summary>
@@ -103,7 +115,7 @@ public sealed class DocxViewService
         long before = GC.GetAllocatedBytesForCurrentThread();
         try
         {
-            var view = _engine?.LoadWord(path, password, _serverSide, cancellationToken) ?? LoadCore(path, password, cancellationToken);
+            var view = _engine?.LoadWord(path, password, _serverSide, cancellationToken) ?? LoadCore(path, () => SharedRead.Open(path), password, cancellationToken);
             return view with { LoadedBytes = GC.GetAllocatedBytesForCurrentThread() - before };
         }
         catch
@@ -127,12 +139,12 @@ public sealed class DocxViewService
             "This Word document is too large to open: its contents unpack to more than Chuvadi allows. It may be damaged.",
     };
 
-    private WordView LoadCore(string path, string? password, CancellationToken cancellationToken)
+    private WordView LoadCore(string path, Func<Stream> open, string? password, CancellationToken cancellationToken)
     {
         Document doc;
         try
         {
-            using var file = SharedRead.Open(path);   // open in Word too: shared, never "used by another process"
+            using var file = open();   // a path's is shared, never "used by another process", so files open in Word open too
             doc = Document.Load(file, string.IsNullOrEmpty(password) ? null : password, ReadOptions(_serverSide), cancellationToken);
         }
         catch (DocxSecurityLimitException ex)

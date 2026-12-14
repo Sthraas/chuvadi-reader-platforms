@@ -63,6 +63,15 @@ public class PortalWordingTests
     public void Desktop_only_settings_are_left_out_on_the_portal_only(PlatformKind kind, bool hidden) =>
         Assert.Equal(hidden, PlatformText.HidesDesktopOnlySettings(new Platform(kind)));
 
+    [Theory]   // D-247 (W-10 (b)): the portal keeps appearance settings in the person's browser
+    [InlineData(PlatformKind.Web, "Saved in this browser")]
+    [InlineData(PlatformKind.Windows, "Changes save automatically")]
+    [InlineData(PlatformKind.MacOS, "Changes save automatically")]
+    [InlineData(PlatformKind.Linux, "Changes save automatically")]
+    [InlineData(PlatformKind.Android, "Changes save automatically")]
+    public void The_Settings_footer_says_where_settings_are_kept(PlatformKind kind, string words) =>
+        Assert.Equal(words, PlatformText.SettingsSaved(new Platform(kind)));
+
     [Fact]
     public void Home_on_the_portal_speaks_of_this_session_only()
     {

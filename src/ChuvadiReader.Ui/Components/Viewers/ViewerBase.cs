@@ -193,14 +193,37 @@ public abstract class ViewerBase : ComponentBase, IAsyncDisposable
             : Task.CompletedTask;
 
     /// <summary>A load failure as WT-10 words it (B-25): a plain sentence, and the system's own text as the detail
-    /// shown under a collapsed Details. <paramref name="what"/> is "a Word document", "an Excel workbook", ….</summary>
-    protected static (string Text, string? Detail) Describe(Exception ex, string what) => ex switch
+    /// shown under a collapsed Details. <paramref name="what"/> is "a Word document", "an Excel workbook", ….
+    /// B-44: notes whether the file stopped the reader, so its card offers Try again.</summary>
+    protected (string Text, string? Detail) Describe(Exception ex, string what)
+    {
+        StoppedReader = ex is Core.Engine.EngineStoppedException;
+        return Words(ex, what);
+    }
+
+    private static (string Text, string? Detail) Words(Exception ex, string what) => ex switch
     {
         DocumentViewException dve => (dve.Message, dve.InnerException?.Message),
-        Core.Engine.EngineStoppedException stop => (Core.Engine.EngineStop.From(stop).Text, Core.Engine.EngineStop.From(stop).Detail),   // D-202 step 2
+        Core.Engine.EngineStoppedException stop => (Core.Engine.EngineStop.From(stop).ViewerText, Core.Engine.EngineStop.From(stop).Detail),   // D-202 step 2; B-44: no marks line
         IOException or UnauthorizedAccessException => (Core.Reader.TabsService.CantRead, ex.Message),
         _ => ($"This file is damaged or isn't {what} Chuvadi can read.", ex.Message),
     };
+
+    /// <summary>B-44 (D-247 A): the last load failed because the file stopped Chuvadi's reader (the engine).</summary>
+    protected bool StoppedReader { get; private set; }
+
+    /// <summary>B-44: reads the file again through a new engine, as a PDF's Try again does. Each viewer re-runs its load.</summary>
+    protected abstract Task RetryAsync();
+
+    /// <summary>B-44: the card's Try again, when the file stopped the reader; none otherwise.</summary>
+    protected EventCallback RetryCallback => StoppedReader
+        ? EventCallback.Factory.Create(this, async () =>
+        {
+            StoppedReader = false;
+            await RetryAsync();
+            StateHasChanged();
+        })
+        : default;
 
     protected virtual ValueTask DisposeCoreAsync() => ValueTask.CompletedTask;
 
