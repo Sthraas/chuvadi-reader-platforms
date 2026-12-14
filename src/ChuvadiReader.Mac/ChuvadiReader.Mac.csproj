@@ -170,7 +170,7 @@
   <!-- D-249 (Arun, 14 Dec; DECISIONS-FOR-ARUN item 1, option c): a Mono heap cap baked into the app as the backstop.
        macOS cannot cap one child's memory, and the .NET for Mac start-up code overwrites MONO_GC_PARAMS from the
        environment, so the cap is baked in here; it holds for the app and for its engine (the same program started
-       with --chvd-engine). 1536 MB is the value proven on the runners (D-198 note §0b: the kit's 1800 MB request is
+       with its engine switch). 1536 MB is the value proven on the runners (D-198 note §0b: the kit's 1800 MB request is
        refused and the engine answers again; the whole app smoke passes under it) and equals the kit's desktop hard
        limit. The engine's footprint is also watched by MacParseEngineHost against EngineLimits (the watched limit). -->
   <ItemGroup>
