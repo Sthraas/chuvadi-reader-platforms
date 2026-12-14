@@ -718,5 +718,8 @@ Arun asked that all chats use Opus 5.5: the coordinator switched all twelve chat
 ## D-254 — Web UI N-8: Ctrl F with words selected
 14 Dec 2026, 18:12 IST. Arun chose (b), the lean of Web UI and the coordinator: when Ctrl F (Cmd F) fills the Find box from the page's selection, the filled-in words are highlighted, so typing replaces them; Enter still searches the selection. Shared Ui, every platform (it was the same on the portal, Windows and the other hosts). Web UI writes the exact diff with proofs on all profiles; the Foundation lands it in patch 47.
 
+## D-255 — Patch 47 merged
+15 Dec 2026, 00:13 IST. Arun corrected the PR text (M-30 not cured, M-36 fixed 6 of 6) and said "merge": PR #41 (patch 47, head 063d684, all CI green) merged into Reader main. It carries the portal's engine-death event and worker seeding (W-3, W-4), engine memory as the app holds it (Linux 36c), the deep-work pool, rail pointers on macOS (M-34 stand-in pointer, M-30 capture release), P-14, AT-49 on tablets, AT-53, M-36 and N-8 (D-254). Open after it: M-30 (intermittent on the 15-Intel VM) and M-34's macOS 26 remainder (WebKit keeps the stand-in pointer pressed). Every platform takes the new main; Mac Test signs off on Mac's patch 47 head.
+
 ## Blocker for Arun
 - GitHub Actions on Sthraas stopped ~20:10 UTC 6 Nov: "recent account payments have failed or your spending limit needs to be increased". Options: pay/raise limit, make the working repo public (free minutes), or move. **Update 04:46 IST:** Arun made it public; coordinator asked him to revert to private (library DLLs in ci/packages) and cut minutes (D-90).
