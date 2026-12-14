@@ -916,3 +916,9 @@ out.
     skipped). So the failure was intermittent: one in three Intel runs with patch 47 (one in the two engine-on runs),
     on the slow VM (8 s per sheet). **Patch 47 is green on all four runners, engine off and engine on.** The single
     failure goes to Foundation as a watch item (`MemoryAfterCloseTests`, 20974 ms against 8159 ms per sheet).
+- **14 Dec, 23:50 IST check-in.** Reader main still 52ad1de (patch 47 not merged). `platform/foundation-pr47` moved to
+  063d6844 (piece 12: ⌘F's words from the selection highlighted; Ui only), no new Mac trial needed. Mac Test's patch
+  47 early check passes every judged case on all three; M-34's macOS 26 remainder (WebKit keeps VoiceOver's stand-in
+  pointer pressed) not fixed. Answered their idea (1) for the Mac chat in M-34's status: the host cannot see an
+  Accessibility press and a synthetic mouse-up would need a private call or system mouse events with the
+  Accessibility permission; agree with their lean (known macOS 26 VoiceOver limitation, Apple's).
