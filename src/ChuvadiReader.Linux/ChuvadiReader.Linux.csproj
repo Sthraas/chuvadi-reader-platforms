@@ -40,7 +40,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.Components.WebView" Version="10.0.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebView" Version="10.0.16" />
     <!-- Printing: the PDF as-is to CUPS over IPP (coordinator D-06). From the print-v1.0.0-rc.2 release. -->
     <PackageReference Include="Chuvadi.Print.Ipp" Version="1.0.0-rc.2" />
   </ItemGroup>

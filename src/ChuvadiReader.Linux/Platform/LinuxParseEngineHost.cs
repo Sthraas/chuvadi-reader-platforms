@@ -23,6 +23,9 @@ public sealed class LinuxParseEngineHost : IParseEngineHost
 
     public bool HasEngine => _inner.HasEngine;
 
+    /// <summary>W-13: the wrapped host's limits and start time (the desktop's by default).</summary>
+    public EngineProfile Profile => _inner.Profile;
+
     /// <summary>How many engine parent threads are running (the tests read it).</summary>
     public int ParentThreads => Volatile.Read(ref _parents);
 

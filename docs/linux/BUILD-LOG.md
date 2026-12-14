@@ -1189,3 +1189,18 @@ changes. CI fails at restore on every push until patch 44 (shared Ui to 10.0.16)
   large file is) while keys are pressed; WebKit notices only when it waits on the page. "Chuvadi's window isn't
   responding" with Keep waiting shows after 3.4 s; Keep waiting brings the same page back with its tabs. 3 of 3, also
   run back to back with step 43. Only the native question when closing without a page is now left to unit tests.
+
+### 78. Patch 44 merged (Reader main 5b1efb8, D-250); B-47 fixed on Linux (14 Dec)
+Merged without conflicts; every shared tree is identical to `5b1efb8`. The Windows host didn't change.
+- **B-47 (NuGet advisory GHSA-rqwp-67g9-2w53):** the shared Ui moved to `Components.Web` 10.0.16; Linux's own
+  `Components.WebView` pin moves to 10.0.16 too, so `Microsoft.Extensions.Validation` is 10.0.16 throughout. The
+  solution builds as CI does, `-warnaserror` and no override: 0 warnings.
+- **W-13:** `IParseEngineHost` gains `Profile` (the desktop's by default); `LinuxParseEngineHost` passes on its
+  inner host's, so a wrapped host's limits are never replaced.
+- **E-1 is in (Linux's diff):** the running engine shows `Max data size 1610612736` (D-219's 1.5 GiB).
+- **34f is in (Linux's diff):** an unreadable `.xlsx` read in the engine shows its Details again.
+- Also in: B-44 (Try again on a viewer tab whose file stopped the reader), B-45 (a stuck Word/Excel/text read holds
+  only its own tab), B-46 (a broken pipe is an engine stop), the Windows CI test fixes.
+
+Tests: Reader 538 passed, 10 skipped; host kit 200/200; Web Ui 61/61; Mobile Ui 16/16; Linux 119/119. Targeted UI
+steps 34f, 36b (next file in 0.3 s), 43 and 43b: 8/8. Full UI pass follows.
