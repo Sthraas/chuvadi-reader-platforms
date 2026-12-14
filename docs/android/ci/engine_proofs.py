@@ -61,7 +61,7 @@ sampling = False
 with open(os.path.join(OUT, "engine-process-states.txt"), "w") as f:
     f.write("\n".join(states))
 with open(os.path.join(OUT, "engine-proofs-log.txt"), "w") as f:
-    f.write(adb("logcat", "-d", "-v", "time", "Chuvadi:V", "ChuvadiProof:V", "DEBUG:V", "libc:V", "ActivityManager:I", "*:S"))
+    f.write(adb("logcat", "-d", "-v", "time", "Chuvadi:V", "ChuvadiProof:V", "DEBUG:V", "libc:V", "ActivityManager:I", "lowmemorykiller:V", "lmkd:V", "*:S"))
 results = []
 for ln in lines:
     m = re.match(r"PROOF (.+) (PASS|FAIL) ?(.*)$", ln)

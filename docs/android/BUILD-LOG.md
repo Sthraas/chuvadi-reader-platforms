@@ -1438,3 +1438,15 @@ was served:
   (error -32) and Android ended it before the stop could act. The shipped path sends nothing over Binder after the start
   (pipes only), and run 106 shows no hang, but an engine frozen while the Reader is in front would make requests wait
   for the time limit. Next run samples the engine processes' state every second to see when and why it is frozen.
+
+## Patch 45 merged (D-252, Reader main 172d177)
+
+- Reader main 172d177 (PR #39) equals `platform/foundation-pr45` f3b5917: the new pin. Mobile UI 0e1eea2 merges with
+  it cleanly. Patch 45 brings E-C (`DeepWork`: 16 MB threads for opening, drawing and thumbnails on every runtime), and
+  AT-37, AT-43, AT-49.
+- The engine proofs now check depth on the deep-work thread (8 MB must be served), and the native-memory case starts
+  from a settled, idle engine. Run 107 showed why it failed: the heap case's engine ended 24 ms after it answered (on a
+  low-memory emulator the 512 MB stop sits right at the 512 MB heap cap), so the fill went to a dead engine; the
+  "frozen apps, error -32" line is Android's wording for a broken pipe there, not a frozen engine (the samples show every
+  engine `vis`, adj 100, never frozen). The proof log now keeps lmkd's lines too.
+- Local: compose with patch 45, Debug builds (shipped and test) `-warnaserror` 0/0; Hosting.Tests pass.

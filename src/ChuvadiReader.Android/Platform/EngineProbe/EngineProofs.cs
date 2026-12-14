@@ -67,24 +67,22 @@ internal static class EngineProofs
         Try(() => view.SendAsync(EngineWire.Ping, [], TimeSpan.FromSeconds(5), "ping").GetAwaiter().GetResult());
         Log($"PROOF-INFO warm request {SystemClock.ElapsedRealtime() - warm} ms; app rss {EngineProcess.ResidentBytes(appPid) >> 20} MB");
 
-        // D-202 section 3: recursion of about 1 KB a frame on a thread-pool thread (where the reader draws). Run 103
-        // found Mono on Android doesn't apply the 16 MB default to pool threads; so this measures how deep a pool thread
-        // goes, and proves only that running past it ends the engine, not the app (a finding for Foundation, logged).
-        foreach (var frames in new[] { 900, 1800, 2600, 4000, 8000 })
-        {
-            var d = Try(() => Test(view, EngineWire.TestDepth, frames, TimeSpan.FromSeconds(30)));
-            Log($"PROOF-INFO pool-thread recursion {frames} KB: {d ?? "served"}");
-            if (d is not null) AfterStop(view, $"recursion {frames} KB");
-        }
-
-        Check("recursion past a pool thread's stack ends only the engine; the app lives", Alive(appPid), $"app pid {AProcess.MyPid()}");
+        // D-202 section 3 / patch 45 (D-249 (5)): the reader's deep work runs on threads with a stated 16 MB stack on
+        // every runtime; Mono's pool keeps about 2 MB (run 105). 8,000 frames of about 1 KB must be served.
+        var depth = Try(() => Test(view, EngineWire.TestDepth, 8000, TimeSpan.FromSeconds(30)));
+        Check("8 MB of recursion on the engine's deep-work thread is served (16 MB stack)", depth is null, depth ?? "served");
+        AfterStop(view, "depth");
 
         // The heap cap: 700 MB of managed arrays is refused as "memory"; the engine stays up.
         var heap = Try(() => Test(view, EngineWire.TestAllocate, 700, TimeSpan.FromSeconds(60)));
         Check("a runaway managed heap is refused or stopped as memory; the app lives", heap is "memory" or "stopped:memory" && Alive(appPid), heap ?? "no refusal");
         AfterStop(view, "heap");
 
-        // Memory outside the heap (the cap doesn't see it), every page written: the app's whole-process stop ends it.
+        // Memory outside the heap (the cap doesn't see it), every page written: the engine's whole-process stop ends it.
+        // Run 107: on a low-memory phone the stop (512 MB) can end the heap case's engine just after it answers, so this
+        // starts from a fresh, idle engine.
+        Thread.Sleep(2000);
+        AfterStop(view, "the heap case, settled");
         var generation = view.Generation;
         var filledAt = SystemClock.ElapsedRealtime();
         host.TestFillNative(1500);

@@ -52,7 +52,7 @@ in the app's own storage. So it opens the same path the desktop engine does.
 
 **Lean (a).**
 
-**E-C (for Foundation; found in run 103). Pool threads keep Android's default stack.** Mono on Android doesn't apply
+**E-C (for Foundation; found in run 103). Pool threads keep Android's default stack. — Done by Foundation in patch 45 (D-252, `DeepWork`: opening, drawing and thumbnails on threads with a stated 16 MB stack on every runtime).** Mono on Android doesn't apply
 `System.Threading.DefaultStackSize` to thread-pool threads: 8 MB of recursion on one ended the engine (SIGSEGV on ".NET TP
 Worker"). It is contained (the app lived; the next request had a new engine in 0.2–2.4 s). Run 104 measured a pool
 thread: 1,800 KB of recursion served, 8,000 KB ended the engine. Docs 2.4.0's known crashers need more than 256 KB and
