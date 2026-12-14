@@ -25,3 +25,18 @@ public class FindBoxTypingTests
         });
     }
 }
+
+/// <summary>AT-43: Split says why a chosen file wasn't taken while no file is in (its status line was only drawn
+/// once a file was in, so the WT-32 sentence never showed).</summary>
+public class SplitStatusTests
+{
+    [Fact]
+    public void Split_shows_its_status_before_a_file_is_in_and_names_a_lock()
+    {
+        var split = File.ReadAllText(Path.Combine([AppContext.BaseDirectory, "UiSources", "Pages", "Split.razor"]));
+        var empty = split[split.IndexOf("@if (_sourcePath is null)", StringComparison.Ordinal)..split.IndexOf("    else\n    {\n        <div class=\"ssource\">", StringComparison.Ordinal)];
+        Assert.Contains("@_status", empty);
+        Assert.Contains("PdfPasswordRequiredException", split);
+        Assert.Contains("ShellService.LockedFirstText", split);
+    }
+}
