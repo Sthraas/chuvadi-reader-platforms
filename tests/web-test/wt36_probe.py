@@ -17,8 +17,9 @@ with sync_playwright() as p:
     pg.goto(B + "/settings", wait_until="commit"); pg.wait_for_selector("text=Appearance", timeout=30000); pg.wait_for_timeout(1500)
     start = theme(pg)
     body = pg.inner_text("body")
-    check("D-247 the Settings footer says 'Saved in this browser'", "Saved in this browser" in body and "Changes save automatically" not in body,
-          [w for w in ("Saved in this browser", "Changes save automatically") if w in body])
+    # D-247 said "Saved in this browser"; patch 46 (D-253) words it "Appearance is saved in this browser"
+    check("D-247/D-253 the Settings footer says appearance is saved in this browser", "saved in this browser" in body.lower() and "Changes save automatically" not in body,
+          [l for l in body.splitlines() if "browser" in l.lower() or "save" in l.lower()][:3])
     pg.get_by_text("Night paper", exact=True).first.click(); pg.wait_for_timeout(1200)
     check("Night paper turns the page dark", theme(pg) == "dark", (start, theme(pg)))
     ls = pg.evaluate("() => Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)]))")
