@@ -99,3 +99,18 @@ Patch 38's `EnginePdfReader` always starts its engine about a second after the f
 | (b) The portal's engine host overrides the limits it is handed | No wait | The portal quietly differs from what `EnginePdfReader` asked for; E2 still needs the kit |
 
 Recommendation: (a). Also asked of the Foundation in `PARSE-PROCESS-NOTES-FOR-FOUNDATION.md` section 4 (items 7 and 8, 3 Dec).
+
+### W-15 The worker's memory cap (build item W-6; opened 14 Dec; for the coordinator, the Foundation for option (c))
+Measured on `3f9b039a` (W-1), Release publish, figures are each process's peak resident memory:
+- 10 people at once, 10-page and 60-page PDFs: each worker at most 231 MB (mean about 200), each engine about 55 MB, gateway under 200 MB.
+- One person, one file each: 60-page PDF, worker 159 MB; a workbook of 100,000 rows x 10 (48 MB unpacked), worker 167 MB but its **engine 777 MB** (within the 1 GB group); a Word file grows the **worker** by about 7.5 KB a paragraph: 15,000 paragraphs 272 MB, 40,000 474 MB, 150,000 (a 430 KB file, 18 MB unpacked, inside every server limit) **1.27 GB**, and the browser tab itself crashed.
+- So PDFs and workbooks have left the worker as the design meant; a Word file's view has not: it is built in the engine and then held, whole, in the worker (and sent whole to the browser). The 512 MB / 384 MB heap guessed in W-1 would end the worker for any Word file past about 30,000 paragraphs, roughly a 1,000-page document.
+
+| Option | Pros | Cons |
+|---|---|---|
+| (a) Keep the worker's heap at 1,536 MB for now; give its group `memory.max` = 1.75 GB as the kernel's backstop | Nothing that opens today stops opening; the group bounds a worker that slips past its heap cap | Per person the worst case stays about 1.75 GB (worker) + 1 GB (engine) + 1 GB (tool engine): the runbook's sizing must say so |
+| (b) Lower to 512 MB / 384 MB heap now | Many more people per server | A long Word file ends the person's worker (W-2's "Your documents were closed"): a regression for a file that is not hostile |
+| (c) Ask the Foundation for a Word view shown a part at a time (as PDF pages are), then lower to (b) | Worker stays small for every kind of file; also spares the browser tab, which crashed at 150,000 paragraphs on any cap | Shared change (Core and Ui); not before release unless the Foundation has room |
+| (d) A lower Word limit on the portal only (for example 20,000 paragraphs, refused at open with the "too large" words) | Small, Web's own; lets the cap come down to about 512 MB | Refuses real long documents the desktop opens |
+
+Recommendation: (a) now, with (c) asked of the Foundation for after release; revisit the cap (W-6) when (c) lands. (d) only if the server sizing for 40 people can't carry (a).
