@@ -1224,3 +1224,19 @@ host kit 206/206; Web Ui 61/61; Mobile Ui 16/16; Linux 119/119. Full UI pass fol
   also run with 43 and 43b. Test hook `ask-pending` (UI-test builds only). On Xvfb the question sits at the screen's
   top left rather than over the window (no desktop placing it); noted, not filed. The recovery is now covered end to
   end by UI steps.
+
+### 81. Ubuntu 26.04 CI: what the first runs showed, and the test-harness fixes (14 Dec)
+- **Install:** 26.04 has no `cups-pdf` binary package; its binary is `printer-driver-cups-pdf` (on 24.04 too). CI
+  installs that (`c0c9f6ca`). With it, 26.04 x64 and ARM64 pass everything up to the full UI pass: build, unit tests,
+  both packages and their checks, the installed app, the installed engine, no user namespaces, first launch.
+- **Full UI pass on 26.04: 125/132 and 124/132.** Two causes, both in the test session, not the app:
+  - **No window manager.** GNOME 50 dropped mutter's X11 mode (`mutter.log`: "Failed to configure: Unknown option
+    --x11"), so the Xvfb session had none: restore, minimise, the button layouts, Alt F4's question and keyboard focus
+    in GTK's dialogs (21's Save as, 23's password) failed. The harness now starts GNOME's other X11 window manager,
+    metacity, when `mutter --x11` ends at once (CI installs it; test only). With a stand-in mutter that refuses `--x11`
+    here, the eight steps that failed pass 12/12 under metacity; 24.04 still uses mutter.
+  - **Edge opened by Show in folder.** With no file manager, step 17's fallback opens the folder with the desktop's
+    default, which on the 26.04 runner image is Microsoft Edge; its window then covered the app from step 20 on. Each
+    test home now sends folders to a handler that does nothing (`mimeapps.list`), so the runner's apps can't step in.
+    The app itself behaves as the desktop says.
+- 36c on 26.04 ARM64 and 24.04 x64: finding 8 (the engine close's relief), Foundation's.

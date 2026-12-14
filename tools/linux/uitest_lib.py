@@ -8,12 +8,28 @@ page state is read with JavaScript through the driver.
 import json, os, shutil, subprocess, tempfile, threading, time, queue
 
 
+def new_home():
+    """A fresh home for one app run. Folders open with a handler that does nothing: "Show in folder" falls back to
+    the desktop's default for folders, and on a runner that is whatever is installed (Ubuntu 26.04's runner: Microsoft
+    Edge), which then covers the window for the rest of the run."""
+    home = tempfile.mkdtemp(prefix="chvd-home-")
+    os.makedirs(os.path.join(home, "Documents"), exist_ok=True)
+    apps = os.path.join(home, ".local", "share", "applications")
+    os.makedirs(apps, exist_ok=True)
+    with open(os.path.join(apps, "chvd-test-no-folder-app.desktop"), "w") as f:
+        f.write("[Desktop Entry]\nType=Application\nName=No folder app (UI tests)\nExec=true %U\n"
+                "MimeType=inode/directory;\nNoDisplay=true\n")
+    os.makedirs(os.path.join(home, ".config"), exist_ok=True)
+    with open(os.path.join(home, ".config", "mimeapps.list"), "w") as f:
+        f.write("[Default Applications]\ninode/directory=chvd-test-no-folder-app.desktop\n")
+    return home
+
+
 class App:
     def __init__(self, app_dir, out_dir, display=":95", env=None):
         self.app_dir, self.out, self.display = app_dir, out_dir, display
         os.makedirs(out_dir, exist_ok=True)
-        self.home = tempfile.mkdtemp(prefix="chvd-home-")
-        os.makedirs(os.path.join(self.home, "Documents"), exist_ok=True)
+        self.home = new_home()
         self.env = dict(os.environ, HOME=self.home, DISPLAY=display, GTK_A11Y="none", CHUVADI_TIMING="1",
                         XDG_CONFIG_HOME=os.path.join(self.home, ".config"),
                         XDG_RUNTIME_DIR=tempfile.mkdtemp(prefix="chvd-xdg-"), NO_AT_BRIDGE="1")
@@ -32,10 +48,17 @@ class App:
         bus = subprocess.run(["dbus-daemon", "--session", "--fork", "--print-address=1", "--print-pid=1"],
                              env=self.env, capture_output=True, text=True, check=True).stdout.split()
         self.env["DBUS_SESSION_BUS_ADDRESS"], self.bus_pid = bus[0], int(bus[1])
-        self.procs.append(subprocess.Popen(["mutter", "--x11", "--replace"], env=self.env,
-                                           stdout=open(os.path.join(self.out, "mutter.log"), "w"),
-                                           stderr=subprocess.STDOUT))
+        # The window manager: mutter as on Ubuntu's desktop. GNOME 50 (Ubuntu 26.04) dropped mutter's X11 mode
+        # ("Unknown option --x11"), so there GNOME's other X11 window manager, metacity, stands in (test only).
+        wm_log = open(os.path.join(self.out, "mutter.log"), "w")
+        wm = subprocess.Popen(["mutter", "--x11", "--replace"], env=self.env, stdout=wm_log, stderr=subprocess.STDOUT)
         time.sleep(3)
+        if wm.poll() is not None and shutil.which("metacity"):
+            wm_log.write(f"\n[uitest] mutter --x11 ended ({wm.returncode}); using metacity\n")
+            wm_log.flush()
+            wm = subprocess.Popen(["metacity", "--replace"], env=self.env, stdout=wm_log, stderr=subprocess.STDOUT)
+            time.sleep(3)
+        self.procs.append(wm)
 
     def launch(self, *args, timeout=60):
         self.log = open(self.log_path, "w")
@@ -60,8 +83,7 @@ class App:
             self.proc.wait(10)
         except Exception:
             pass
-        self.home = tempfile.mkdtemp(prefix="chvd-home-")
-        os.makedirs(os.path.join(self.home, "Documents"), exist_ok=True)
+        self.home = new_home()
         self.env.update(HOME=self.home, XDG_CONFIG_HOME=os.path.join(self.home, ".config"))
         if gtk_settings:
             os.makedirs(os.path.join(self.home, ".config", "gtk-4.0"))
