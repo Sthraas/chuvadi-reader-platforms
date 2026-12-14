@@ -385,6 +385,7 @@ public static class Program
         s.AddScoped<IAppPaths, SessionAppPaths>();
         s.AddScoped<ISessionSources, PortalSessionSources>(); // WT-34, D-230: a session file opens only this session's uploads, by name
         s.AddScoped<IAppearanceStorage, PortalAppearanceStorage>(); // W-10 (D-247): appearance kept in the person's browser
+        s.AddScoped<IAppLifecycle, PortalLifecycle>(); // WT-38 (D-249): the browser's Back goes to the Ui first
         // W-13 (D-247 (a)): files are read, and file tools run, in engine processes: 768 MB heap under a 1 GB cap (which
         // the engine sets on itself on Linux), the viewing engine started with the person's first document, so a person
         // who opens nothing holds none. A file that crashes or exhausts the reader ends its engine, not the worker.

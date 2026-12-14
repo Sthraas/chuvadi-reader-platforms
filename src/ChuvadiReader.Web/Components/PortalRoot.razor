@@ -5,6 +5,7 @@
 @using ChuvadiReader.Web.Auth
 @using ChuvadiReader.Web.Files
 @using ChuvadiReader.Web.Platform
+@using Microsoft.AspNetCore.Components.Routing
 @implements IDisposable
 @inject ViewportReporter Viewport
 @inject OpenTabs Tabs
@@ -13,6 +14,8 @@
 @inject LeaveGuard Leaving
 @inject ChuvadiReader.Core.Reader.TabsService Documents
 @inject ILogger<PortalRoot> Log
+@inject NavigationManager Nav
+@inject ChuvadiReader.Platform.IAppLifecycle Lifecycle
 @inject Microsoft.Extensions.Options.IOptions<ChuvadiReader.Web.Hosting.PortalOptions> Options
 
 <MaintenanceBanner />
@@ -97,6 +100,8 @@
                 var every = TimeSpan.FromTicks(Math.Clamp(Options.Value.IdleTimeout.Ticks / 30, TimeSpan.FromSeconds(5).Ticks, TimeSpan.FromMinutes(1).Ticks));
                 await Browser.TrackActivityAsync(every);
                 Leaving.Start();
+                // WT-38 (D-249 (a)): the browser's own Back goes to the Ui first (Find, a card, measuring close).
+                _back = Nav.RegisterLocationChangingHandler(OnLocationChangingAsync);
             }
             catch (Microsoft.JSInterop.JSDisconnectedException)
             {
@@ -104,5 +109,36 @@
         }
     }
 
-    public void Dispose() => _registration?.Dispose();
+    private IDisposable? _back;
+
+    /// <summary>WT-38: a browser Back (not the app's own navigation) is offered to the Ui as Back; when something on
+    /// top takes it, the navigation is held, so the page and its address stay.</summary>
+    private async ValueTask OnLocationChangingAsync(LocationChangingContext context)
+    {
+        if (Lifecycle is not PortalLifecycle life)
+        {
+            return;
+        }
+
+        bool fromBack;
+        try
+        {
+            fromBack = await Browser.TakeBackAsync(context.CancellationToken);
+        }
+        catch (Exception ex) when (ex is Microsoft.JSInterop.JSException or Microsoft.JSInterop.JSDisconnectedException or OperationCanceledException or InvalidOperationException)
+        {
+            return;
+        }
+
+        if (fromBack && life.RaiseBack())
+        {
+            context.PreventNavigation();
+        }
+    }
+
+    public void Dispose()
+    {
+        _registration?.Dispose();
+        _back?.Dispose();
+    }
 }

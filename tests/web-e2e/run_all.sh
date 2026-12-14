@@ -50,6 +50,7 @@ for e in "${engines[@]}"; do
     run arrange-signout "$e" 600 arrange_signout.py "$base" "$pdf" "$out"
     run encoding-picker "$e" 600 encoding_picker.py "$base" "$out"
     run mark-zoom "$e" 600 mark_zoom.py "$base" "$pdf"
+    run phone-back "$e" 600 phone_back.py "$base" "$pdf"
     [[ $e == chromium ]] || {
         run crash "$e" 600 worker_crash.py "$base" "$pdf" "$root" "$log"
         run lost "$e" 600 worker_lost.py "$base" "$root" "$log" --runs 3
