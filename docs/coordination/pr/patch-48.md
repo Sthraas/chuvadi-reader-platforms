@@ -7,6 +7,10 @@ Building on platform/foundation, based on Reader main 263d085 (patch 47 merged, 
 1. **Deep work looks again once a thread has counted itself busy** (build log 150; held from 47). Mobile UI's 2-core flake: work that arrived while a thread had taken its own but still counted free waited for the first piece instead of getting a thread. `DeepWorkTests.Work_that_comes_while_a_thread_is_taking_its_own_gets_a_thread_too` (fails without, passes with).
 2. **Two tests judge against what they measure under the same load** (build log 152). The sheet-stop test compares sheet 2's wait to start with its own drawing time, and still fails when the sheet isn't stopped (proved). The engine time-limit test allows 15 s against its 60 s spin.
 
+3. **Find opened again comes with the last search's words highlighted** (build log 153; WT-40, Web Test's lean (a), taken overnight for Arun to confirm). `FindAgainHighlightsTests`.
+
+**Paused 15 Dec 00:38 (coordinator, Arun's instruction):** no new work until told to resume.
+
 **Open items:**
 
 - **M-34's macOS 26 remainder:** WebKit keeps VoiceOver's stand-in pointer pressed. The Mac host can't do it cleanly (Mac chat, 23:48). Lean (a), a known macOS 26 VoiceOver limitation for this release with the WebKit part filed with Apple, so no code here. (c), rails that expand only on `open` and not on CSS hover, would hide the look but not the lost drag, and changes every rail for the mouse.

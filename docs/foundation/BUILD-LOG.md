@@ -1836,3 +1836,9 @@ Checked each against the code as it is now:
   - **Failure (Web UI, a Windows run on a docs-only commit):** missed its 4 s line once.
   - **Now:** 15 s. The spin is 60 s, so anything well under it still proves that the 800 ms limit ended the request; ending the engine can take seconds on a busy Windows runner.
 - **Proof:** Platforms solution 0 warnings; Core 547 of 557 (10 skipped), Hosting 220, WebUi 61, Mobile 16.
+
+### 153. Patch 48, piece 3 (overnight, on Web Test's lean (a), for Arun to confirm): Find opened again comes with the last search's words highlighted (WT-40) (15 Dec)
+- **The finding (Web Test, platform/web-test c35a7cc9, DECISIONS-FOR-ARUN item 6):** Ctrl F after a search reopens Find with the old words and the cursor at their end, so typing adds to them ("Line 5:page"). N-8 (D-254) covered only words taken from a selection.
+- **The change (Web Test's (a)):** the PDF's Find highlights the box's words when it opens with a last search in it, as it does for a selection (`focusSelect`). The viewers' Find does the same when its box isn't empty. Typing replaces them; Enter searches again. To undo it, revert this piece's two Ui lines.
+- **Proof:** new `FindAgainHighlightsTests`. Web UI's `FindFromSelectionHighlightsTests` reads the widened line. Hosting 221 of 221, Core 547 of 557 (10 skipped), WebUi 61, Mobile 16; 0 warnings.
+- **15 Dec 00:38, coordinator (Arun's instruction, to save usage):** after this piece, Foundation stops. No new work or runs; check-ins every 60 minutes, looking only, until Arun or the coordinator says resume.
