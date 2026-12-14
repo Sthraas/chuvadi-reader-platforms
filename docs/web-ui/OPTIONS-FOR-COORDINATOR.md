@@ -408,7 +408,7 @@ Measured in Chromium, Firefox and WebKit at 360, 390 and 412 px, with two files 
   - Not applied on `platform/web-ui` until Arun chooses.
 
 ### N-2. Should the portal read PDFs in the engine process too? (D-238 engine step 1)
-**14 Dec 10:00: with Arun now, lean (a) after release.**
+**14 Dec 11:22: Arun chose (a) (D-250): one engine per signed-in person with a session cap, after release. Nothing to do before release.**
 **Correction (check-in 2, 3 Dec 06:40): my first framing below overstated the risk.** The portal already runs **one worker process per signed-in person** (gateway mode, required outside Development; `docs/web/DEPLOYMENT-RUNBOOK.md`). So a crashing file never takes the portal down for others. Since Web's 1c00a32 (W-2), the person whose worker died sees "Your documents were closed" with Start again.
 
 What an engine inside each worker would still add: a bad PDF would stop only **that file's** reader (the D-238 bar with Try again / Close the file), not close **all** of that person's open documents. So the real choice is:
@@ -468,7 +468,7 @@ Since a GitHub advisory (GHSA-rqwp-67g9-2w53, high) now covers `Microsoft.Extens
 - **My lean: (a).** The diff is ready and proved here: 788 tests pass and the restore is clean with the audit on (`proposal/foundation-nu1903-components-web-10.0.16.patch`).
 
 ### N-7. D-247's footer: "Saved in this browser" shows under every Settings page, but only appearance is kept
-**14 Dec 10:00: with Arun now (coordinator, D-249 note).**
+**14 Dec 11:22: Arun chose (b) (D-250): "Appearance is saved in this browser". Diff `proposal/web-ui-n7-settings-footer-appearance.patch` sent to the Foundation for patch 45.**
 D-247 keeps appearance settings only (theme, size, name). The footer sits under all Settings pages, so on Reading or Saving it says "Saved in this browser" for changes the portal doesn't keep.
 - **(a) As decided:** "Saved in this browser" everywhere. Pros: short, and decided. Cons: half true on the other pages.
 - **(b) "Appearance is saved in this browser".** Pros: true on every page. Cons: a few more words.

@@ -796,3 +796,15 @@ Branches checked: `platform/foundation-pr` 5e63202, `platform/foundation` e2fb8c
 
 ### 3. Next
 - Take patch 44 when PR #38 merges; then patch 45 as it comes. Session round-trip check into `test/`.
+
+## 2026-12-14 — session 49 (coordinator 11:22: patch 44 merged, D-250)
+
+### 1. Patch 44 taken
+- Reader main **5b1efb8** (PR #38, 11:19 IST). Its shared code equals foundation-pr44 c48fed0f; merged that into `platform/web-ui`. Histories split again (conflicts in Core/Hosting/engine files, PortalWordingTests, the Foundation's build log), so I took the Foundation's files exactly and kept my preview line in the slnx. Shared code equal to Reader main 5b1efb8.
+- Restore **clean with the audit on** (NU1903 gone); build 0 warnings; tests 538 + 16 + 61 + 200 = **815 pass**. The portal checks on this same code passed this morning (dry run 2f12320a = c48fed0f): footer, Excel footer, drop-to-open, rails, sweep (only the two intended changes).
+- Pushed 2c4a7b35; CI run 49223708 started.
+
+### 2. D-250
+- N-7 (b): diff for patch 45 written and proved (829 tests; footer in three browsers on four profiles; Windows unchanged) — HOOKS-FOR-APPROVAL.md. Heads-up there for Web and Web Test (their checks look for the old words).
+- N-2 (a): one engine per signed-in person with a session cap, after release; logged, nothing before release.
+- Also this morning: patch 45 (foundation-pr45, 13 pieces) dry run before the N-7 change — 829 tests; rail_frames, rails, drop_overlay, signout_card 0 problems; footer 12/12.
