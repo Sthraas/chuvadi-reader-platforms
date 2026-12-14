@@ -880,3 +880,9 @@ out.
     and memory proofs pass on every finished leg.
   - 13:48 IST: run 49225993177 (engine on for every phase) also 0 failed on macos-15-intel. **c622892b (patch 45) is
     green on all four runners, engine off and engine on**; deep nesting and memory proofs pass on all eight legs.
+- **14 Dec, 15:30 IST — engine on by default, prepared (not the default yet).** The coordinator's go comes after Mac
+  Test's sign-off (now likely 15 Dec; M-30 on 15-Intel goes into patch 47). The change waits as
+  `docs/mac/engine-on-by-default.patch`: `MacParseEngineHost.HasEngine` is on unless the kit's `CHVD_NO_ENGINE=1`;
+  the workflow's `mac_engine` input becomes `mac_no_engine` (comparison runs reading in the app); the smoke drops
+  `CHVD_MAC_ENGINE` and adds a check that a plain launch reads its PDFs in the engine (or, with `CHVD_NO_ENGINE=1`,
+  that none starts). On the go: apply it, delete the patch file, CI on all four, head to the coordinator.
