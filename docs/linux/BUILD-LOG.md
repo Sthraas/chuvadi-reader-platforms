@@ -1251,3 +1251,6 @@ appearance footer on the portal; the desktop footer still reads "Changes save au
 engine's bookkeeping (`EngineLedger`) and takes Linux's finding 8 (36c). Tests: Reader 546 passed, 10 skipped; host kit
 220/220; Web Ui 61/61; Mobile Ui 16/16; Linux 119/119. (A dry run of 47's shared code on 14 Dec passed the engine and
 recovery UI steps 12/12.) Full UI pass and CI follow.
+- **Full UI pass on patches 46 and 47 (`9e998b0b`'s build): 132/132.** 36c: app 457 → 551 → 550 MB (93 MB kept, line
+  100), no relief pass; the engine 84 → 544 → 84 MB. Passes, but the relief still doesn't run for this drawing, so
+  36c stays near its line; to look at again when work resumes (not started: Arun's 00:38 IST pause).
