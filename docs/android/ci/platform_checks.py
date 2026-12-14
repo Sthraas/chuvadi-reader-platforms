@@ -27,6 +27,7 @@ app produced. Screenshots and raw evidence go to the results folder.
      back to full screen
   9. AT-46: Open with a PDF and a .txt while Arrange is showing → a new tab in the Reader (not the shelf)
   10. D-202 step 4: the viewing engine runs as :engine; killed, the next PDF draws on a new engine in the same app
+  11. AT-51: five cold restarts, each opening the Reader: the restored document is painted, not Home
 Writes platform.json; exits 1 if any check fails.
 
     platform_checks.py <results-dir>
@@ -1440,6 +1441,43 @@ check("D-202: after the engine is killed, the next PDF opens and draws on a new 
        "tabs": [tabs0, st.get("tabs")]})
 engine_log = [ln for ln in adb("logcat", "-d", "-s", "Chuvadi:I").splitlines() if "Engine view started" in ln]
 print("engine starts:", engine_log[-3:])
+
+# ── 11. AT-51 (Android Test R29, R30: 2 of 8 tablet runs since the engine moved out): after a cold restart, the
+# Reader shows the restored document, not Home. As their DR-6: force-stop, start as the launcher does, open the Reader
+# (Blazor.navigateTo('/reader')), and wait for a painted page. Five times, with what is on screen and in the log each time.
+AT51_RUNS = 5
+at51 = []
+
+
+def drawn_now():
+    try:
+        return bool(cdp.evaluate(DRAWN_JS))
+    except SystemExit:
+        return False
+
+
+for i in range(AT51_RUNS):
+    adb("logcat", "-c")
+    adb("shell", "am", "force-stop", PKG)
+    time.sleep(1)
+    launch()
+    wait_for(lambda s: s.get("route") is not None, 40, "the app after a cold start")
+    try:
+        cdp.evaluate("Blazor.navigateTo('/reader')")
+    except SystemExit:
+        pass
+    painted = wait_for(lambda s: (s.get("route") or "").startswith("/reader") and s.get("pages", 0) > 0 and
+                       drawn_now(), 40, f"AT-51 run {i + 1}: a painted page")
+    ok = (painted.get("route") or "").startswith("/reader") and painted.get("pages", 0) > 0
+    home = "Pick up where you left off" in (painted.get("text") or "")
+    shot(f"p16-at51-{i + 1}")
+    log = [ln for ln in adb("logcat", "-d", "-s", "Chuvadi:V", "chromium:I").splitlines()
+           if re.search(r"Engine|Restore|reader|NavigateTo|error|Error", ln)][-12:]
+    at51.append({"run": i + 1, "ok": ok, "route": painted.get("route"), "pages": painted.get("pages"), "homeShown": home,
+                 "tabs": painted.get("tabs"), "log": log if not ok else []})
+    print(f"AT-51 run {i + 1}: {'painted' if ok else 'NOT painted'} route {painted.get('route')} pages {painted.get('pages')} home {home}")
+check(f"AT-51: after a cold restart the Reader shows the restored document, {AT51_RUNS} of {AT51_RUNS}",
+      all(r["ok"] for r in at51), {"runs": at51})
 
 # D-251: the 512 MB heap cap applies to the Reader's own process too. After every check above, how much the app and
 # the engine hold (PSS, from Android), and no OutOfMemoryException in either.

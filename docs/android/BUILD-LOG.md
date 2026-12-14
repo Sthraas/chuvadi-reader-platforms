@@ -1487,3 +1487,10 @@ d7666f1 (patch 45 merged in; clean).
   workflow's time limit after 8 good runs (its runs show the same pattern: engine ready about 1 s, before the Ui); the
   API 35 jobs stop at the WebView update screen, as designed, so they have no Reader stages.
 - **This head (fba6e6c) is the build for Android Test's engine round.**
+
+**Check-in, 14 Dec 15:25 IST.** Main still 172d177; `platform/foundation-pr46` 38ed5fa (not merged, no P-14 yet);
+Mobile UI d7666f1. Android Test round 30 (e52ae82, on ba5be3c): AT-37 and AT-43 closed, AT-49 reopened on tablets
+(Foundation/Mobile UI), no crash or ANR from the app or the engine anywhere, AT-31 (SV-38) PASS on all four, upgrade 7/7.
+**AT-51 (S2, mine):** after a cold restart and opening the Reader, 2 of 8 tablet runs since the engine moved out showed
+Home with the tabs restored and no page for 40 s. New platform check 11 repeats their DR-6 five times per device, with a
+screenshot and the log each time, to reproduce it here before changing anything.
