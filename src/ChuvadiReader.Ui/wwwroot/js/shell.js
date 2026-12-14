@@ -49,6 +49,7 @@ function radioKey(e) {
 // and the field is drawn and focused a moment later. Keys typed in that moment went to the page: lost, or taken as
 // one-key commands ("layer" searched "ayer"). They are held here and put into the field when it takes the focus.
 let typeAhead = null;
+export const FindTypeAheadMs = 3000;   // M-36: the Intel VM took over 1.5 s to focus the Find box
 export function expectTyping(ms) { typeAhead = { buf: '', until: performance.now() + (ms || 1500) }; }
 function typeAheadKey(e) {
     if (!typeAhead) return false;
@@ -118,6 +119,9 @@ export function init(dotnetRef) {
             const box = document.querySelector('.mk-text.sel .mk-ta');
             if (box) { try { box.focus({ preventScroll: true }); } catch { } return; }
         }
+        // M-36 (15-Intel, Mac Test run 49264851389): Ctrl F's Find box is drawn, then focused a moment later (on the VM,
+        // more than 1.5 s); the first letters typed went to the page. Held as for Ctrl K until the box takes the focus.
+        if (c === 'Ctrl F' && document.querySelector('.rdesk')) expectTyping(FindTypeAheadMs);
         if (READER_OWNED.has(c)) return;
         if (c === 'Ctrl O' || c === 'Ctrl P' || c === 'Ctrl S' || c === 'Ctrl Shift S' || c === 'Ctrl B' || c === 'F11' || c === 'Ctrl Y') {
             e.preventDefault();
@@ -198,12 +202,27 @@ export function dispose() {
 let railsOn = false;
 let lastClick = null;
 export const TwinClickMs = 400;
+// M-34 (macOS 26, Mac Test run 49232918547): an Accessibility press (VoiceOver's VO-Space) brings a stand-in mouse
+// pointer at 0,0 with no movement. Its pointerover would open a rail and it takes pointer capture; macOS 15 lets go
+// with a pointerout, macOS 26 never does, and the next real drag on the page is lost. So a stand-in neither opens a
+// rail nor keeps capture, and the rail closes once the press's pointerless click has acted. A stand-in is a mouse
+// pointer at 0,0 with no movement that comes just after a touch on the same rail (the log: touch over and down, then
+// the stand-in), so a real mouse, even one resting in the corner, is never taken for one.
+export const StandInMs = 1000;
+export const StandInAfterTouchMs = 300;
+let standIn = null;     // { id, at } of the last stand-in pointer seen
+let lastTouch = null;   // { rail, at } of the last touch over or down on a rail
+const recentStandIn = (e, id) => standIn !== null && e.timeStamp - standIn.at < StandInMs && (id === undefined || id === standIn.id);
 export function watchRails() {
     if (railsOn) return;
     railsOn = true;
     const railOf = n => (n && n.closest ? n.closest('.srail') : null);
+    const noteTouch = e => { if (e.pointerType === 'touch' && railOf(e.target)) lastTouch = { rail: railOf(e.target), at: e.timeStamp }; };
+    const isStandIn = e => e.pointerType === 'mouse' && e.clientX === 0 && e.clientY === 0 && !e.movementX && !e.movementY
+        && lastTouch !== null && e.timeStamp - lastTouch.at < StandInAfterTouchMs && railOf(e.target) === lastTouch.rail;
     document.addEventListener('pointerover', e => {
-        if (e.pointerType === 'touch') return;
+        if (e.pointerType === 'touch') { noteTouch(e); return; }
+        if (isStandIn(e)) { standIn = { id: e.pointerId, at: e.timeStamp }; return; }
         const r = railOf(e.target);
         if (r && !r.classList.contains('open')) r.classList.add('open');
     }, true);
@@ -212,12 +231,27 @@ export function watchRails() {
         const r = railOf(e.target);
         if (r && !r.contains(e.relatedTarget)) r.classList.remove('open');
     }, true);
+    // M-30 (15-Intel, Mac Test run 49253385084) shares the shape: the VM's touch pointer takes capture at 0,0 on a
+    // rail control, and in the misses the next real clicks are lost. A capture taken at 0,0 on a rail, by any pointer,
+    // is never a real finger or mouse there, so it is let go too.
+    document.addEventListener('gotpointercapture', e => {
+        const atOrigin = e.clientX === 0 && e.clientY === 0 && !e.movementX && !e.movementY && railOf(e.target) !== null;
+        if (!recentStandIn(e, e.pointerId) && !atOrigin) return;
+        try { e.target.releasePointerCapture(e.pointerId); } catch { /* already gone */ }
+    }, true);
     document.addEventListener('pointerdown', e => {
+        noteTouch(e);
         for (const r of document.querySelectorAll('.srail.open')) {
             if (!r.contains(e.target)) r.classList.remove('open');
         }
     }, true);
     document.addEventListener('click', e => {
+        // The press's own click has no pointer: once it has acted, put away the rail the stand-in may have opened.
+        if (!(typeof e.pointerId === 'number' && e.pointerId > 0 && e.pointerType) && recentStandIn(e)) {
+            const r = railOf(e.target);
+            if (r) setTimeout(() => r.classList.remove('open'), 0);
+            standIn = null;
+        }
         const control = e.target && e.target.closest ? e.target.closest('button, [role="button"], [role="menuitem"], [role="switch"], [role="tab"], a, label, input') : null;
         if (!control) { lastClick = null; return; }
         // A pointer's own click only: a keyboard's (Enter, Space) has no pointer type and is never a twin.
