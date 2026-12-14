@@ -1801,3 +1801,10 @@ Checked each against the code as it is now:
 - **The change:** the line is recorded (`dying.TrySetResult`), then the engine is ended.
 - **Proof:** `EngineReasonPerEngineTests` and `EngineLedgerTests` 30 runs each way: 1 failure before, 0 after; then `EngineReasonPerEngineTests`, `EngineLedgerTests` and `EngineClientTests` 60 more runs, 0 failures.
 - **D-254 (Arun, 18:13): N-8 (b)**, highlight the words Ctrl F puts in the Find box so typing replaces them. Web UI sends the exact diff with proofs; it lands as the next piece of patch 47.
+
+### 148. Patch 47, piece 11: Find's count shows as soon as the search has its matches (AT-53, and AT-49's count that stayed "…"; coordinator's list item 4) (14 Dec)
+- **The finding (Android run 119, platform/android 6cfe0419):** Enter to Find's count on a 12-page file took 4.3–4.9 s on the emulators (harness polling included), the same with and without the engine. So it isn't the engine. My first guess, a fresh writing-job engine per search, was wrong; Android's numbers show it.
+- **Measured here:** the search itself (`RedactService.SearchAsync`, in the app, 12 A4 pages of text) takes 107 ms cold and 31–48 ms after. Not the search either.
+- **The cause:** `RunFindSearch` kept the count at "…" until `JumpToFindMatch` returned. `scrollToMatch` waits for the match's page to be drawn (up to 1.5–2 s) and then for the smooth scroll to land, which on the emulators is seconds. Android Test's F-03 looked at the count 2 s after Enter, so it saw "…" (AT-49's "the search never finishes").
+- **The change:** the count is shown (`_findSearching = false`, a render) the moment the matches are in, before the jump.
+- **Proof:** `FindCountShowsAtOnceTests` (the count is set and drawn before the jump; fails without the change). Hosting 218 of 218, Core 546 of 556 (10 skipped), WebUi 61, Mobile 16; 0 warnings. Live check: Android Test's F-03 count after 2 s, and Android's AT-53 timing.

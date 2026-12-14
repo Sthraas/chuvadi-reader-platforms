@@ -2524,6 +2524,10 @@
             _findByPage = _findMatches.GroupBy(m => m.PageIndex).ToDictionary(g => g.Key, g => g.ToList());
             _lastFindQuery = _findQuery;
             _findIndex = _findMatches.Count > 0 ? 0 : -1;
+            // AT-53 (AT-49's count that stayed "…"): the count is known now; it shows before the jump, which waits
+            // for the match's page to be drawn and the scroll to land (seconds on a slow device).
+            _findSearching = false;
+            StateHasChanged();
             if (_findIndex == 0) await JumpToFindMatch();
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
