@@ -9,7 +9,7 @@
 <div class="mdv">
     @if (_error is not null)
     {
-        <ViewerMessage IconName="warning" Error="true" Text="@_error" Detail="@_errorDetail" OnClose="OnStopOpening" />
+        <ViewerMessage IconName="warning" Error="true" Text="@_error" Detail="@_errorDetail" OnClose="OnStopOpening" OnRetry="RetryCallback" />
     }
     else if (_doc is null || _render is null)
     {
@@ -196,4 +196,7 @@
 
     protected override ValueTask DisposeCoreAsync() =>
         ShowSource || _render is null ? ValueTask.CompletedTask : new(JsVoidAsync("detach", _scroll));
+
+    /// <summary>B-44: Try again after the file stopped the reader.</summary>
+    protected override Task RetryAsync() => LoadAsync();
 }

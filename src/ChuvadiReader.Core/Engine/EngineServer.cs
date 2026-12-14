@@ -19,6 +19,7 @@ public sealed partial class EngineServer
     private readonly Dictionary<int, Documents.WorkbookView> _books = new();   // D-202 B1: too large to send whole
     private readonly bool _tests;
     private readonly List<byte[]> _held = new();
+    private readonly List<IntPtr> _nativeHeld = new();   // TestNativeAllocate: memory taken outside .NET, as a library's native code would
     private int _nextId;
 
     /// <param name="tests">Honour the testing requests (deep recursion, allocation, spin, crash). Only the tests and
@@ -45,7 +46,7 @@ public sealed partial class EngineServer
         {
             try
             {
-                while (EngineWire.Read(input, code => code == EngineWire.RunJob ? EngineWire.MaxJobFrame : EngineWire.MaxFrame) is { } frame)
+                while (EngineWire.Read(input, code => EngineWire.CarriesFile(code) ? EngineWire.MaxJobFrame : EngineWire.MaxFrame) is { } frame)
                 {
                     if (frame.Code == EngineWire.Cancel)
                     {
@@ -142,20 +143,23 @@ public sealed partial class EngineServer
 
             case EngineWire.LoadWord:
             {
-                // Engine step 2: read here with the app's own reader and limits; the model goes back as JSON.
-                var r = EngineWire.Read<WordRequest>(payload);
-                var view = Documents.DocxViewService.ReadHere(r.Path, r.Password, r.ServerSide, CancellationToken.None);
+                // Engine step 2: read here with the app's own reader and limits; the model goes back as JSON. B-45: the
+                // app read the file's bytes (with a cancel) and sent them, so a stuck disk never reaches the engine.
+                var (head, bytes) = EngineJobs.Unpack(payload, "request");
+                var r = System.Text.Json.JsonSerializer.Deserialize(head.Span, EngineJson.Default.WordRequest)!;
+                var view = Documents.DocxViewService.ReadHere(r.Path, bytes.ToArray(), r.Password, r.ServerSide, CancellationToken.None);
                 return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(view, EngineJson.Default.WordView);
             }
 
             case EngineWire.LoadWorkbook:
             {
-                var r = EngineWire.Read<WorkbookRequest>(payload);
+                var (head, bytes) = EngineJobs.Unpack(payload, "request");   // B-45: the bytes the app read
+                var r = System.Text.Json.JsonSerializer.Deserialize(head.Span, EngineJson.Default.WorkbookRequest)!;
                 var service = new Documents.XlsxViewService
                 {
                     Culture = r.Culture is null ? null : System.Globalization.CultureInfo.GetCultureInfo(r.Culture),
                 };
-                var loaded = service.Load(r.Path, r.Password);
+                var loaded = service.LoadBytes(bytes.ToArray(), r.Password);
                 var whole = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(loaded, EngineJson.Default.WorkbookView);
                 if (whole.Length <= r.MaxBytes) return [EngineWire.WholeModel, .. whole];
 
@@ -172,8 +176,9 @@ public sealed partial class EngineServer
 
             case EngineWire.LoadText:
             {
-                var r = EngineWire.Read<TextRequest>(payload);
-                var doc = new Documents.TextViewService(r.MaxBytes).Load(r.Path, r.CodePage);
+                var (head, bytes) = EngineJobs.Unpack(payload, "request");   // B-45: the bytes the app read
+                var r = System.Text.Json.JsonSerializer.Deserialize(head.Span, EngineJson.Default.TextRequest)!;
+                var doc = new Documents.TextViewService(r.MaxBytes).FromBytes(r.Path, bytes.ToArray(), r.CodePage);
                 return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(doc with { Lines = [] }, EngineJson.Default.TextDocument);   // the app splits the lines
             }
 
@@ -288,7 +293,7 @@ public sealed partial class EngineServer
                 return [];
             }
 
-            case >= EngineWire.TestDepth and <= EngineWire.TestCrash when _tests:
+            case >= EngineWire.TestDepth and <= EngineWire.TestNativeAllocate when _tests:
                 return Test(op, EngineWire.Read<TestRequest>(payload).Amount);
             default:
                 throw new InvalidDataException($"Unknown engine request {op}.");
@@ -317,7 +322,7 @@ public sealed partial class EngineServer
     public static ErrorReply Describe(Exception ex) => ex switch
     {
         Chuvadi.Pdf.Primitives.PdfPasswordRequiredException p => new("password", ex.Message, p.PasswordSupplied),
-        Documents.DocumentViewException v => new("view", ex.Message, Reason: v.Reason.ToString()),   // step 2: as the viewer knows it
+        Documents.DocumentViewException v => new("view", ex.Message, Reason: v.Reason.ToString(), Detail: v.InnerException?.Message),   // step 2: as the viewer knows it, with the system's own text for Details (WT-10)
         // Step 3: the tools' own refusals come back as the same exceptions, so the Ui says them as before.
         Documents.LockNeedsPasswordException l => new("lock", ex.Message, Reason: l.Need.ToString()),
         Documents.AssembleNeedsOwnerException a => new("assemble", ex.Message, Reason: a.FileName),
@@ -346,10 +351,23 @@ public sealed partial class EngineServer
                 for (var i = 0; i < amount; i++) _held.Add(GC.AllocateUninitializedArray<byte>(1024 * 1024));
                 foreach (var b in _held) b[0] = 1;
                 return [];
+            case EngineWire.TestNativeAllocate:
+                // E-1 (D-240): memory outside the managed heap, in 64 MB blocks, which the heap cap doesn't see. Under
+                // the Linux engine's RLIMIT_DATA a block past the cap is refused (malloc returns null), which .NET
+                // reports as OutOfMemoryException: the "memory" answer, and the engine stays up.
+                for (var i = 0; i < (amount + 63) / 64; i++)
+                {
+                    var block = System.Runtime.InteropServices.Marshal.AllocHGlobal(64 * 1024 * 1024);   // malloc on Linux
+                    System.Runtime.InteropServices.Marshal.WriteByte(block, 1);
+                    _nativeHeld.Add(block);
+                }
+
+                return [];
             case EngineWire.TestSpin:
                 var until = Environment.TickCount64 + amount;
                 while (Environment.TickCount64 < until) { }
                 return [];
+            case EngineWire.TestCrash:
             default:
                 if (amount == 0) Environment.FailFast("Engine test crash.");
                 Recurse(int.MaxValue);   // a real stack overflow: can't be caught; the process ends
