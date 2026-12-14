@@ -3055,6 +3055,32 @@ def m34_probe():
            tries=tries, new_webcontent_reports=new)
 
 
+@case("M-36 typing straight after ⌘F lands in the Find field")
+def m36_find_typing():
+    """15-Intel lost the first letters typed 1.5 s after ⌘F (NEW-4, run 49264851389: 'page' became 'ge').
+    Waits of 0.3, 0.8 and 1.5 s after ⌘F, two tries each, on a PDF; each try must leave the whole word in the field."""
+    tries, bad = [], []
+    for wait in (0.3, 0.8, 1.5):
+        for k in range(2):
+            reset_state({"theme": "light"})
+            launch(settle=4)
+            open_doc(f"{FX}/five-pages.pdf", settle=4)
+            drive("key", "cmd+f")
+            time.sleep(wait)
+            type_keys("page")
+            time.sleep(1.0)
+            t = axdump(f"m36-{wait}-{k}")
+            vals = re.findall(r'AXTextField value="([^"]*)" @\d+,\d+ 2\d\dx', t)
+            d = {"wait": wait, "try": k, "field": vals[:1], "whole": "page" in vals}
+            if not d["whole"]:
+                d["shot"] = shot(f"m36-{wait}-{k}")
+                bad.append(f"{wait} s, try {k}: field {vals[:1]}")
+            tries.append(d)
+            quit_app()
+    record("M-36 typing straight after ⌘F lands in the Find field", "fail" if bad else "pass",
+           f"failed: {bad}" if bad else "6 of 6: the whole word in the Find field after 0.3, 0.8 and 1.5 s", tries=tries)
+
+
 def main():
     if A.suite == "pw":
         t4_6()
@@ -3082,7 +3108,11 @@ def main():
     if A.suite == "railse":
         rails(only_passes="e")
         return
+    if A.suite == "m36":
+        m36_find_typing()
+        return
     if A.suite == "p42":
+        m36_find_typing()
         new4()
         p36()
         right_click()
