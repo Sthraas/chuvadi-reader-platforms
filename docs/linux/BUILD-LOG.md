@@ -1204,3 +1204,11 @@ Merged without conflicts; every shared tree is identical to `5b1efb8`. The Windo
 
 Tests: Reader 538 passed, 10 skipped; host kit 200/200; Web Ui 61/61; Mobile Ui 16/16; Linux 119/119. Targeted UI
 steps 34f, 36b (next file in 0.3 s), 43 and 43b: 8/8. Full UI pass follows.
+- **Full UI pass on patch 44 (`73ecaf92`'s build): 131/131.** The first full pass with every step green since the
+  engine came in (36a–36c, 34f, 43 and 43b included). CI's `platforms` workflow passed, Windows included.
+
+### 79. Patch 45 merged (Reader main 172d177, D-252), on top of patch 44 (14 Dec)
+Merged without conflicts; every shared tree is identical to `172d177`. Patch 45 is shared Ui and Core only (WT-29,
+WT-32/AT-43, WT-33, WT-37, AT-37, AT-49, and a page in the render zone that still shows its stand-in is asked for
+again): no host, package or workflow change, so nothing to mirror on Linux. Tests: Reader 546 passed, 10 skipped;
+host kit 206/206; Web Ui 61/61; Mobile Ui 16/16; Linux 119/119. Full UI pass follows.
