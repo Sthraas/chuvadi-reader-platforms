@@ -1111,3 +1111,19 @@ Evidence:
   test for two device readings (the focused editor's `inputType` from `dumpsys input_method`; whether the tablet AVDs have a
   hardware keyboard, whose Gboard settings auto-capitalise on their own). Update in `for-android-test/AT-49-R30.md`.
 - AT-53 (Find count 2–3 s on tablets) and AT-51 are the engine / Android host's.
+
+## 14 Dec, 18:20: Foundation 38ed5fa (patch 46, D-253; Reader main 52ad1de) merged — head 315a56fe
+- Clean merge, same code as the 12:51 trial; portal-only in effect (greeting name kept with appearance; N-7 footer).
+  H-38 (hooks-22) still outstanding and still applies.
+- CI as the workflows run it: 0 warnings; ChuvadiReader.Tests 546 / 10 skipped; TrimProbe 62 / 62; Hosting 206,
+  WebUi 61, MobileUi 16 — 829 pass.
+- Touch suite on fresh hosts (hooks-22), all four sizes: 84 runs, **686 checks pass, 0 fail** (one run cut short by
+  the cloud environment restarting, then rerun from the start).
+- Android test (4d2f03b / cab8c10): agrees their tablet `command("Find")` went through the command bar, and Enter there
+  carries its capitalised word into the Find bar, so "only a fresh box". F-03 / DR-9 now reach Find through the rail,
+  and the new F-03c checks the command bar. The tablet AVDs already run with `hw.keyboard=no` and no Gboard, so my
+  keyboard guess was wrong and H-38 is the fix. Round 30e carries the `inputType` readings. AT-51 closing as their test.
+- **Ready for patch 47 (N-8 (b), D-254: Find's prefilled words highlighted so typing replaces them):** new
+  `tools/mobile-ui/findprefill.py` (tablet, by touch via the rail's Find). Today, as expected before patch 47: Find
+  reopens with "zephyrine" focused, caret at the end (9, 9), and typing appends ("zephyrinerot"). After patch 47 it
+  should show 0–9 selected and "rot" replacing.
