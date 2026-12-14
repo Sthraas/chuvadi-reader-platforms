@@ -1,0 +1,24 @@
+diff --git a/src/ChuvadiReader.Ui/wwwroot/js/shell.js b/src/ChuvadiReader.Ui/wwwroot/js/shell.js
+index 9166c815..f6fc8c5c 100644
+--- a/src/ChuvadiReader.Ui/wwwroot/js/shell.js
++++ b/src/ChuvadiReader.Ui/wwwroot/js/shell.js
+@@ -225,4 +225,19 @@ export function watchRails() {
+         }
+         lastClick = { control, id, at: now };
+     }, true);
++    // ── TEST-SIDE ONLY (Mac Test M-30 evidence on patch 44, never shipped): which events reach the rails ──
++    // Window-capture listeners see every event before the twin-click guard; 'click-passed' is logged after it,
++    // so a 'click' with no 'click-passed' right after it is a click the guard dropped.
++    const box = document.createElement('div'); box.id = 'chvd-m31-log';
++    box.style.cssText = 'position:fixed;left:0;bottom:0;width:640px;max-height:300px;overflow:hidden;z-index:99999;font:9px monospace;background:#ffd;color:#000;pointer-events:none';
++    document.body.appendChild(box);
++    let n = 0;
++    const log = (m) => { const d = document.createElement('div'); d.textContent = 'M31 ' + (++n) + ' ' + m; box.appendChild(d); while (box.childNodes.length > 28) box.removeChild(box.firstChild); };
++    const lab = (t) => { const b = t && t.closest ? t.closest('button') : null; return b ? (b.getAttribute('aria-label') || '').slice(0, 18) : (t && t.className ? String(t.className).slice(0, 14) : '-'); };
++    const line = (ty, e, r) => `${ty} pt=${e.pointerType || '-'} id=${e.pointerId === undefined ? '-' : e.pointerId} b=${e.button} bs=${e.buttons} x=${(e.clientX || 0).toFixed(0)} y=${(e.clientY || 0).toFixed(0)} on=${lab(e.target)} open=${r.classList.contains('open')} w=${r.getBoundingClientRect().width.toFixed(0)}`;
++    for (const ty of ['pointerover', 'pointerout', 'pointerdown', 'pointerup', 'pointercancel', 'mouseover', 'mousedown', 'mouseup', 'click', 'touchstart', 'touchend', 'gotpointercapture']) {
++        window.addEventListener(ty, e => { const r = railOf(e.target); if (r) log(line(ty, e, r)); }, true);
++    }
++    document.addEventListener('click', e => { const r = railOf(e.target); if (r) log(line('click-passed', e, r)); }, true);
++    log('watchRails log (p44) on ' + navigator.userAgent.slice(-30));
+ }

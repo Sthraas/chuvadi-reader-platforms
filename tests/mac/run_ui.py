@@ -1640,10 +1640,14 @@ def p26():
     open_doc(ctl, settle=4)
     press("Mark 2")
     time.sleep(1.5)
+    pointer_at_press = drive("mouseat")[1].strip()
+    rails_at_press = {n: [(lab, bw) for _, lab, _, _, bw, _, _, _ in v if lab == "Rectangle"] for n, v in rail_groups(axdump("p26-control-at-press")).items()}
+    shot_at_press = shot("p26-control-at-press")
     press("Rectangle", role="AXButton")
     time.sleep(1)
     _, _, win = main_centre()
-    k = {"window": win, "drag_window": [450, 200, 570, 300], "zoom": zoom_percent("p26-control-zoom")}
+    k = {"window": win, "drag_window": [450, 200, 570, 300], "zoom": zoom_percent("p26-control-zoom"),
+         "pointer_at_press": pointer_at_press, "rectangle_frame_at_press": rails_at_press, "shot_at_press": shot_at_press}
     # diagnostic (14 Dec): on macOS 26 this control draws nothing while a rail flyout is open — record the rails first
     k["before_shot"] = shot("p26-control-before-drag")
     k["rails_before"] = {n: len(v) for n, v in rail_groups(axdump("p26-control-before-drag")).items()}

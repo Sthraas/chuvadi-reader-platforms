@@ -607,6 +607,10 @@ case "rclick":
     clickAt(CGPoint(x: Double(arg(0))!, y: Double(arg(1))!), right: true)
 case "move":
     CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: Double(arg(0))!, y: Double(arg(1))!), mouseButton: .left)?.post(tap: .cghidEventTap)
+case "mouseat":
+    // where the pointer is now, in the same top-left screen points the other commands take
+    let loc = CGEvent(source: nil)?.location ?? .zero
+    print("\(Int(loc.x)),\(Int(loc.y))")
 
 case "key":
     sendKey(arg(0))
