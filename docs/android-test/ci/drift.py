@@ -112,7 +112,7 @@ if phone:
     tap_el("(" + VISQ + ")('.ph-ib', 'more')")
     f_ = tap_el("(" + VISQ + ")('.ph-sheet *', 'find')")
 else:
-    f_ = tap_el("(" + VISQ + ")('.rb, .lb-btn, .tb-cmd, button', 'find')")
+    f_ = tap_el("(" + VISQ + ")('.rb[aria-label=\"Find\"], .lb-btn', 'find')")
 time.sleep(1)
 for ch in "zephyrine":
     sh(f"input text {ch}")
@@ -205,6 +205,9 @@ sh(f"am start -W -n {component()}")
 cdp.close()
 cdp.connect(60)
 cdp.wait("!!(window.Blazor && Blazor.navigateTo)", 40)
+# AT-51 (Android, run 118): my navigate went in before Blazor had rendered, so the router showed Home under '/reader'.
+# Wait for Home to be drawn (as a person would see it) before going to the Reader.
+home_drawn = cdp.wait("/Pick up where you left off|Good (morning|afternoon|evening)|Open a document/.test(document.body.innerText)", 40)
 if not cdp.js("location.pathname.startsWith('/reader')"):
     cdp.js("Blazor.navigateTo('/reader')")   # a plain launch opens on Home; the tabs are kept
 t0 = time.time()
@@ -219,4 +222,4 @@ seen = cdp.js("({path: location.pathname, tabs: [...document.querySelectorAll('.
 eng = sh("pidof in.chuvadi.reader:engine; pidof in.chuvadi.reader")
 screencap(os.path.join(OUT, "cold-restart-after-watch.png"))
 R.check("DR-6 cold restart (session restored): box agrees with the page on screen and stays", steady(s),
-        {"(box, on screen)": brief(s), "page_painted": bool(painted), "seconds_to_paint": t_paint, "screen": seen, "engine_and_app_pids": eng})
+        {"(box, on screen)": brief(s), "home_drawn_first": bool(home_drawn), "page_painted": bool(painted), "seconds_to_paint": t_paint, "screen": seen, "engine_and_app_pids": eng})

@@ -250,8 +250,22 @@ st1 = state()
 R.check("F-02 next page moves the counter", st1.get("counter") != st0.get("counter"), {"before": st0.get("counter"), "after": st1.get("counter")})
 
 # F-03 Find
-command("Find")
+IME_READ = "dumpsys input_method | grep -E 'mCurMethodId|mInputShown|inputType|imeOptions|mCurId' | head -8"
+def ime_reading():
+    return {"input_method": sh(IME_READ).strip()[:900], "keyboards": sh("dumpsys input | grep -iE 'KeyboardType|keyboardType' | sort | uniq -c | head -6").strip()[:400]}
+if is_phone():
+    command("Find")
+else:
+    # Mobile UI (AT-49-R30.md): command("Find") on the tablet lands on the top bar's "Find or do anything (Ctrl K)",
+    # i.e. the command bar's box, not the Find bar. Use the rail's Find, as a person reaching for Find does.
+    rf = cdp.js("(() => { const b = [...document.querySelectorAll('.rb[aria-label=\"Find\"], .lb-btn[title^=\"Find (Ctrl F\"]')].find(x => x.getBoundingClientRect().width > 0);"
+                " if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+    if rf:
+        tap_css(rf[0], rf[1])
+    else:
+        command("Find")
 time.sleep(1.5)
+ime_find = ime_reading()          # Find box focused and empty: does the editor's inputType carry CAP_SENTENCES (0x4000)?
 for ch in "zephyrine":  # one key at a time, as a person types
     sh(f"input text {ch}")
     time.sleep(0.25)
@@ -273,6 +287,7 @@ if fst.get("count") in ("…", "...", ""):
     time.sleep(5)   # R30 tablets: "…" two seconds after Enter; does it finish later?
     fst["count_after_7s"] = cdp.js("(document.querySelector('.rfind-count')?.textContent || '').trim()")
 fst["count_shown_after_s"] = count_secs
+fst["ime_at_empty_box"] = ime_find
 shot("find")
 R.check("F-03 Find 'zephyrine' finds 1 match and goes to page 3", "1" in (fst.get("count") or "") and "3" in (fst.get("counter") or ""), fst)
 sh("input keyevent KEYCODE_BACK")
@@ -487,6 +502,29 @@ R.check("F-03b fast typing: the Find box keeps every character, like a plain fie
         {"find_box": find_val, "plain_field": ctl_val})
 sh("input keyevent KEYCODE_BACK")
 esc()
+
+# F-03c (tablet) the command bar, "Find or do anything" (Mobile UI's suggestion 2 in AT-49-R30.md): what it keeps of the
+# typed word, the editor's inputType, and whether Enter there finds the word.
+if not is_phone():
+    cb = cdp.js("(() => { const b = [...document.querySelectorAll('.tb-cmd')].find(x => x.getBoundingClientRect().width > 0);"
+                " if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+    if cb:
+        tap_css(cb[0], cb[1])
+        time.sleep(1.2)
+        ime_cmd = ime_reading()
+        for ch in "zephyrine":
+            sh(f"input text {ch}")
+            time.sleep(0.25)
+        cmd_box = cdp.js("(() => { const i = document.querySelector('.cmd-in'); return i ? [i.value, i.getAttribute('autocapitalize'), i.getAttribute('autocorrect')] : null; })()")
+        sh("input keyevent KEYCODE_ENTER")
+        time.sleep(7)
+        after = cdp.js("({count: (document.querySelector('.rfind-count')?.textContent || '').trim(), box: (document.querySelector('.rfind-box') || {}).value || null, hits: document.querySelectorAll('.rfind-hl').length})")
+        R.check("F-03c (AT-49) the command bar keeps 'zephyrine' as typed", bool(cmd_box and cmd_box[0] == "zephyrine"),
+                {"cmd_box": cmd_box, "ime_at_empty_box": ime_cmd, "after_enter_7s": after})
+        sh("input keyevent KEYCODE_BACK")
+        esc()
+    else:
+        R.check("F-03c (AT-49) the command bar keeps 'zephyrine' as typed", False, {"command_bar_button": None})
 
 # F-12 Back closes a sheet/card first, then walks out
 def _open_something():

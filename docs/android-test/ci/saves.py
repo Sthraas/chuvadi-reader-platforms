@@ -912,14 +912,32 @@ def sv12_zoom():
     if not pick_open("sv-zoom.pdf")["opened"]:
         R.check("SV-12 file opened through the picker", False, None)
         return
-    r0 = cdp.js(PAGE0)
+    # Phone-35 missed 3 of 6 rounds with the page unchanged (388 → 388): the pinch went in straight after the file opened,
+    # while the page was still being laid out. Wait for a painted page whose width holds still, as a person would see it.
+    cdp.wait("document.querySelectorAll('.rpage svg, .rpage img, .rpage canvas').length > 0", 20)
+    r0, steady_w = cdp.js(PAGE0), False
+    for _ in range(10):
+        time.sleep(0.8)
+        r_ = cdp.js(PAGE0)
+        if abs(r_[2] - r0[2]) < 1:
+            steady_w = True
+            break
+        r0 = r_
     c = to_screen(r0[4] / 2, r0[5] / 2)
     span = min(to_screen(r0[4], 0)[0], 1000)
-    touch("pinch", c[0], c[1], round(span * 0.25), round(span * 0.8), 600)
-    time.sleep(2)
-    r1 = cdp.js(PAGE0)
+    tries = []
+    for attempt in (1, 2):
+        touch("pinch", c[0], c[1], round(span * 0.25), round(span * 0.8), 600)
+        time.sleep(2)
+        r1 = cdp.js(PAGE0)
+        vs = cdp.js("visualViewport.scale") or 1
+        tries.append({"page_w_after": round(r1[2]), "visual_scale": vs})
+        if r1[2] > r0[2] * 1.15 or vs > 1.15:
+            break
     shot("sv12-pinched-out")
-    R.check("SV-12a pinch out with two fingers makes the page bigger", r1[2] > r0[2] * 1.15 or (cdp.js("visualViewport.scale") or 1) > 1.15, {"page_w_before": round(r0[2]), "page_w_after": round(r1[2]), "viewport": r0[4:], "visual_scale": cdp.js("visualViewport.scale")})
+    ok = r1[2] > r0[2] * 1.15 or (cdp.js("visualViewport.scale") or 1) > 1.15
+    R.check("SV-12a pinch out with two fingers makes the page bigger" + (" (second pinch)" if ok and len(tries) == 2 else ""), ok,
+            {"page_w_before": round(r0[2]), "width_steady_before": steady_w, "tries": tries, "viewport": r0[4:]})
     mode("Mark")
     tool("Mark: Rectangle", "Rectangle", "Box")
     # the page that is under the upper-middle of the screen after the pinch (on the phone that is no longer page 1)
