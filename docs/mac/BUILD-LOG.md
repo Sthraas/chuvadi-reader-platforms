@@ -912,3 +912,7 @@ out.
   - 21:46 IST. Run 49303586802 attempt 2: macos-26 and macos-15 0 failed, so **patch 47 alone is green on all four
     runners**. Run 49303609279 attempt 2 (47 + engine on): macos-26, macos-15, xcode-27 green again; Intel re-run
     still going (the sheet-timing test's second try).
+  - 22:17 IST. Intel re-run of 49303609279 (47 + engine on): **0 failed**, the sheet-timing test passed (555/10
+    skipped). So the failure was intermittent: one in three Intel runs with patch 47 (one in the two engine-on runs),
+    on the slow VM (8 s per sheet). **Patch 47 is green on all four runners, engine off and engine on.** The single
+    failure goes to Foundation as a watch item (`MemoryAfterCloseTests`, 20974 ms against 8159 ms per sheet).
