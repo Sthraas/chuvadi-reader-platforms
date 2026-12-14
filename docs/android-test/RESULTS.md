@@ -791,3 +791,25 @@ WebView through Play. Recommendation: (c) now, (b) when such an image appears; (
   Round 29 was dispatched before both fixes, so its SV-37 repeats the portrait mistake and its emulator steps will again wait for the
   limit before uploading; SV-37 gets a short re-run (29b) on the tablets after round 29.
 - R-10 (save suite): no crash or ANR on either tablet.
+
+## Round 29 (run 49218393608): platform/android 661e8a4 (app as dde8f71) — patch 44 ahead (foundation-pr44 c48fed0) + engine step 4 (D-249: the parse engine in its own process), Mobile UI 8163664; all four emulators
+Suites finished in about 80 minutes on each emulator (05:40–07:03 UTC); the jobs then sat to the 110-minute step limit (host loop, fixed in 901f2228 after this dispatch).
+
+| Emulator | upgrade | window | design | drift | function | saves (1st half) | saves (2nd half) | at13 |
+|---|---|---|---|---|---|---|---|---|
+| phone-36 | 7/7 | 5/5 | 42/42 | 9/9 | 21 + 2 n/a | 56, 2 FAIL (SV-17 share, script) | 74, 1 FAIL (AT-43) | 1/1 |
+| tablet-36 | 7/7 | 5/5 | 30/30 | 7, 2 FAIL (AT-37, AT-51) | 23/23 | 64, 3 FAIL (SV-33d script, SV-37 old check) | 74, 1 FAIL (AT-43) | 1/1 |
+| phone-35 (donor WebView) | 7/7 | 5/5 | 42/42 | 9/9 | 21 + 2 n/a | 57/57 | 74, 1 FAIL (AT-43) | 1/1 |
+| tablet-35 (donor WebView) | 7/7 | 5/5 | 30/30 | 8, 1 FAIL (AT-37) | 23/23 | 65, 2 FAIL (SV-37 old check) | 74, 1 FAIL (AT-43) | 1/1 |
+
+- **The engine in its own process (D-249): no regression found in the app's behaviour across about 1,000 checks.** `in.chuvadi.reader:engine` starts (34 starts seen on tablet-36) and no app or engine crash or ANR anywhere (R-10 in every suite; the only FATAL is my test tool's UiAutomation). One open question: **AT-51** (below).
+- **AT-31: closed.** SV-38 PASS on all four: Share and Open with from a sender that gave no access say "the app that sent it didn't give access", no tab opens.
+- **R-08 upgrade** over round 28's build (49153046115): 7/7 on all four.
+- **SV-33d Press (shelf):** PASS on phone-36, phone-35 and tablet-35 (card inside the screen, buttons ≥ 44, the pressed file in Downloads). tablet-36: my script — the Combine picker was still closing when my Back went in, so the app asked "Keep what you arranged?" and Press wasn't reached (screenshot `saves/18-sv33-press-card.png`). Fixed: wait for the picker to close, Cancel a stray question.
+- **AT-37** (tablet Find): still there on this build — tablet-35 pages 3, 3, 3, 4, 4; tablet-36 3, 3, 3, 3, 4. Fix is in patch 45 (round 30). Phones 5/5.
+- **AT-43** (Split › Choose file on a locked file, SV-25): still there on all four. Fix is in patch 45 (round 30).
+- **AT-49** had no automatic check: added DR-9 (the Find box keeps "zephyrine" as typed) for round 30.
+- **AT-51 (new, watching):** tablet-36 only, DR-6: after a cold restart the restored document didn't show during the 8-second watch. Passed on the other three and in every earlier round. Round 30 records the evidence.
+- **SV-17 phone-36:** "Chuvadi" not found in the Files app's share sheet for `r18-shared.md`; passed in round 28 and on the other phone. My share-sheet scroll; watching.
+- **SV-37a–d:** the old portrait check (round 28e's mistake): not counted. The corrected case runs in round 30.
+- **D-221 memory stop:** not judged here: in this build the app couldn't read the engine's memory (Android 74282240 moved the stop into the engine).

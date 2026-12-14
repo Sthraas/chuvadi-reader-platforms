@@ -871,7 +871,7 @@ turn, so there was no place to lose). Round 13's 3 → 1 therefore stands as one
 or show the line under the greyed tools on touch shells; hide "Save redacted copy" while `RedactionHeld`.
 **Round 17 (run 44361651321, Android 797555c + Foundation 5e63202 (patch 34) + Mobile UI 49d38dc, Release, API 36):** fixed on both. Phone: tap Box → the line shows. Tablet: tap Redaction → the line shows; Save redacted copy is disabled (its tooltip gives the same reason); nothing is written.
 
-## AT-31 · S4 · Android (host, DocumentImport) · **open** (round 18-pre, run 46443515707) — A shared file Chuvadi isn't allowed to read gets "Chuvadi couldn't open that file." instead of the reason
+## AT-31 · S4 · Android (host, DocumentImport) · **fixed (Android 897f99d), verified, closed** R29 (run 49218393608, SV-38, all four emulators: Share and Open with from a sender that gave no read access both say "Chuvadi couldn't read that file: the app that sent it didn't give access." and open no tab) · was: **open** (round 18-pre, run 46443515707) — A shared file Chuvadi isn't allowed to read gets "Chuvadi couldn't open that file." instead of the reason
 **Seen:** phone and tablet, app 797555c. A Share with a file whose sender gave no read access. In the test the sender was the shell; a real app that forgets `FLAG_GRANT_READ_URI_PERMISSION` behaves the same.
 **Log:** `E DatabaseUtils: java.lang.SecurityException: in.chuvadi.reader has no access to content://media/external/downloads/53`, then
 `W Chuvadi : Open from another app: nothing imported from content://media/external/downloads/53 (type text/plain)`.
@@ -1084,3 +1084,12 @@ They covered a third of the Home screen and the **Open a document** button, so m
 - **Q-R10-3 `global.json` (AT-19 leftover):** check it into the repo root — recommended (a) above. Who owns it, Foundation?
 - **Q-R12-1 AT-27:** is two-finger pinch meant to zoom in Mark mode on the phone (as it does on the tablet)?
 - **Q-R12-2 AT-23:** Reduce file size through the picker — recommended (a); who decides, Arun?
+
+## AT-51 · S3 (until known) · to find: Android host (engine step 4) or my check · **watching** (R29, tablet-36, 1 of 4) — after a cold restart the restored document didn't show
+**Seen:** round 29 (run 49218393608, platform/android 661e8a4: patch 44 + engine in its own process), tablet API 36, DR-6: force-stop, start,
+open the Reader: for the whole 8-second watch the page box and the page on screen were both empty (16 samples of `(null, null)`).
+The same check passed on the other three emulators, and on all four in rounds 27, 28 and 28b (before the engine moved out of the app).
+**Not known yet:** whether the page came later (my wait was 40 s for a painted page, then 8 s), what was on screen, and whether the
+engine process was up. No screenshot was taken at that step.
+**Next:** round 30 records a screenshot right after the restart and after the watch, the seconds to the first painted page, the tabs and
+pages present, and whether `in.chuvadi.reader:engine` is running (drift.py, DR-6). If it repeats, it goes to Android with that evidence.

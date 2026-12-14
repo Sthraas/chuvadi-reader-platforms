@@ -2420,14 +2420,21 @@ def sv33_desk_tools():
         save_picker()
         time.sleep(4)
         cw = output_where("combine")
+    for _ in range(8):           # R29 tablet-36: the picker was still closing; my Back then reached the app (Home question)
+        if not in_picker():
+            break
+        time.sleep(1)
     if in_picker():
         sh("input keyevent KEYCODE_BACK")
+        time.sleep(1)
+    if cdp.js("!!document.querySelector('.closeq')"):
+        tap("Cancel", sel=".closeq button")
         time.sleep(1)
     R.check("SV-33c Combine into one (recorded): with two desks it is offered and joins them",
             "n/a (recorded)", {"add_desk": bool(add), "button": comb, "pressed": bool(hit), "question": cq, "desks_after": cdp.js("document.querySelectorAll('.desk-drop').length"), "says": says(), **cw})
     # Press from the shelf: card size and where the pressed file goes (AT-23's route)
-    if in_picker():
-        sh("input keyevent KEYCODE_BACK")
+    if cdp.js("!!document.querySelector('.closeq')"):
+        tap("Cancel", sel=".closeq button")
         time.sleep(1)
     st = cdp.js(BENCH)
     if not st["shelfVisible"] and st["shelfHead"]:

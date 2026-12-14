@@ -117,6 +117,10 @@ time.sleep(1)
 for ch in "zephyrine":
     sh(f"input text {ch}")
     time.sleep(0.25)
+# AT-49: the Find box keeps exactly what was typed (Gboard on Android 15 capitalised the first letter).
+typed = cdp.js("(() => { const i = [...document.querySelectorAll('input')].find(e => e.offsetParent && /zephyrine/i.test(e.value));"
+               " return i ? {value: i.value, autocapitalize: i.getAttribute('autocapitalize'), autocorrect: i.getAttribute('autocorrect'), spellcheck: i.getAttribute('spellcheck')} : null; })()")
+R.check("DR-9 (AT-49) the Find box keeps what was typed: 'zephyrine', not 'Zephyrine'", bool(typed and typed["value"] == "zephyrine"), {"find_box": typed})
 sh("input keyevent KEYCODE_ENTER")
 time.sleep(2)
 s = watch(6)
@@ -197,6 +201,16 @@ cdp.connect(60)
 cdp.wait("!!(window.Blazor && Blazor.navigateTo)", 40)
 if not cdp.js("location.pathname.startsWith('/reader')"):
     cdp.js("Blazor.navigateTo('/reader')")   # a plain launch opens on Home; the tabs are kept
-cdp.wait("document.querySelectorAll('.rpage svg').length > 0", 40)
+t0 = time.time()
+painted = cdp.wait("document.querySelectorAll('.rpage svg').length > 0", 40)
+t_paint = round(time.time() - t0, 1)
+screencap(os.path.join(OUT, "cold-restart.png"))
 s = watch(8)
-R.check("DR-6 cold restart (session restored): box agrees with the page on screen and stays", steady(s), {"(box, on screen)": brief(s)})
+# R29 tablet-36: nothing came back within the wait (box and page both empty for 8 s). Record what was on screen.
+seen = cdp.js("({path: location.pathname, tabs: [...document.querySelectorAll('.rtab-name, .ph-t')].map(e => e.textContent.trim()),"
+              " pages: document.querySelectorAll('.rpage').length, svgs: document.querySelectorAll('.rpage svg').length,"
+              " text: document.body.innerText.slice(0, 200)})")
+eng = sh("pidof in.chuvadi.reader:engine; pidof in.chuvadi.reader")
+screencap(os.path.join(OUT, "cold-restart-after-watch.png"))
+R.check("DR-6 cold restart (session restored): box agrees with the page on screen and stays", steady(s),
+        {"(box, on screen)": brief(s), "page_painted": bool(painted), "seconds_to_paint": t_paint, "screen": seen, "engine_and_app_pids": eng})
