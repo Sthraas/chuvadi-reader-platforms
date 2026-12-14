@@ -44,6 +44,8 @@ public static class Program
                 "Portal:PublicOrigin must be the portal's https address outside Development.")
             .Validate(o => o.UploadChunkBytes is >= 64 * 1024 and <= 16 * 1024 * 1024, "Portal:UploadChunkBytes must be 64 KB–16 MB.")
             .Validate(o => o.IdleTimeout > o.ExpiryWarning && o.ExpiryWarning > TimeSpan.Zero, "Portal:IdleTimeout must be longer than Portal:ExpiryWarning.")
+            .Validate(o => o.Workers.GroupLimitMB == 0 || o.Workers.GroupLimitMB > o.Workers.MemoryLimitMB,
+                "Portal:Workers:GroupLimitMB must be above Portal:Workers:MemoryLimitMB (the heap cap is met first), or 0.")
             .Validate(o => o.Mode != PortalMode.Worker || !string.IsNullOrEmpty(o.WorkerSocket) && !string.IsNullOrEmpty(o.WorkerOwner),
                 "A worker is started by the gateway only.")
             // D-198 (the library security advisory): in Single mode sign-in, uploads and every parsing library

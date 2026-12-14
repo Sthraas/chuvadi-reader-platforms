@@ -99,8 +99,8 @@ public sealed class CgroupTree
         }
     }
 
-    /// <summary>Gateway: puts a person's worker in <c>workers/&lt;key8&gt;/worker</c>. Nothing when the tree isn't set up.</summary>
-    public void PlaceWorker(int pid, string key)
+    /// <summary>Gateway: puts a person's worker in <c>workers/&lt;key8&gt;/worker</c>, capped at <paramref name="limitBytes"/> with no swap when given (W-15). Nothing when the tree isn't set up.</summary>
+    public void PlaceWorker(int pid, string key, long? limitBytes = null)
     {
         if (_service is null)
         {
@@ -114,6 +114,12 @@ public sealed class CgroupTree
             Enable(person, absolute: true);
             var leaf = Path.Combine(person, WorkerLeaf);
             Directory.CreateDirectory(leaf);
+            if (limitBytes is long limit)
+            {
+                File.WriteAllText(Path.Combine(leaf, "memory.max"), limit.ToString(CultureInfo.InvariantCulture));
+                File.WriteAllText(Path.Combine(leaf, "memory.swap.max"), "0");
+            }
+
             File.WriteAllText(Path.Combine(leaf, "cgroup.procs"), pid.ToString(CultureInfo.InvariantCulture));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

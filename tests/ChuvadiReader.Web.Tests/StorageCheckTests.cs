@@ -159,6 +159,60 @@ public class StorageCheckTests
     }
 
     [Theory]
+    [InlineData("1536", false)]   // at the heap cap: the group would end the worker before its heap cap does
+    [InlineData("1000", false)]
+    [InlineData("1792", true)]
+    [InlineData("0", true)]       // the default: heap cap + 256 MB
+    public async Task The_worker_group_cap_must_sit_above_the_heap_cap(string groupMB, bool starts)
+    {
+        // W-15: the heap cap is met first and fails politely; the group cap is the kernel's backstop above it.
+        if (!Directory.Exists("/dev/shm"))
+        {
+            return; // needs a RAM folder for the data root (D-28)
+        }
+
+        var root = Path.Combine("/dev/shm", "chvd-w15-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            string[] args =
+            [
+                "--environment", "Production",
+                "--urls", "http://127.0.0.1:0",
+                "--Portal:Mode", "Gateway",
+                "--Portal:DataRoot", root,
+                "--Portal:Workers:SocketFolder", Path.Combine(root, "sockets"),
+                "--Portal:Workers:MemoryLimitMB", "1536",
+                "--Portal:Workers:GroupLimitMB", groupMB,
+                "--Portal:PublicOrigin", "https://reader.example.in",
+                "--Portal:Storage:RequireEncryptedSwap", "false",
+                "--Sangam:Authority", "https://sangam.example.in/",
+                "--Sangam:ClientId", "chuvadi-reader",
+                "--Logging:LogLevel:Default", "None",
+            ];
+            if (starts)
+            {
+                await using var app = Program.Build(args);
+                await app.StartAsync();
+                await app.StopAsync();
+            }
+            else
+            {
+                var ex = await Assert.ThrowsAsync<Microsoft.Extensions.Options.OptionsValidationException>(async () =>
+                {
+                    await using var app = Program.Build(args);
+                    await app.StartAsync();
+                });
+                Assert.Contains("Portal:Workers:GroupLimitMB must be above Portal:Workers:MemoryLimitMB", ex.Message);
+            }
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Theory]
     [InlineData("http://sangam.example.in/", false)]
     [InlineData("https://sangam.example.in/", true)]
     public async Task Production_refuses_a_sangam_address_that_isnt_https(string authority, bool starts)

@@ -111,6 +111,14 @@ public sealed class WorkerOptions
     /// <summary>Hard memory cap of one worker's managed heap, in MB (<c>DOTNET_GCHeapHardLimit</c>).</summary>
     public int MemoryLimitMB { get; set; } = 1536;
 
+    /// <summary>W-1, W-15: the kernel's cap on one worker's whole memory (its memory group's <c>memory.max</c>; no
+    /// swap), in MB, above the heap cap so the heap cap is met first and this is the backstop. 0: the heap cap
+    /// plus 256 MB. Only where memory groups are on.</summary>
+    public int GroupLimitMB { get; set; }
+
+    /// <summary>The worker group's cap in bytes (<see cref="GroupLimitMB"/>, or the heap cap plus 256 MB).</summary>
+    public long GroupLimitBytes => (GroupLimitMB > 0 ? GroupLimitMB : (long)MemoryLimitMB + 256) * 1024 * 1024;
+
     /// <summary>Most people signed in at once; more get a "the portal is full" page.</summary>
     public int MaxWorkers { get; set; } = 40;
 

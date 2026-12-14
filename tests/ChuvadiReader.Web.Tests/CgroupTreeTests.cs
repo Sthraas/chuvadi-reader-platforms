@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using ChuvadiReader.Web.Hosting;
 using ChuvadiReader.Web.Hosting.Workers;
 using Microsoft.Extensions.Logging;
 using Xunit;
@@ -86,6 +87,31 @@ public sealed class CgroupTreeTests : IDisposable
         foreach (var f in Directory.EnumerateFiles(At("workers", "abcd1234"), "*", SearchOption.AllDirectories)) File.Delete(f);
         tree.RemoveWorker(key);
         Assert.False(Directory.Exists(At("workers", "abcd1234")));
+    }
+
+    [Fact]
+    public void A_worker_group_gets_the_backstop_cap_and_no_swap_when_given()
+    {
+        var tree = Gateway();
+        tree.PrepareGateway();
+
+        tree.PlaceWorker(4242, "abcd1234ef567890abcd1234ef567890", 1792L * 1024 * 1024);
+        tree.PlaceWorker(4343, "beef1234ef567890abcd1234ef567890");
+
+        Assert.Equal("1879048192", File.ReadAllText(At("workers", "abcd1234", "worker", "memory.max")));
+        Assert.Equal("0", File.ReadAllText(At("workers", "abcd1234", "worker", "memory.swap.max")));
+        Assert.Equal("4242", File.ReadAllText(At("workers", "abcd1234", "worker", "cgroup.procs")));
+        Assert.False(File.Exists(At("workers", "beef1234", "worker", "memory.max")));
+    }
+
+    [Theory]
+    [InlineData(1536, 0, 1792)]
+    [InlineData(1536, 2048, 2048)]
+    [InlineData(384, 0, 640)]
+    public void The_worker_group_cap_is_the_heap_cap_plus_256_MB_unless_set(int heapMB, int groupMB, long expectedMB)
+    {
+        var o = new WorkerOptions { MemoryLimitMB = heapMB, GroupLimitMB = groupMB };
+        Assert.Equal(expectedMB * 1024 * 1024, o.GroupLimitBytes);
     }
 
     [Fact]

@@ -27,6 +27,8 @@ browser ──https──▶ nftables 443→8443, 80→8080 ──▶ gateway (P
 
 RAM needed ≈ 1.5 GB (OS) + 0.2 GB (gateway) + people × (0.2 GB + the files they have open). Files count twice: the copy in tmpfs, plus the document the Reader holds in memory.
 
+With the engine (patches 44, 45; measured 14 Dec, W-15): a worker is about 0.2 GB with PDFs and workbooks open, plus about 7.5 KB a paragraph for each Word file open (40,000 paragraphs ≈ 0.5 GB); each person's engine is about 50 MB with PDFs and up to about 0.8 GB with a 100,000-row workbook. The caps one person can reach, where memory groups are on (W-1): the worker's heap cap (`MemoryLimitMB`) under its group cap (`GroupLimitMB`, default heap cap + 256 MB), a viewing engine at 1 GB and a tool engine during a job at 1 GB. These are ceilings, not what people use; the table assumes most people are nowhere near them at once, and the kernel ends only the one process that reaches its cap.
+
 | VM | `Portal:Workers:MaxWorkers` | tmpfs `size=` | `Portal:Workers:MemoryLimitMB` |
 |---|---|---|---|
 | 8 GB, 4 vCPU | 20 | 2G | 1024 |
@@ -105,6 +107,7 @@ Portal__DataRoot=/srv/chuvadi/data
 Portal__Workers__SocketFolder=/run/chuvadi-portal
 Portal__Workers__MaxWorkers=<40>
 Portal__Workers__MemoryLimitMB=<1536>
+# Portal__Workers__GroupLimitMB=<1792>   # W-15: the kernel's cap on a worker; empty = MemoryLimitMB + 256
 Portal__AccountSettingsUrl=<Sangam self-service address>
 Portal__MaintenanceNoticeFile=/var/lib/chuvadi/maintenance
 Portal__DesktopAppUrl=<download page>

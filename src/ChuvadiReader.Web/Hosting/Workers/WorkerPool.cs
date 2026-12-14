@@ -285,7 +285,7 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
         var process = new Process { StartInfo = psi, EnableRaisingEvents = true };
         var started = Stopwatch.StartNew();
         process.Start();
-        _groups?.PlaceWorker(process.Id, key);   // W-1: before it reads anything (it waits for the secret below)
+        _groups?.PlaceWorker(process.Id, key, _options.GroupLimitBytes);   // W-1: before it reads anything (it waits for the secret below)
         var log = _logs.CreateLogger("ChuvadiReader.Web.Worker." + key[..8]);
         WorkerProcess? current = null;
         process.OutputDataReceived += (_, e) =>
