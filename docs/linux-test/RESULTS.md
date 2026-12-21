@@ -848,6 +848,28 @@ are in BUGS.md.
     killed mid-job, instead of "The reader stopped while reading it."
   - **B-44 (S4)** is unchanged: the Word, Excel and text card has no Try again.
 
+## Sign-off — Linux 155777c8 (21 Dec, patches 46 and 47, Reader main 263d085)
+
+983affa2 merged Reader main 263d085 (patches 46 and 47, D-253, D-255) and 9e998b0b is Linux's side of them; 6b8f4463,
+cf4f5ded and 155777c8 change only docs and the UI test script. Checked on a `-p:UiTest=true` build of 6b8f4463
+(`/home/claude/uitest37`), outputs `/home/claude/mk/out/37-*.txt`.
+- **Full regression (77 parts, `tools/regress.sh 37`) against c0c9f6ca's build (36):** the same, apart from timings and
+  order, except the intended changes (N-8, AT-49 below). Every other difference went away on a second run or was my
+  harness: p38-engine's second launch sometimes found no display because the first Xvfb still held :83 (36 too, 2 of
+  4); `t_patch38.py` now waits for it (5 of 5). p38-scroll's peak memory (633–653 MB) is the same on 36 and 37 today.
+- **Patch 47:** **N-8 fixed** (Ctrl F with a selection puts it in the box selected, typing replaces it, Enter finds
+  1/1); **AT-49 fixed** (the command bar also has autocapitalize and autocorrect off); **M-36 holds** (typing straight
+  after Ctrl F lands whole, 3 of 3). **36c not fixed:** after closing the A1 CAD stand-in the app keeps ~70 MB and
+  no relief pass runs (0), the same as 36; the engine gives its memory back (675 → 68 MB). Same as Linux's own
+  measurement (finding 8 updated for Foundation, 155777c8); not a new bug.
+- **Patch 46 on the desktop** (`tools/t_patch46.py`): the Settings footer still reads "Changes save automatically",
+  and a preferred name typed in Settings shows in the greeting and survives a restart.
+- **Patch 44 and page recovery still hold:** B-44's card with Try again (and the quiet reopen, CR21), B-45, E-1 (data
+  limit 1.5 GiB; the memory bomb refused), and all four `t_recover.py` parts.
+- **CI:** Linux run 50780533959 on 155777c8: 132/132 on all four (Ubuntu 24.04 and 26.04, x64 and ARM64). (9e998b0b's
+  run had no 24.04 x64 package: its package install timed out; 26.04 x64's typed-password step, since fixed in
+  cf4f5ded.) The checklist below uses 24.04 x64.
+
 ## Sign-off — Linux c0c9f6ca (14 Dec, build log 77–80: page recovery, patch 44, patch 45)
 
 10f1b336 brought the page recovery (BUG-21/BUG-25 as on Windows); 73ecaf92 merged Reader main 5b1efb8 (patch 44,
@@ -868,9 +890,9 @@ D-250); b32199e7 merged 172d177 (patch 45, D-252); c0c9f6ca adds only UI-test ho
   the new 26.04 images (restore, minimise, button layout, Alt F4), plus a save-as wait and a typed password: Linux's
   to triage. The checklist below uses 24.04 x64.
 
-## Arun's check — Linux c0c9f6ca (patches 39–45, Reader main 172d177, page recovery)
+## Arun's check — Linux 155777c8 (patches 39–47, Reader main 263d085, page recovery)
 
-**Get the package.** GitHub → `Sthraas/chuvadi-reader-platforms` → Actions → run **Linux** on `c0c9f6ca` ([run 49239996503](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/49239996503); 24.04 x64 131/132 UI, only 36c, a memory finding with Foundation) → Artifacts → **linux-x64** (ARM machine: `linux-arm64`). Unzip it and use **`deb/chuvadi-reader_1.0.0~preview_amd64.deb`** — the self-contained one (38.7 MB, needs no .NET; artifacts kept until 14 Mar 2027). SHA-256 `0f1658d4bf50c2d9c705a8e6acc53b5f0083274ea5438737f63dc25cea7c96e8`. (`deb-framework-dependent/` is the smaller variant that pulls in Microsoft's .NET runtime package.) Or with the CLI: `gh run download 49239996503 -R Sthraas/chuvadi-reader-platforms -n linux-x64`.
+**Get the package.** GitHub → `Sthraas/chuvadi-reader-platforms` → Actions → run **Linux** on `155777c8` ([run 50780533959](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/50780533959); 24.04 x64 132/132 UI) → Artifacts → **linux-x64** (ARM machine: `linux-arm64`). Unzip it and use **`deb/chuvadi-reader_1.0.0~preview_amd64.deb`** — the self-contained one (38.7 MB, needs no .NET; artifacts kept until 21 Mar 2027). SHA-256 `f42fb69b1bdabf910dd94899174787b58b9d2c714e2326db0615ca966475f7c2`. (`deb-framework-dependent/` is the smaller variant that pulls in Microsoft's .NET runtime package.) Or with the CLI: `gh run download 50780533959 -R Sthraas/chuvadi-reader-platforms -n linux-x64`.
 
 **Install** (Ubuntu 24.04 or 26.04, desktop):
 ```
@@ -904,6 +926,9 @@ It appears in the app grid as **Chuvadi Reader**; it also installs and loads its
       that never finishes loading, such as one on a network share that has hung, holds up only its own tab (B-45
       fixed). Known: after 30 s that tab says the file may be open in another app; the real reason is under Details
       (B-48).
+    - **New in patches 46–47:** Ctrl F with words selected on a page puts them in the Find box already selected, so
+      typing replaces them; the command bar (Ctrl K) no longer capitalises or corrects what you type. Known: after
+      closing the CAD drawing (item 4) the app itself still keeps about 70–90 MB (36c, with Foundation).
     - **New: if the window's display ever stops** (rare), Chuvadi shows "Chuvadi's window stopped working" with
       Reopen the window: your tabs and unsaved marks come back. Please note it if you ever see it.
     - For item 4, note the memory of both processes. Most of the drawing's memory now sits in the engine and is given

@@ -2101,3 +2101,39 @@ minimise, button layouts), 39 (Alt F4 question), 21 (save-as wait), 23 (typed pa
   With the earlier `mkcrash.py` set also absorbed (16 MB stacks, 1.5 GiB cap), the only way to stop the engine now is
   from outside (SIGKILL), which is what `t_patch38.py crash`/`again` do; their bar-or-quiet-reopen outcome depends on
   whether the file's own request is the one in flight. Not a bug; good robustness.
+
+## Linux Test — 21 Dec: sign-off moved to 155777c8 (patches 46 and 47); no new bugs
+
+Resumed after the 15 Dec pause (D-257). Linux's 6b8f4463 (patches 46 and 47 from Reader main 263d085) was built as
+`/home/claude/uitest37`; cf4f5ded and 155777c8, pushed since, change only the UI test script and docs.
+
+- **Patch 47, `tools/t_patch47.py` (before = c0c9f6ca's build, after = 6b8f4463's):**
+  - N-8: the box was filled but not selected, so typing appended ("ROT page 1zz"); now selStart 0, selEnd 10, and
+    typing replaces it ("zz"). **Fixed.**
+  - AT-49: the command bar had only spellcheck off; now autocapitalize and autocorrect are off too. **Fixed.**
+  - M-36: unchanged, typing straight after Ctrl F lands whole (3 of 3).
+  - 36c: the test now takes `C36_FILE`; with `make-heavy-pdfs.py`'s cad.pdf the app went 272 → 329 → 342 MB 15 s after
+    closing, with 0 relief passes (36: 275 → 343 → 355, 0); the engine 675 → 68 MB. **Not fixed by patch 47**: the
+    count it added stays under 64 MB for this drawing. This matches Linux's own measurement and finding 8 for
+    Foundation (155777c8, lean A2: relief on heap growth), so I'm not filing it again.
+- **Patch 46, new `tools/t_patch46.py`:** desktop Settings footer "Changes save automatically"; a preferred name typed
+  in Settings → Language shows in the greeting and survives a restart (36 and 37 alike).
+- **Full regression, `regress.sh 37` vs 36 (77 parts):** same apart from N-8 and AT-49 and these, all explained:
+  - p38-engine: the second launch (CHVD_NO_ENGINE=1) sometimes found no display: "Failed to setup: Unable to open
+    display ':83'", because the first run's Xvfb still held it. Build 36 too (2 of 4). My harness: `t_patch38.py`'s
+    `mk()` now waits up to 10 s for `/tmp/.X83-lock` to go; 5 of 5 after.
+  - p38-vkill: once the app never started (same cause); 3 of 3 since.
+  - p38-scroll: peak 633–653 MB and 366 s on 36 and 37 alike today (528–534 MB on 14 Dec): this workspace, not the
+    build. The part needs more than 300 s now; give it 560.
+  - session-portal: once the desktop also saw a request-close; not on the rerun.
+  - final (B-25): the damaged .xlsx/.docx now show their card where my 36 run read it too early; same behaviour.
+  - p38-again/p38-crash: bar or quiet reopen, as before (CR21).
+- **Patch 44 and recovery:** B-44 card with Try again (on 1 of 3 runs; the other 2 reopened quietly, CR21, as on 36),
+  B-45, E-1, `t_recover.py` 4 of 4.
+- **CI:** run 50780533959 on 155777c8, 132/132 on all four. 24.04 x64 package 38,725,668 bytes, SHA-256
+  `f42fb69b1bdabf910dd94899174787b58b9d2c714e2326db0615ca966475f7c2` (kept until 21 Mar 2027). 9e998b0b's run had no
+  24.04 x64 package (its package install timed out after 15 min).
+- RESULTS.md: sign-off and Arun's check moved to 155777c8; LAPTOP-ITEMS-5-7.md points at the new package (earlier
+  ones still fine).
+- Still open: B-31 (library), B-48 (Foundation, lean A), 36c (Foundation, finding 8), laptop items 5 and 7 with Arun.
+

@@ -26,6 +26,10 @@ from lt_base import *
 FX, CR, PART = sys.argv[1], sys.argv[2], sys.argv[3]
 def P(*x): print(*x, flush=True)
 def mk(run, env=None):
+    # The previous run's Xvfb may still hold :83; a new one started then fails and the app finds no display.
+    for _ in range(100):
+        if not os.path.exists("/tmp/.X83-lock"): break
+        time.sleep(0.1)
     a = App(APP, EV + f"/patch38-{PART}-{run}", display=":83", env=env); h.bind(a); a.start_display(); return a
 
 def children(pid):

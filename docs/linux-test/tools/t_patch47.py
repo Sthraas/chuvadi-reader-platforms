@@ -48,7 +48,7 @@ elif PART == "c36":
     a = mk(1)
     try:
         a.launch(); wait_engine(a, 20); open_tab(a, copy(PLAIN, "c-keep.pdf")); time.sleep(3); r0 = rss(a.proc.pid)
-        open_tab(a, copy(BIG, "c-heavy.pdf"))
+        open_tab(a, copy(os.environ.get("C36_FILE", BIG), "c-heavy.pdf"))
         for i in range(40): scroll_desk(a, 2500); time.sleep(0.3)
         time.sleep(2); r1 = rss(a.proc.pid); e1 = max([rss(p) or 0 for p, c in children(a.proc.pid) if "ChuvadiReader.E" in c] or [0])
         a.js("var t=[...document.querySelectorAll('.rtab')].find(t=>t.textContent.includes('c-heavy.pdf')); t.querySelector('.rtab-x').click(); return 1")
