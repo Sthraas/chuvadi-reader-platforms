@@ -1210,3 +1210,13 @@ Evidence:
   replaced; typing straight after the tap comes out in order; **reopened with nothing selected, the last words "layer" come
   highlighted (0–5) and typing replaces them**. Phone Find row and command bar: "layer" after a tap.
 - Full suite waits for the real merge.
+
+## 22 Dec, 03:10: platforms CI fixed (coordinator's report: every run since 21 Dec failed, "SDK not found", exit 155)
+- Cause: my branch's `platforms.yml` **and** its reusable `platform-build.yml` still had `setup-dotnet` with `dotnet-version:
+  '10.0.x'`. Runners now get 10.0.405 / 11.0.101, while global.json pins 10.0.403 with rollForward disable.
+- Fix: both workflow files taken whole from `platform/foundation` (`global-json-file: global.json`, D-178 / D-186, then `dotnet
+  workload update` for the pinned workload set; the rest is comment lines). `.github/` is now identical to platform/foundation;
+  global.json is unchanged. (The first push took only platforms.yml; the shared job still failed at Restore through
+  platform-build.yml, so that file followed.)
+- Run 50907194412 on c4adaf8a: **all green**: shared on ubuntu-latest, ubuntu-24.04-arm, macos-latest and windows-latest;
+  pack-check; the Windows app; trimmed launch on linux-x64, linux-arm64 and osx-arm64.
