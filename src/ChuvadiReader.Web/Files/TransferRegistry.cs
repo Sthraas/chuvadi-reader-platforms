@@ -15,8 +15,16 @@ public sealed class TransferRegistry
     private readonly ConcurrentDictionary<string, DownloadTicket> _downloads = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, PrintTicket> _prints = new(StringComparer.Ordinal);
     private readonly TimeProvider _time;
+    private readonly ChuvadiReader.Hosting.Engine.EngineLedger? _ledger;
 
-    public TransferRegistry(TimeProvider time) => _time = time;
+    /// <summary>W-4: what a finished upload says when the file is refused for this sign-in.</summary>
+    public const string RefusedFile = "This file stopped the portal's reader twice, so it isn't opened again in this sign-in.";
+
+    public TransferRegistry(TimeProvider time, ChuvadiReader.Hosting.Engine.EngineLedger? ledger = null)
+    {
+        _time = time;
+        _ledger = ledger;
+    }
 
     public static string NewToken() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(24))
         .Replace('+', '-').Replace('/', '_').TrimEnd('=');
@@ -27,7 +35,7 @@ public sealed class TransferRegistry
         int maxFiles, long maxBytes, TimeSpan lifetime)
     {
         var t = new UploadTicket(NewToken(), userKey, sessionId, uploadsFolder, kind, multiple ? maxFiles : 1, maxBytes,
-            _time.GetUtcNow() + lifetime);
+            _time.GetUtcNow() + lifetime, _ledger is { } ledger ? ledger.IsRefused : null);
         _uploads[t.Id] = t;
         return t;
     }
@@ -41,9 +49,66 @@ public sealed class TransferRegistry
 
     public DownloadTicket CreateDownload(string userKey, string sessionId, string path, string fileName, TimeSpan lifetime, bool deleteAfter)
     {
-        var t = new DownloadTicket(NewToken(), userKey, sessionId, path, fileName, _time.GetUtcNow() + lifetime, deleteAfter);
+        var t = new DownloadTicket(NewToken(), userKey, sessionId, path, fileName, _time.GetUtcNow() + lifetime, deleteAfter) { IssuedAt = _time.GetUtcNow() };
         _downloads[t.Id] = t;
         return t;
+    }
+
+    /// <summary>
+    /// Waits, at most <paramref name="limit"/>, until the browser has asked for, and received, every download just handed to
+    /// this connection (D-194: "Save as" on the card before Sign out). A download is a link the page clicks;
+    /// the browser's request for it and the navigation to sign-out that follows are separate requests, and
+    /// signing out deletes the session's files. Once the request has arrived the file is open and the download
+    /// completes whatever happens to the session. Only tickets issued in the last <paramref name="recent"/>
+    /// count: an older one the browser never asked for (a blocked download) must not hold a sign-out.
+    /// </summary>
+    public async Task<bool> WaitForDownloadsAsync(string sessionId, TimeSpan limit, TimeSpan recent, CancellationToken ct = default)
+    {
+        var until = _time.GetUtcNow() + limit;
+        while (true)
+        {
+            var now = _time.GetUtcNow();
+            var waiting = false;
+            foreach (var (_, t) in _downloads)
+            {
+                if (t.SessionId == sessionId && t.IssuedAt > now - recent && t.ExpiresAt > now)
+                {
+                    waiting = true;
+                    break;
+                }
+            }
+
+            // D-206: asked for is not yet arrived. Until the response is complete the browser's download is a
+            // navigation in progress, and a page load started over it can cancel the one or the other (seen in
+            // Chromium and WebKit with Arrange's session file at Sign out).
+            foreach (var (_, t) in _sending)
+            {
+                if (t.SessionId == sessionId && t.IssuedAt > now - recent)
+                {
+                    waiting = true;
+                    break;
+                }
+            }
+
+            if (!waiting)
+            {
+                return true;
+            }
+
+            if (now >= until || ct.IsCancellationRequested)
+            {
+                return false;
+            }
+
+            try
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(50), _time, ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return false;
+            }
+        }
     }
 
     /// <summary>Takes a download ticket (single use) when it belongs to <paramref name="userKey"/>.</summary>
@@ -59,8 +124,19 @@ public sealed class TransferRegistry
             return null;
         }
 
-        return t.ExpiresAt > _time.GetUtcNow() ? t : null;
+        if (t.ExpiresAt <= _time.GetUtcNow())
+        {
+            return null;
+        }
+
+        _sending[id] = t; // until the endpoint says the whole file has gone (DownloadSent)
+        return t;
     }
+
+    private readonly ConcurrentDictionary<string, DownloadTicket> _sending = new(StringComparer.Ordinal);
+
+    /// <summary>The download's response is complete (or was abandoned): the browser has the file.</summary>
+    public void DownloadSent(string id) => _sending.TryRemove(id, out _);
 
     // ── print ────────────────────────────────────────────────────────────────
 
@@ -126,9 +202,12 @@ public sealed class UploadTicket
 {
     private readonly object _lock = new();
     private readonly List<UploadFile> _files = new();
+    private readonly Func<string, bool>? _refused;
 
-    internal UploadTicket(string id, string userKey, string sessionId, string folder, PickKind kind, int maxFiles, long maxBytes, DateTimeOffset expiresAt)
+    internal UploadTicket(string id, string userKey, string sessionId, string folder, PickKind kind, int maxFiles, long maxBytes, DateTimeOffset expiresAt,
+        Func<string, bool>? refused = null)
     {
+        _refused = refused;
         Id = id;
         UserKey = userKey;
         SessionId = sessionId;
@@ -176,7 +255,7 @@ public sealed class UploadTicket
 
             var dir = Path.Combine(Folder, NewFolderName());
             SpaceLayout.CreatePrivateDirectory(dir);
-            var f = new UploadFile(_files.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), Path.Combine(dir, safe), safe, size);
+            var f = new UploadFile(_files.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), Path.Combine(dir, safe), safe, size, _refused);
             _files.Add(f);
             return (f, null);
         }
@@ -218,9 +297,11 @@ public sealed class UploadTicket
 public sealed class UploadFile
 {
     private readonly SemaphoreSlim _write = new(1, 1);
+    private readonly Func<string, bool>? _refused;
 
-    internal UploadFile(string id, string path, string name, long size)
+    internal UploadFile(string id, string path, string name, long size, Func<string, bool>? refused = null)
     {
+        _refused = refused;
         Id = id;
         Path = path;
         Name = name;
@@ -289,7 +370,15 @@ public sealed class UploadFile
                 {
                     IsRejected = true;
                     Discard();
-                    return $"{Name} isn't a valid {System.IO.Path.GetExtension(Name).TrimStart('.').ToUpperInvariant()} file.";
+                    return FileKinds.Refusal(Name, head);
+                }
+
+                // W-4: a file that stopped the reader twice in this sign-in (its fingerprint, whatever its name).
+                if (_refused?.Invoke(Path) == true)
+                {
+                    IsRejected = true;
+                    Discard();
+                    return TransferRegistry.RefusedFile;
                 }
 
                 IsComplete = true;
@@ -322,6 +411,10 @@ public sealed class UploadFile
     }
 }
 
-public sealed record DownloadTicket(string Id, string UserKey, string SessionId, string Path, string FileName, DateTimeOffset ExpiresAt, bool DeleteAfter);
+public sealed record DownloadTicket(string Id, string UserKey, string SessionId, string Path, string FileName, DateTimeOffset ExpiresAt, bool DeleteAfter)
+{
+    /// <summary>When the link was handed to the browser.</summary>
+    public DateTimeOffset IssuedAt { get; init; }
+}
 
 public sealed record PrintTicket(string Id, string UserKey, string SessionId, string PdfPath, string Title, DateTimeOffset ExpiresAt);

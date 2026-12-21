@@ -3,6 +3,7 @@
 @inject NavigationManager Nav
 @inject TabsService Tabs
 @inject IFilePicker Picker
+@inject PreferencesService Prefs
 @inject OpenDocumentService OpenDoc
 @inject RecentFilesService Recents
 @inject IJSRuntime JS
@@ -25,6 +26,7 @@
 @inject ChuvadiReader.Platform.IAppPaths Paths
 @inject ChuvadiReader.Platform.IFileManager FileManager
 @inject ChuvadiReader.Platform.IAppLifecycle Lifecycle
+@inject ChuvadiReader.Platform.IPathLabels PathLabels
 @using ChuvadiReader.Core.Documents
 
 <PageTitle>Chuvadi · Reader</PageTitle>
@@ -70,13 +72,13 @@
                         @foreach (var ch in ChaptersAt(pi))
                         {
                             var chh = ch;
-                            <button class="chap" @onclick="() => GoTo(chh.PageIndex + 1)">§ @(string.IsNullOrWhiteSpace(chh.Title) ? "(untitled)" : chh.Title)</button>
+                            <button class="chap" @onclick="() => GoTo(chh.PageIndex + 1, chh.TopFraction)">§ @(string.IsNullOrWhiteSpace(chh.Title) ? "(untitled)" : chh.Title)</button>
                         }
                         <button class="thumb @(pi + 1 == CurPage ? "on" : null)" @onclick="() => GoTo(pi + 1)" title="Page @(pi + 1)">
                             <span class="thumb-pg" style="aspect-ratio:@ThumbAspect">
                                 @if (thumbSession.TryGetRenderedSvg(pi, out var tsvg))
                                 {
-                                    <PageSvg Svg="@tsvg" Rotation="@RotationFor(pi)" />
+                                    <PageSvg @key="thumbSession" Svg="@tsvg" Rotation="@RotationFor(pi)" />
                                 }
                                 else
                                 {
@@ -110,7 +112,7 @@
                             <div class="bm-row @(ReferenceEquals(node, _bmSel) ? "sel" : null)" style="padding-left:@(8 + depth * 16)px" @onclick="() => BmGo(node)" title="Go to page @(node.PageIndex + 1) · double-click to rename">
                                 @if (ReferenceEquals(node, _bmRenaming))
                                 {
-                                    <input class="bm-rename" value="@node.Title" @oninput="e => node.Title = e.Value?.ToString() ?? string.Empty" @onblur="BmEndRename" @onkeydown="BmRenameKey" @onclick:stopPropagation="true" />
+                                    <input class="bm-rename" @bind="node.Title" @bind:event="oninput" @onblur="BmEndRename" @onkeydown="BmRenameKey" @onclick:stopPropagation="true" />
                                 }
                                 else
                                 {
@@ -161,24 +163,24 @@
     @if (_showExport)
     {
         <div @onclick="CloseExport" style="position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:60;display:flex;align-items:center;justify-content:center">
-            <div @onclick:stopPropagation="true" style="width:470px;max-width:92%;background:var(--chvd-surface-mid);border:var(--chvd-stroke) solid var(--chvd-border);border-radius:12px;padding:18px 20px;color:var(--chvd-ink);font-family:var(--chvd-sans-display)">
+            <div class="rdlg" @onclick:stopPropagation="true" style="width:470px;max-width:92%;background:var(--chvd-surface-mid);border:var(--chvd-stroke) solid var(--chvd-border);border-radius:12px;padding:18px 20px;color:var(--chvd-ink);font-family:var(--chvd-sans-display)">
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
                     <span style="font-family:var(--chvd-serif-display);font-size:18px">Export as image</span>
-                    <button @onclick="CloseExport" aria-label="Close" style="background:none;border:none;color:var(--chvd-ink-muted);cursor:pointer"><Icon Name="x" Size="16" /></button>
+                    <button @onclick="CloseExport" aria-label="Close" class="rdlg-x" style="background:none;border:none;color:var(--chvd-ink-muted);cursor:pointer"><Icon Name="x" Size="16" /></button>
                 </div>
 
                 <div style="font-family:var(--chvd-mono);font-size:11px;color:var(--chvd-ink-muted);margin-bottom:7px">format</div>
                 <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px">
                     @foreach (var f in _formats)
                     {
-                        <button @onclick="() => _expFormat = f" style="@Chip(_expFormat == f)">@f.ToString().ToUpperInvariant()</button>
+                        <button @onclick="() => _expFormat = f" class="rdlg-chip @((_expFormat == f) ? "on" : null)" style="@Chip(_expFormat == f)">@f.ToString().ToUpperInvariant()</button>
                     }
                 </div>
 
                 <div style="font-family:var(--chvd-mono);font-size:11px;color:var(--chvd-ink-muted);margin-bottom:7px">pages</div>
                 <div style="display:flex;gap:6px;margin-bottom:16px">
-                    <button @onclick="() => _expAll = false" style="@Chip(!_expAll)">This page (@CurPage)</button>
-                    <button @onclick="() => _expAll = true" style="@Chip(_expAll)">All pages@(Doc is not null ? $" ({Doc.PageCount})" : "")</button>
+                    <button @onclick="() => _expAll = false" class="rdlg-chip @((!_expAll) ? "on" : null)" style="@Chip(!_expAll)">This page (@CurPage)</button>
+                    <button @onclick="() => _expAll = true" class="rdlg-chip @((_expAll) ? "on" : null)" style="@Chip(_expAll)">All pages@(Doc is not null ? $" ({Doc.PageCount})" : "")</button>
                 </div>
 
                 @if (_expFormat != ExportFormat.Svg)
@@ -187,23 +189,23 @@
                     <div style="display:flex;gap:6px;margin-bottom:18px">
                         @foreach (var d in _dpis)
                         {
-                            <button @onclick="() => _expDpi = d" style="@Chip(_expDpi == d)">@d dpi</button>
+                            <button @onclick="() => _expDpi = d" class="rdlg-chip @((_expDpi == d) ? "on" : null)" style="@Chip(_expDpi == d)">@d dpi</button>
                         }
                     </div>
                 }
 
                 <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;font-family:var(--chvd-mono);font-size:11px;color:var(--chvd-ink-muted)">
                     <Icon Name="folder" Size="13" />
-                    <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="@_expFolder">@_expFolder</span>
+                    <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="@PathLabels.Describe(_expFolder)">@PathLabels.Describe(_expFolder)</span>
                     @if (Platform.Capabilities.PickFolders)
                     {
-                        <button @onclick="ChangeExportFolder" style="background:none;border:none;color:var(--chvd-binding);cursor:pointer;font-family:var(--chvd-mono);font-size:11px">change…</button>
+                        <button @onclick="ChangeExportFolder" class="rdlg-link" style="background:none;border:none;color:var(--chvd-binding);cursor:pointer;font-family:var(--chvd-mono);font-size:11px">change…</button>
                     }
                 </div>
 
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
                     <span style="font-family:var(--chvd-serif-body);font-size:12px;color:var(--chvd-ink-muted);flex:1">@(_expStatus ?? "Saved files are never overwritten.")</span>
-                    <button @onclick="RunExport" disabled="@_expBusy" style="font-family:var(--chvd-mono);font-size:13px;padding:8px 18px;border-radius:8px;border:none;cursor:pointer;background:var(--chvd-binding);color:var(--chvd-surface-lo);@(_expBusy ? "opacity:0.6" : "")">@(_expBusy ? "exporting…" : "Export →")</button>
+                    <button @onclick="RunExport" class="rdlg-go" disabled="@_expBusy" style="font-family:var(--chvd-mono);font-size:13px;padding:8px 18px;border-radius:8px;border:none;cursor:pointer;background:var(--chvd-binding);color:var(--chvd-surface-lo);@(_expBusy ? "opacity:0.6" : "")">@(_expBusy ? "exporting…" : "Export →")</button>
                 </div>
             </div>
         </div>
@@ -212,17 +214,17 @@
     @if (_showPress)
     {
         <div @onclick="ClosePress" style="position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:60;display:flex;align-items:center;justify-content:center">
-            <div @onclick:stopPropagation="true" style="width:500px;max-width:94%;max-height:88%;overflow:auto;background:var(--chvd-surface-mid);border:var(--chvd-stroke) solid var(--chvd-border);border-radius:12px;padding:18px 20px;color:var(--chvd-ink);font-family:var(--chvd-sans-display)">
+            <div class="rdlg" @onclick:stopPropagation="true" style="width:500px;max-width:94%;max-height:88%;overflow:auto;background:var(--chvd-surface-mid);border:var(--chvd-stroke) solid var(--chvd-border);border-radius:12px;padding:18px 20px;color:var(--chvd-ink);font-family:var(--chvd-sans-display)">
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
                     <span style="font-family:var(--chvd-serif-display);font-size:18px">Press</span>
-                    <button @onclick="ClosePress" aria-label="Close" style="background:none;border:none;color:var(--chvd-ink-muted);cursor:pointer"><Icon Name="x" Size="16" /></button>
+                    <button @onclick="ClosePress" aria-label="Close" class="rdlg-x" style="background:none;border:none;color:var(--chvd-ink-muted);cursor:pointer"><Icon Name="x" Size="16" /></button>
                 </div>
 
                 <div style="font-family:var(--chvd-mono);font-size:11px;color:var(--chvd-ink-muted);margin-bottom:7px">quality preset</div>
                 <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px">
                     @foreach (var p in _presets)
                     {
-                        <button @onclick="() => _pressPreset = p" style="@Chip(_pressPreset == p)">@p.ToString()</button>
+                        <button @onclick="() => _pressPreset = p" class="rdlg-chip @((_pressPreset == p) ? "on" : null)" style="@Chip(_pressPreset == p)">@p.ToString()</button>
                     }
                 </div>
 
@@ -231,55 +233,63 @@
                     <div style="background:var(--chvd-surface-lo);border:var(--chvd-stroke) solid var(--chvd-border-soft);border-radius:10px;padding:12px 14px;margin-bottom:14px">
                         <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
                             <span style="font-family:var(--chvd-mono);font-size:11px;color:var(--chvd-ink-muted);width:96px">jpeg quality</span>
-                            <input type="range" min="10" max="95" step="1" @bind="_pressQuality" @bind:event="oninput" style="flex:1" />
+                            <input type="range" class="rdlg-range" min="10" max="95" step="1" @bind="_pressQuality" @bind:event="oninput" style="flex:1" />
                             <span style="font-family:var(--chvd-mono);font-size:12px;width:28px;text-align:right">@_pressQuality</span>
                         </div>
-                        <label style="display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:10px;cursor:pointer">
+                        <label class="rdlg-check" style="display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:10px;cursor:pointer">
                             <input type="checkbox" @bind="_pressRecompress" /> recompress images
                         </label>
                         <div style="display:flex;gap:14px">
                             <label style="flex:1;font-family:var(--chvd-mono);font-size:11px;color:var(--chvd-ink-muted)">min stream bytes
-                                <input type="number" @bind="_pressMinStream" style="width:100%;margin-top:3px;background:var(--chvd-surface-hi);border:var(--chvd-stroke) solid var(--chvd-border);border-radius:6px;color:var(--chvd-ink);padding:4px 6px;font-family:var(--chvd-mono);font-size:12px" />
+                                <input type="number" class="rdlg-num" @bind="_pressMinStream" style="width:100%;margin-top:3px;background:var(--chvd-surface-hi);border:var(--chvd-stroke) solid var(--chvd-border);border-radius:6px;color:var(--chvd-ink);padding:4px 6px;font-family:var(--chvd-mono);font-size:12px" />
                             </label>
                             <label style="flex:1;font-family:var(--chvd-mono);font-size:11px;color:var(--chvd-ink-muted)">min image pixels
-                                <input type="number" @bind="_pressMinPixels" style="width:100%;margin-top:3px;background:var(--chvd-surface-hi);border:var(--chvd-stroke) solid var(--chvd-border);border-radius:6px;color:var(--chvd-ink);padding:4px 6px;font-family:var(--chvd-mono);font-size:12px" />
+                                <input type="number" class="rdlg-num" @bind="_pressMinPixels" style="width:100%;margin-top:3px;background:var(--chvd-surface-hi);border:var(--chvd-stroke) solid var(--chvd-border);border-radius:6px;color:var(--chvd-ink);padding:4px 6px;font-family:var(--chvd-mono);font-size:12px" />
                             </label>
                         </div>
                     </div>
                 }
 
-                <label style="display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:@(_pressUseTarget ? "8px" : "14px");cursor:pointer">
+                <label class="rdlg-check" style="display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:@(_pressUseTarget ? "8px" : "14px");cursor:pointer">
                     <input type="checkbox" @bind="_pressUseTarget" /> aim for a target size
                 </label>
                 @if (_pressUseTarget)
                 {
                     <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
-                        <input type="number" step="0.1" min="0.1" @bind="_pressTargetMb" style="width:90px;background:var(--chvd-surface-hi);border:var(--chvd-stroke) solid var(--chvd-border);border-radius:6px;color:var(--chvd-ink);padding:5px 8px;font-family:var(--chvd-mono);font-size:13px" />
+                        <input type="number" class="rdlg-num" step="0.1" min="0.1" @bind="_pressTargetMb" style="width:90px;background:var(--chvd-surface-hi);border:var(--chvd-stroke) solid var(--chvd-border);border-radius:6px;color:var(--chvd-ink);padding:5px 8px;font-family:var(--chvd-mono);font-size:13px" />
                         <span style="font-family:var(--chvd-mono);font-size:12px;color:var(--chvd-ink-muted)">MB — steps quality down until it fits</span>
                     </div>
                 }
 
                 <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;font-family:var(--chvd-mono);font-size:11px;color:var(--chvd-ink-muted)">
                     <Icon Name="folder" Size="13" />
-                    <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="@_pressFolder">@_pressFolder</span>
+                    <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="@PathLabels.Describe(_pressFolder)">@PathLabels.Describe(_pressFolder)</span>
                     @if (Platform.Capabilities.PickFolders)
                     {
-                        <button @onclick="ChangePressFolder" style="background:none;border:none;color:var(--chvd-binding);cursor:pointer;font-family:var(--chvd-mono);font-size:11px">change…</button>
+                        <button @onclick="ChangePressFolder" class="rdlg-link" style="background:none;border:none;color:var(--chvd-binding);cursor:pointer;font-family:var(--chvd-mono);font-size:11px">change…</button>
                     }
                 </div>
 
                 @if (_pressResult is not null)
                 {
                     <div style="background:var(--chvd-surface-lo);border:var(--chvd-stroke) solid var(--chvd-border-soft);border-radius:10px;padding:12px 14px;margin-bottom:14px">
-                        <div style="font-size:15px;margin-bottom:6px">@SizeOf(_pressResult.BeforeBytes) → <span style="color:var(--chvd-binding)">@SizeOf(_pressResult.AfterBytes)</span> <span style="font-family:var(--chvd-mono);font-size:12px;color:var(--chvd-ink-muted)">(@_pressResult.SavedPercent.ToString("0.#")% smaller)</span></div>
+                        <div style="font-size:15px;margin-bottom:6px">@SizeOf(_pressResult.BeforeBytes) → <span style="color:var(--chvd-binding)">@SizeOf(_pressResult.AfterBytes)</span> <span style="font-family:var(--chvd-mono);font-size:12px;color:var(--chvd-ink-muted)">(@_pressResult.SavedLabel)</span></div>
                         <div style="font-family:var(--chvd-mono);font-size:11px;color:var(--chvd-ink-muted)">@_pressResult.ImagesRecompressed images · @_pressResult.StreamsCompressed streams · @_pressResult.ObjectsRemoved objects removed</div>
-                        <button @onclick="OpenPressResult" style="margin-top:10px;font-family:var(--chvd-mono);font-size:12px;color:var(--chvd-binding);background:none;border:var(--chvd-stroke) solid var(--chvd-binding);border-radius:6px;padding:5px 12px;cursor:pointer">open pressed file</button>
+                        @if (_pressResult.TargetMissed)
+                        {
+                            <div style="font-family:var(--chvd-serif-body);font-size:12px;margin-top:6px">The target size couldn't be reached; this is the smallest Press could make it.</div>
+                        }
+                        @if (_pressResult.NewOwnerPassword)
+                        {
+                            <div style="font-family:var(--chvd-serif-body);font-size:12px;margin-top:6px">@SourceLock.NewOwnerNote</div>
+                        }
+                        <button @onclick="OpenPressResult" class="rdlg-open" style="margin-top:10px;font-family:var(--chvd-mono);font-size:12px;color:var(--chvd-binding);background:none;border:var(--chvd-stroke) solid var(--chvd-binding);border-radius:6px;padding:5px 12px;cursor:pointer">open pressed file</button>
                     </div>
                 }
 
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
                     <span style="font-family:var(--chvd-serif-body);font-size:12px;color:var(--chvd-ink-muted);flex:1">@(_pressStatus ?? "A new …-pressed.pdf is created; the original is untouched.")</span>
-                    <button @onclick="RunPress" disabled="@_pressBusy" style="font-family:var(--chvd-mono);font-size:13px;padding:8px 18px;border-radius:8px;border:none;cursor:pointer;background:var(--chvd-binding);color:var(--chvd-surface-lo);@(_pressBusy ? "opacity:0.6" : "")">@(_pressBusy ? "pressing…" : "Press →")</button>
+                    <button @onclick="RunPress" class="rdlg-go" disabled="@_pressBusy" style="font-family:var(--chvd-mono);font-size:13px;padding:8px 18px;border-radius:8px;border:none;cursor:pointer;background:var(--chvd-binding);color:var(--chvd-surface-lo);@(_pressBusy ? "opacity:0.6" : "")">@(_pressBusy ? "pressing…" : "Press →")</button>
                 </div>
             </div>
         </div>
@@ -290,7 +300,7 @@
         <div class="rempty">
             <Icon Name="file-pdf" Size="40" />
             <div class="rempty-t">Open a document to start reading</div>
-            <button class="rempty-btn" @onclick="OpenViaPicker">Fetch…</button>
+            <button class="rempty-btn" @onclick="OpenViaPicker">@OpenAnotherLabel</button>
         </div>
     }
     else if (tab.IsLoading)
@@ -298,6 +308,51 @@
         <div class="rempty">
             <div class="rload-icon"><Icon Name="file-pdf" Size="40" /></div>
             <div class="rempty-t">Opening @tab.FileName…</div>
+            <SlowOpenNote OnStop="StopOpening" />
+        </div>
+    }
+    else if (tab.EngineStopped is { } stop && (tab.Session is null || !AnyPageDrawn(tab.Session)))
+    {
+        @* D-202: the file stopped Chuvadi's reader while it was being opened, or before any of its pages was drawn. Only
+           the bar shows then: no blank page and no pager (Windows proof, 2 Dec). *@
+        <div class="rempty rstopped" role="alert">
+            <Icon Name="warning" Size="40" />
+            <div class="rempty-t">@stop.Text</div>
+            <div class="rempty-sub">@stop.Detail</div>
+            <div class="rempty-acts">
+                <button class="rempty-btn" @onclick="() => Tabs.TryAgainAfterStopAsync(tab.Id)">Try again</button>
+                <button class="rempty-btn" @onclick="StopOpening">Close the file</button>
+            </div>
+        </div>
+    }
+    else if (tab.NeedsPassword)
+    {
+        @* B-07: a password-protected PDF asks for its password, as Word and Excel tabs do. *@
+        <UnlockCard Kind="PDF" Error="@tab.PasswordError" Busy="tab.IsLoading" OnUnlock="pw => Tabs.UnlockAsync(tab.Id, pw)" />
+    }
+    else if (tab.IsDamaged)
+    {
+        @* B-11: the handout's "Can't open · damaged file" state (States & Feedback 8e). *@
+        <div class="rempty">
+            <Icon Name="warning" Size="40" />
+            <div class="rempty-t">This PDF is damaged</div>
+            <div class="rempty-sub">Chuvadi couldn't read this file, maybe because a download or copy didn't finish. Chuvadi can try to rebuild it as a new copy.</div>
+            <div class="rempty-acts">
+                <button class="rempty-btn" @onclick="TryRecovery" disabled="@_recovering">@(_recovering ? "Repairing…" : "Try to repair (new copy)")</button>
+                <button class="rempty-btn" @onclick="StopOpening">Close this tab</button>
+                @if (FileManager.IsAvailable)
+                {
+                    <button class="rempty-btn" @onclick="() => FileManager.RevealAsync(tab.Path)">Show in folder</button>
+                }
+            </div>
+            @if (_recoverStatus is not null)
+            {
+                <div class="rempty-sub">@_recoverStatus</div>
+            }
+            @if (!string.IsNullOrEmpty(tab.ErrorDetail))
+            {
+                <details class="rempty-sub"><summary>Details</summary>@tab.ErrorDetail</details>
+            }
         </div>
     }
     else if (tab.Error is not null)
@@ -305,36 +360,54 @@
         <div class="rempty">
             <Icon Name="file-pdf" Size="40" />
             <div class="rempty-t">@tab.Error</div>
-            <button class="rempty-btn" @onclick="OpenViaPicker">Fetch…</button>
+            <div class="rempty-acts">
+                @if (tab.HeldAfterCrash)
+                {
+                    <button class="rempty-btn" @onclick="() => Tabs.OpenHeldAsync(tab.Id)">Open it anyway</button>
+                }
+                <button class="rempty-btn" @onclick="StopOpening">Close this tab</button>
+                <button class="rempty-btn" @onclick="OpenViaPicker">@OpenAnotherLabel</button>
+            </div>
+            @if (!string.IsNullOrEmpty(tab.ErrorDetail))
+            {
+                <details class="rempty-sub"><summary>Details</summary>@tab.ErrorDetail</details>
+            }
         </div>
     }
     else if (viewOnly)
     {
-        <div class="rviewer">
-            @switch (tab.Format)
+        <div class="rviewer" @ref="_viewerHost" data-zoom="@_textSize">
+            @* B-33: each viewer is keyed by its tab. Without the key, going from one Word (or Excel, or text) tab to
+               another kept the same viewer component and only changed its file; the reference to it (_viewer) had
+               just been cleared for the new tab and is only ever set when a viewer is created, so it stayed empty:
+               the title bar's arrows and number box, and the outline, did nothing from then on. *@
+            @* A text-type file waits for the remembered encodings (read once, a few ms), so it is read one time. *@
+            @switch (HasEncoding(tab.Format) && !_encReady ? DocumentFormat.Pdf : tab.Format)
             {
                 case DocumentFormat.Docx:
-                    <DocxView @ref="_viewer" Path="@tab.Path" OnCounter="OnViewerCounter" OnOutline="OnViewerOutline" FindQuery="@_viewerFind" OnFindCount="OnViewerFindCount" TextSizePct="@_textSize" ReadingWidth="@_readWidth" WrapLines="@_wrap" ShowSource="@_showSource" OnStatus="OnViewerStatus" />
+                    <DocxView @key="tab.Id" @ref="_viewer" Path="@tab.Path" OnCounter="OnViewerCounter" OnOutline="OnViewerOutline" FindQuery="@_viewerFind" OnFindCount="OnViewerFindCount" TextSizePct="@_textSize" ReadingWidth="@_readWidth" WrapLines="@_wrap" ShowSource="@_showSource" OnStatus="OnViewerStatus" OnStopOpening="StopOpening" />
                     break;
                 case DocumentFormat.Xlsx:
-                    <XlsxView @ref="_viewer" Path="@tab.Path" OnCounter="OnViewerCounter" OnOutline="OnViewerOutline" FindQuery="@_viewerFind" OnFindCount="OnViewerFindCount" TextSizePct="@_textSize" ReadingWidth="@_readWidth" WrapLines="@_wrap" ShowSource="@_showSource" OnStatus="OnViewerStatus" />
+                    <XlsxView @key="tab.Id" @ref="_viewer" Path="@tab.Path" Sizes="@tab.SheetSizes" ShowHidden="@tab.ShowHiddenParts" OnCounter="OnViewerCounter" OnOutline="OnViewerOutline" FindQuery="@_viewerFind" OnFindCount="OnViewerFindCount" TextSizePct="@_textSize" ReadingWidth="@_readWidth" WrapLines="@_wrap" ShowSource="@_showSource" OnStatus="OnViewerStatus" OnStopOpening="StopOpening" />
                     break;
                 case DocumentFormat.Markdown:
-                    <MarkdownView @ref="_viewer" Path="@tab.Path" OnCounter="OnViewerCounter" OnOutline="OnViewerOutline" FindQuery="@_viewerFind" OnFindCount="OnViewerFindCount" TextSizePct="@_textSize" ReadingWidth="@_readWidth" WrapLines="@_wrap" ShowSource="@_showSource" OnStatus="OnViewerStatus" />
+                    <MarkdownView @key="tab.Id" @ref="_viewer" Path="@tab.Path" CodePage="@EncodingFor(tab)" OnEncoding="OnViewerEncoding" OnCounter="OnViewerCounter" OnOutline="OnViewerOutline" FindQuery="@_viewerFind" OnFindCount="OnViewerFindCount" TextSizePct="@_textSize" ReadingWidth="@_readWidth" WrapLines="@_wrap" ShowSource="@_showSource" OnStatus="OnViewerStatus" OnStopOpening="StopOpening" />
                     break;
                 case DocumentFormat.Html:
-                    <HtmlView @ref="_viewer" Path="@tab.Path" OnCounter="OnViewerCounter" OnOutline="OnViewerOutline" FindQuery="@_viewerFind" OnFindCount="OnViewerFindCount" TextSizePct="@_textSize" ReadingWidth="@_readWidth" WrapLines="@_wrap" ShowSource="@_showSource" OnStatus="OnViewerStatus" />
+                    <HtmlView @key="tab.Id" @ref="_viewer" Path="@tab.Path" CodePage="@EncodingFor(tab)" OnEncoding="OnViewerEncoding" OnCounter="OnViewerCounter" OnOutline="OnViewerOutline" FindQuery="@_viewerFind" OnFindCount="OnViewerFindCount" TextSizePct="@_textSize" ReadingWidth="@_readWidth" WrapLines="@_wrap" ShowSource="@_showSource" OnStatus="OnViewerStatus" OnStopOpening="StopOpening" />
+                    break;
+                case DocumentFormat.Pdf:
                     break;
                 default:
-                    <TextView @ref="_viewer" Path="@tab.Path" OnCounter="OnViewerCounter" OnOutline="OnViewerOutline" FindQuery="@_viewerFind" OnFindCount="OnViewerFindCount" TextSizePct="@_textSize" ReadingWidth="@_readWidth" WrapLines="@_wrap" ShowSource="@_showSource" OnStatus="OnViewerStatus" />
+                    <TextView @key="tab.Id" @ref="_viewer" Path="@tab.Path" CodePage="@EncodingFor(tab)" OnEncoding="OnViewerEncoding" OnCounter="OnViewerCounter" OnOutline="OnViewerOutline" FindQuery="@_viewerFind" OnFindCount="OnViewerFindCount" TextSizePct="@_textSize" ReadingWidth="@_readWidth" WrapLines="@_wrap" ShowSource="@_showSource" OnStatus="OnViewerStatus" OnStopOpening="StopOpening" />
                     break;
             }
         </div>
         @if (_viewerFindOpen)
         {
             <div class="rfind">
-                <input class="rfind-box" placeholder="Find in @tab.Format.Label()…" value="@_viewerFindInput"
-                       @oninput="e => _viewerFindInput = e.Value?.ToString() ?? string.Empty"
+                <input class="rfind-box" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Find in @tab.Format.Label()…" @bind="_viewerFindInput" @bind:event="oninput"
+                       @ref="_viewerFindBoxRef"
                        @onkeydown="OnViewerFindKey" />
                 <span class="rfind-count">@(_viewerFind is null ? "" : $"{_viewerFindCount} found")</span>
                 <button class="rfind-x" @onclick="CloseViewerFind" title="Close (Esc)"><Icon Name="x" Size="14" /></button>
@@ -352,7 +425,17 @@
     else if (tab.Session is not null)
     {
         var session = tab.Session;
-        @if (_renderFailed && !_recoverBannerDismissed)
+        @if (tab.EngineStopped is { } stopped)
+        {
+            @* D-202: a page of this file stopped Chuvadi's reader. The pages already drawn stay; the person's work is kept. *@
+            <div class="rrecover-banner rstopped" role="alert">
+                <span class="rrecover-dot">!</span>
+                <span class="rrecover-msg">@stopped.Text @stopped.Detail</span>
+                <button class="rrecover-btn" @onclick="() => Tabs.TryAgainAfterStopAsync(tab.Id)">Try again</button>
+                <button class="rrecover-btn" @onclick="StopOpening">Close the file</button>
+            </div>
+        }
+        else if (_renderFailed && !_recoverBannerDismissed)
         {
             <div class="rrecover-banner">
                 <span class="rrecover-dot">!</span>
@@ -365,6 +448,7 @@
                 <button class="rrecover-x" @onclick="() => _recoverBannerDismissed = true" title="Dismiss"><Icon Name="x" Size="13" /></button>
             </div>
         }
+        _deskGen = _loadGen;   // this render has the desk for this generation (see OnAfterRenderAsync)
         <div class="rdesk @LayoutClass @(CurScale > 1.001 ? "zoomed" : null) @(Tab?.ScrollLocked == true ? "locked" : null)"
              style="--rpage-zoom:@Zoom" tabindex="-1" @ref="_desk">
             @foreach (var n in _pages)
@@ -373,7 +457,7 @@
                     <div class="rpage @(_curl ? "curl" : null)">
                         @if (session.TryGetRenderedSvg(n, out var svg))
                         {
-                            <PageSvg Svg="@svg" Rotation="@RotationFor(n)" />
+                            <PageSvg @key="session" Svg="@svg" Rotation="@RotationFor(n)" />
                         }
                         else
                         {
@@ -512,6 +596,30 @@
                                 }
                             </div>
                         }
+                        @if (_card == "cert" && CertBoxShown && n == _certBoxPage)
+                        {
+                            @* D-228: the visible signature box, placed before signing: drag to move, drag the corner to resize. *@
+                            <div class="mk-layer sb-layer @(_certDrag is not null ? "dragging" : null)" data-page="@n"
+                                 @onpointermove="CertBoxMove" @onpointerup="CertBoxUp" @onpointercancel="CertBoxUp">
+                                <div class="sb-box @(_certCovers.Count > 0 ? "covers" : null) @(CertPictureData is not null ? "pic" : null)"
+                                     style="left:@Pct(_certBox.X);top:@Pct(_certBox.Y);width:@Pct(_certBox.W);height:@Pct(_certBox.H)"
+                                     title="The signature's box: drag to move it"
+                                     @onpointerdown="e => CertBoxDown(e, false)" @onpointerdown:preventDefault="true">
+                                    @if (CertPictureData is { } pic)
+                                    {
+                                        <img class="sb-pic" src="@pic" alt="" draggable="false" />
+                                    }
+                                    <div class="sb-text">
+                                        @foreach (var line in CertBoxPreviewText().Split('\n'))
+                                        {
+                                            <div>@line</div>
+                                        }
+                                    </div>
+                                    <span class="sb-resize" title="Resize"
+                                          @onpointerdown:stopPropagation="true" @onpointerdown:preventDefault="true" @onpointerdown="e => CertBoxDown(e, true)"></span>
+                                </div>
+                            </div>
+                        }
                         @if (_measureOn && !_markup)
                         {
                             <div class="mk-layer drawmode ms-layer" data-page="@n" @onpointerdown="e => MsDown(e, n)">
@@ -542,14 +650,19 @@
                                 var isCur = ReferenceEquals(fm, CurrentFindMatch);
                                 @foreach (var hb in fm.Boxes)
                                 {
+                                    @* The highlight is a little deeper than the text's box (descenders); on a page shown
+                                       turned a quarter, "deeper" is sideways (F-1). A page turned by the view (Rotate
+                                       page) turns its highlight with it (WT-37). *@
+                                    var hl = ChuvadiReader.Core.Documents.ViewTurn.Turn(
+                                        new(hb.X, hb.Y, fm.Sideways ? hb.W * 1.3 : hb.W, fm.Sideways ? hb.H : hb.H * 1.3), RotationFor(n));
                                     <div class="rfind-hl @(isCur ? "cur" : null)"
-                                         style="left:@Pct(hb.X);top:@Pct(hb.Y);width:@Pct(hb.W);height:@Pct(hb.H * 1.3)"></div>
+                                         style="left:@Pct(hl.X);top:@Pct(hl.Y);width:@Pct(hl.W);height:@Pct(hl.H)"></div>
                                 }
                             }
                         }
                         @if (Tab?.StampOpen == true)
                         {
-                            <StampPreview Watermark="Tab!.Watermark" HeaderFooter="Tab!.HeaderFooter"
+                            <StampPreview Watermark="Tab!.Watermark" HeaderFooter="@(LibraryHolds.HeaderFooterHeld ? null : Tab!.HeaderFooter)"
                                           PageNumber="n + 1" TotalPages="doc?.PageCount ?? 1"
                                           FileName="@(Tab?.FileName ?? "document.pdf")" />
                         }
@@ -560,7 +673,8 @@
                     </div>
                     @if (doc is not null)
                     {
-                        <button class="rpage-send" title="Send page @(n + 1) to a desk"
+                        @* B-23: a hover control on every page; out of the Tab order, so Tab reaches the rails first. *@
+                        <button class="rpage-send" title="Send page @(n + 1) to a desk" tabindex="-1"
                                 @onclick="() => ToggleSendMenu(n)" @onclick:stopPropagation="true">
                             <Icon Name="grid-view" Size="14" />
                         </button>
@@ -595,7 +709,29 @@
     }
 
     <div class="fcards">
-        @if (_markup && doc is not null)
+        @if (_lockNeed is { } lockNeed)
+        {
+            @* D-207 / D-210: a password the change needs so the file keeps its lock. *@
+            <FloatCard Title="@(lockNeed == LockNeed.OwnerPassword ? "Permissions password" : "Open password")" Meta="keeps the file's lock" OnClose="CancelLock">
+                <div class="fc-status">@_lockMsg</div>
+                <div class="fc-row">
+                    <input class="fc-grow" type="password" autocomplete="off" placeholder="Password" aria-label="Password"
+                           @bind="_lockPw" @bind:event="oninput" @onkeydown="LockKey" />
+                </div>
+                @if (_lockErr is not null)
+                {
+                    <div class="fc-status err">@_lockErr</div>
+                }
+                <div class="fc-foot">
+                    <button class="fc-btn fc-grow" @onclick="SubmitLockAsync" disabled="@(string.IsNullOrEmpty(_lockPw) || _lockBusy)">Continue</button>
+                    @if (_lockSaveAs is not null)
+                    {
+                        <button class="fc-btn fc-grow" @onclick="LockSaveAs">Save as…</button>
+                    }
+                </div>
+            </FloatCard>
+        }
+        else if (_markup && doc is not null)
         {
             @if (_sigOpen)
             {
@@ -636,7 +772,7 @@
             }
             else if (_selText is { } sel)
             {
-                <FloatCard Title="Text box" Meta="@SelMeta(_selTextPage, _texts, sel)">
+                <FloatCard Title="Text box" Meta="@SelMeta(_selTextPage, _texts, sel)" OnClose="MarkCardClose">
                     <div class="fc-seg">
                         @foreach (var fam in new[] { "Helvetica", "Times", "Courier" })
                         {
@@ -681,7 +817,7 @@
             }
             else if (_selShape is { } ssel)
             {
-                <FloatCard Title="@ShapeKindLabel(ssel.Kind)" Meta="@SelMeta(_selShapePage, _shapes, ssel)">
+                <FloatCard Title="@ShapeKindLabel(ssel.Kind)" Meta="@SelMeta(_selShapePage, _shapes, ssel)" OnClose="MarkCardClose">
                     <div class="fc-row">
                         <span class="fc-lbl">Stroke</span>
                         <label class="fc-sw on" title="Stroke colour" style="background:@ssel.StrokeHex"><input type="color" value="@ssel.StrokeHex" @onchange="e => { MkSnap(); SetShapeStroke(ssel, e); }" /></label>
@@ -711,7 +847,7 @@
             }
             else if (_selImage is { } isel)
             {
-                <FloatCard Title="Image" Meta="@SelMeta(_selImagePage, _images, isel)">
+                <FloatCard Title="Image" Meta="@SelMeta(_selImagePage, _images, isel)" OnClose="MarkCardClose">
                     <div class="fc-row">
                         <span class="fc-lbl">Opacity</span>
                         <input class="fc-grow" type="range" min="0.1" max="1" step="0.05" value="@isel.Opacity" @oninput="e => SetImageOpacity(isel, e)" @onchange="_ => MkSnap()" />
@@ -734,8 +870,16 @@
             }
             else if (_mkStatus is not null)
             {
-                <FloatCard Title="Marks" Meta="@MarkCountLabel" OnClose="() => { _mkStatus = null; _mkSavedPath = null; }">
+                <FloatCard Title="Marks" Meta="@MarkCountLabel" OnClose="() => { _mkStatus = null; _mkNote = null; _mkSavedPath = null; }">
                     <div class="fc-status @(_mkError ? "err" : null)">@_mkStatus</div>
+                    @if (_mkNote is { } mkNote)
+                    {
+                        <div class="fc-savenote">@mkNote</div>
+                    }
+                    @if (_mkOfferSaveAs)
+                    {
+                        <button class="fc-btn" @onclick="SaveMarkup">Save as…</button>
+                    }
                     @if (_mkSavedPath is not null)
                     {
                         <button class="fc-btn" @onclick="OpenRedacted">Open it</button>
@@ -749,19 +893,25 @@
             @switch (_card)
             {
                 case "layers":
-                    <LayersCard Path="@tab.Path" Session="@tab.Session" CurrentPage="@CurPage" OnClose="CloseCard" OnMessage="OnCardMessage" OnLayersChanged="OnLayersChanged" />
+                    <LayersCard Path="@tab.Path" Session="@tab.Session" CurrentPage="@tab.CurrentPageIndex" OnClose="CloseCard" OnMessage="OnCardMessage" OnLayersChanged="OnLayersChanged" />
                     break;
                 case "measure":
-                    <MeasureCard Path="@tab.Path" Session="@tab.Session" CurrentPage="@CurPage" OnClose="CloseMeasure" OnMessage="OnCardMessage" Measurement="@_measure" OnClear="ClearMeasure" />
+                    <MeasureCard Path="@tab.Path" Session="@tab.Session" CurrentPage="@tab.CurrentPageIndex" OnClose="CloseMeasure" OnMessage="OnCardMessage" Measurement="@_measure" OnClear="ClearMeasure" />
                     break;
                 case "signatures":
-                    <SignaturesCard Path="@tab.Path" Session="@tab.Session" CurrentPage="@CurPage" OnClose="CloseCard" OnMessage="OnCardMessage" OnReport="OnSigReport" />
+                    <SignaturesCard Path="@tab.Path" Session="@tab.Session" CurrentPage="@tab.CurrentPageIndex" OnClose="CloseCard" OnMessage="OnCardMessage" OnReport="OnSigReport" />
                     break;
                 case "print":
-                    <PrintCard Path="@tab.Path" Session="@tab.Session" CurrentPage="@CurPage" OnClose="CloseCard" OnMessage="OnCardMessage" />
+                    <PrintCard Path="@tab.Path" Session="@tab.Session" Password="@tab.Password" CurrentPage="@tab.CurrentPageIndex" OnClose="CloseCard" OnMessage="OnCardMessage" />
                     break;
                 case "password":
-                    <PasswordCard Path="@tab.Path" Session="@tab.Session" CurrentPage="@CurPage" OnClose="CloseCard" OnMessage="OnCardMessage" OnSaved="OnProtectedSaved" />
+                    <PasswordCard Path="@tab.Path" Session="@tab.Session" CurrentPage="@tab.CurrentPageIndex" OnClose="CloseCard" OnMessage="OnCardMessage" OnSaved="OnProtectedSaved" />
+                    break;
+                case "cert" when ChuvadiReader.Ui.Components.Platform.PlatformText.CertificateSigningOff(Platform) is { } certOff:
+                    @* D-187: where signing is off (the Web portal) the card says why, in place of its fields. *@
+                    <FloatCard Title="Sign with certificate" OnClose="CloseCard">
+                        <p class="fc-note">@certOff</p>
+                    </FloatCard>
                     break;
                 case "cert":
                     <FloatCard Title="Sign with certificate" Meta="always a new file" OnClose="CloseCard">
@@ -775,7 +925,42 @@
                         {
                             <div class="fc-note">@_certSummary</div>
                         }
-                        <p class="fc-note">An invisible digital signature is added; the signed copy is checked before it is saved. A visible signature box is waiting on the PDF library.</p>
+                        @if (CertBoxOffered)
+                        {
+                            <div class="fc-grp">On the page</div>
+                            @if (_certBoxOn)
+                            {
+                                <p class="fc-note">A box on page @(_certBoxPage + 1) shows who signed and when. Drag it to move it; drag its corner to resize.</p>
+                                <label class="fc-toggle">Add the reason line <input type="checkbox" @bind="_certShowReason" disabled="@string.IsNullOrWhiteSpace(_certReason)" /></label>
+                                <label class="fc-toggle">Add the place line <input type="checkbox" @bind="_certShowPlace" disabled="@string.IsNullOrWhiteSpace(_certLocation)" /></label>
+                                <div class="fc-row">
+                                    @if (_certPictureName is null)
+                                    {
+                                        <button class="fc-btn fc-grow" @onclick="PickCertPicture"><Icon Name="file-image" Size="13" /> Add a signature picture…</button>
+                                    }
+                                    else
+                                    {
+                                        <span class="fc-grow fc-meta" title="Used for this signature only; Chuvadi doesn't keep it">@_certPictureName</span>
+                                        <button class="fc-btn" @onclick="RemoveCertPicture">Remove</button>
+                                    }
+                                </div>
+                                @if (_certCovers.Count > 0)
+                                {
+                                    <p class="fc-note sb-warn">This box covers the box of @string.Join(" and ", _certCovers). Move it so both can be read. You can still sign.</p>
+                                }
+                                <button class="fc-link" @onclick="() => SetCertBox(false)">Don't show a box on the page</button>
+                            }
+                            else
+                            {
+                                <p class="fc-note">No box on the page: the signature is invisible and listed under Signatures.</p>
+                                <button class="fc-link" @onclick="() => SetCertBox(true)">Show a box on the page</button>
+                            }
+                            <p class="fc-note">The signed copy is checked before it is saved. A picture is used for this signature only; Chuvadi doesn't keep it.</p>
+                        }
+                        else
+                        {
+                            <p class="fc-note">An invisible digital signature is added; the signed copy is checked before it is saved. It is listed under Signatures, not drawn on the page.</p>
+                        }
                         <div class="fc-foot">
                             <button class="fc-btn primary fc-grow" disabled="@(_certPath is null || _certBusy)" @onclick="SignWithCertificate">@(_certBusy ? "Signing…" : "Save signed copy")</button>
                         </div>
@@ -818,6 +1003,13 @@
                             }
 
                             <div class="fc-grp">Header / footer</div>
+                            @if (LibraryHolds.HeaderFooterHeld)
+                            {
+                                @* D-225 (1): held, as D-198 holds redaction. *@
+                                <p class="fc-note">@LibraryHolds.HeaderFooterBack @LibraryHolds.HeaderFooterWhy</p>
+                            }
+                            else
+                            {
                             <label class="fc-toggle">Header <input type="checkbox" @bind="hf.HeaderEnabled" /></label>
                             @if (hf.HeaderEnabled)
                             {
@@ -849,6 +1041,7 @@
                             {
                                 <div class="fc-row"><span class="fc-lbl">Pages</span><input type="number" min="1" class="fc-num" @bind="hf.FromPage" /> – <input type="number" min="0" class="fc-num" @bind="hf.ToPage" placeholder="end" /></div>
                             }
+                            }
                             <div class="fc-note">Fit: Overlay (Shrink fits await a library fix).</div>
                         </div>
                         <div class="fc-foot">
@@ -859,9 +1052,46 @@
                         {
                             <div class="fc-status @(_stampError ? "err" : null)">@stst</div>
                         }
+                        @if (_stampNote is { } stampNote)
+                        {
+                            <div class="fc-savenote">@stampNote</div>
+                        }
                     </FloatCard>
                     break;
             }
+        }
+
+        @if (_card == "encoding" && tab is not null && HasEncoding(tab.Format))
+        {
+            var encChosen = EncodingFor(tab);
+            var encRead = _viewerEncoding is { } ve && ve.Path == tab.Path ? ve : null;
+            var encAuto = _encDetectedFor == tab.Path ? _encDetected : null;
+            <FloatCard Title="Read this file as" Meta="@tab.Format.Label()" OnClose="CloseCard">
+                <div class="fc-card-scroll">
+                    <div class="enc-list" role="radiogroup" aria-label="Text encoding">
+                        @* One Tab stop (the marked row); the arrow keys, Home and End move and choose (shell.js). *@
+                        <button class="enc-row @(encChosen is null ? "on" : null)" role="radio" aria-checked="@(encChosen is null ? "true" : "false")" tabindex="@(encChosen is null ? 0 : -1)" @onclick="() => ChooseEncoding(null)">
+                            <span class="enc-dot"></span><span class="enc-n">Automatic</span><span class="enc-d">@encAuto</span>
+                        </button>
+                        @foreach (var enc in TextEncodings.FirstChoices)
+                        {
+                            var e = enc;
+                            <button class="enc-row @(encChosen == e.CodePage ? "on" : null)" role="radio" aria-checked="@(encChosen == e.CodePage ? "true" : "false")" tabindex="@(encChosen == e.CodePage ? 0 : -1)" @onclick="() => ChooseEncoding(e.CodePage)">
+                                <span class="enc-dot"></span><span class="enc-n">@e.Name</span>
+                            </button>
+                        }
+                    </div>
+                    @if (encRead is { Name.Length: 0 })
+                    {
+                        <div class="fc-status err" role="status">@(encChosen is null ? "This file couldn't be read automatically." : "This file couldn't be read in that encoding.")</div>
+                    }
+                    @if (encRead is { BytesNotFitting: > 0 })
+                    {
+                        <div class="fc-status err" role="status">@EncodingNote(encRead)</div>
+                    }
+                    <div class="enc-foot">The file itself is never changed. @(InRecents(tab) ? "Your choice is remembered while the file is in Recents." : "This file isn't in Recents, so your choice is kept for this session only.")</div>
+                </div>
+            </FloatCard>
         }
 
         @if (_card == "view" && tab is not null)
@@ -870,6 +1100,11 @@
                 <div class="fc-card-scroll">
                 @if (viewOnly)
                 {
+                    @if (tab.Format == DocumentFormat.Xlsx)
+                    {
+                        @* D-214: hidden rows, columns and sheets stay hidden, as in Excel, unless this is on. *@
+                        <label class="fc-toggle">Show hidden rows, columns and sheets <input type="checkbox" checked="@tab.ShowHiddenParts" @onchange="() => tab.ShowHiddenParts = !tab.ShowHiddenParts" /></label>
+                    }
                     <div class="fc-grp">Text size</div>
                     <div class="fc-seg">
                         @foreach (var sz in new[] { 85, 100, 115, 130, 150 })
@@ -996,9 +1231,8 @@
     @if (doc is not null && _findOpen)
     {
         <div class="rfind">
-            <input class="rfind-box" placeholder="Find in document…" value="@_findQuery"
+            <input class="rfind-box" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Find in document…" @bind="_findQuery" @bind:event="oninput"
                    @ref="_findBoxRef"
-                   @oninput="e => _findQuery = e.Value?.ToString() ?? string.Empty"
                    @onfocus="OnFindFocus" @onkeydown="OnFindKey" />
             <button class="rfind-chip @(_findWholeWord ? "on" : null)" @onclick="ToggleWholeWord" title="Whole word">word</button>
             <span class="rfind-count">@FindCountLabel</span>
@@ -1092,11 +1326,17 @@
                         <RailSep />
                         <RailButton Icon="list-view" Label="Wrap lines" Size="18" Active="_wrap" OnClick="() => _wrap = !_wrap" />
                     }
+                    @if (tab.Format == DocumentFormat.Xlsx)
+                    {
+                        @* D-214: hidden rows, columns and sheets stay hidden, as in Excel, unless this is on. *@
+                        <RailSep />
+                        <RailButton Icon="eye" Label="Show hidden rows, columns and sheets" Size="18" Active="tab.ShowHiddenParts" OnClick="() => tab.ShowHiddenParts = !tab.ShowHiddenParts" />
+                    }
                 </SideRail>
             }
             else if (_markup)
             {
-                <SideRail Kind="tools" Heading="MARK">
+                <SideRail Kind="tools" Heading="TOOLS" Label="MARK">
                     <RailButton Icon="text-box" Label="Text" Keys="T" Active='_mkTool == "text" && !_sigOpen' OnClick='() => PickMkTool("text")' />
                     <RailButton Icon="file-image" Label="Image" Keys="I" Active='_mkTool == "image" && !_sigOpen' OnClick="PickImageTool" />
                     <RailButton Icon="shape-rect" Label="Rectangle" Keys="B" Active='_mkTool == "rect" && !_sigOpen' OnClick='() => PickMkTool("rect")' />
@@ -1120,22 +1360,38 @@
             }
             else if (_protect)
             {
-                <SideRail Kind="tools" Heading="PROTECT">
-                    <RailButton Icon="redact" Label="Redact box" Keys="R" OnClick="() => GoRedact(false)" />
-                    <RailButton Icon="find-in-page" Label="Find & redact" OnClick="() => GoRedact(true)" />
+                <SideRail Kind="tools" Heading="TOOLS" Label="PROTECT">
+                    @if (LibraryHolds.RedactionHeld)
+                    {
+                        @* D-198: where redaction was, it says when it comes back (greyed; the reason shows on hover and on a tap). *@
+                        <RailButton Icon="redact" Label="Redaction" DisabledReason="@LibraryHolds.RedactionBack" ReasonOnTap="true" OnClick="SayRedactionHeld" />
+                    }
+                    else
+                    {
+                        <RailButton Icon="redact" Label="Redact box" Keys="R" OnClick="() => GoRedact(false)" />
+                        <RailButton Icon="find-in-page" Label="Find & redact" OnClick="() => GoRedact(true)" />
+                    }
                     <RailButton Icon="stamp" Label="Stamp" Active='_card == "stamp" && _stampFocus != "watermark"' OnClick='() => OpenStamp("stamp")' />
                     <RailButton Icon="watermark" Label="Watermark" Active='_card == "stamp" && _stampFocus == "watermark"' OnClick='() => OpenStamp("watermark")' />
                     <RailButton Icon="compress" Label="Flatten" Disabled="_flattening" OnClick="FlattenNow" />
                     <RailButton Icon="doc-lock" Label="Password" Active='_card == "password"' OnClick='() => ToggleCard("password")' />
-                    <RailButton Icon="certification" Label="Sign with certificate" DisabledReason="@(ChuvadiReader.Core.Documents.CertificateSignService.IsAvailable ? null : ChuvadiReader.Core.Documents.CertificateSignService.WaitingReason)" Active='_card == "cert"' OnClick='() => ToggleCard("cert")' />
+                    <RailButton Icon="certification" Label="Sign with certificate" DisabledReason="@ChuvadiReader.Ui.Components.Platform.PlatformText.CertificateSigningOff(Platform)" ReasonOnTap="@ChuvadiReader.Ui.Components.Platform.PlatformText.ReasonOnTap(Platform)" Active='_card == "cert"' OnClick='() => ToggleCard("cert")' />
                     <RailButton Icon="sliders" Label="View" Class="rb-viewfold" Active='_card == "view"' OnClick='() => ToggleCard("view")' />
                     <RailSpacer />
-                    <RailButton Icon="download" Label="Save redacted copy" Primary="true" OnClick="() => GoRedact(false)" />
+                    @if (LibraryHolds.RedactionHeld)
+                    {
+                        @* B-36, AT-30: greyed with its reason while redaction is held; a tap or a press shows the reason. *@
+                        <RailButton Icon="download" Label="Save redacted copy" DisabledReason="@LibraryHolds.RedactionBack" ReasonOnTap="true" OnClick="SayRedactionHeld" />
+                    }
+                    else
+                    {
+                        <RailButton Icon="download" Label="Save redacted copy" Primary="true" OnClick="() => GoRedact(false)" />
+                    }
                 </SideRail>
             }
             else
             {
-                <SideRail Kind="tools" Heading="READ">
+                <SideRail Kind="tools" Heading="TOOLS" Label="READ">
                     <RailButton Icon="page-single" Label="Pages & outline" Active="_pagesDrawer" OnClick="TogglePagesDrawer" />
                     <RailButton Icon="bookmark" Label="Add bookmark" Keys="Ctrl B" OnClick="AddBookmarkHere" />
                     <RailButton Icon="snapshot" Label="Snapshot" Keys="S" Active="_tool == ReaderTool.Snapshot" OnClick="() => SetTool(ReaderTool.Snapshot)" />
@@ -1241,6 +1497,12 @@
                 null, null, null, null, null, null, null, null,
                 active.Session?.Document.PageCount ?? 0, "—", false, null, false, false, 0);
         }
+        finally
+        {
+            // RD51: opened from Ctrl K (not a click on this page), nothing re-drew the card after the read, so it
+            // stayed on "reading…".
+            await InvokeAsync(StateHasChanged);
+        }
     }
 
     private void CloseProperties()
@@ -1282,7 +1544,7 @@
         {
             var n = await Export.ExportAsync(active.Path, _expFolder, _expFormat, _expAll, CurPage - 1, _expDpi);
             if (n > 0) await WriteBack.DeliverOrThrowAsync(_expFolder);
-            _expStatus = $"Exported {n} file{(n == 1 ? "" : "s")} → {_expFolder}";
+            _expStatus = $"Saved {n} file{(n == 1 ? "" : "s")} → {PathLabels.Describe(_expFolder)}";   // D-232
         }
         catch (Exception ex)
         {
@@ -1411,14 +1673,35 @@
         return $"{s:0.#} {units[i]}";
     }
 
-    private readonly HashSet<int> _rendering = new();
+    // Pages whose render is in flight, per session (AT-13). Removed when the render ends, so a page that isn't in
+    // its session's cache can always be asked for again: after a reload (Save in place), a dropped cache, or a render
+    // that landed in a session that has since been replaced. Before, the set was keyed by page number and kept the
+    // page after its render, so such a page was never asked for again and stayed a placeholder.
+    private readonly Dictionary<(IPdfSession Session, int Page), CancellationTokenSource> _rendering = new();
+
+    /// <summary>Fifteenth patch (Linux, fast paging): a page that scrolled out of view no longer waits to be drawn.</summary>
+    private void CancelRenders()
+    {
+        foreach (var cts in _rendering.Values)
+        {
+            cts.Cancel();
+        }
+
+        _rendering.Clear();
+    }
     private List<int> _pages = new();
 
     private string? _activeId;
+    private IPdfSession? _activeSession;   // AT-13: a reopened document (same tab, same page count) re-renders
+
+    // Nineteenth patch (Linux finding 3): after the document on show changes, render once more. Blazor keeps the
+    // render before last for diffing, so the pages of a closed document (≈ 77 MB of text per CAD sheet) stayed
+    // referenced until a second render, and the memory relief ran before they were garbage. Each PageSvg is also
+    // keyed by its document, so the old document's page components are disposed rather than reused.
+    private bool _renderToRelease;
     private int _shownPageCount;
     private bool _restoreScroll;
     private int? _pendingJumpPage;
-    private readonly HashSet<string> _initiallyFitted = new();
     private DocProperties? _props;
     private bool _showProps;
     private static readonly ExportFormat[] _formats =
@@ -1447,7 +1730,11 @@
     private PressResult? _pressResult;
     private string? _pressStatus;
     private int _loadGen;       // bumped when the active document changes or finishes loading
+    // The next init is for another document: the page kept in view belongs to the last one (Android round 5 drift).
+    private bool _initNewDocument;
     private int _observedGen;   // last generation the JS observers were attached to
+    private int _deskGen;       // the generation the last render drew the desk for
+    private bool _focusNewText; // AT-17: a text box was just made; it takes the caret after the render that draws it
 
     private bool _curl = true;
     private string _pageInput = "1";
@@ -1459,6 +1746,19 @@
     private ReaderTab? Tab => Tabs.Active;
     private PdfDocumentVm? Doc => Tab?.Session?.Document;
     private int CurPage => Tab?.CurrentPage ?? 1;
+
+    // WT-10: the portal uploads rather than opening local files (as MainLayout's "Upload", U-11);
+    // other platforms keep "Fetch…".
+    // B-08b: "Stop opening" / "Close this tab" on a slow open closes the tab being opened.
+    private async Task StopOpening()
+    {
+        if (Tabs.Active is { } t)
+        {
+            await Tabs.CloseAsync(t.Id);
+        }
+    }
+
+    private string OpenAnotherLabel => Platform.Kind == ChuvadiReader.Platform.PlatformKind.Web ? "Upload…" : "Fetch…";
     private double CurScale => Tab?.Scale ?? 1.0;
     private string Zoom => CurScale.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
 
@@ -1665,10 +1965,118 @@
         MoveImage, ResizeImage,
     }
     private MkMode _mkMode = MkMode.None;
+    // The press in flight (AT-15). A press reads the layer's rectangle from JS before it sets
+    // _mkMode, so on a slow device a quick finger tap's pointerup can arrive first and find no
+    // gesture. MkUp waits for the press, so a tap still places its text box.
+    private Task _mkPress = Task.CompletedTask;
 
-    private readonly Dictionary<int, List<TextBox>> _texts = new();
-    private readonly Dictionary<int, List<ShapeBox>> _shapes = new();
-    private readonly Dictionary<int, List<ImageBox>> _images = new();
+    // D-186 Q3 B: the marks belong to the tab, not to this page. _marks is the active tab's set (ReaderTab.Marks),
+    // so the marks are still there after another tab was shown, or Home, or Arrange. They go when the tab closes.
+    private MarkSet _marks = new();
+    private Dictionary<int, List<TextBox>> _texts => _marks.Texts;
+    private Dictionary<int, List<ShapeBox>> _shapes => _marks.Shapes;
+    private Dictionary<int, List<ImageBox>> _images => _marks.Images;
+
+    /// <summary>One tab's unsaved marks and their undo history.</summary>
+    private sealed class MarkSet : ITabMarks
+    {
+        public readonly Dictionary<int, List<TextBox>> Texts = new();
+        public readonly Dictionary<int, List<ShapeBox>> Shapes = new();
+        public readonly Dictionary<int, List<ImageBox>> Images = new();
+        public readonly Stack<MkState> Undo = new();
+        public readonly Stack<MkState> Redo = new();
+
+        /// <summary>The file the marks were drawn on; another file in the same tab starts a new set.</summary>
+        public string? Path;
+
+        /// <summary>The marks as "Save as new PDF" last wrote them: until they change, they are not unsaved.</summary>
+        public string? SavedAs;
+
+        // What a save writes: text boxes with text in them, shapes, pictures. An empty text box is nothing to lose.
+        public int Count =>
+            Texts.Values.Sum(l => l.Count(t => !string.IsNullOrEmpty(t.Text)))
+            + Shapes.Values.Sum(l => l.Count)
+            + Images.Values.Sum(l => l.Count(i => i.Bytes.Length > 0));
+
+        public bool HasUnsaved => Count > 0 && (SavedAs is null || Signature() != SavedAs);
+
+        public void Discard()
+        {
+            Texts.Clear();
+            Shapes.Clear();
+            Images.Clear();
+            Undo.Clear();
+            Redo.Clear();
+            SavedAs = null;
+        }
+
+        public string Signature()
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var (p, l) in Texts.OrderBy(k => k.Key))
+            {
+                foreach (var t in l)
+                {
+                    sb.Append('t').Append(p).Append(t.X).Append(',').Append(t.Y).Append(',').Append(t.W).Append(',').Append(t.H)
+                      .Append(t.Text).Append(t.FontFamily).Append(t.Bold).Append(t.Italic).Append(t.FontSizePt).Append(t.ColorHex)
+                      .Append(t.Align).Append(t.Rotation).Append('|');
+                }
+            }
+
+            foreach (var (p, l) in Shapes.OrderBy(k => k.Key))
+            {
+                foreach (var sh in l)
+                {
+                    sb.Append('s').Append(p).Append(sh.Kind).Append(sh.X).Append(',').Append(sh.Y).Append(',').Append(sh.W).Append(',').Append(sh.H)
+                      .Append(sh.FillHex).Append(sh.StrokeHex).Append(sh.StrokeWidthPt).Append(sh.Rotation).Append(sh.BehindContent)
+                      .Append(sh.Points?.Count ?? 0).Append('|');
+                }
+            }
+
+            foreach (var (p, l) in Images.OrderBy(k => k.Key))
+            {
+                foreach (var i in l)
+                {
+                    sb.Append('i').Append(p).Append(i.X).Append(',').Append(i.Y).Append(',').Append(i.W).Append(',').Append(i.H)
+                      .Append(i.Opacity).Append(i.Rotation).Append(i.BehindContent).Append(i.Bytes.Length).Append('|');
+                }
+            }
+
+            return sb.ToString();
+        }
+    }
+
+    /// <summary>Makes <see cref="_marks"/> the set kept with this tab (a new, empty one for a tab or a file that
+    /// has none yet). True when the set changed, so what was selected or being drawn belongs to the other set.</summary>
+    private bool UseMarksOf(ReaderTab? tab)
+    {
+        var set = tab?.Marks as MarkSet;
+        if (set is null || set.Path != tab!.Path)
+        {
+            set = new MarkSet { Path = tab?.Path };
+            if (tab is not null) tab.Marks = set;
+        }
+
+        _mkDocPath = tab?.Path;
+        if (ReferenceEquals(set, _marks)) return false;
+        _marks = set;
+        _pendingSnap = null;
+        _selText = null; _selShape = null; _selImage = null;
+        _dragText = null; _dragShape = null; _dragImage = null;
+        _mkStatus = null; _mkNote = null; _mkSavedPath = null; _mkMode = MkMode.None; _textDraft = null; _shapeDraft = null;
+        return true;
+    }
+
+    /// <summary>D-190: the close question's Save and Save as, for the tab in front. Null: saved. Empty: the person
+    /// backed out of the save. Otherwise why it failed.</summary>
+    private async Task<string?> SaveMarksForCloseAsync(bool saveAs)
+    {
+        UseMarksOf(Tabs.Active);
+        if (!_marks.HasUnsaved) return null;
+        if (saveAs) await SaveMarkup(); else await SaveInPlace();
+        if (!_marks.HasUnsaved) return null;
+        return _mkError ? _mkStatus ?? "The marks couldn't be saved." : "";
+    }
     private TextBox? _selText;
     private int _selTextPage = -1;
     private ShapeBox? _selShape;
@@ -1698,6 +2106,9 @@
 
     private bool _mkSaving;
     private string? _mkStatus;
+
+    /// <summary>B-39: a line under the save's status that must be read (the copy's new permissions password).</summary>
+    private string? _mkNote;
     private bool _mkError;
     private string? _mkSavedPath;
     private bool _mkTagged;
@@ -1738,6 +2149,9 @@
 
     private async Task SendPageToNewDesk(int page)
     {
+        // RD47: the kept desks (D-203) come back on the bench's first use; a desk added before that was replaced by
+        // them, so the page went nowhere. Restore first, then add.
+        await Bench.EnsureRestoredAsync();
         if (!Bench.CanAddDesk) return;
         var desk = Bench.AddDesk();
         await SendPageToDesk(page, desk.Id);
@@ -1761,16 +2175,17 @@
     // ── Watermark + header/footer (Stamp panel) — config lives on the active tab ──
     private bool _stampSaving;
     private string? _stampStatus;
+    private string? _stampNote;   // B-39
     private bool _stampError;
 
     private bool HasStamp =>
-        Tab is { } t && (!string.IsNullOrWhiteSpace(t.Watermark.Text) || t.HeaderFooter.HasAnyContent);
+        Tab is { } t && (!string.IsNullOrWhiteSpace(t.Watermark.Text) || (t.HeaderFooter.HasAnyContent && !LibraryHolds.HeaderFooterHeld));   // D-225
 
     private void ToggleStamp()
     {
         if (Tab is not { } t) return;
         t.StampOpen = !t.StampOpen;
-        _stampStatus = null;
+        _stampStatus = null; _stampNote = null;
         if (t.StampOpen && _markup) ToggleMarkup(); // don't run markup + stamp at once
     }
 
@@ -1778,9 +2193,24 @@
     {
         var active = Tabs.Active;
         if (active?.Path is null || !HasStamp) return;
-        var suggested = System.IO.Path.GetFileNameWithoutExtension(active.Path) + "-stamped.pdf";
+        // AT-33: refused before the picker, so no empty file is left behind (Android makes it on pick).
+        if (ChuvadiReader.Core.Documents.StampService.TextNotHeld(
+                string.IsNullOrWhiteSpace(active.Watermark.Text) ? null : active.Watermark,
+                active.HeaderFooter.HasAnyContent ? active.HeaderFooter : null) is { } why)
+        {
+            _stampStatus = why; _stampNote = null; _stampError = true;
+            return;
+        }
+
+        var suggested = NewFileNames.Suggest(active.Path, NewFileNames.Stamped, Prefs.Naming);   // PS13
         var output = await Picker.PickSavePdfAsync(suggested);
         if (string.IsNullOrWhiteSpace(output)) return;
+        if (NewFileNames.RefusedAsSource(Prefs.Naming, active.Path, output!))
+        {
+            Shell.Notify(NewFileNames.ChooseAnother, isError: true);   // D-239 1
+            return;
+        }
+
         await RunStamp(output!, inPlace: false);
     }
 
@@ -1788,53 +2218,60 @@
     {
         var active = Tabs.Active;
         if (active?.Path is null || !HasStamp) return;
-        var dir = System.IO.Path.GetDirectoryName(active.Path) ?? "";
-        var temp = System.IO.Path.Combine(dir, "~" + System.IO.Path.GetFileNameWithoutExtension(active.Path) + ".stamp-tmp.pdf");
-        await RunStamp(temp, inPlace: true, finalPath: active.Path);
+        await RunStamp(active.Path, inPlace: true);
     }
 
-    private async Task RunStamp(string output, bool inPlace, string? finalPath = null)
+    private async Task RunStamp(string output, bool inPlace)
     {
         var active = Tabs.Active;
         if (active?.Path is null) return;
 
-        _stampSaving = true; _stampStatus = null; _stampError = false;
+        _stampSaving = true; _stampStatus = null; _stampNote = null; _stampError = false;
         StateHasChanged();
         await Task.Yield();
         try
         {
             var wm = string.IsNullOrWhiteSpace(active.Watermark.Text) ? null : active.Watermark;
             var hf = active.HeaderFooter.HasAnyContent ? active.HeaderFooter : null;
-            await Stamp.ApplyToFileAsync(active.Path, output, wm, hf, active.FileName);
+            var into = inPlace || string.Equals(System.IO.Path.GetFullPath(output), System.IO.Path.GetFullPath(active.Path), StringComparison.OrdinalIgnoreCase);
+            // D-210: never onto a file that moved or changed since it was opened; D-207: the same lock.
+            var (source, saveLock) = await Task.Run(() => TabSave.Prepare(active, intoSource: into, ViewEngine, Jobs));
+            if (into) await WriteBack.CheckSourceOrThrowAsync(active.Path);   // P-11: nothing written if it changed
+            var bytes = await Stamp.ApplyAsync(source, saveLock, wm, hf, active.FileName);
 
-            if (inPlace && finalPath is not null)
+            if (into)
             {
-                await Tabs.ReloadActiveAsync(async () =>
+                var finalPath = active.Path;
+                await Tabs.ReloadActiveAsync(() =>
                 {
-                    try
-                    {
-                        if (System.IO.File.Exists(finalPath)) System.IO.File.Replace(output, finalPath, null);
-                        else System.IO.File.Move(output, finalPath);
-                    }
-                    catch
-                    {
-                        System.IO.File.Copy(output, finalPath, true);
-                        try { System.IO.File.Delete(output); } catch { }
-                    }
-                    await Task.CompletedTask;
+                    SourceGuard.ReplaceAtomically(finalPath, bytes);
+                    return Task.CompletedTask;
                 });
                 // The stamp is now baked into the file; retire the live preview so it doesn't
                 // double over the reloaded page, and confirm with a toast.
                 active.StampOpen = false;
-                _stampStatus = null;
+                _stampStatus = null; _stampNote = null;
+                await WriteBack.DeliverOrThrowAsync(finalPath);
                 ShowToast($"Saved → {System.IO.Path.GetFileName(finalPath)}");
             }
             else
             {
+                await Task.Run(() => SourceGuard.ReplaceAtomically(output, bytes));
+                await WriteBack.DeliverOrThrowAsync(output);
                 _stampStatus = $"Saved → {System.IO.Path.GetFileName(output)}";
+                _stampNote = string.Join(" ", new[]
+                {
+                    saveLock.NewOwnerPassword ? SourceLock.NewOwnerNote : null,
+                    LibraryHolds.HeaderFooterHeld && active.HeaderFooter.HasAnyContent ? LibraryHolds.HeaderFooterLeftOut : null,   // D-225
+                }.Where(x => x is not null)) is { Length: > 0 } stampNote ? stampNote : null;
             }
-            await WriteBack.DeliverOrThrowAsync(inPlace ? finalPath : output);
             _stampError = false;
+        }
+        catch (LockNeedsPasswordException lk)
+        {
+            _stampStatus = lk.Message;
+            _stampError = true;
+            AskLock(lk.Need, lk.Message, () => RunStamp(output, inPlace), lk.Need == LockNeed.OwnerPassword && inPlace ? StampSaveAs : null);
         }
         catch (Exception ex)
         {
@@ -1899,7 +2336,7 @@
         {
             await System.IO.File.WriteAllBytesAsync(path!, bytes);
             await WriteBack.DeliverOrThrowAsync(path);
-            ShowToast("Saved snapshot");
+            ShowToast($"Saved → {System.IO.Path.GetFileName(path)}");   // D-232
             CloseSnapMenu();
         }
         catch (Exception ex) { _snapStatus = ex.Message; }
@@ -1922,6 +2359,7 @@
 
     private async Task SnapshotToDesk(Guid deskId)
     {
+        await Bench.EnsureRestoredAsync();   // RD47
         var path = await SaveSnapTempAsync();
         if (path is null) { StateHasChanged(); return; }
         try
@@ -1936,6 +2374,7 @@
 
     private async Task SnapshotToNewDesk()
     {
+        await Bench.EnsureRestoredAsync();   // RD47
         if (!Bench.CanAddDesk) return;
         var desk = Bench.AddDesk();
         await SnapshotToDesk(desk.Id);
@@ -1966,6 +2405,7 @@
     private Dictionary<int, List<RedactService.RedactSearchMatch>> _findByPage = new();
     private int _findIndex = -1;
     private ElementReference _findBoxRef;
+    private ElementReference _viewerFindBoxRef;   // the Find box of the Word, Excel, Markdown and text viewers
     private string? _lastFindQuery;
 
     private RedactService.RedactSearchMatch? CurrentFindMatch =>
@@ -1979,10 +2419,28 @@
     [JSInvokable]
     public async Task OpenFind()
     {
+        // ⌘/Ctrl+F from the page on a Word, Excel, Markdown, text or HTML file opens that viewer's Find, as the
+        // Find button and the shell's command do; the PDF Find bar below does not exist for those (Mac Test M-28).
+        if (Tab is { } viewOnly && viewOnly.Format.IsViewOnly())
+        {
+            await OpenViewerFind();
+            StateHasChanged();
+            return;
+        }
+
+        var sel = await SelectionForFind();   // RD39 (D-236): read before the box takes the focus
+        if (sel is not null) _findQuery = sel;
         _findOpen = true;
         StateHasChanged();
         await Task.Yield();
-        try { await _findBoxRef.FocusAsync(); } catch { }
+        try
+        {
+            // D-254 (N-8 (b)): words filled from the selection are highlighted, so typing replaces them.
+            if (sel is not null && _js is not null) await _js.InvokeVoidAsync("focusSelect", _findBoxRef);
+            else await _findBoxRef.FocusAsync();
+        }
+        catch { }
+        if (sel is not null) await RunFindSearch();
     }
 
     private void ToggleWholeWord()
@@ -1999,6 +2457,8 @@
 
     private void ClearFind()
     {
+        CancelFindSearch();
+        _findSearching = false;
         _findMatches = new();
         _findByPage = new();
         _findIndex = -1;
@@ -2013,7 +2473,9 @@
         try
         {
             var sel = await _js.InvokeAsync<string?>("selectedText");
-            if (!string.IsNullOrWhiteSpace(sel))
+            // M-36: letters typed while the page's selection was being read are kept; the check above was made before
+            // the wait, so it is made again here.
+            if (!string.IsNullOrWhiteSpace(sel) && string.IsNullOrEmpty(_findQuery))
             {
                 _findQuery = sel!.Trim();
                 StateHasChanged();
@@ -2038,22 +2500,45 @@
         }
     }
 
+    // CR21: a search runs for one tab; closing Find, the tab, or the Reader, or a new search, stops it.
+    private CancellationTokenSource? _findCts;
+
+    private void CancelFindSearch()
+    {
+        try { _findCts?.Cancel(); } catch (ObjectDisposedException) { }
+        _findCts = null;
+    }
+
     private async Task RunFindSearch()
     {
         var path = Tab?.Path;
         if (path is null || string.IsNullOrWhiteSpace(_findQuery)) return;
 
+        CancelFindSearch();
+        var cts = _findCts = new CancellationTokenSource();
+        var token = cts.Token;
+        var query = _findQuery;
+        var wholeWord = _findWholeWord;
         _findSearching = true; _findStatus = null;
         StateHasChanged();
         await Task.Yield();
         try
         {
-            var found = await Redact.SearchAsync(path, _findQuery, caseSensitive: false, wholeWord: _findWholeWord);
+            var found = await Task.Run(() => Redact.SearchAsync(path, query, caseSensitive: false, wholeWord: wholeWord, ct: token), token);
+            if (token.IsCancellationRequested) return;
             _findMatches = found.Where(f => f.Boxes.Count > 0).ToList();
             _findByPage = _findMatches.GroupBy(m => m.PageIndex).ToDictionary(g => g.Key, g => g.ToList());
             _lastFindQuery = _findQuery;
             _findIndex = _findMatches.Count > 0 ? 0 : -1;
+            // AT-53 (AT-49's count that stayed "…"): the count is known now; it shows before the jump, which waits
+            // for the match's page to be drawn and the scroll to land (seconds on a slow device).
+            _findSearching = false;
+            StateHasChanged();
             if (_findIndex == 0) await JumpToFindMatch();
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // Stopped: Find closed, the tab closed or changed, or a newer search started.
         }
         catch (Exception ex)
         {
@@ -2061,7 +2546,13 @@
         }
         finally
         {
-            _findSearching = false;
+            if (ReferenceEquals(_findCts, cts))
+            {
+                _findCts = null;
+                _findSearching = false;
+            }
+
+            cts.Dispose();
             StateHasChanged();
         }
     }
@@ -2084,19 +2575,95 @@
     {
         var m = CurrentFindMatch;
         if (m is null || _js is null) return;
-        try { await _js.InvokeVoidAsync("scrollToPage", _desk, m.PageIndex); } catch { }
         if (Tab is { } t)
         {
             t.CurrentPage = m.PageIndex + 1;   // keep the top-bar counter in step with the jump
             _pageInput = t.CurrentPage.ToString();
         }
 
+        // Render the current highlight first: the scroll goes to the match itself (AT-09), not its page's top.
         StateHasChanged();
+        await Task.Yield();
+        try { await _js.InvokeVoidAsync("scrollToMatch", _desk, m.PageIndex); } catch { }
     }
 
     // ── Bookmarks panel (#41): read, navigate, edit, save ────────────────────────
     private bool _bm;
-    private List<BookmarkNode>? _bmTree;
+
+    // D-195: the bookmarks as edited belong to the tab, like the marks. They were dropped on every tab switch and
+    // every reopening of the panel; now they stay until they are saved, discarded, or the tab closes.
+    private BookmarkEdits _bmEdits = new();
+    private List<BookmarkNode>? _bmTree { get => _bmEdits.Tree; set => _bmEdits.Tree = value; }
+
+    /// <summary>One tab's bookmarks as the person has edited them.</summary>
+    private sealed class BookmarkEdits : ITabUnsaved
+    {
+        public List<BookmarkNode>? Tree;
+
+        /// <summary>The file they were read from; another file in the same tab starts again.</summary>
+        public string? Path;
+
+        /// <summary>The bookmarks as the file holds them (as read, or as last saved).</summary>
+        public string? InFile;
+
+        public int Count => Tree is null ? 0 : CountOf(Tree);
+
+        public bool HasUnsaved => Tree is not null && InFile is not null && Signature(Tree) != InFile;
+
+        public void Discard()
+        {
+            Tree = null;
+            InFile = null;
+        }
+
+        private static int CountOf(List<BookmarkNode> nodes) => nodes.Sum(n => 1 + CountOf(n.Children));
+
+        public static string Signature(List<BookmarkNode> nodes)
+        {
+            var sb = new System.Text.StringBuilder();
+            void Walk(List<BookmarkNode> ns, int depth)
+            {
+                foreach (var n in ns)
+                {
+                    sb.Append(depth).Append('|').Append(n.PageIndex).Append('|').Append(n.Title).Append('\n');
+                    Walk(n.Children, depth + 1);
+                }
+            }
+
+            Walk(nodes, 0);
+            return sb.ToString();
+        }
+    }
+
+    /// <summary>Makes <see cref="_bmEdits"/> the bookmarks kept with this tab (an empty set for a tab or a file
+    /// that has none yet; they are read from the file when first needed).</summary>
+    private void UseBookmarksOf(ReaderTab? tab)
+    {
+        var edits = tab?.Bookmarks as BookmarkEdits;
+        if (edits is null || edits.Path != tab!.Path)
+        {
+            edits = new BookmarkEdits { Path = tab?.Path };
+            if (tab is not null) tab.Bookmarks = edits;
+        }
+
+        if (!ReferenceEquals(edits, _bmEdits))
+        {
+            _bmEdits = edits;
+            _bmSel = null; _bmRenaming = null; _bmStatus = null;
+        }
+
+        _bmLoadedFor = edits.Tree is not null ? tab?.Path : null;
+    }
+
+    /// <summary>D-195: the close question's "Save bookmarks", for the tab in front. Null: saved. Otherwise why not.</summary>
+    private async Task<string?> SaveBookmarksForCloseAsync()
+    {
+        UseBookmarksOf(Tabs.Active);
+        if (!_bmEdits.HasUnsaved) return null;
+        await BmSave();
+        return _bmEdits.HasUnsaved ? _bmStatus ?? "The bookmarks couldn't be saved." : null;
+    }
+
     private BookmarkNode? _bmSel;
     private BookmarkNode? _bmRenaming;
     private string? _bmStatus;
@@ -2111,10 +2678,14 @@
 
     private void LoadBookmarks()
     {
+        if (_bmEdits.HasUnsaved) return;   // D-195: edits not yet saved are not thrown away by reading the file again
         _bmStatus = null; _bmSel = null; _bmRenaming = null;
         var path = Tab?.Path;
         try { _bmTree = path is null ? new() : _outline.Read(path).Select(n => n.Clone()).ToList(); }
         catch { _bmTree = new(); }
+        _bmEdits.Path = path;
+        _bmEdits.InFile = BookmarkEdits.Signature(_bmTree);
+        if (Tab is { } tab) tab.Bookmarks = _bmEdits;
     }
 
     private IEnumerable<(BookmarkNode node, int depth)> BmFlat()
@@ -2133,10 +2704,11 @@
     private async Task BmGo(BookmarkNode n)
     {
         _bmSel = n;
-        await GoTo(n.PageIndex + 1);
+        await GoTo(n.PageIndex + 1, n.TopFraction);
     }
 
-    private void BmBeginRename(BookmarkNode n) { _bmSel = n; _bmRenaming = n; }
+    private void BmBeginRename(BookmarkNode n) { _bmSel = n; _bmRenaming = n; _bmFocusRename = true; }
+    private bool _bmFocusRename;   // BUG-02: the rename field takes the caret after the render that draws it
     private void BmEndRename() => _bmRenaming = null;
     private void BmRenameKey(KeyboardEventArgs e) { if (e.Key is "Enter" or "Escape") _bmRenaming = null; }
 
@@ -2146,7 +2718,7 @@
         var page = Math.Max(0, (Tab?.CurrentPage ?? 1) - 1);
         var node = new BookmarkNode($"Page {page + 1}", page);
         _bmTree.Add(node);
-        _bmSel = node; _bmRenaming = node;
+        _bmSel = node; _bmRenaming = node; _bmFocusRename = true;
     }
 
     private bool BmLocate(BookmarkNode target, List<BookmarkNode> list, BookmarkNode? owner,
@@ -2199,29 +2771,49 @@
 
     private async Task BmSave()
     {
-        var path = Tab?.Path;
-        if (path is null || _bmTree is null) return;
+        var tab = Tab;
+        var path = tab?.Path;
+        if (tab is null || path is null || _bmTree is null) return;
+        // RD35: a desk opened in the Reader is a working copy in the scratch folder, not the person's file: the
+        // bookmarks go into a copy they choose (with the desk's pages), never silently into the hidden file.
+        string target = path;
+        if (ScratchFiles.IsWorkingCopy(Paths, path))
+        {
+            var picked = await Picker.PickSavePdfAsync(tab.FileName);
+            if (string.IsNullOrWhiteSpace(picked)) return;
+            target = picked!;
+        }
+
         _bmBusy = true; _bmStatus = null; StateHasChanged();
         try
         {
-            var output = System.IO.Path.Combine(ScratchFiles.Folder(Paths), $"chuvadi-toc-{Guid.NewGuid():N}.pdf");
-            await _outline.WriteToFileAsync(path, output, _bmTree);
-            await Tabs.ReloadActiveAsync(async () =>
+            var tree = _bmTree;
+            // D-210: into the file only while it is still the one opened; D-207: it keeps its lock.
+            bool into = target == path;
+            var (source, saveLock) = await Task.Run(() => TabSave.Prepare(tab, intoSource: into, ViewEngine, Jobs));
+            if (into) await WriteBack.CheckSourceOrThrowAsync(path);   // P-11: nothing written if it changed
+            var bytes = await Task.Run(() => _outline.WriteThrough(source, saveLock, tree));   // step 3: in a job's engine
+            if (into)
             {
-                try
+                await Tabs.ReloadActiveAsync(() =>
                 {
-                    if (System.IO.File.Exists(path)) System.IO.File.Replace(output, path, null);
-                    else System.IO.File.Move(output, path);
-                }
-                catch
-                {
-                    System.IO.File.Copy(output, path, true);
-                    try { System.IO.File.Delete(output); } catch { }
-                }
-                await Task.CompletedTask;
-            });
-            await WriteBack.DeliverOrThrowAsync(path);
-            _bmStatus = $"Saved {BmFlat().Count()} bookmark(s)";
+                    SourceGuard.ReplaceAtomically(path, bytes);
+                    return Task.CompletedTask;
+                });
+                _bmEdits.InFile = BookmarkEdits.Signature(_bmTree);   // the file holds them now
+            }
+            else
+            {
+                await Task.Run(() => SourceGuard.ReplaceAtomically(target, bytes));
+            }
+
+            await WriteBack.DeliverOrThrowAsync(target);
+            _bmStatus = $"Saved → {System.IO.Path.GetFileName(target)} · {BmFlat().Count()} bookmark(s)";   // D-232
+        }
+        catch (LockNeedsPasswordException lk)
+        {
+            _bmStatus = lk.Message;
+            AskLock(lk.Need, lk.Message, BmSave, null);
         }
         catch (Exception ex) { _bmStatus = ex.Message; }
         finally { _bmBusy = false; StateHasChanged(); }
@@ -2251,11 +2843,12 @@
     private void ToggleMarkup()
     {
         _markup = !_markup;
-        _mkStatus = null; _mkSavedPath = null;
+        _mkStatus = null; _mkNote = null; _mkSavedPath = null;
         _mkMode = MkMode.None; _textDraft = null; _shapeDraft = null;
         _selText = null; _selShape = null; _selImage = null;
         if (_markup)
         {
+            _ = BeginMarkWorkAsync();   // D-207 / D-210
             _ = CheckTaggedAsync();
             if (_js is not null) _ = _js.InvokeVoidAsync("enableImageDrops");
         }
@@ -2269,7 +2862,7 @@
     {
         _mkTool = tool;
         _selText = null; _selShape = null; _selImage = null;
-        _mkStatus = null; _mkSavedPath = null;
+        _mkStatus = null; _mkNote = null; _mkSavedPath = null;
     }
 
     private static bool IsShapeTool(string? t) =>
@@ -2303,16 +2896,7 @@
 
     private void EnsureMarkupDoc()
     {
-        var path = Tab?.Path;
-        if (path != _mkDocPath)
-        {
-            _mkDocPath = path;
-            _texts.Clear();
-            _shapes.Clear();
-            _images.Clear();
-            _selText = null; _selShape = null; _selImage = null;
-            _mkStatus = null; _mkSavedPath = null;
-        }
+        UseMarksOf(Tab);
     }
 
     private async Task<bool> CacheLayerRect(int page)
@@ -2327,16 +2911,43 @@
         catch { return false; }
     }
 
-    private async Task MkDown(PointerEventArgs e, int page)
+    private Task MkDown(PointerEventArgs e, int page) => _mkPress = MkDownPress(e, page);
+
+    // Two fingers are a pinch (reader.js zooms the page). The second finger's press drops whatever the
+    // first one began, and the rest of that gesture is ignored, so zooming in Mark leaves no mark behind.
+    private bool _mkPinch;
+    private static bool IsSecondFinger(PointerEventArgs e) => e.PointerType == "touch" && !e.IsPrimary;
+
+    // A finger of a pinch lifts: nothing is placed. The first finger's lift ends the pinch.
+    private bool MkUpOfPinch(PointerEventArgs e)
+    {
+        if (IsSecondFinger(e)) return true;
+        if (!_mkPinch) return false;
+        MkDropForPinch();
+        _mkPinch = false;
+        MkEndGesture();
+        return true;
+    }
+
+    private void MkDropForPinch()
+    {
+        _mkPinch = true;
+        _mkMode = MkMode.None;
+        _textDraft = null; _shapeDraft = null; _freehandPts = null;
+    }
+
+    private async Task MkDownPress(PointerEventArgs e, int page)
     {
         if (!_markup || e.Button != 0) return;
+        if (IsSecondFinger(e)) { MkDropForPinch(); return; }
+        _mkPinch = false;
         EnsureMarkupDoc();
         MkBeginGesture();
         if (!await CacheLayerRect(page)) return;
 
         _mkStartX = Clamp01((e.ClientX - _mkRect.L) / _mkRect.W);
         _mkStartY = Clamp01((e.ClientY - _mkRect.T) / _mkRect.H);
-        _mkStatus = null; _mkSavedPath = null;
+        _mkStatus = null; _mkNote = null; _mkSavedPath = null;
 
         if (IsShapeTool(_mkTool))
         {
@@ -2364,7 +2975,7 @@
 
     private void MkMove(PointerEventArgs e)
     {
-        if (_mkMode == MkMode.None) return;
+        if (_mkPinch || IsSecondFinger(e) || _mkMode == MkMode.None) return;
         MkBeginGesture();
         var cx = Clamp01((e.ClientX - _mkRect.L) / _mkRect.W);
         var cy = Clamp01((e.ClientY - _mkRect.T) / _mkRect.H);
@@ -2477,8 +3088,16 @@
         }
     }
 
-    private void MkUp(PointerEventArgs e)
+    private async Task MkUp(PointerEventArgs e)
     {
+        if (!_mkPress.IsCompleted)
+        {
+            // The pointerup beat the press: finish the press, then apply this point as the
+            // gesture's last move (the moves before it were dropped).
+            await _mkPress;
+            MkMove(e);
+        }
+        if (MkUpOfPinch(e)) return;
         MkUpCore(e);
         MkEndGesture();
     }
@@ -2504,6 +3123,7 @@
                     tlist.Add(tb);
                     _selText = tb;
                     _selTextPage = _textDraftPage;
+                    _focusNewText = true;   // AT-17: the new box takes the caret (OnAfterRenderAsync)
                 }
                 break;
             case MkMode.ShapeDraw:
@@ -2572,8 +3192,11 @@
 
     private void SelectText(int page, TextBox tb)
     {
+        // B-39 (B, Linux Test 129ca1c): the same box getting its focus back (after a save's file dialog closes, on Linux)
+        // is not a new pick; the save's result and its note stay. Picking another box clears them, as before.
+        if (ReferenceEquals(_selText, tb) && _selTextPage == page) return;
         _selText = tb; _selTextPage = page;
-        _mkStatus = null; _mkSavedPath = null;
+        _mkStatus = null; _mkNote = null; _mkSavedPath = null;
     }
 
     private void RemoveSelectedText()
@@ -2585,10 +3208,12 @@
             if (list.Count == 0) _texts.Remove(_selTextPage);
         }
         _selText = null;
-        _mkStatus = null; _mkSavedPath = null;
+        _mkStatus = null; _mkNote = null; _mkSavedPath = null;
     }
 
-    private async Task StartMove(PointerEventArgs e, int page, TextBox tb)
+    private Task StartMove(PointerEventArgs e, int page, TextBox tb) => _mkPress = StartMovePress(e, page, tb);
+
+    private async Task StartMovePress(PointerEventArgs e, int page, TextBox tb)
     {
         if (!await CacheLayerRect(page)) return;
         SelectText(page, tb);
@@ -2598,7 +3223,9 @@
         _mkMode = MkMode.MoveText;
     }
 
-    private async Task StartResize(PointerEventArgs e, int page, TextBox tb)
+    private Task StartResize(PointerEventArgs e, int page, TextBox tb) => _mkPress = StartResizePress(e, page, tb);
+
+    private async Task StartResizePress(PointerEventArgs e, int page, TextBox tb)
     {
         if (!await CacheLayerRect(page)) return;
         SelectText(page, tb);
@@ -2613,7 +3240,7 @@
     {
         _selShape = sb; _selShapePage = page;
         _selText = null; _selImage = null;
-        _mkStatus = null; _mkSavedPath = null;
+        _mkStatus = null; _mkNote = null; _mkSavedPath = null;
     }
 
     private void RemoveSelectedShape()
@@ -2625,10 +3252,12 @@
             if (list.Count == 0) _shapes.Remove(_selShapePage);
         }
         _selShape = null;
-        _mkStatus = null; _mkSavedPath = null;
+        _mkStatus = null; _mkNote = null; _mkSavedPath = null;
     }
 
-    private async Task StartMoveShape(PointerEventArgs e, int page, ShapeBox sb)
+    private Task StartMoveShape(PointerEventArgs e, int page, ShapeBox sb) => _mkPress = StartMoveShapePress(e, page, sb);
+
+    private async Task StartMoveShapePress(PointerEventArgs e, int page, ShapeBox sb)
     {
         if (!await CacheLayerRect(page)) return;
         SelectShape(page, sb);
@@ -2639,7 +3268,9 @@
         _mkMode = MkMode.MoveShape;
     }
 
-    private async Task StartResizeShape(PointerEventArgs e, int page, ShapeBox sb)
+    private Task StartResizeShape(PointerEventArgs e, int page, ShapeBox sb) => _mkPress = StartResizeShapePress(e, page, sb);
+
+    private async Task StartResizeShapePress(PointerEventArgs e, int page, ShapeBox sb)
     {
         if (!await CacheLayerRect(page)) return;
         SelectShape(page, sb);
@@ -2649,7 +3280,9 @@
         _mkMode = MkMode.ResizeShape;
     }
 
-    private async Task StartLineEnd(PointerEventArgs e, int page, ShapeBox sb, bool isEnd)
+    private Task StartLineEnd(PointerEventArgs e, int page, ShapeBox sb, bool isEnd) => _mkPress = StartLineEndPress(e, page, sb, isEnd);
+
+    private async Task StartLineEndPress(PointerEventArgs e, int page, ShapeBox sb, bool isEnd)
     {
         if (!await CacheLayerRect(page)) return;
         SelectShape(page, sb);
@@ -2787,14 +3420,20 @@
         list.Add(ib);
         _selImage = ib; _selImagePage = page;
         _selText = null; _selShape = null;
-        _mkStatus = null; _mkSavedPath = null;
+        _mkStatus = null; _mkNote = null; _mkSavedPath = null;
     }
+
+    // Tablet and phone: a selected mark's card has a close control (there is no Esc key, and on the
+    // phone the card is a bottom sheet over the page). Closing drops the selection only; the mark stays.
+    private EventCallback MarkCardClose => Platform.FormFactor != ChuvadiReader.Platform.FormFactor.Desktop
+        ? EventCallback.Factory.Create(this, () => { _selText = null; _selShape = null; _selImage = null; })
+        : default;
 
     private void SelectImage(int page, ImageBox ib)
     {
         _selImage = ib; _selImagePage = page;
         _selText = null; _selShape = null;
-        _mkStatus = null; _mkSavedPath = null;
+        _mkStatus = null; _mkNote = null; _mkSavedPath = null;
     }
 
     private void RemoveSelectedImage()
@@ -2806,7 +3445,7 @@
             if (list.Count == 0) _images.Remove(_selImagePage);
         }
         _selImage = null;
-        _mkStatus = null; _mkSavedPath = null;
+        _mkStatus = null; _mkNote = null; _mkSavedPath = null;
     }
 
     private void ToggleImageLock(ImageBox ib) => ib.Lock = !ib.Lock;
@@ -2823,7 +3462,9 @@
             ib.Rotation = Math.Clamp(v, -180, 180);
     }
 
-    private async Task StartMoveImage(PointerEventArgs e, int page, ImageBox ib)
+    private Task StartMoveImage(PointerEventArgs e, int page, ImageBox ib) => _mkPress = StartMoveImagePress(e, page, ib);
+
+    private async Task StartMoveImagePress(PointerEventArgs e, int page, ImageBox ib)
     {
         if (!await CacheLayerRect(page)) return;
         SelectImage(page, ib);
@@ -2833,7 +3474,9 @@
         _mkMode = MkMode.MoveImage;
     }
 
-    private async Task StartResizeImage(PointerEventArgs e, int page, ImageBox ib)
+    private Task StartResizeImage(PointerEventArgs e, int page, ImageBox ib) => _mkPress = StartResizeImagePress(e, page, ib);
+
+    private async Task StartResizeImagePress(PointerEventArgs e, int page, ImageBox ib)
     {
         if (!await CacheLayerRect(page)) return;
         SelectImage(page, ib);
@@ -2937,8 +3580,9 @@
         _texts.Clear();
         _shapes.Clear();
         _images.Clear();
+        _marks.SavedAs = null;
         _selText = null; _selShape = null; _selImage = null;
-        _mkStatus = null; _mkSavedPath = null;
+        _mkStatus = null; _mkNote = null; _mkSavedPath = null;
     }
 
     private Dictionary<int, PageText> BuildTextsDict() =>
@@ -2982,7 +3626,7 @@
         // Overlay-only save.
         if (active?.Path is null || OverlayCount == 0) return;
 
-        _mkSaving = true; _mkStatus = null; _mkSavedPath = null; _mkError = false;
+        _mkSaving = true; _mkStatus = null; _mkNote = null; _mkSavedPath = null; _mkError = false; _mkOfferSaveAs = false;
         StateHasChanged();
         await Task.Yield();
         try
@@ -2991,42 +3635,40 @@
             var texts = BuildTextsDict();
             var imgs = BuildImagesDict();
             var shps = BuildShapesDict();
-            var dir = System.IO.Path.GetDirectoryName(src) ?? "";
-            var temp = System.IO.Path.Combine(dir, "~" + System.IO.Path.GetFileNameWithoutExtension(src) + ".chuvadi-tmp.pdf");
 
-            // Build the edited file beside the original (no redactions here).
-            await Redact.FlattenToFileAsync(src, temp, new Dictionary<int, PageRedaction>(), _mkColor, texts, imgs, shps);
+            // D-210: the file must still be the one the marks were placed on, and (D-207) it keeps its lock.
+            var (source, saveLock) = await Task.Run(() => TabSave.Prepare(active, intoSource: true, ViewEngine, Jobs));
+            await WriteBack.CheckSourceOrThrowAsync(src);   // P-11: nothing written, not even the working copy, if it changed
+            var bytes = await Redact.FlattenAsync(source, saveLock, new Dictionary<int, PageRedaction>(), _mkColor, texts, imgs, shps);
 
-            // Release the open document, swap the file in, then reopen in place.
-            await Tabs.ReloadActiveAsync(async () =>
+            // Release the open document, swap the file in (through a temporary file beside it), then reopen in place.
+            await Tabs.ReloadActiveAsync(() =>
             {
-                try
-                {
-                    if (System.IO.File.Exists(src)) System.IO.File.Replace(temp, src, null);
-                    else System.IO.File.Move(temp, src);
-                }
-                catch
-                {
-                    System.IO.File.Copy(temp, src, true);
-                    try { System.IO.File.Delete(temp); } catch { }
-                }
-                await Task.CompletedTask;
+                SourceGuard.ReplaceAtomically(src, bytes);
+                return Task.CompletedTask;
             });
 
             await WriteBack.DeliverOrThrowAsync(src);
 
-            // Flattened into the file now — clear the editable overlays.
-            _texts.Clear();
-            _shapes.Clear();
-            _images.Clear();
+            // Flattened into the file now — clear the editable overlays (and their history: undo must not bring
+            // back a mark the file already holds).
+            _marks.Discard();
             _selText = null; _selShape = null; _selImage = null;
-            _mkStatus = $"Saved to {System.IO.Path.GetFileName(src)}";
+            _mkStatus = $"Saved → {System.IO.Path.GetFileName(src)}";   // D-232
             _mkError = false;
+        }
+        catch (LockNeedsPasswordException lk)
+        {
+            ShowMarkSaveError(lk.Message, offerSaveAs: lk.Need == LockNeed.OwnerPassword);
+            AskLock(lk.Need, lk.Message, SaveInPlace, lk.Need == LockNeed.OwnerPassword ? SaveMarkup : null);
+        }
+        catch (SourceChangedException ex)
+        {
+            ShowMarkSaveError(ex.Message, offerSaveAs: true);
         }
         catch (Exception ex)
         {
-            _mkStatus = ex.Message;
-            _mkError = true;
+            ShowMarkSaveError(ex.Message, offerSaveAs: false);
         }
         finally
         {
@@ -3040,11 +3682,31 @@
         var active = Tabs.Active;
         if (active?.Path is null || OverlayCount == 0) return;
 
-        var suggested = System.IO.Path.GetFileNameWithoutExtension(active.Path) + "-edited.pdf";
+        // AT-33: marks' text the file can't hold is refused before the picker, so no empty file is left behind.
+        if (LibraryHolds.TextNotHeld(string.Concat(BuildTextsDict().Values.SelectMany(p => p.Items).Select(i => i.Text))) is { } why)
+        {
+            ShowMarkSaveError(why, offerSaveAs: false);
+            return;
+        }
+
+        var suggested = NewFileNames.Suggest(active.Path, NewFileNames.Edited, Prefs.Naming);   // PS13
+        // B-39 (A): the text box being typed in lets go before the file dialog, so the focus doesn't come back to it.
+        if (_js is not null) { try { await _js.InvokeVoidAsync("blurTyping"); } catch { } }
         var output = await Picker.PickSavePdfAsync(suggested);
         if (string.IsNullOrWhiteSpace(output)) return;
+        if (NewFileNames.RefusedAsSource(Prefs.Naming, active.Path, output!))
+        {
+            Shell.Notify(NewFileNames.ChooseAnother, isError: true);   // D-239 1: under "Ask", Save as never lands on the source
+            return;
+        }
 
-        _mkSaving = true; _mkStatus = null; _mkSavedPath = null; _mkError = false;
+        if (string.Equals(System.IO.Path.GetFullPath(output!), System.IO.Path.GetFullPath(active.Path), StringComparison.OrdinalIgnoreCase))
+        {
+            await SaveInPlace();   // the same file chosen: the into-the-source checks apply
+            return;
+        }
+
+        _mkSaving = true; _mkStatus = null; _mkNote = null; _mkSavedPath = null; _mkError = false; _mkOfferSaveAs = false;
         StateHasChanged();
         await Task.Yield();
         try
@@ -3053,16 +3715,27 @@
             var imgs = BuildImagesDict();
             var shps = BuildShapesDict();
 
-            await Redact.FlattenToFileAsync(active.Path, output!, new Dictionary<int, PageRedaction>(), _mkColor, texts, imgs, shps);
+            // D-210: from the source as it was when the marks began (it may have moved since); D-207: same lock.
+            var (source, saveLock) = await Task.Run(() => TabSave.Prepare(active, intoSource: false, ViewEngine, Jobs));
+            var bytes = await Redact.FlattenAsync(source, saveLock, new Dictionary<int, PageRedaction>(), _mkColor, texts, imgs, shps);
+            await Task.Run(() => SourceGuard.ReplaceAtomically(output!, bytes));
             await WriteBack.DeliverOrThrowAsync(output);
             _mkSavedPath = output;
+            _marks.SavedAs = _marks.Signature(); // these marks are in a file now; closing need not ask until they change
             _mkStatus = $"Saved → {System.IO.Path.GetFileName(output)}";
+            _mkNote = saveLock.NewOwnerPassword ? SourceLock.NewOwnerNote : null;
             _mkError = false;
+            _selText = null; _selShape = null; _selImage = null;   // B-39: a selected mark's card would hide the Marks card
+            _sigOpen = false;
+        }
+        catch (LockNeedsPasswordException lk)
+        {
+            ShowMarkSaveError(lk.Message, offerSaveAs: false);
+            AskLock(lk.Need, lk.Message, SaveMarkup, null);
         }
         catch (Exception ex)
         {
-            _mkStatus = ex.Message;
-            _mkError = true;
+            ShowMarkSaveError(ex.Message, offerSaveAs: false);
         }
         finally
         {
@@ -3079,11 +3752,10 @@
         await Recents.TouchAsync(new RecentItem(name, _mkSavedPath, format, DateTimeOffset.Now, false));
         await Tabs.OpenAsync(_mkSavedPath, name, format);
         _markup = false;
-        _mkStatus = null; _mkSavedPath = null;
+        _mkStatus = null; _mkNote = null; _mkSavedPath = null;
     }
 
     // ── Flatten to a static PDF (XFA form data / AcroForm fields / markup) ──────
-    private bool _isXfaDoc;
     private bool _flattening;
 
     // ── Recovery (opt-in): a page failed to decode, offer to open a repaired copy ──
@@ -3141,12 +3813,6 @@
     private async Task DocFlatten() { CloseDocMenu(); await FlattenNow(); }
     private void DocNav(string path) { CloseDocMenu(); Nav.NavigateTo(path); }
 
-    private void RefreshDocKind(string? path)
-    {
-        try { _isXfaDoc = !string.IsNullOrEmpty(path) && Flatten.Probe(path!).IsXfa; }
-        catch { _isXfaDoc = false; }
-    }
-
     private async Task FlattenNow()
     {
         var source = Tab?.Path;
@@ -3188,13 +3854,31 @@
         public double height { get; set; }
     }
 
+    [Inject] private ChuvadiReader.Core.Engine.IViewEngine? ViewEngine { get; set; }
+
+    [Inject] private ChuvadiReader.Core.Engine.IJobEngine? Jobs { get; set; }
+
     protected override async Task OnInitializedAsync()
     {
+        _outline.Engine = ViewEngine;   // step 3 (D-202): the tab's bookmarks are read in the engine
+        _outline.Jobs = Jobs;           // and written in a job's
         Tabs.Changed += OnTabsChanged;
         OpenDoc.Requested += OnOpenRequestedLive;
         Lifecycle.BackRequested += OnBackRequested;
 
         ShellInit();
+
+        // The encodings chosen by hand for text files live with Recents (D-191), which only Home reads so far;
+        // read it here too, before any text file is read, so a file restored straight into a tab opens as chosen.
+        // Whatever happens to that read, the text viewers must not be left waiting for it.
+        try
+        {
+            if (Recents.Items.Count == 0) await Recents.HydrateAsync();
+        }
+        finally
+        {
+            _encReady = true;
+        }
 
         // Rebuild the strip from the last session (no-op after the first time).
         await Tabs.RestoreAsync();
@@ -3211,16 +3895,43 @@
 
     // Takes every waiting request in order; each is taken once, so two requests made
     // before the Reader ran open two tabs, each with its own file and name.
+    // B-24: each tab is added at once and loads on its own; a file that never delivers data
+    // doesn't hold up the requests behind it (they used to wait for it in this loop).
+    // Mac Test M-24: every request raises Requested, and each raise used to start its own run of this loop. The
+    // loop waits on Recents between taking a request and adding its tab, so two runs could add their tabs out of
+    // order (many05, many07, many06). One run at a time: a run already going takes the later requests too.
+    private bool _takingPending;
+
     private async Task OpenPendingAsync()
     {
-        while (OpenDoc.TryTake(out var open))
+        if (_takingPending)
         {
-            var path = open.Path;
-            var name = string.IsNullOrEmpty(open.Name) ? System.IO.Path.GetFileName(path) : open.Name;
-            var format = DocumentFormatExtensions.FromPath(path);
-            _pendingJumpPage = open.Page;
-            await Recents.TouchAsync(new RecentItem(name, path, format, DateTimeOffset.Now, false));
-            await Tabs.OpenAsync(path, name, format);
+            return;
+        }
+
+        var loading = new List<Task>();
+        _takingPending = true;
+        try
+        {
+            while (OpenDoc.TryTake(out var open))
+            {
+                var path = open.Path;
+                var name = string.IsNullOrEmpty(open.Name) ? System.IO.Path.GetFileName(path) : open.Name;
+                var format = DocumentFormatExtensions.FromPath(path);
+                _pendingJumpPage = open.Page;
+                await Recents.TouchAsync(new RecentItem(name, path, format, DateTimeOffset.Now, false));
+                loading.Add(Tabs.OpenAsync(path, name, format)); // adds and shows the tab before it loads
+                StateHasChanged();
+            }
+        }
+        finally
+        {
+            _takingPending = false; // no await between the last TryTake and here, so no request is left behind
+        }
+
+        if (loading.Count > 0)
+        {
+            await Task.WhenAll(loading);
             StateHasChanged();
         }
     }
@@ -3249,37 +3960,41 @@
         if (id != _activeId)
         {
             _activeId = id;
+            _activeSession = tab?.Session;
+            _renderToRelease = true;
             _shownPageCount = pageCount;
             _pageInput = (tab?.CurrentPage ?? 1).ToString();
-            _rendering.Clear();
+            CancelRenders();
+            CancelFindSearch();   // CR21
             _pages = pageCount > 0 ? Enumerable.Range(0, pageCount).ToList() : new();
             _loadGen++;
+            _initNewDocument = true;
             _restoreScroll = pageCount > 0;
             _pageColorOpen = false;
             _renderFailed = false;
             _recoverBannerDismissed = false;
             _recoverStatus = null;
+            // UI30: Press belongs to the file it was opened on; another tab doesn't keep it (with that file's result).
+            if (!_pressBusy) { _showPress = false; _pressResult = null; _pressStatus = null; }
             if (tab?.Path != _pageBgPath) _ = LoadPageBgAsync(tab?.Path);
-            if (tab?.Path != _mkDocPath)
+            bool otherFile = tab?.Path != _mkDocPath;
+            if (UseMarksOf(tab) || otherFile)
             {
-                _mkDocPath = tab?.Path;
-                _texts.Clear();
-                _shapes.Clear();
-                _images.Clear();
-                _selText = null; _selShape = null; _selImage = null;
-                _mkStatus = null; _mkSavedPath = null; _mkMode = MkMode.None; _textDraft = null; _shapeDraft = null;
                 _mkTagged = false; _mkTaggedPath = null;
                 if (_markup) _ = CheckTaggedAsync();
             }
-            RefreshDocKind(tab?.Path);
             OnActiveDocChanged(tab);
             ApplyShellModeForTab(tab);
         }
-        else if (pageCount != _shownPageCount)
+        else if (pageCount != _shownPageCount || !ReferenceEquals(tab?.Session, _activeSession))
         {
+            // Finished loading, or reopened in place (Save in place, unlock): a new session starts with an empty
+            // cache, so the observers are re-armed (_loadGen) and every visible page is asked for again.
+            _activeSession = tab?.Session;
+            _renderToRelease = true;
             _shownPageCount = pageCount;
             _pageInput = (tab?.CurrentPage ?? 1).ToString();
-            _rendering.Clear();
+            CancelRenders();
             _pages = pageCount > 0 ? Enumerable.Range(0, pageCount).ToList() : new();
             _loadGen++;
             _restoreScroll = pageCount > 0;
@@ -3288,8 +4003,45 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_renderToRelease)
+        {
+            _renderToRelease = false;
+            StateHasChanged(); // drops the previous document's pages from the render kept for diffing
+        }
+
         PublishShell();
+        await NoteViewerOpeningAsync();   // HO33
         var tab = Tabs.Active;
+
+        // The viewers' Find box takes the cursor when it opens, as the PDF one does (OpenFind), so the person can
+        // type at once and a phone brings its keyboard up. Done here because the box exists only after this render.
+        if (_focusViewerFind && _viewerFindOpen)
+        {
+            _focusViewerFind = false;
+            var highlight = _selectViewerFind;   // D-254 (N-8 (b)): filled from the selection, so highlighted
+            _selectViewerFind = false;
+            try
+            {
+                if (highlight && _js is not null) await _js.InvokeVoidAsync("focusSelect", _viewerFindBoxRef);
+                else await _viewerFindBoxRef.FocusAsync();
+            }
+            catch { }
+        }
+
+        // Pinch and Ctrl + wheel on the Word, Excel, Markdown and text viewers (asked for until the script says it is
+        // on; the viewers' element is new whenever one replaces the PDF desk).
+        if (tab is not null && tab.Format != DocumentFormat.Pdf && _viewerHost.Id is { } hostId && hostId != _viewerPinchOn)
+        {
+            try
+            {
+                _js ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/ChuvadiReader.Ui/js/reader.js");
+                _ref ??= DotNetObjectReference.Create(this);
+                await _js.InvokeAsync<bool>("bindKeys", _ref);   // shortcuts work with no PDF opened yet (M-28)
+                if (await _js.InvokeAsync<bool>("viewerPinch", _viewerHost, _ref)) _viewerPinchOn = hostId;
+            }
+            catch { }
+        }
+
         if (tab?.Session is null)
         {
             return;
@@ -3313,11 +4065,50 @@
             }
         }
 
-        if (_observedGen != _loadGen)
+        // F-2: while a fit is on, a page of another shape gets the zoom at which it fits; without one, all pages
+        // share the document's zoom again (asked once after the fit goes off).
+        if (tab.FitMode != ReaderFitMode.Free || _pageFitsOn)
         {
-            _observedGen = _loadGen;
-            try { await _js.InvokeVoidAsync("init", _desk, _ref); }
+            _pageFitsOn = tab.FitMode != ReaderFitMode.Free;
+            try
+            {
+                await _js.InvokeVoidAsync("fitEachPage", _desk, tab.FitMode switch { ReaderFitMode.Width => "width", ReaderFitMode.Page => "page", _ => "" });
+            }
             catch { }
+        }
+
+        if (_bmFocusRename && _bmRenaming is not null)
+        {
+            _bmFocusRename = false;
+            try { await _js.InvokeVoidAsync("focusQuery", ".bm-rename"); }
+            catch { }
+        }
+
+        if (_focusNewText)
+        {
+            _focusNewText = false;
+            try { await _js.InvokeVoidAsync("focusNewText", _desk); }
+            catch { }
+        }
+
+        // Linux fresh-open stall: a document that finishes loading between a render and its OnAfterRender was armed
+        // with the desk of the render before — the loading view had removed that desk — so init failed silently, no
+        // page was ever asked for and the fit measured nothing. The observers are armed only after a render that drew
+        // the desk for this generation, and again on the next render if arming failed.
+        if (_observedGen != _loadGen && _deskGen == _loadGen)
+        {
+            var newDocument = _initNewDocument;
+            try
+            {
+                await _js.InvokeVoidAsync("init", _desk, _ref, newDocument);
+            }
+            catch (JSException)
+            {
+                return;   // not armed: the next render tries again
+            }
+
+            _observedGen = _loadGen;
+            _initNewDocument = false;
 
             if (_tool != ReaderTool.None)
             {
@@ -3325,14 +4116,24 @@
                 catch { }
             }
 
-            if (!_initiallyFitted.Contains(tab.Id))
+            if (!tab.FittedOnce)
             {
-                // First time this document is shown — open it fitted to the page.
-                _initiallyFitted.Add(tab.Id);
+                // First time this document is shown — open it fitted to the page; on a phone, fitted to
+                // the width (Portal & Android 12g–12j: the page fills the screen's width).
+                tab.FittedOnce = true;   // HO16: on the tab, not this page, so Home and back keeps the place
                 _restoreScroll = false;
+                // HO16: a tab that comes back on a later page (from the last session, or Resume on Home) opens there.
+                if (tab.CurrentPage > 1 && _pendingJumpPage is null) _pendingJumpPage = tab.CurrentPage;
                 tab.TwoPage = false;
                 tab.Continuous = false;
-                await ApplyFit(ReaderFitMode.Page);
+                // From its first page: the desk is shared by every tab, so it still had the last document's
+                // scroll offset (Android round 5: a shared PDF shown on 2–4 of 4 with no input).
+                try { await _js.InvokeVoidAsync("setScrollTop", _desk, 0); }
+                catch { }
+                // A page that takes longer than the fit waits for (a heavy sheet on a cold app) is fitted when it lands.
+                _firstFit = Platform.FormFactor == ChuvadiReader.Platform.FormFactor.Phone ? ReaderFitMode.Width : ReaderFitMode.Page;
+                _firstFitTab = await ApplyFit(_firstFit, drawnOnly: true) ? null : tab.Id;
+                _firstFitScale = tab.Scale;
             }
             else if (_restoreScroll)
             {
@@ -3410,19 +4211,42 @@
     private void EnsureRendered(int n)
     {
         var session = Tabs.Active?.Session;
-        if (session is null || session.TryGetRenderedSvg(n, out _) || !_rendering.Add(n))
+        if (session is null || session.TryGetRenderedSvg(n, out _)
+            || (_rendering.TryGetValue((session, n), out var asked) && !asked.IsCancellationRequested))
         {
             return;
         }
 
-        _ = RenderOneAsync(session, n);
+        // A request cancelled when the page left (PageLeft) stays here until its render notices; the page came back
+        // meanwhile, so ask again now. Otherwise nothing asks once the old one clears, and the page stays undrawn.
+        var cts = new CancellationTokenSource();
+        _rendering[(session, n)] = cts;
+        _ = RenderOneAsync(session, n, cts);
     }
 
-    private async Task RenderOneAsync(IPdfSession session, int n)
+    /// <summary>D-202: whether any page of <paramref name="session"/> has been drawn (a stopped file keeps those on screen).</summary>
+    private static bool AnyPageDrawn(IPdfSession session)
+    {
+        for (var n = 1; n <= session.Document.PageCount; n++)
+            if (session.TryGetRenderedSvg(n, out _)) return true;
+        return false;
+    }
+
+    private async Task RenderOneAsync(IPdfSession session, int n, CancellationTokenSource cts)
     {
         try
         {
-            await session.RenderPageSvgAsync(n);
+            await session.RenderPageSvgAsync(n, cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Its page left the view before it was drawn; it is asked for again if it comes back.
+        }
+        catch (ChuvadiReader.Core.Engine.EngineStoppedException ex)
+        {
+            // D-202: this file stopped the reader; its tab gets the bar. Other tabs are untouched.
+            if (Tabs.Tabs.FirstOrDefault(t => ReferenceEquals(t.Session, session)) is { } stoppedTab)
+                Tabs.EngineStoppedWhileReading(stoppedTab, ex);
         }
         catch
         {
@@ -3431,7 +4255,17 @@
         }
         finally
         {
-            await InvokeAsync(StateHasChanged);
+            if (_rendering.TryGetValue((session, n), out var mine) && ReferenceEquals(mine, cts))
+            {
+                _rendering.Remove((session, n));
+            }
+
+            cts.Dispose();
+            await InvokeAsync(async () =>
+            {
+                StateHasChanged();
+                await FirstFitWhenDrawnAsync(session);
+            });
         }
     }
 
@@ -3439,6 +4273,19 @@
     public Task RenderPage(int n)
     {
         EnsureRendered(n);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>From the page observer: page <paramref name="n"/> (0-based) left the render zone. A render still
+    /// waiting for it is dropped, so fast paging never builds a backlog in front of the page you land on.</summary>
+    [JSInvokable]
+    public Task PageLeft(int n)
+    {
+        if (Tabs.Active?.Session is { } session && _rendering.TryGetValue((session, n), out var cts))
+        {
+            cts.Cancel();
+        }
+
         return Task.CompletedTask;
     }
 
@@ -3452,6 +4299,7 @@
         }
 
         page = Math.Clamp(page, 1, tab.Session.Document.PageCount);
+        tab.Session.SetFocusPage(page - 1); // the page in view is drawn before the others waiting
         if (page != tab.CurrentPage)
         {
             tab.CurrentPage = page;
@@ -3480,7 +4328,10 @@
     public async Task CloseAllTabs()
     {
         await Tabs.CloseAllAsync();
-        Nav.NavigateTo("/");
+        if (Tabs.Tabs.Count == 0)   // D-190: Cancel on the unsaved-marks question keeps the tabs
+        {
+            Nav.NavigateTo("/");
+        }
     }
 
     [JSInvokable]
@@ -3524,10 +4375,18 @@
         StateHasChanged();
     }
 
+    // From reader.js (← / →). A JS call doesn't re-render the page, so the counter would lag behind
+    // (on a phone, one snapped page per screen, until the next tap).
     [JSInvokable]
-    public Task NavPage(int delta) => GoTo(CurPage + delta);
+    public async Task NavPage(int delta)
+    {
+        await GoTo(CurPage + delta);
+        StateHasChanged();
+    }
 
-    private async Task GoTo(int page)
+    /// <param name="topFraction">How far down the page to land (0..1), from a bookmark's
+    /// destination; null or 0 goes to the top of the page.</param>
+    private async Task GoTo(int page, double? topFraction = null)
     {
         var tab = Tabs.Active;
         if (tab?.Session is null)
@@ -3541,7 +4400,7 @@
 
         if (_js is not null)
         {
-            try { await _js.InvokeVoidAsync("scrollToPage", _desk, page - 1); }
+            try { await _js.InvokeVoidAsync("scrollToPage", _desk, page - 1, topFraction ?? 0); }
             catch { }
         }
     }
@@ -3718,6 +4577,13 @@
     [JSInvokable]
     public async Task OnEscape()
     {
+        if (_showPress && !_pressBusy)   // UI30: Esc closes Press like the other cards
+        {
+            ClosePress();
+            StateHasChanged();
+            return;
+        }
+
         if (_measureOn)
         {
             CloseMeasure();
@@ -3789,25 +4655,55 @@
         await ApplyFit(ReaderFitMode.Page);
     }
 
-    private async Task ApplyFit(ReaderFitMode mode)
+    /// <param name="drawnOnly">Measure a drawn page only (a placeholder's size isn't the page's); false when none is drawn yet.</param>
+    /// <returns>True when the fit was applied.</returns>
+    private async Task<bool> ApplyFit(ReaderFitMode mode, bool drawnOnly = false)
     {
         var tab = Tabs.Active;
         if (tab?.Session is null || _js is null)
         {
-            return;
+            return false;
         }
 
         try
         {
-            var s = await _js.InvokeAsync<double>("measureFit", _desk, mode == ReaderFitMode.Width ? "width" : "page");
+            var s = await _js.InvokeAsync<double>("measureFit", _desk, mode == ReaderFitMode.Width ? "width" : "page", drawnOnly);
             if (s > 0)
             {
                 tab.Scale = s;
                 tab.FitMode = mode;
                 StateHasChanged();
+                return true;
             }
         }
         catch { }
+
+        return false;
+    }
+
+    // The first fit of a document whose first page wasn't drawn in time: applied when one of its pages lands, unless
+    // the person zoomed or fitted it meanwhile.
+    private string? _firstFitTab;
+    private ReaderFitMode _firstFit;
+    private double _firstFitScale;   // the zoom it opened at: a different one means the person chose their own
+
+    private async Task FirstFitWhenDrawnAsync(IPdfSession session)
+    {
+        if (_firstFitTab is null || Tabs.Active is not { } tab || tab.Id != _firstFitTab || !ReferenceEquals(tab.Session, session))
+        {
+            return;
+        }
+
+        if (tab.Scale != _firstFitScale)
+        {
+            _firstFitTab = null;   // zoomed or fitted by hand meanwhile: theirs stands
+            return;
+        }
+
+        if (await ApplyFit(_firstFit, drawnOnly: true))
+        {
+            _firstFitTab = null;
+        }
     }
 
     private void ActualSize()
@@ -3941,6 +4837,20 @@
         }
     }
 
+    private bool _pageFitsOn;
+    private ElementReference _viewerHost;
+    private string? _viewerPinchOn;
+
+    /// <summary>A pinch or Ctrl + wheel on a viewer asks for a text size (its zoom), in percent.</summary>
+    [JSInvokable]
+    public void OnViewerPinch(int percent)
+    {
+        int next = Math.Clamp(percent, 60, 200);
+        if (next == _textSize) return;
+        _textSize = next;
+        StateHasChanged();
+    }
+
     [JSInvokable]
     public void OnZoomChanged(double scale)
     {
@@ -3995,6 +4905,8 @@
     public async ValueTask DisposeAsync()
     {
         ShellDispose();
+        CancelFindSearch();   // CR21
+        StatusSlot?.Clear();
         Tabs.Changed -= OnTabsChanged;
         OpenDoc.Requested -= OnOpenRequestedLive;
         Lifecycle.BackRequested -= OnBackRequested;

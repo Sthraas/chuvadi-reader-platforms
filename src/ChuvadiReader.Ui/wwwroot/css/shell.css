@@ -68,12 +68,20 @@
     transition: width var(--chvd-base);
 }
 .topbar.lb-open .tb-brandbox { width: calc(var(--sh-left-open) - 12px); }
+/* Left-hand window buttons inside the brand cell (B-19): the cell keeps its width; the wordmark follows the
+   buttons. Only a collapsed left bar with more buttons than fit lets the cell grow, never clipping a button. */
+.tb-brandbox { gap: 10px; min-width: max-content; }
 .tb-left { align-self: stretch; }
 .topbar:not(.lb-open) .tb-brand { margin: 0 auto 0 4px; }
 .tb-mid { display: flex; justify-content: center; }
 .tb-right { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
+/* W-01: wraps the controls so they keep their press; draws no box, so the empty space moves the window. */
+.tb-ctl { display: contents; }
 
 .topbar .rtabs { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 4px; height: 100%; margin: 0; padding: 0; overflow-x: auto; overflow-y: hidden; }
+/* No scroll bar under the tabs: the active tab is kept in view and the wheel scrolls the strip (shell.js). */
+.topbar .rtabs { scrollbar-width: none; }
+.topbar .rtabs::-webkit-scrollbar { display: none; }
 .topbar .rtab { height: 26px; min-width: 84px; max-width: 190px; padding: 0 5px 0 9px; gap: 6px; border-radius: 7px; }
 .topbar .rtab-name { font-size: 11px; }
 .rtab-ic { display: flex; color: var(--chvd-binding); }
@@ -145,6 +153,13 @@
 .shell-body { flex: 1; min-height: 0; display: flex; position: relative; }
 .shell-body > .content { flex: 1; min-width: 0; min-height: 0; overflow: auto; position: relative; margin-left: var(--sh-left); transition: margin-left var(--chvd-base); }
 .shell-body.lb-open > .content { margin-left: var(--sh-left-open); }
+/* ST15 (D-214): below 760 px an opened side bar floats over the page instead of taking room from it, so the
+   tool rail, the View rail and Save stay in the window; a pick closes it again. */
+@media (max-width: 759px) {
+    .shell-body.lb-open > .content { margin-left: var(--sh-left); }
+    .leftbar.open { box-shadow: 8px 0 28px rgba(26, 19, 16, .18); }
+    .topbar.lb-open .tb-brandbox { width: auto; }
+}
 
 /* ── Left bar: fixed, expands over the canvas on hover ─────────────────── */
 .leftbar {
@@ -203,6 +218,31 @@ html[data-theme="dark"] .statusbar .status-dot.server { background: #8fa3e6; }
     display: flex; align-items: center; justify-content: center; font-size: 8px;
 }
 .sb-activity { color: var(--chvd-ink-muted); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* D-191: the status bar's one button (the encoding a text file was read as) and its note. */
+.sb-btn {
+    display: inline-flex; align-items: center; gap: 4px; flex: none; height: 18px; padding: 0 6px; margin: 0 -2px;
+    border: 0.5px solid var(--chvd-border); border-radius: 4px; background: transparent; color: var(--chvd-ink-soft);
+    font: inherit; letter-spacing: inherit; cursor: pointer;
+}
+.sb-btn:hover { background: var(--chvd-surface-lo); color: var(--chvd-ink); }
+.sb-btn:focus-visible { outline: 2px solid var(--chvd-binding); outline-offset: 1px; }
+.sb-note { color: var(--chvd-danger); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* "Read this file as": one row per encoding, the current one marked. */
+.enc-list { display: flex; flex-direction: column; gap: 2px; }
+.enc-row {
+    display: flex; align-items: center; gap: 9px; width: 100%; min-height: 34px; padding: 5px 8px; text-align: left;
+    border: 0; border-radius: 6px; background: transparent; color: var(--chvd-ink); font: inherit; cursor: pointer;
+}
+.enc-row.on { background: var(--chvd-surface-lo); }
+@media (hover: hover) { .enc-row:hover { background: var(--chvd-surface-lo); } }
+.enc-row:focus-visible { outline: 2px solid var(--chvd-binding); outline-offset: -2px; }
+.enc-dot { width: 12px; height: 12px; flex: none; border-radius: 50%; border: 1.5px solid var(--chvd-ink-muted); box-sizing: border-box; }
+.enc-row.on .enc-dot { border: 4px solid var(--chvd-binding); }
+.enc-n { flex: 1; min-width: 0; }
+.enc-d { font-family: var(--chvd-mono); font-size: 11px; color: var(--chvd-ink-muted); }
+.enc-foot { font-size: 11.5px; line-height: 1.45; color: var(--chvd-ink-muted); }
+/* Finger-sized where the card is worked by touch (as AT-25, AT-26): the rows are 34 px for a mouse. */
+html[data-shell="tablet"] .enc-row, html[data-shell="phone"] .enc-row { min-height: 44px; }
 .sb-progress { width: 120px; height: 4px; border-radius: 2px; background: var(--chvd-surface-lo); overflow: hidden; flex: none; }
 .sb-progress > span { display: block; height: 100%; background: var(--chvd-binding); transition: width var(--chvd-base); }
 .sb-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
@@ -265,17 +305,17 @@ html[data-theme="dark"] .statusbar .status-dot.server { background: #8fa3e6; }
 .srail-tools { right: var(--sh-view); width: var(--sh-tools); background: var(--chvd-surface-hi); border-left: var(--chvd-stroke) solid var(--chvd-border); }
 .srail-view { right: 0; width: var(--sh-view); padding: 8px 6px; background: var(--chvd-surface-mid); border-left: var(--chvd-stroke) solid var(--chvd-border-soft); }
 .mview.no-view .srail-tools { right: 0; }
-.srail:hover { width: 228px; box-shadow: -8px 0 28px rgba(26, 19, 16, .16); z-index: 22; }
-.srail-view:hover { width: 210px; }
-.mview.has-card .srail:hover { width: var(--sh-tools); box-shadow: none; }
-.mview.has-card .srail-view:hover { width: var(--sh-view); }
-.mview.has-card .srail:hover .rb-l, .mview.has-card .srail:hover .rb-k { opacity: 0; }
-.mview.has-card .srail:hover .srail-h { text-align: center; padding-left: 0; }
-.mview.has-card .srail:hover .rtext { justify-content: center; padding-left: 0; }
+.srail:hover, .srail.open { width: 228px; box-shadow: -8px 0 28px rgba(26, 19, 16, .16); z-index: 22; }
+.srail-view:hover, .srail-view.open { width: 210px; }
+.mview.has-card .srail:hover, .mview.has-card .srail.open { width: var(--sh-tools); box-shadow: none; }
+.mview.has-card .srail-view:hover, .mview.has-card .srail-view.open { width: var(--sh-view); }
+.mview.has-card .srail:hover .rb-l, .mview.has-card .srail.open .rb-l, .mview.has-card .srail:hover .rb-k, .mview.has-card .srail.open .rb-k { opacity: 0; }
+.mview.has-card .srail:hover .srail-h, .mview.has-card .srail.open .srail-h { text-align: center; padding-left: 0; }
+.mview.has-card .srail:hover .rtext, .mview.has-card .srail.open .rtext { justify-content: center; padding-left: 0; }
 .tabmenu-pop { top: 32px; left: 0; }
 .rtabs-menu.on { color: var(--chvd-binding); }
 .srail-h { font-family: var(--chvd-mono); font-size: 8.5px; letter-spacing: .1em; color: var(--chvd-ink-muted); text-align: center; padding: 2px 0 6px; flex: none; white-space: nowrap; }
-.srail:hover .srail-h { text-align: left; padding-left: 6px; }
+.srail:hover .srail-h, .srail.open .srail-h { text-align: left; padding-left: 6px; }
 
 .rb {
     flex: none; display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 14px;
@@ -291,15 +331,22 @@ html[data-theme="dark"] .statusbar .status-dot.server { background: #8fa3e6; }
 .rb.primary:hover:not(:disabled) { background: var(--chvd-binding); color: var(--chvd-on-accent); filter: brightness(1.08); }
 .rb.danger { color: var(--chvd-danger); }
 .rb:disabled { opacity: 0.38; cursor: default; }
+.rb.off { opacity: 0.38; }   /* greyed, still answers a tap: its card gives the reason (RailButton.ReasonOnTap) */
 .rb.primary:disabled { opacity: 0.45; }
 .rb-l { flex: 1; min-width: 120px; opacity: 0; transition: opacity var(--chvd-quick); }
 .rb-k { font-family: var(--chvd-mono); font-size: 10px; color: var(--chvd-ink-muted); opacity: 0; transition: opacity var(--chvd-quick); }
 .rb.primary .rb-k { color: var(--chvd-surface-mid); }
-.srail:hover .rb-l, .srail:hover .rb-k { opacity: 1; }
+.srail:hover .rb-l, .srail.open .rb-l, .srail:hover .rb-k, .srail.open .rb-k { opacity: 1; }
+/* M-34: a rail button holds only its icon while its label isn't shown (the rail collapsed, or narrow beside a card).
+   The label and key take no room then, so the button's own box, which accessibility reports (macOS 26 turns VoiceOver's
+   press into a click at its centre), is what is on screen, and the press lands on the button, not on the View rail. */
+.srail:not(:hover):not(.open) .rb, .mview.has-card .srail .rb { overflow: hidden; }
+.srail:not(:hover):not(.open) .rb-l, .srail:not(:hover):not(.open) .rb-k,
+.mview.has-card .srail .rb-l, .mview.has-card .srail .rb-k { min-width: 0; max-width: 0; overflow: hidden; }
 .rsepx { height: 0.5px; background: var(--chvd-border-soft); margin: 5px 4px; flex: none; }
 .rspacer { flex: 1; min-height: 8px; }
 .rtext { height: 24px; flex: none; display: flex; align-items: center; justify-content: center; font-family: var(--chvd-mono); font-size: 10px; color: var(--chvd-ink); white-space: nowrap; }
-.srail:hover .rtext { justify-content: flex-start; padding-left: 13px; }
+.srail:hover .rtext, .srail.open .rtext { justify-content: flex-start; padding-left: 13px; }
 @media (max-width: 999px) {
     .srail { padding: 8px 4px; }
     .rb { padding: 0 10px; }
@@ -385,6 +432,8 @@ html[data-theme="dark"] .statusbar .status-dot.server { background: #8fa3e6; }
 .fc-toggle { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--chvd-ink-soft); cursor: pointer; }
 .fc-status { font-family: var(--chvd-mono); font-size: 11px; color: var(--chvd-ink-muted); }
 .fc-status.err { color: var(--chvd-danger); }
+/* B-39: a line under a status that must be read (the copy's new permissions password): body type, full colour. */
+.fc-savenote { font-family: var(--chvd-serif-body); font-size: 12px; color: var(--chvd-ink); margin-top: 6px; line-height: 1.4; }
 .fc-card-scroll { max-height: 58vh; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
 
 /* ── Hover strip under the page ─────────────────────────────────────────── */
@@ -438,3 +487,45 @@ html[data-platform] .lb-sep,
 html[data-platform] .rsepx,
 html[data-platform] .rtabs-msep,
 html[data-platform] .psi-or span { height: 0; background: none; border-top: 0.5px solid var(--chvd-border-soft); }
+
+/* D-190: the question before closing with unsaved marks. Above everything else the shell draws. */
+.closeq-scrim { position: fixed; inset: 0; z-index: 300; background: var(--chvd-scrim); }
+.closeq {
+    position: fixed; z-index: 301; left: 50%; top: 28%; transform: translateX(-50%);
+    width: min(460px, calc(100vw - 32px)); padding: 18px 18px 14px;
+    background: var(--chvd-surface-hi); border: var(--chvd-stroke) solid var(--chvd-border); border-radius: 12px;
+    box-shadow: var(--chvd-shadow-float); color: var(--chvd-ink); font-family: var(--chvd-sans-display);
+}
+.closeq-title { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.closeq-text { margin-top: 8px; font-size: 13px; line-height: 1.45; }
+.closeq-of { opacity: 0.7; }
+.closeq-err { margin-top: 8px; font-size: 12.5px; color: var(--chvd-danger); overflow-wrap: anywhere; }
+.closeq-btns { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.closeq-gap { flex: 1; }
+.closeq-edge { position: absolute; width: 0; height: 0; outline: none; }   /* focus stops that keep Tab inside the card */
+html[data-shell="phone"] .closeq { top: auto; bottom: calc(16px + env(safe-area-inset-bottom)); }
+html[data-shell="phone"] .closeq .fc-btn { min-height: 44px; flex: 1 1 auto; white-space: nowrap; }   /* sized to the label first, so "Save bookmarks" and "Save session…" stay on one line */
+html[data-shell="tablet"] .closeq .fc-btn { min-height: 44px; min-width: 80px; }   /* AT-26: finger-sized on the tablet too */
+html[data-shell="phone"] .closeq-gap { display: none; }
+/* Excel on the phone: the Grid / As printed switch has nothing to switch yet (As printed waits for the Layout library),
+   and beside a held-feature note (D-200) or the pictures note it ran off the screen. */
+html[data-shell="phone"] .xv-mode { display: none; }
+
+/* D-198: the page-operation question. */
+.pageopq-file, .pageopq-layers { display: block; margin-top: 8px; }
+.pageopq-list { margin: 8px 0 0; padding-left: 18px; }
+.pageopq-list li { margin: 2px 0; }
+/* D-223: one answer to pick — each option a full-width button with its line under the label. */
+/* D-225 (2): the password question's field. */
+.pwq-in { display: block; width: 100%; box-sizing: border-box; margin-top: 12px; padding: 7px 10px; font: inherit; border: var(--chvd-stroke) solid var(--chvd-border); border-radius: var(--chvd-radius-md); background: var(--chvd-paper); color: var(--chvd-ink); }
+.choiceq-options { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.choiceq-option { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; height: auto; padding: 8px 12px; text-align: left; white-space: normal; }
+html .closeq .fc-btn.choiceq-option { white-space: normal; }   /* the option's line wraps on the phone too */
+.choiceq-detail { font-weight: normal; opacity: .8; font-size: .92em; }
+
+/* AR59: a page that failed is replaced by this; the side bar and tabs stay (MainLayout's error boundary). */
+.pagefail { flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--chvd-ink); padding: 24px; }
+.pagefail-t { font-family: var(--chvd-serif-body); font-size: 14px; }
+.pagefail-sub { font-family: var(--chvd-serif-body); font-size: 12px; color: var(--chvd-ink-muted); max-width: 380px; text-align: center; line-height: 1.5; }
+.pagefail-btn { font-size: 13px; color: var(--chvd-ink); background: var(--chvd-surface-hi); border: var(--chvd-stroke) solid var(--chvd-border); border-radius: var(--chvd-radius); padding: 8px 18px; cursor: pointer; }
+.pagefail-btn:hover { border-color: var(--chvd-binding); }

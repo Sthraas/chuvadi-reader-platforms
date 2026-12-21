@@ -36,11 +36,13 @@ public sealed class DesktopSingleInstance : IAppInstance, IDisposable
     /// <summary>How long a new launch waits for a running copy that is still starting to listen.</summary>
     public static readonly TimeSpan ConnectWait = TimeSpan.FromSeconds(3);
 
-    /// <summary>How long a new launch waits for the running copy to accept, once connected.</summary>
-    public static readonly TimeSpan AckWait = TimeSpan.FromSeconds(1.5);
+    /// <summary>How long a new launch waits for the running copy to accept, once connected. NEW-1 (D-240 2): 6 s, so a
+    /// busy running copy (a heavy page drawing, a save) still takes the file instead of a second window opening.</summary>
+    public static readonly TimeSpan AckWait = TimeSpan.FromSeconds(6);
 
-    /// <summary>How long the running copy waits for its own UI thread to take the files.</summary>
-    public static readonly TimeSpan UiWait = TimeSpan.FromSeconds(1.0);
+    /// <summary>How long the running copy waits for its own UI thread to take the files: NEW-1, 5 s, under
+    /// <see cref="AckWait"/> so a late UI drops the files before the new launch gives up and opens them itself.</summary>
+    public static readonly TimeSpan UiWait = TimeSpan.FromSeconds(5);
 
     private readonly InstanceName _name;
     private Mutex? _mutex;
@@ -72,19 +74,53 @@ public sealed class DesktopSingleInstance : IAppInstance, IDisposable
     /// <param name="appId">One running copy per id; tests pass their own.</param>
     /// <param name="beforeHandOff">Runs before handing over, e.g. Windows' <c>AllowSetForegroundWindow</c>
     /// so the running copy may come to the front.</param>
-    public static DesktopSingleInstance Claim(IReadOnlyList<string> args, string appId = "Chuvadi.Reader", Action? beforeHandOff = null)
+    /// <param name="log">NEW-1 (D-240 2): receives one line per launch, <see cref="LaunchLine"/> (the host's error log). A
+    /// first launch writes it off the start-up path.</param>
+    public static DesktopSingleInstance Claim(IReadOnlyList<string> args, string appId = "Chuvadi.Reader", Action? beforeHandOff = null,
+        Action<string>? log = null)
     {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
         var name = InstanceName.For(appId);
         if (TryBecomePrimary(name, out var mutex, out var lockFile))
         {
-            return new DesktopSingleInstance(name, InstanceRole.Primary, mutex, lockFile);
+            var primary = new DesktopSingleInstance(name, InstanceRole.Primary, mutex, lockFile) { _log = log };
+            primary.LaunchLine = Line(InstanceRole.Primary, args.Count, clock.Elapsed);
+            if (log is not null) _ = Task.Run(() => Write(log, primary.LaunchLine));   // off the first launch's start-up path
+            return primary;
         }
 
         beforeHandOff?.Invoke();
         var files = args.Select(FullPathOrNull).OfType<string>().ToArray();
         var token = OperatingSystem.IsWindows() ? null : Environment.GetEnvironmentVariable("XDG_ACTIVATION_TOKEN");
         var accepted = InstanceChannel.TrySend(name, files, token, ConnectWait, AckWait);
-        return new DesktopSingleInstance(name, accepted ? InstanceRole.HandedOver : InstanceRole.Standalone, null, null);
+        var role = accepted ? InstanceRole.HandedOver : InstanceRole.Standalone;
+        var instance = new DesktopSingleInstance(name, role, null, null) { _log = log };
+        instance.LaunchLine = Line(role, files.Length, clock.Elapsed);
+        if (log is not null) Write(log, instance.LaunchLine);   // written before this launch exits or opens its own window
+        return instance;
+    }
+
+    /// <summary>NEW-1 (D-240 2): this launch in one line, e.g. "Chuvadi launch: handed over 2 files to the running copy
+    /// in 31 ms" or "Chuvadi launch: the running copy didn't answer in 6 s; opening 1 file in this window".</summary>
+    public string LaunchLine { get; private set; } = string.Empty;
+
+    private Action<string>? _log;
+
+    private static string Line(InstanceRole role, int files, TimeSpan took)
+    {
+        var what = files == 1 ? "1 file" : files + " files";
+        var ms = (int)took.TotalMilliseconds;
+        return role switch
+        {
+            InstanceRole.Primary => $"Chuvadi launch: the running copy ({what}, {ms} ms)",
+            InstanceRole.HandedOver => $"Chuvadi launch: handed over {what} to the running copy in {ms} ms",
+            _ => $"Chuvadi launch: the running copy didn't answer in {(int)AckWait.TotalSeconds} s; opening {what} in this window ({ms} ms)",
+        };
+    }
+
+    private static void Write(Action<string> log, string line)
+    {
+        try { log(line); } catch (Exception) { /* logging never stops a launch */ }
     }
 
     /// <summary>
@@ -94,8 +130,9 @@ public sealed class DesktopSingleInstance : IAppInstance, IDisposable
     /// touches the file system (Linux: ~1–3 ms cold, measured); on Windows the synchronous claim is one
     /// named mutex.
     /// </summary>
-    public static Task<DesktopSingleInstance> ClaimAsync(IReadOnlyList<string> args, string appId = "Chuvadi.Reader", Action? beforeHandOff = null) =>
-        Task.Run(() => Claim(args, appId, beforeHandOff));
+    public static Task<DesktopSingleInstance> ClaimAsync(IReadOnlyList<string> args, string appId = "Chuvadi.Reader", Action? beforeHandOff = null,
+        Action<string>? log = null) =>
+        Task.Run(() => Claim(args, appId, beforeHandOff, log));
 
     /// <summary>
     /// Primary only: starts taking hand-overs, on a background thread. Call after the first paint
@@ -116,7 +153,7 @@ public sealed class DesktopSingleInstance : IAppInstance, IDisposable
                 ActivationToken = handOver.ActivationToken;
                 FilesReceived?.Invoke(handOver.Files);
             },
-            UiWait));
+            UiWait), _log is { } log ? line => Write(log, line) : null);
     }
 
     public void Dispose()

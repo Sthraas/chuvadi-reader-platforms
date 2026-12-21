@@ -5,12 +5,17 @@
 @using ChuvadiReader.Web.Auth
 @using ChuvadiReader.Web.Files
 @using ChuvadiReader.Web.Platform
+@using Microsoft.AspNetCore.Components.Routing
 @implements IDisposable
 @inject ViewportReporter Viewport
 @inject OpenTabs Tabs
 @inject SessionSpace Space
 @inject BrowserBridge Browser
+@inject LeaveGuard Leaving
+@inject ChuvadiReader.Core.Reader.TabsService Documents
 @inject ILogger<PortalRoot> Log
+@inject NavigationManager Nav
+@inject ChuvadiReader.Platform.IAppLifecycle Lifecycle
 @inject Microsoft.Extensions.Options.IOptions<ChuvadiReader.Web.Hosting.PortalOptions> Options
 
 <MaintenanceBanner />
@@ -50,15 +55,35 @@
     /// <summary>Called when this tab's sign-in ends elsewhere: files go now, the browser to the signed-out page.</summary>
     private async Task EndAsync()
     {
+        // WT-21: close this tab's documents first, so their page images and memory are freed now, not when
+        // the connection is cleaned up minutes later. (The cookie is already dead, so nothing could fetch them.)
+        // D-190: this close cannot be held (the sign-in is already over, and the warning before it offered
+        // the downloads), so the Ui's "save your marks?" card is not asked: it would keep the documents open.
+        try
+        {
+            await InvokeAsync(() => ChuvadiReader.Web.Hosting.SessionEndClose.CloseDocumentsAsync(Documents));
+        }
+        catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException or IOException)
+        {
+            Log.LogDebug("Couldn't close the ended tab's documents: {Message}", ex.Message);
+        }
+
         Space.Delete();
+        // The browser is sent to the signed-out page without waiting for it (WT-24, WT-25): the files are
+        // deleted and the cookie no longer works, and a browser that is gone would otherwise hold the session's
+        // end (and the gateway's call) for the whole time allowed.
+        _ = SendAwayAsync();
+    }
+
+    private async Task SendAwayAsync()
+    {
         // Our own one-way call (not NavigationManager, whose awaited navigation can be cancelled in a
-        // background tab and then fault the whole circuit). If the browser is gone, nothing is lost:
-        // the files are already deleted and the cookie no longer works.
+        // background tab and then fault the whole circuit).
         try
         {
             await Browser.LeaveAsync(SangamSignIn.SignedOutPath, TimeSpan.FromSeconds(10));
         }
-        catch (Exception ex) when (ex is Microsoft.JSInterop.JSException or Microsoft.JSInterop.JSDisconnectedException or TaskCanceledException or OperationCanceledException)
+        catch (Exception ex) when (ex is Microsoft.JSInterop.JSException or Microsoft.JSInterop.JSDisconnectedException or OperationCanceledException or ObjectDisposedException or InvalidOperationException)
         {
             Log.LogDebug("Couldn't send the ended tab to the signed-out page: {Message}", ex.Message);
         }
@@ -74,6 +99,9 @@
                 // Input is reported at most once per 1/30 of the idle limit (a minute for 30 minutes).
                 var every = TimeSpan.FromTicks(Math.Clamp(Options.Value.IdleTimeout.Ticks / 30, TimeSpan.FromSeconds(5).Ticks, TimeSpan.FromMinutes(1).Ticks));
                 await Browser.TrackActivityAsync(every);
+                Leaving.Start();
+                // WT-38 (D-249 (a)): the browser's own Back goes to the Ui first (Find, a card, measuring close).
+                _back = Nav.RegisterLocationChangingHandler(OnLocationChangingAsync);
             }
             catch (Microsoft.JSInterop.JSDisconnectedException)
             {
@@ -81,5 +109,36 @@
         }
     }
 
-    public void Dispose() => _registration?.Dispose();
+    private IDisposable? _back;
+
+    /// <summary>WT-38: a browser Back (not the app's own navigation) is offered to the Ui as Back; when something on
+    /// top takes it, the navigation is held, so the page and its address stay.</summary>
+    private async ValueTask OnLocationChangingAsync(LocationChangingContext context)
+    {
+        if (Lifecycle is not PortalLifecycle life)
+        {
+            return;
+        }
+
+        bool fromBack;
+        try
+        {
+            fromBack = await Browser.TakeBackAsync(context.CancellationToken);
+        }
+        catch (Exception ex) when (ex is Microsoft.JSInterop.JSException or Microsoft.JSInterop.JSDisconnectedException or OperationCanceledException or InvalidOperationException)
+        {
+            return;
+        }
+
+        if (fromBack && life.RaiseBack())
+        {
+            context.PreventNavigation();
+        }
+    }
+
+    public void Dispose()
+    {
+        _registration?.Dispose();
+        _back?.Dispose();
+    }
 }

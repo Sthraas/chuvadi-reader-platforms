@@ -31,7 +31,7 @@ public class DroppedFilesTests
     public DroppedFilesTests()
     {
         var options = Options.Create(new PortalOptions { DataRoot = _root, MaxUploadBytes = 64 * 1024 });
-        _space = new SessionSpace(new SignedIn(), options, NullLogger<SessionSpace>.Instance);
+        _space = TestSessions.Space(new SignedIn(), options);
         var ready = new AppReadySignal();
         ready.SignalReady();
         var incoming = new IncomingFiles(new BenchDropService(), _open, ready, new NoAppInstance());
@@ -85,7 +85,7 @@ public class DroppedFilesTests
             File("huge.pdf", Pdf, announced: 1024 * 1024),               // over the limit
             File("empty.pdf", [], announced: 0),
             File("short.pdf", Pdf, announced: Pdf.Length + 100),         // the browser sent less than it said
-            File("../../etc/passwd.pdf", Pdf),                            // folders stripped from the name
+            File("../../etc/passwd\u202Efdp.pdf", Pdf),                  // folders and bidi controls stripped (WT-08)
         ]);
 
         Assert.Equal(5, problems.Count);
@@ -98,7 +98,33 @@ public class DroppedFilesTests
         var opened = Assert.Single(Opened());                             // only the cleaned-name PDF
         Assert.True(_space.Contains(opened.Path));
         Assert.DoesNotContain("..", opened.Path);
+        Assert.Equal("passwdfdp.pdf", Path.GetFileName(opened.Path));
         var kept = Directory.EnumerateFiles(_space.Uploads, "*", SearchOption.AllDirectories).ToList();
         Assert.Equal([opened.Path], kept);                                // refused files leave nothing behind
+    }
+}
+
+/// <summary>D-137: the portal reads Word files with the strict server limits, never the desktop's.</summary>
+public class PortalLimitsTests
+{
+    [Fact]
+    public void The_portal_counts_as_server_side_so_word_files_get_20_and_64_mb()
+    {
+        Assert.True(WebPlatformInfo.WebCapabilities.ServerSide);
+        var o = ChuvadiReader.Core.Documents.DocxViewService.ReadOptions(serverSide: true);
+        Assert.Equal(20L * 1024 * 1024, o.MaxPartBytes);
+        Assert.Equal(64L * 1024 * 1024, o.MaxTotalUncompressedBytes);
+    }
+
+    [Fact]
+    public void Excel_files_on_the_portal_are_read_as_untrusted_and_can_be_stopped()
+    {
+        // D-155: the library's untrusted-input limits, with the open's cancellation (a closed tab, "Stop opening").
+        using var stop = new CancellationTokenSource();
+        var o = ChuvadiReader.Core.Documents.XlsxViewService.ReadOptions(stop.Token);
+        var untrusted = Chuvadi.Sheets.Model.XlsxReaderOptions.ForUntrustedInput();
+        Assert.Equal(untrusted.MaxPartBytes, o.MaxPartBytes);
+        Assert.Equal(untrusted.MaxTotalUncompressedBytes, o.MaxTotalUncompressedBytes);
+        Assert.Equal(stop.Token, o.CancellationToken);
     }
 }

@@ -34,6 +34,23 @@ public interface IPdfSession : IDisposable
     /// <summary>Render a page to selectable-text inline SVG, caching the result.</summary>
     Task<string> RenderPageSvgAsync(int pageNumber, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The page the person is looking at (0-based), or null. Queued renders run nearest this page first, so the page
+    /// you land on after fast paging is drawn next (Linux, fifteenth patch). Without one they run in the order asked.
+    /// </summary>
+    void SetFocusPage(int? pageNumber) { }
+
+    /// <summary>D-226 (BUG-25): a page's thumbnail already drawn at <paramref name="maxPixels"/> on its longest side.
+    /// Without thumbnails of its own, a session gives its full page (as before).</summary>
+    bool TryGetThumbnail(int pageNumber, int maxPixels, out string svg) => TryGetRenderedSvg(pageNumber, out svg);
+
+    /// <summary>D-226 (BUG-25): a page drawn as one small picture, at most <paramref name="maxPixels"/> on its longest
+    /// side, in the same SVG shell as a raster page (so it shows the shown box, turned as the page is). Arrange's
+    /// shelf and desks used full pages with live text, which held about 890 MB in the page's browser for three files.
+    /// Without thumbnails of its own, a session gives its full page (as before).</summary>
+    Task<string> RenderThumbnailAsync(int pageNumber, int maxPixels, CancellationToken cancellationToken = default) =>
+        RenderPageSvgAsync(pageNumber, cancellationToken);
+
     /// <summary>Drop the rendered-page cache (keeps the document open). Used for
     /// background tabs so many open PDFs don't pin a lot of memory.</summary>
     void DropRenderCache();
@@ -68,14 +85,14 @@ public interface IPdfSession : IDisposable
 }
 
 /// <summary>One layer (PDF optional-content group) as the Layers card shows it.</summary>
-/// <param name="Id">Stable key for <see cref="IPdfSession.SetLayerVisible"/> (the layer name —
-/// the library keys visibility overrides by name).</param>
+/// <param name="Id">Stable key for <see cref="IPdfSession.SetLayerVisible"/>: the library's layer id
+/// (the group's object number), so layers that share a name are listed and toggled separately.</param>
 /// <param name="Name">Human-readable layer name (/Name).</param>
 /// <param name="IsVisibleByDefault">Visible in the file's default configuration (/D /ON /OFF).</param>
 /// <param name="IsVisible">Visible in this view right now (default state + any override).</param>
 /// <param name="IsLocked">Listed in /D /Locked — the file asks viewers not to let users toggle it.</param>
 /// <param name="Intents">The layer's intents, e.g. "View", "Design". Empty when unspecified.</param>
-/// <param name="GroupCount">How many groups in the file carry this name (usually 1).</param>
+/// <param name="GroupCount">1, except for groups the file writes without an id: how many of those share this name.</param>
 public sealed record PdfLayerInfo(
     string Id,
     string Name,

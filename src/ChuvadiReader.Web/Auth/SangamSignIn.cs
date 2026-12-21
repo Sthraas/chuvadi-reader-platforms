@@ -62,10 +62,11 @@ public static class SangamSignIn
 
     // ── 1. leave for Sangam ─────────────────────────────────────────────────────────
 
-    private static async Task<IResult> SignInAsync(HttpContext http, SangamMetadata metadata, IOptions<SangamOptions> options,
+    private static async Task<IResult> SignInAsync(HttpContext http, SangamMetadata metadata, SangamProbe probe, IOptions<SangamOptions> options,
         IDataProtectionProvider dp, TimeProvider time, string? returnUrl)
     {
         var o = options.Value;
+        await probe.EnsureReachableAsync(http.RequestAborted).ConfigureAwait(false); // O-2: a down Sangam shows our message
         var flow = new Flow(Random(32), Random(32), Random(48), SafeReturnUrl(returnUrl), time.GetUtcNow().ToUnixTimeSeconds());
         var protector = dp.CreateProtector(Purpose);
         http.Response.Cookies.Append(FlowCookiePrefix + flow.State[..16], protector.Protect(JsonSerializer.Serialize(flow)), new CookieOptions
@@ -122,7 +123,7 @@ public static class SangamSignIn
     // ── 2. back from Sangam ─────────────────────────────────────────────────────────
 
     private static async Task<IResult> CallbackAsync(HttpContext http, SangamMetadata metadata, JwtVerifier verifier, IOptions<SangamOptions> options,
-        IDataProtectionProvider dp, Hosting.Acme.IHttpClientFactoryLite httpFactory, ClientAuthentication clientAuth, TimeProvider time, ILoggerFactory logs)
+        IDataProtectionProvider dp, ClientAuthentication clientAuth, TimeProvider time, ILoggerFactory logs)
     {
         var log = logs.CreateLogger("ChuvadiReader.Web.Auth.SangamSignIn");
         var o = options.Value;
@@ -190,7 +191,7 @@ public static class SangamSignIn
         clientAuth.Apply(req, form);
         req.Content = new FormUrlEncodedContent(form);
         req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        using var client = httpFactory.Create();
+        using var client = metadata.Client(); // O-1: the call time limit
         using var resp = await client.SendAsync(req, http.RequestAborted).ConfigureAwait(false);
         var body = await resp.Content.ReadAsStringAsync(http.RequestAborted).ConfigureAwait(false);
         if (!resp.IsSuccessStatusCode)
@@ -215,6 +216,13 @@ public static class SangamSignIn
         {
             log.LogWarning("ID token refused: {Message}", ex.Message);
             return await Fail(http, "Sangam's answer couldn't be verified.");
+        }
+
+        // D-205 (5): a private deploy signs in only the people named; anyone else stops here, before any sign-in.
+        if (o.AllowedSubjects.Count > 0 && !o.AllowedSubjects.Contains(id.Claim("sub")!, StringComparer.Ordinal))
+        {
+            log.LogWarning("Sign-in refused: this portal is open only to the accounts in Sangam:AllowedSubjects");
+            return await Fail(http, NotOpenYet, StatusCodes.Status403Forbidden);
         }
 
         var claims = new List<Claim> { new("sub", id.Claim("sub")!) };
@@ -398,6 +406,9 @@ public static class SangamSignIn
     /// <summary>A sign-in that didn't complete: the sign-in page again, with the reason under the button.</summary>
     private static Task<IResult> Fail(HttpContext http, string message, int status = StatusCodes.Status400BadRequest)
         => StaticPages.SignInAsync(http, message, status);
+
+    /// <summary>D-205 (5): the sign-in page's line for an account a private deploy doesn't let in.</summary>
+    public const string NotOpenYet = "This portal isn't open to your account yet.";
 
     public const string SangamUnreachable = "Sangam can't be reached right now. Please try again in a moment.";
 

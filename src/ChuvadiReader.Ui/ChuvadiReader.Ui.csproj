@@ -5,7 +5,7 @@
   <ItemGroup>
     <SupportedPlatform Include="browser" />
     <!-- The Blazor framework itself — the one allowed Microsoft package. -->
-    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\ChuvadiReader.Core\ChuvadiReader.Core.csproj" />

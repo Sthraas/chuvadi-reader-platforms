@@ -55,19 +55,24 @@ public static class PhoneCommands
         new("Loupe", "loupe", "v.loupe"),
     };
 
-    /// <summary>The floating primary action: Mark → Save as new PDF (12h); Arrange → Add desk (12i).</summary>
+    /// <summary>The floating primary action: Mark → Save as new PDF (12h); Arrange → Add desk (12i);
+    /// Protect → Save redacted copy (D-46; registered only by the redaction view).</summary>
     public const string MarkPrimary = "m.saveas";
     public const string ArrangePrimary = "a.desk";
+    public const string ProtectPrimary = "rd.save";
 
     /// <summary>12i: "Bind all" sits where the page counter is.</summary>
     public const string ArrangeBind = "a.bind";
+
+    /// <summary>D-227: "Open session…" in the ⋮ sheet while Arrange is open (registered on the phone only).</summary>
+    public const string ArrangeOpenSession = "a.opensession";
 
     /// <summary>Every id the phone chrome uses (for the contract test).</summary>
     public static IEnumerable<string> AllIds =>
         Mark.SelectMany(i => i.CommandIds)
             .Concat(Protect.SelectMany(i => i.CommandIds))
             .Concat(View.SelectMany(r => r.CommandIds))
-            .Append(MarkPrimary).Append(ArrangePrimary).Append(ArrangeBind)
+            .Append(MarkPrimary).Append(ArrangePrimary).Append(ProtectPrimary).Append(ArrangeBind).Append(ArrangeOpenSession)
             .Distinct();
 
     /// <summary>First registered command among <paramref name="ids"/>, or null.</summary>

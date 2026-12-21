@@ -34,13 +34,25 @@ internal static class InstanceChannel
             }
 
             var message = Encode(files.Take(MaxFiles).ToArray(), activationToken);
-            stream.Write(message);
-            stream.Flush();
 
-            using var cts = new CancellationTokenSource(ackWait);
-            var reply = new byte[1];
-            var read = stream.ReadAsync(reply, cts.Token).AsTask().GetAwaiter().GetResult();
-            return read == 1 && reply[0] == 1;
+            // D-249 (7), Windows' finding: the write and its Flush can block for good when the running copy is frozen
+            // and doesn't read (a pipe's Flush waits for the reader). The whole exchange (write, flush, the reply) gets
+            // ackWait; past it the stream is closed, which ends the blocked call, and this launch opens its own window.
+            var exchange = Task.Run(() =>
+            {
+                stream.Write(message);
+                stream.Flush();
+                var reply = new byte[1];
+                return stream.Read(reply, 0, 1) == 1 && reply[0] == 1;
+            });
+            if (Task.WhenAny(exchange, Task.Delay(ackWait)).GetAwaiter().GetResult() != exchange)
+            {
+                stream.Dispose();
+                _ = exchange.ContinueWith(static t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+                return false;
+            }
+
+            return exchange.GetAwaiter().GetResult();
         }
         catch (Exception e) when (e is IOException or OperationCanceledException or SocketException or UnauthorizedAccessException or TimeoutException)
         {
@@ -49,12 +61,12 @@ internal static class InstanceChannel
     }
 
     /// <summary>Starts the running copy's listener on a background thread. Dispose to stop.</summary>
-    public static IDisposable Listen(InstanceName name, Func<HandOver, bool> deliver)
+    public static IDisposable Listen(InstanceName name, Func<HandOver, bool> deliver, Action<string>? log = null)
     {
         var cts = new CancellationTokenSource();
         _ = OperatingSystem.IsWindows()
-            ? Task.Run(() => PipeLoopAsync(name, deliver, cts.Token))
-            : Task.Run(() => SocketLoopAsync(name, deliver, cts.Token));
+            ? Task.Run(() => PipeLoopAsync(name, deliver, log, cts.Token))
+            : Task.Run(() => SocketLoopAsync(name, deliver, log, cts.Token));
         return new Stopper(cts, OperatingSystem.IsWindows() ? null : name.SocketPath);
     }
 
@@ -218,7 +230,11 @@ internal static class InstanceChannel
 
     // ── server ──────────────────────────────────────────────────────────────
 
-    private static async Task PipeLoopAsync(InstanceName name, Func<HandOver, bool> deliver, CancellationToken ct)
+    // NEW-1 (D-240 2): only the app's own shutdown ends a listener. Before, a hand-over whose message took longer than
+    // its 2 s read (a slow or half-written client) ended in an OperationCanceledException that the loop took for the
+    // shutdown, and any error outside the expected few ended the loop too: from then on every launch opened its own
+    // window. Now each is logged and the listener keeps serving.
+    private static async Task PipeLoopAsync(InstanceName name, Func<HandOver, bool> deliver, Action<string>? log, CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
         {
@@ -230,18 +246,32 @@ internal static class InstanceChannel
                 await server.WaitForConnectionAsync(ct).ConfigureAwait(false);
                 await ServeAsync(server, deliver, ct).ConfigureAwait(false);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
                 return;
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            catch (Exception e)
             {
-                await Task.Delay(200, ct).ConfigureAwait(false); // a broken client; keep serving
+                if (!await KeepServing(e, log, ct).ConfigureAwait(false)) return;
             }
         }
     }
 
-    private static async Task SocketLoopAsync(InstanceName name, Func<HandOver, bool> deliver, CancellationToken ct)
+    private static async Task<bool> KeepServing(Exception e, Action<string>? log, CancellationToken ct)
+    {
+        log?.Invoke("Chuvadi hand-over: a launch's hand-over failed (" + e.GetType().Name + ": " + e.Message + "); still listening");
+        try
+        {
+            await Task.Delay(200, ct).ConfigureAwait(false);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;   // the app is closing
+        }
+    }
+
+    private static async Task SocketLoopAsync(InstanceName name, Func<HandOver, bool> deliver, Action<string>? log, CancellationToken ct)
     {
         using var listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
         try
@@ -252,6 +282,7 @@ internal static class InstanceChannel
         }
         catch (Exception e) when (e is IOException or SocketException or UnauthorizedAccessException)
         {
+            log?.Invoke("Chuvadi hand-over: can't listen (" + e.Message + "); later launches open their own windows");
             return; // can't listen: later launches open their own windows, as before
         }
 
@@ -263,13 +294,13 @@ internal static class InstanceChannel
                 await using var stream = new NetworkStream(client, ownsSocket: false);
                 await ServeAsync(stream, deliver, ct).ConfigureAwait(false);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
                 return;
             }
-            catch (Exception e) when (e is IOException or SocketException)
+            catch (Exception e)
             {
-                // a broken client; keep serving
+                if (!await KeepServing(e, log, ct).ConfigureAwait(false)) return;
             }
         }
     }

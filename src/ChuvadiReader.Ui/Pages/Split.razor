@@ -1,11 +1,13 @@
 @page "/split"
 @inject IFilePicker Picker
 @inject PdfToolsService Tools
+@inject ShellService Shell
 @inject TabsService Tabs
 @inject OpenDocumentService OpenDoc
 @inject NavigationManager Nav
 @inject IAppStorage Storage
 @inject ChuvadiReader.Platform.IFileWriteBack WriteBack
+@inject ChuvadiReader.Platform.IPathLabels PathLabels
 
 <PageTitle>Chuvadi · Split</PageTitle>
 
@@ -26,12 +28,17 @@
             <button class="tbtn" @onclick="ChooseFile"><Icon Name="upload" Size="15" /> Choose file…</button>
         </div>
         <div class="tool-empty">Choose a PDF to split.</div>
+        @if (_status is not null)
+        {
+            @* AT-43: a file that couldn't be taken says why here; the status line below shows only once a file is in. *@
+            <div class="tool-actions"><span class="tool-status @(_error ? "err" : "ok")" role="alert">@_status</span></div>
+        }
     }
     else
     {
         <div class="ssource">
             <Icon Name="file-pdf" Size="16" />
-            <span class="ssource-name" title="@_sourcePath">@_sourceName</span>
+            <span class="ssource-name" title="@PathLabels.Describe(_sourcePath)">@_sourceName</span>
             <span class="ssource-pages">@_pageCount pages</span>
             <button class="slink" @onclick="ClearSource">change</button>
         </div>
@@ -164,9 +171,14 @@
         }
         catch (Exception ex)
         {
+            var name = _sourceName;
             _sourcePath = null;
+            _sourceName = null;
             _error = true;
-            _status = $"Couldn't open that PDF: {ex.Message}";
+            // AT-43 (WT-32): a file locked with an open password nobody gave says so, as the other page operations do.
+            _status = ex is Chuvadi.Pdf.Primitives.PdfPasswordRequiredException
+                ? ChuvadiReader.Core.Reader.ShellService.LockedFirstText(name ?? "This file")
+                : $"Couldn't open that PDF: {ex.Message}";
             return;
         }
 
@@ -196,6 +208,8 @@
             return;
         }
 
+        if (!await Shell.ConfirmPageOperationAsync([_sourcePath])) return;   // D-198
+
         if (_mode == 0)
         {
             var dir = await Picker.PickFolderAsync();
@@ -211,7 +225,7 @@
             {
                 var n = await Tools.SplitToFolderAsync(_sourcePath, dir);
                 if (n > 0) await WriteBack.DeliverOrThrowAsync(dir);
-                _status = $"Wrote {n} files to {dir}.";
+                _status = $"Saved {n} files → {PathLabels.Describe(dir)}";   // D-232
             }
             catch (Exception ex)
             {
@@ -242,7 +256,7 @@
                 await Tools.ExtractRangeAsync(_sourcePath, outPath, from - 1, to - from + 1);
                 await WriteBack.DeliverOrThrowAsync(outPath);
                 _resultPath = outPath;
-                _status = $"Saved pages {from}–{to} to {System.IO.Path.GetFileName(outPath)}.";
+                _status = $"Saved → {System.IO.Path.GetFileName(outPath)} · pages {from}–{to}";   // D-232
             }
             catch (Exception ex)
             {

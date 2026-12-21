@@ -37,6 +37,33 @@ public sealed class BrowserBridge
     }
 
     /// <summary>Sends the browser to another address of the portal (sign-out, expiry).</summary>
+    /// <summary>D-181: turns the browser's own "Leave site?" question on or off for this tab.</summary>
+    /// <summary>WT-38: true when the navigation now under way came from the browser's Back or Forward.</summary>
+    public ValueTask<bool> TakeBackAsync(CancellationToken ct)
+        => _js.InvokeAsync<bool>("chvdPortal.takeBack", ct);
+
+    /// <summary>W-10: one appearance setting from the person's browser (null when absent or storage is blocked).</summary>
+    public ValueTask<string?> AppearanceGetAsync(string key, CancellationToken ct)
+        => _js.InvokeAsync<string?>("chvdPortal.appearanceGet", ct, key);
+
+    /// <summary>W-10: keeps one appearance setting in the person's browser; false when storage is blocked or full.</summary>
+    public ValueTask<bool> AppearanceSetAsync(string key, string value, CancellationToken ct)
+        => _js.InvokeAsync<bool>("chvdPortal.appearanceSet", ct, key, value);
+
+    public ValueTask SetLeaveGuardAsync(bool on)
+        => _js.InvokeVoidAsync("chvdPortal.guardLeave", on);
+
+    /// <summary>
+    /// WT-31: sends the browser to <paramref name="path"/> once the page has made no move (a history change,
+    /// a download link) for <paramref name="quiet"/>, or after <paramref name="atMost"/>; from then on the
+    /// page makes no in-page move, so nothing can cancel the load. True when the browser was sent.
+    /// </summary>
+    public async Task<bool> LeaveWhenSettledAsync(string path, TimeSpan quiet, TimeSpan atMost)
+    {
+        using var cts = new CancellationTokenSource(atMost + TimeSpan.FromSeconds(5));
+        return await _js.InvokeAsync<bool>("chvdPortal.leaveWhenSettled", cts.Token, path, (int)quiet.TotalMilliseconds, (int)atMost.TotalMilliseconds).ConfigureAwait(false);
+    }
+
     public async Task LeaveAsync(string path, TimeSpan timeout)
     {
         using var cts = new CancellationTokenSource(timeout);

@@ -29,6 +29,10 @@ public sealed record ShellCommand(
     string? Keywords = null)
 {
     public bool IsEnabled => DisabledReason is null;
+
+    /// <summary>Shown greyed out although it runs: running it tells the person why the action is off here
+    /// (a touch screen has no tooltip to carry <see cref="DisabledReason"/>; D-187).</summary>
+    public bool Dimmed { get; init; }
 }
 
 /// <summary>A message shown bottom-right after an action (States &amp; Feedback).</summary>
@@ -47,6 +51,11 @@ public sealed record ShellMessage(
 /// </summary>
 public sealed class ShellService
 {
+    private readonly ChuvadiReader.Core.Engine.IViewEngine? _viewEngine;
+
+    /// <param name="viewEngine">Step 3 (D-202): what a page operation leaves out is read in the engine where the host has one.</param>
+    public ShellService(ChuvadiReader.Core.Engine.IViewEngine? viewEngine = null) => _viewEngine = viewEngine;
+
     private readonly Dictionary<string, DocMode> _tabModes = new();
     private readonly Dictionary<object, IReadOnlyList<ShellCommand>> _commands = new();
     private readonly List<ShellMessage> _messages = new();
@@ -133,6 +142,131 @@ public sealed class ShellService
         }
     }
 
+    /// <summary>D-190: set by the Reader page while it is shown. Saves the active tab's unsaved marks, into the
+    /// file (false) or as a new PDF the person picks (true). Returns null when they are saved, an empty string
+    /// when the person backed out of the save, or the reason it failed.</summary>
+    public Func<bool, Task<string?>>? SaveMarksHandler { get; set; }
+
+    /// <summary>D-195: set by the Reader page while it is shown. Saves the active tab's edited bookmarks into the
+    /// file, as "Save bookmarks" does. Returns null when they are saved, otherwise why not.</summary>
+    public Func<Task<string?>>? SaveBookmarksHandler { get; set; }
+
+    /// <summary>D-198: set by the layout. Shows what a page operation will leave out of each file and returns
+    /// whether the person chose to go on.</summary>
+    public Func<IReadOnlyList<ChuvadiReader.Core.Documents.PageOperationFile>, Task<bool>>? PageOperationAskHandler { get; set; }
+
+    private readonly HashSet<string> _pageOpsAccepted = new(StringComparer.Ordinal);
+
+    /// <summary>D-198, until Pdf 3.35.1: call before every page operation (Merge, Split and extract, anything
+    /// Arrange writes) with the files it takes pages from. AT-45 (D-239): the question is asked only when at least
+    /// one file would lose something; it then names what each file will not have and whether it has layers.
+    /// Otherwise the operation goes straight on. A file the person agreed to (or that loses nothing) is not asked
+    /// about again while the app runs. True means go on.</summary>
+    public async Task<bool> ConfirmPageOperationAsync(IEnumerable<string?> paths)
+    {
+        var all = paths.Where(p => !string.IsNullOrEmpty(p)).Select(p => p!).Distinct(StringComparer.Ordinal).ToList();
+
+        // WT-32, D-225 (2): the locks first, before anything is asked about what the new file loses.
+        if (!await UnlockForPageOperationAsync(all).ConfigureAwait(false)) return false;
+
+        var list = all.ToList();
+        lock (_pageOpsAccepted) list.RemoveAll(_pageOpsAccepted.Contains);
+        if (list.Count > 0 && PageOperationAskHandler is { } handler)
+        {
+            var files = await Task.Run(() => list.Select(p => ChuvadiReader.Core.Documents.PageOperationCheck.Inspect(p, _viewEngine)).ToList()).ConfigureAwait(false);
+            if (files.Any(f => f.LosesSomething) && !await handler(files).ConfigureAwait(false)) return false;   // AT-45
+            lock (_pageOpsAccepted) foreach (var path in list) _pageOpsAccepted.Add(path);
+        }
+
+        return await ChooseNewFileLockAsync(all).ConfigureAwait(false);
+    }
+
+    /// <summary>Said when a page operation's file is locked with an open password that wasn't given (WT-32).</summary>
+    public static string LockedFirstText(string fileName) =>
+        $"{fileName} is locked with a password. Open and unlock it first, then try again.";
+
+    /// <summary>Set by the layout: asks for a password; returns what was typed, or null when the person cancels
+    /// (D-225 (2)).</summary>
+    public Func<PasswordQuestion, Task<string?>>? PasswordAskHandler { get; set; }
+
+    /// <summary>WT-32 and D-225 (2), before a page operation: a file still locked with an open password stops it here,
+    /// said at once; a file whose permissions forbid assembling its pages asks for its permissions password (as Mark
+    /// does, D-207), again after a wrong one, until it is given or the person cancels. Files that aren't readable
+    /// PDFs (pictures on a desk) are left to the operation. True means go on.</summary>
+    public async Task<bool> UnlockForPageOperationAsync(IReadOnlyList<string> paths)
+    {
+        foreach (var path in paths)
+        {
+            var name = Path.GetFileName(path);
+            bool forbidden;
+            try
+            {
+                forbidden = await Task.Run(() => ChuvadiReader.Core.Documents.NewFileLock.AssembleForbidden(path)).ConfigureAwait(false);
+            }
+            catch (Chuvadi.Pdf.Primitives.PdfPasswordRequiredException)
+            {
+                Notify(LockedFirstText(name), isError: true);
+                return false;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                continue;
+            }
+
+            string? error = null;
+            while (forbidden)
+            {
+                if (PasswordAskHandler is not { } ask) return false;
+                var typed = await ask(new PasswordQuestion("Permissions password",
+                    ChuvadiReader.Core.Documents.NewFileLock.AssembleNeedsOwnerText(name), error)).ConfigureAwait(false);
+                if (typed is null) return false;
+                error = await Task.Run(() => ChuvadiReader.Core.Documents.NewFileLock.GiveOwnerPassword(path, typed)).ConfigureAwait(false);
+                forbidden = error is not null;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Set by the layout: asks the person to pick one of a question's options; returns the index picked,
+    /// or null when they cancel (D-223).</summary>
+    public Func<ChoiceQuestion, Task<int?>>? ChoiceAskHandler { get; set; }
+
+    /// <summary>Asks <paramref name="question"/>; null when the person cancels or nothing can ask.</summary>
+    public Task<int?> AskChoiceAsync(ChoiceQuestion question) =>
+        ChoiceAskHandler is { } ask ? ask(question) : Task.FromResult<int?>(null);
+
+    /// <summary>D-223: the question when a new file's sources are locked in different ways.</summary>
+    public static ChoiceQuestion NewFileLockQuestion(IReadOnlyList<ChuvadiReader.Core.Documents.LockChoice> choices) => new(
+        "Which lock should the new file have?",
+        "These files are locked in different ways. The new file can keep only one lock: its open password and what it allows.",
+        choices.Select(c => new ChoiceOption(
+            "The lock of " + (c.FileNames.Count switch
+            {
+                1 => c.FileNames[0],
+                2 => $"{c.FileNames[0]} and {c.FileNames[1]}",
+                _ => $"{c.FileNames[0]} and {c.FileNames.Count - 1} more",
+            }),
+            char.ToUpperInvariant(c.Description[0]) + c.Description[1..] + ".")).ToList());
+
+    public async Task<bool> ChooseNewFileLockAsync(IReadOnlyList<string> paths)
+    {
+        IReadOnlyList<ChuvadiReader.Core.Documents.LockChoice> choices;
+        try
+        {
+            choices = await Task.Run(() => ChuvadiReader.Core.Documents.NewFileLock.Choices(paths)).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            return true;
+        }
+
+        if (choices.Count < 2) return true;
+        if (await AskChoiceAsync(NewFileLockQuestion(choices)).ConfigureAwait(false) is not { } picked) return false;
+        ChuvadiReader.Core.Documents.NewFileLock.Choose(choices, picked);
+        return true;
+    }
+
     /// <summary>Set by the page that owns the counter; called with a 1-based target.</summary>
     public Func<int, Task>? CounterHandler { get; set; }
 
@@ -170,6 +304,32 @@ public sealed class ShellService
     public void SetDocumentMenu(IReadOnlyList<ShellCommand>? items)
     {
         DocumentMenu = items ?? Array.Empty<ShellCommand>();
+        Changed?.Invoke();
+    }
+
+    // ── Global commands ───────────────────────────────────────────────────
+
+    private string _globalSignature = string.Empty;
+
+    /// <summary>The shell's own commands (Open, Settings, Go to, modes, themes, tabs) as MainLayout
+    /// last published them — the ones the Ctrl K bar lists before the page commands. Hosts read them
+    /// through IAppCommands for a native menu bar (Mac Test M-01, M-11).</summary>
+    public IReadOnlyList<ShellCommand> GlobalCommands { get; private set; } = Array.Empty<ShellCommand>();
+
+    /// <summary>Publishes the shell's own commands. Raises <see cref="Changed"/> only when an id, label,
+    /// shortcut or disabled reason differs, so calling it on every render can't loop.</summary>
+    public void SetGlobalCommands(IReadOnlyList<ShellCommand>? commands)
+    {
+        var list = commands ?? Array.Empty<ShellCommand>();
+        var signature = string.Join('\n', list.Select(c => $"{c.Id}\t{c.Label}\t{c.Keys}\t{c.DisabledReason}"));
+        if (signature == _globalSignature)
+        {
+            GlobalCommands = list; // fresh delegates, same content
+            return;
+        }
+
+        _globalSignature = signature;
+        GlobalCommands = list;
         Changed?.Invoke();
     }
 
@@ -327,15 +487,15 @@ public sealed class ShellService
         }
     }
 
-    /// <summary>Show a message bottom-right. Success messages fade after 6 s (the layout
-    /// times them); errors stay until closed.</summary>
+    /// <summary>Show a message bottom-right. Success messages fade after 6 s, errors and messages with an action
+    /// after 15 s (the layout times them, UI31); at most three are shown at once.</summary>
     public ShellMessage Notify(string text, bool isError = false, string? actionLabel = null, Func<Task>? action = null)
     {
         var m = new ShellMessage(Guid.NewGuid(), text, isError, actionLabel, action);
         lock (_gate)
         {
             _messages.Add(m);
-            if (_messages.Count > 4)
+            if (_messages.Count > 3)
             {
                 _messages.RemoveAt(0);
             }
@@ -359,3 +519,12 @@ public sealed class ShellService
         }
     }
 }
+
+/// <summary>A question with one answer to pick (D-223): a title, a line, and the options in order.</summary>
+public sealed record ChoiceQuestion(string Title, string Text, IReadOnlyList<ChoiceOption> Options);
+
+/// <summary>One answer to a <see cref="ChoiceQuestion"/>, with a line saying what it does.</summary>
+public sealed record ChoiceOption(string Label, string? Detail = null);
+
+/// <summary>A question that asks for a password (D-225 (2)): a title, a line, and why the last try was refused.</summary>
+public sealed record PasswordQuestion(string Title, string Text, string? Error = null);

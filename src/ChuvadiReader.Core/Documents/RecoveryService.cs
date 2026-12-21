@@ -18,7 +18,15 @@ public sealed class RecoveryService
 {
     private readonly SaveFolderService _saveFolders;
 
-    public RecoveryService(SaveFolderService saveFolders) => _saveFolders = saveFolders;
+    private readonly ChuvadiReader.Core.Engine.IJobEngine? _jobs;
+
+    /// <param name="saveFolders">Where Recovered is.</param>
+    /// <param name="jobs">Step 3 (D-202 A2): where the kit has one, a damaged file is repaired in a short-lived engine of its own.</param>
+    public RecoveryService(SaveFolderService saveFolders, ChuvadiReader.Core.Engine.IJobEngine? jobs = null)
+    {
+        _saveFolders = saveFolders;
+        _jobs = jobs;
+    }
 
     public string DefaultFolder => _saveFolders.SubFolder("Recovered");
 
@@ -29,17 +37,51 @@ public sealed class RecoveryService
         {
             ct.ThrowIfCancellationRequested();
             var folder = string.IsNullOrEmpty(outputFolder) ? DefaultFolder : outputFolder;
-            Directory.CreateDirectory(folder);
+            if (ChuvadiReader.Core.Engine.EngineJobs.Ask(_jobs, ChuvadiReader.Core.Engine.EngineJobs.Recover, new ChuvadiReader.Core.Engine.RecoverArgs(sourcePath, folder),
+                    ChuvadiReader.Core.Engine.JobJson.Default.RecoverArgs, ChuvadiReader.Core.Engine.JobJson.Default.RecoveryResult, Path.GetFileName(sourcePath), ct) is { } done)
+            {
+                return done;   // repaired in a job's engine
+            }
+
             var outPath = ExportService.UniquePath(
                 folder, Path.GetFileNameWithoutExtension(sourcePath) + " (recovered)", "pdf");
 
-            using (var input = File.OpenRead(sourcePath))
-            using (var output = File.Create(outPath))
+            // BUG-12: repaired in memory first; a file is written only when the repair produced a PDF that opens,
+            // so a failed repair leaves nothing behind in Recovered.
+            RepairReport report;
+            byte[] repaired;
+            using (var input = SharedRead.Open(sourcePath))
+            using (var ms = new MemoryStream())
             {
-                var report = PdfRepairer.Repair(input, output);
-                return new RecoveryResult(
-                    outPath, report.Repaired, report.ObjectsRecovered,
-                    report.TrailerReconstructed, report.TruncationDetected);
+                report = PdfRepairer.Repair(input, ms);
+                repaired = ms.ToArray();
             }
+
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                using var check = Chuvadi.Pdf.Documents.PdfDocument.Open(new MemoryStream(repaired, writable: false));
+                if (check.PageCount == 0) throw new InvalidDataException("no pages");
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                throw new InvalidOperationException("This file couldn't be repaired. Nothing was saved.", ex);
+            }
+
+            Directory.CreateDirectory(folder);
+            var temp = outPath + ".chuvadi-tmp";
+            try
+            {
+                File.WriteAllBytes(temp, repaired);
+                File.Move(temp, outPath);
+            }
+            finally
+            {
+                try { if (File.Exists(temp)) File.Delete(temp); } catch { }
+            }
+
+            return new RecoveryResult(
+                outPath, report.Repaired, report.ObjectsRecovered,
+                report.TrailerReconstructed, report.TruncationDetected);
         }, ct);
 }

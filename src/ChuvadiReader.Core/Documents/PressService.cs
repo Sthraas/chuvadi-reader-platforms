@@ -38,6 +38,19 @@ public sealed record PressResult(
     public long SavedBytes => Math.Max(0, BeforeBytes - AfterBytes);
 
     public double SavedPercent => BeforeBytes > 0 ? 100.0 * (BeforeBytes - AfterBytes) / BeforeBytes : 0;
+
+    /// <summary>PS09: a pressed file can come out no smaller; say so rather than "-0.3% smaller".</summary>
+    public string SavedLabel => AfterBytes < BeforeBytes
+        ? $"{SavedPercent.ToString("0.#", System.Globalization.CultureInfo.CurrentCulture)}% smaller"
+        : AfterBytes == BeforeBytes ? "no smaller"
+        : $"no smaller: {(-SavedPercent).ToString("0.#", System.Globalization.CultureInfo.CurrentCulture)}% bigger";
+
+    /// <summary>Set when a target size was asked for and even the strongest pressing could not reach it.</summary>
+    public bool TargetMissed { get; init; }
+
+    /// <summary>Set when the source was locked: the pressed copy keeps its open password and permissions with a new
+    /// permissions password (D-207, D-210).</summary>
+    public bool NewOwnerPassword { get; init; }
 }
 
 /// <summary>
@@ -52,10 +65,17 @@ public sealed class PressService
 
     private readonly IAppPaths? _paths;
 
-    public PressService(SaveFolderService saveFolders, IAppPaths? paths = null)
+    private readonly ChuvadiReader.Core.Storage.PreferencesService? _prefs;   // PS13: "Name new files"
+
+    private readonly ChuvadiReader.Core.Engine.IJobEngine? _jobs;
+
+    public PressService(SaveFolderService saveFolders, IAppPaths? paths = null, ChuvadiReader.Core.Storage.PreferencesService? prefs = null,
+        ChuvadiReader.Core.Engine.IJobEngine? jobs = null)
     {
+        _jobs = jobs;
         _saveFolders = saveFolders;
         _paths = paths;
+        _prefs = prefs;
     }
 
     public string DefaultFolder => _saveFolders.SubFolder("Compressed");
@@ -63,83 +83,95 @@ public sealed class PressService
     public Task<PressResult> PressAsync(string pdfPath, string? outputFolder, PressOptions options, CancellationToken ct = default)
         => Task.Run(() =>
         {
+            if (InJob(pdfPath, outputFolder, options, 0, ct) is { } done) return done;   // step 3: in a job's engine
             var folder = string.IsNullOrEmpty(outputFolder) ? DefaultFolder : outputFolder;
             Directory.CreateDirectory(folder);
-            var before = new FileInfo(pdfPath).Length;
-            var outPath = ExportService.UniquePath(folder, Path.GetFileNameWithoutExtension(pdfPath) + "-pressed", "pdf");
+            var (source, plain, saveLock) = ReadThroughLock(pdfPath);
+            var opts = new CompressionOptions
+            {
+                RecompressImages = options.RecompressImages,
+                JpegQuality = options.JpegQuality,
+                MinStreamLengthToCompress = options.MinStreamLength,
+                MinImagePixelsToRecompress = options.MinImagePixels,
+            };
 
-            var result = RunCompress(pdfPath, outPath, options, ct);
-            var after = new FileInfo(outPath).Length;
-            return new PressResult(outPath, before, after, result.ImagesRecompressed, result.StreamsCompressed, result.ObjectsRemoved);
+            ct.ThrowIfCancellationRequested();
+            using var doc = PdfDocument.Open(new MemoryStream(plain, writable: false));
+            using var ms = new MemoryStream();
+            var result = PdfCompressor.Compress(doc, ms, opts);
+            if (result.Skipped) throw new InvalidOperationException(SkippedText(result.SkipReason.ToString()));
+            var outPath = Write(folder, pdfPath, SourceLock.Lock(ms.ToArray(), saveLock));
+            return new PressResult(outPath, source.LongLength, new FileInfo(outPath).Length, result.ImagesRecompressed, result.StreamsCompressed, result.ObjectsRemoved)
+            {
+                NewOwnerPassword = saveLock.NewOwnerPassword,
+            };
         }, ct);
 
-    /// <summary>Presses repeatedly, lowering JPEG quality until the output is at or
-    /// below <paramref name="targetBytes"/> (or the quality floor is reached), keeping
-    /// only the best attempt.</summary>
+    /// <summary>Presses to a target size with the library's own search (PdfCompressor.CompressToTarget): the
+    /// highest JPEG quality whose output fits. When nothing fits, the smallest output is kept and
+    /// <see cref="PressResult.TargetMissed"/> says so.</summary>
     public Task<PressResult> PressToTargetAsync(string pdfPath, string? outputFolder, long targetBytes, CancellationToken ct = default)
         => Task.Run(() =>
         {
+            if (InJob(pdfPath, outputFolder, null, targetBytes, ct) is { } done) return done;   // step 3: in a job's engine
             var folder = string.IsNullOrEmpty(outputFolder) ? DefaultFolder : outputFolder;
             Directory.CreateDirectory(folder);
-            var before = new FileInfo(pdfPath).Length;
-
-            string? bestTmp = null;
-            CompressionResult? bestResult = null;
-            var bestSize = long.MaxValue;
-
-            foreach (var quality in new[] { 85, 70, 55, 45, 35, 25 })
+            var (source, plain, saveLock) = ReadThroughLock(pdfPath);
+            ct.ThrowIfCancellationRequested();
+            using var doc = PdfDocument.Open(new MemoryStream(plain, writable: false));
+            using var ms = new MemoryStream();
+            var result = PdfCompressor.CompressToTarget(doc, ms, targetBytes, null);
+            if (result.SkipReason != CompressionSkipReason.None) throw new InvalidOperationException(SkippedText(result.SkipReason.ToString()));
+            var outPath = Write(folder, pdfPath, SourceLock.Lock(ms.ToArray(), saveLock));
+            return new PressResult(outPath, source.LongLength, new FileInfo(outPath).Length, 0, 0, 0)
             {
-                ct.ThrowIfCancellationRequested();
-                var tmp = Path.Combine(ScratchFiles.Folder(_paths), $"press-{Guid.NewGuid():N}.pdf");
-                var result = RunCompress(pdfPath, tmp, new PressOptions(true, quality, 128, 2_000), ct);
-                var size = new FileInfo(tmp).Length;
-
-                if (size < bestSize)
-                {
-                    if (bestTmp is not null)
-                    {
-                        TryDelete(bestTmp);
-                    }
-
-                    bestTmp = tmp;
-                    bestResult = result;
-                    bestSize = size;
-                }
-                else
-                {
-                    TryDelete(tmp);
-                }
-
-                if (size <= targetBytes)
-                {
-                    break;
-                }
-            }
-
-            var outPath = ExportService.UniquePath(folder, Path.GetFileNameWithoutExtension(pdfPath) + "-pressed", "pdf");
-            File.Move(bestTmp!, outPath);
-            return new PressResult(outPath, before, bestSize, bestResult!.ImagesRecompressed, bestResult.StreamsCompressed, bestResult.ObjectsRemoved);
+                TargetMissed = !result.TargetMet,
+                NewOwnerPassword = saveLock.NewOwnerPassword,
+            };
         }, ct);
 
-    private static CompressionResult RunCompress(string pdfPath, string outPath, PressOptions options, CancellationToken ct)
-    {
-        ct.ThrowIfCancellationRequested();
-        var opts = new CompressionOptions
-        {
-            RecompressImages = options.RecompressImages,
-            JpegQuality = options.JpegQuality,
-            MinStreamLengthToCompress = options.MinStreamLength,
-            MinImagePixelsToRecompress = options.MinImagePixels,
-        };
+    /// <summary>Step 3 (D-202 A2): the press in a job's engine, with the folder and naming resolved here; null when
+    /// there is no engine.</summary>
+    private PressResult? InJob(string pdfPath, string? outputFolder, PressOptions? options, long targetBytes, CancellationToken ct) =>
+        ChuvadiReader.Core.Engine.EngineJobs.Ask(_jobs, ChuvadiReader.Core.Engine.EngineJobs.Press,
+            new ChuvadiReader.Core.Engine.PressArgs(pdfPath, string.IsNullOrEmpty(outputFolder) ? DefaultFolder : outputFolder, options, targetBytes, _prefs?.Naming ?? NewFileNaming.ToolWord),
+            ChuvadiReader.Core.Engine.JobJson.Default.PressArgs, ChuvadiReader.Core.Engine.JobJson.Default.PressResult, Path.GetFileName(pdfPath), ct);
 
-        using var doc = PdfDocument.Open(pdfPath);
-        using var fs = File.Create(outPath);
-        return PdfCompressor.Compress(doc, fs, opts);
+    /// <summary>The source, its pages with no lock (memory only), and the lock the pressed copy gets (D-207).</summary>
+    private static (byte[] Source, byte[] Plain, SaveLock Lock) ReadThroughLock(string pdfPath)
+    {
+        var source = File.ReadAllBytes(pdfPath);
+        var (open, owner) = PdfPasswords.Both(pdfPath);
+        var saveLock = SourceLock.Plan(source, open, owner, intoSource: false);
+        return (source, SourceLock.Plain(source, saveLock.OpenPassword), saveLock);
     }
+
+    private string Write(string folder, string pdfPath, byte[] bytes)
+    {
+        var outPath = ExportService.UniquePath(folder, NewFileNames.Stem(pdfPath, NewFileNames.Pressed, NewFileNames.WithoutDialog(_prefs?.Naming ?? NewFileNaming.ToolWord)), "pdf");   // PS13
+        var temp = outPath + ".chuvadi-tmp";
+        try
+        {
+            File.WriteAllBytes(temp, bytes);
+            File.Move(temp, outPath);
+        }
+        finally
+        {
+            TryDelete(temp);
+        }
+
+        return outPath;
+    }
+
+    private static string SkippedText(string reason) => reason switch
+    {
+        "Signed" => "This file is signed, so pressing it would break its signatures. It wasn't pressed.",
+        _ => $"This file wasn't pressed ({reason}).",
+    };
 
     private static void TryDelete(string path)
     {
-        try { File.Delete(path); }
+        try { if (File.Exists(path)) File.Delete(path); }
         catch { }
     }
 }

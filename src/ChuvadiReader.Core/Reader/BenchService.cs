@@ -1,3 +1,4 @@
+using ChuvadiReader.Core.Documents;
 using Chuvadi.Pdf.Authoring;
 using Chuvadi.Pdf.Documents;
 using Chuvadi.Pdf.Operations;
@@ -32,14 +33,21 @@ public sealed class BenchService
     private string _baselineSig = "";   // structural signature of that state
     private bool _restoring;            // true while applying a snapshot, to suppress re-recording
     private readonly ChuvadiReader.Core.Documents.StampService _stamp;
+    private readonly ChuvadiReader.Core.Engine.IJobEngine? _jobs;
     private readonly IAppPaths? _paths;
+    private readonly ISessionSources _sessionSources;
     private readonly ChuvadiReader.Core.Documents.OutlineService _outline = new();
 
     public const int MaxDesks = 30;
 
-    public BenchService(IPdfReader reader, BenchComposer composer, ChuvadiReader.Core.Documents.ExportService export, IAppPaths? paths = null)
+    public BenchService(IPdfReader reader, BenchComposer composer, ChuvadiReader.Core.Documents.ExportService export, IAppPaths? paths = null, SessionService? sessions = null, ISessionSources? sessionSources = null,
+        ChuvadiReader.Core.Engine.IViewEngine? viewEngine = null, ChuvadiReader.Core.Engine.IJobEngine? jobs = null)
     {
+        _jobs = jobs;
+        _outline.Engine = viewEngine;   // step 3 (D-202): a source's bookmarks are read in the engine
         _paths = paths;
+        _sessionSources = sessionSources ?? new OwnSessionSources();
+        _sessions = sessions;
         _stamp = new(paths);
         _reader = reader;
         _composer = composer;
@@ -86,6 +94,7 @@ public sealed class BenchService
             }
         }
 
+        NoteUnsaved();
         Changed?.Invoke();
     }
 
@@ -180,6 +189,7 @@ public sealed class BenchService
             _restoring = false;
         }
 
+        NoteUnsaved();
         Changed?.Invoke();
     }
 
@@ -190,6 +200,16 @@ public sealed class BenchService
     {
         var sb = new System.Text.StringBuilder(256);
         foreach (var d in _desks)
+        {
+            AppendDesk(sb, d);
+        }
+
+        return sb.ToString();
+    }
+
+    /// <summary>One desk's part of the fingerprint: its name, settings and every page as placed.</summary>
+    private static void AppendDesk(System.Text.StringBuilder sb, Desk d)
+    {
         {
             sb.Append('D').Append(d.Id.ToString("N")).Append('|')
               .Append(d.Name).Append('|').Append(d.NameLocked ? '1' : '0').Append('|')
@@ -236,7 +256,112 @@ public sealed class BenchService
             }
             sb.Append('\n');
         }
+    }
+
+    // ── desks kept for the next start (D-203; replaces D-194's "kept in a file") ──────────────────
+
+    private readonly SessionService? _sessions;
+    private Task? _restore;
+
+    // Each desk as it was when last kept for the next start (or brought back from there). Arranging that differs is
+    // what the close card asks about.
+    private readonly Dictionary<Guid, string> _kept = new();
+    private bool _unsavedKnown;
+
+    /// <summary>What the kept desks brought back, when some of their files were missing (the page says so).</summary>
+    public SessionImportResult? RestoreResult { get; private set; }
+
+    /// <summary>D-203: brings back the desks kept at the last close, once, the first time Arrange is used in this
+    /// run (opened, or sent a file). Never at startup, so starting costs nothing. Every way of adding to Arrange
+    /// waits for it first, so nothing added is replaced by the restore.</summary>
+    public Task EnsureRestoredAsync(CancellationToken ct = default) => _restore ??= RestoreKeptAsync(ct);
+
+    private async Task RestoreKeptAsync(CancellationToken ct)
+    {
+        var kept = _sessions is null ? null : await _sessions.LoadKeptDesksAsync(ct).ConfigureAwait(false);
+        if (kept is { } dto && (dto.Sources.Count > 0 || dto.Desks.Any(d => d.Pages.Count > 0)) && !HasSources && IsEmpty)
+        {
+            var result = await ImportSessionAsync(dto, ct).ConfigureAwait(false);
+            if (result.HasWarnings) RestoreResult = result;
+        }
+
+        MarkAllKept();
+    }
+
+    /// <summary>D-203: true when Arrange was used in this run and its desks differ from what is kept for the next
+    /// start. An Arrange never opened this run, or with nothing on it, is never asked about.</summary>
+    public bool HasUnsavedWork => _restore is not null && UnsavedDeskCount > 0;
+
+    /// <summary>How many desks <see cref="HasUnsavedWork"/> is about: desks with pages that changed, and kept desks
+    /// that are gone.</summary>
+    public int UnsavedDeskCount
+    {
+        get
+        {
+            int changed = _desks.Count(d => !d.IsEmpty && !(_kept.TryGetValue(d.Id, out var kept) && kept == SignatureOf(d)));
+            int gone = _kept.Count(k => k.Value.Length > 0 && !_desks.Any(d => d.Id == k.Key && !d.IsEmpty));
+            return IsEmpty && !HasSources ? 0 : changed + gone;
+        }
+    }
+
+    /// <summary>Raised when <see cref="HasUnsavedWork"/> changes.</summary>
+    public event Action? UnsavedChanged;
+
+    /// <summary>D-203: asked before the app closes with changed arranging: Save (kept for the next start, no file
+    /// dialog), Discard, Cancel. Returns false for Cancel. The shell sets it (it shows the card).</summary>
+    public Func<Task<bool>>? CloseGuard { get; set; }
+
+    /// <summary>Asks about changed arranging, if there is any. True: go ahead and close. An Arrange emptied in this
+    /// run is quietly kept empty, so old desks don't come back.</summary>
+    public async Task<bool> ConfirmCloseAsync()
+    {
+        if (_restore is not null && IsEmpty && !HasSources && _kept.Values.Any(v => v.Length > 0)) DiscardKept();
+        return HasUnsavedWork && CloseGuard is { } guard ? await guard().ConfigureAwait(false) : true;
+    }
+
+    /// <summary>D-203 Save: keeps the desks for the next start.</summary>
+    public async Task KeepAsync(CancellationToken ct = default)
+    {
+        if (_sessions is not null) await _sessions.KeepDesksAsync(ExportSession(), ct).ConfigureAwait(false);
+        MarkAllKept();
+    }
+
+    /// <summary>D-203 Discard, and Reset: nothing comes back on the next start. The desks on screen count as changed
+    /// afterwards, so a close cancelled later (on a file's question) asks about them again.</summary>
+    public void DiscardKept()
+    {
+        _sessions?.DiscardKeptDesks();
+        _kept.Clear();
+        NoteUnsaved();
+    }
+
+    /// <summary>Records every desk as kept as it is now.</summary>
+    public void MarkAllKept()
+    {
+        _kept.Clear();
+        foreach (var d in _desks)
+        {
+            _kept[d.Id] = d.IsEmpty ? "" : SignatureOf(d);
+        }
+
+        NoteUnsaved();
+    }
+
+    private static string SignatureOf(Desk d)
+    {
+        var sb = new System.Text.StringBuilder(128);
+        AppendDesk(sb, d);
         return sb.ToString();
+    }
+
+    private void NoteUnsaved()
+    {
+        bool now = HasUnsavedWork;
+        if (now != _unsavedKnown)
+        {
+            _unsavedKnown = now;
+            UnsavedChanged?.Invoke();
+        }
     }
 
     // ── select-all / invert (per desk) ──────────────────────────────────────────
@@ -365,11 +490,12 @@ public sealed class BenchService
     /// <see cref="AddImageToDesk"/>; they are not shelf sources.)</summary>
     public async Task AddSourceAsync(string path, string fileName, CancellationToken ct = default)
     {
+        await EnsureRestoredAsync(ct).ConfigureAwait(false);   // D-203: kept desks first, then what is added
         var existing = _sources.FirstOrDefault(s => string.Equals(s.FileName, fileName, StringComparison.OrdinalIgnoreCase)
                                                     && string.Equals(s.Path, path, StringComparison.OrdinalIgnoreCase));
         if (existing is null)
         {
-            var session = await _reader.OpenAsync(path, fileName, null, ct).ConfigureAwait(false);
+            var session = await OpenForShelfAsync(path, fileName, ct).ConfigureAwait(false);   // BUG-19, D-207
             _sources.Add(new BenchSource
             {
                 Index = (_sources.Count == 0 ? 0 : _sources.Max(s => s.Index) + 1),
@@ -383,10 +509,62 @@ public sealed class BenchService
         Raise();
     }
 
+    /// <summary>D-207 (BUG-19, Windows Test re-test 2 Dec): encryption is never a restriction. The shelf opens a file
+    /// with the password already given for it in this run (in its tab or any tool); when none is known, it asks
+    /// (<see cref="OpenPasswordAsk"/>), again after a wrong one, and the password given is then used by every tool.
+    /// Cancelled, or with no one to ask, the file stays off the shelf with <see cref="NeedsPasswordException"/>.</summary>
+    private async Task<IPdfSession> OpenForShelfAsync(string path, string fileName, CancellationToken ct)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                return await _reader.OpenAsync(path, fileName, PdfPasswords.For(path), ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is Chuvadi.Pdf.Primitives.PdfPasswordRequiredException or ChuvadiReader.Core.Engine.PasswordNeededException)
+            {
+                if (attempt > 0 || OpenPasswordAsk is not { } ask) throw new NeedsPasswordException(fileName);
+                string? error = null;
+                while (true)
+                {
+                    var typed = await ask(new PasswordQuestion("Password", OpenPasswordText(fileName), error)).ConfigureAwait(false);
+                    if (typed is null) throw new NeedsPasswordException(fileName);
+                    if (await TryRememberAsync(path, typed, ct).ConfigureAwait(false)) break;   // known now: opened with it
+                    error = TabsService.WrongPassword;
+                }
+            }
+        }
+    }
+
+    private static Task<bool> TryRememberAsync(string path, string password, CancellationToken ct) => Task.Run(() =>
+    {
+        // Read shared (another program may hold the file); null means a wrong password: asked again, saying so.
+        var kind = ChuvadiReader.Core.Documents.SourceLock.Kind(SharedRead.AllBytes(path), password);
+        if (kind is null) return false;
+        var owner = kind == Chuvadi.Pdf.Encryption.PdfPasswordKind.Owner;
+        PdfPasswords.Remember(path, owner ? null : password, owner ? password : null);
+        return true;
+    }, ct);
+
+    /// <summary>The question the shelf asks for a file whose password isn't known yet.</summary>
+    public static string OpenPasswordText(string fileName) =>
+        $"{fileName} is locked with a password. Enter it to put its pages on the shelf.";
+
+    /// <summary>Set by the layout to the shell's password card (D-207). Returns the password typed, or null on Cancel.</summary>
+    public Func<PasswordQuestion, Task<string?>>? OpenPasswordAsk { get; set; }
+
+    /// <summary>A file left off the shelf because its password wasn't given.</summary>
+    public sealed class NeedsPasswordException(string fileName)
+        : Exception($"{fileName} wasn't added: it needs its password.")
+    {
+        public string FileName { get; } = fileName;
+    }
+
     /// <summary>Find-or-add a source by (file name, path) and return its stable index.
     /// Used by the Reader's "send this page to a desk" shortcut.</summary>
     public async Task<int> EnsureSourceAsync(string path, string fileName, CancellationToken ct = default)
     {
+        await EnsureRestoredAsync(ct).ConfigureAwait(false);   // D-203
         var existing = _sources.FirstOrDefault(s => string.Equals(s.FileName, fileName, StringComparison.OrdinalIgnoreCase)
                                                     && string.Equals(s.Path, path, StringComparison.OrdinalIgnoreCase));
         if (existing is not null) return existing.Index;
@@ -474,12 +652,26 @@ public sealed class BenchService
     {
         var s = _sources.FirstOrDefault(x => x.Index == sourceIndex);
         if (s is null || string.IsNullOrWhiteSpace(query)) return System.Array.Empty<int>();
+        if (_jobs is not null && await Task.Run(() => ChuvadiReader.Core.Engine.EngineJobs.Ask(_jobs, ChuvadiReader.Core.Engine.EngineJobs.SourceSearch,
+                new ChuvadiReader.Core.Engine.TextSearchArgs(s.Path, query, false, false, null, null, s.PageCount),
+                ChuvadiReader.Core.Engine.JobJson.Default.TextSearchArgs, ChuvadiReader.Core.Engine.JobJson.Default.ListInt32, s.FileName, ct), ct).ConfigureAwait(false) is { } found)
+        {
+            return found.ToArray();   // step 3, piece 8: searched in a job's engine, so viewing never waits behind it
+        }
+
+        return await SearchPages(s.Path, query, s.PageCount, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>The pages of <paramref name="path"/> (below <paramref name="pageCount"/>) where <paramref name="query"/>
+    /// appears, in order; the same in the app and in a job's engine.</summary>
+    public static async Task<int[]> SearchPages(string path, string query, int pageCount, CancellationToken ct)
+    {
         var pages = new SortedSet<int>();
         var opts = new Chuvadi.Pdf.Rendering.DisplayList.SearchOptions { CaseSensitive = false, WholeWord = false };
-        using var doc = PdfDocument.Open(s.Path);
+        using var doc = PdfFiles.Open(path);
         await foreach (var m in Chuvadi.Pdf.Rendering.DisplayList.DocumentSearch.SearchAsync(doc, query, opts, ct).WithCancellation(ct))
         {
-            if (m.PageNumber >= 0 && m.PageNumber < s.PageCount) pages.Add(m.PageNumber);
+            if (m.PageNumber >= 0 && m.PageNumber < pageCount) pages.Add(m.PageNumber);
         }
         return pages.ToArray();
     }
@@ -520,14 +712,21 @@ public sealed class BenchService
             return false;
         }
 
-        return source.Session.TryGetRenderedSvg(pageIndex, out svg);
+        return source.Session.TryGetThumbnail(pageIndex, ThumbPixels, out svg);
     }
 
     public Task<string> RenderSourceThumbAsync(int sourceIndex, int pageIndex, CancellationToken ct = default)
     {
         var source = _sources.First(s => s.Index == sourceIndex);
-        return source.Session.RenderPageSvgAsync(pageIndex, ct);
+        return source.Session.RenderThumbnailAsync(pageIndex, ThumbPixels, ct);
     }
+
+    /// <summary>D-226 (BUG-25): the shelf's and desks' thumbnails are small pictures, this many pixels on their longest
+    /// side: sharp at twice the largest shelf size (104 × 147 px) and the desk's (84 px wide).</summary>
+    public const int ThumbPixels = 300;
+
+    /// <summary>D-226: Crop and Compare show one page large; they get a larger picture.</summary>
+    public const int LargeThumbPixels = 1200;
 
     // ── desks ─────────────────────────────────────────────────────────────────
 
@@ -724,6 +923,8 @@ public sealed class BenchService
 
     /// <summary>Drops a raw image straight into a desk as an image page. It is not
     /// converted to PDF until Bind.</summary>
+    /// <exception cref="InvalidOperationException">CR70 / CR71: the image is damaged, not one Chuvadi reads, or
+    /// too large; the message says which (<see cref="ImageCheck"/>). Nothing is added.</exception>
     public void AddImageToDesk(Guid deskId, string imagePath, int insertIndex = -1)
     {
         var desk = FindDesk(deskId);
@@ -731,6 +932,8 @@ public sealed class BenchService
         {
             return;
         }
+
+        if (ImageCheck.Refusal(imagePath) is { } why) throw new InvalidOperationException(why);
 
         var page = new BenchPage
         {
@@ -870,7 +1073,10 @@ public sealed class BenchService
 
     // ── desk-page thumbnails ────────────────────────────────────────────────────
 
-    public bool TryGetThumb(BenchPage page, out string svg)
+    public bool TryGetThumb(BenchPage page, out string svg) => TryGetThumb(page, large: false, out svg);
+
+    /// <summary>A desk page's thumbnail if drawn; <paramref name="large"/> for Crop and Compare (D-226).</summary>
+    public bool TryGetThumb(BenchPage page, bool large, out string svg)
     {
         if (page.IsBlank)
         {
@@ -885,13 +1091,13 @@ public sealed class BenchService
             return false;
         }
 
-        return source.Session.TryGetRenderedSvg(page.OriginalIndex, out svg);
+        return source.Session.TryGetThumbnail(page.OriginalIndex, large ? LargeThumbPixels : ThumbPixels, out svg);
     }
 
-    public Task<string> RenderThumbAsync(BenchPage page, CancellationToken ct = default)
+    public Task<string> RenderThumbAsync(BenchPage page, CancellationToken ct = default, bool large = false)
     {
         var source = _sources.First(s => s.Index == page.SourceIndex);
-        return source.Session.RenderPageSvgAsync(page.OriginalIndex, ct);
+        return source.Session.RenderThumbnailAsync(page.OriginalIndex, large ? LargeThumbPixels : ThumbPixels, ct);
     }
 
     // ── selection (global across desks) ─────────────────────────────────────────
@@ -1146,6 +1352,7 @@ public sealed class BenchService
         }
         finally { try { File.Delete(flat); } catch { /* best effort */ } }
 
+        _madeHere.Add(nup);   // SC14
         var idx = await EnsureSourceAsync(nup, $"{SafeName(desk.Name)}-{cols}x{rows}up.pdf", ct).ConfigureAwait(false);
         if (idx < 0) return null;
         var newDesk = AddDesk();
@@ -1172,6 +1379,7 @@ public sealed class BenchService
         }
         finally { try { File.Delete(flat); } catch { /* best effort */ } }
 
+        _madeHere.Add(bk);   // SC14
         var idx = await EnsureSourceAsync(bk, $"{SafeName(desk.Name)}-booklet.pdf", ct).ConfigureAwait(false);
         if (idx < 0) return null;
         var newDesk = AddDesk();
@@ -1275,13 +1483,22 @@ public sealed class BenchService
             return;
         }
 
+        var newLock = await Task.Run(() => NewFileLockFor(desk.Pages), ct).ConfigureAwait(false);   // D-223
         var bytes = await _composer.ComposeAsync(desk.Pages, ct, desk.NormalizeSize).ConfigureAwait(false);
         bytes = ApplyWatermark(bytes, desk, desk.Pages, allComposed: true);
         bytes = ApplyHeaderFooter(bytes, desk, desk.Pages);
         bytes = ApplyNumbering(bytes, desk, desk.Pages);
         bytes = ApplyBookmarks(bytes, desk, desk.Pages);
-        await File.WriteAllBytesAsync(outputPath, bytes, ct).ConfigureAwait(false);
+        ChuvadiReader.Core.Documents.NewFileLock.WriteBytes(outputPath, bytes, newLock, ScratchFiles.IsWorkingCopy(_paths, outputPath));
+        LastWriteNote = newLock.NewOwnerPassword ? ChuvadiReader.Core.Documents.SourceLock.NewOwnerNote : null;   // B-39 (D-210)
     }
+
+    /// <summary>B-39 (D-207, D-210): what the last Bind's file should be told with, on its own line under "Bound →":
+    /// that the copy opens with the same password and its permissions password is new. Null when there's nothing to say.</summary>
+    public string? LastWriteNote { get; private set; }
+
+    private static ChuvadiReader.Core.Documents.SaveLock NewFileLockFor(IEnumerable<BenchPage> pages) =>
+        ChuvadiReader.Core.Documents.NewFileLock.For(BenchComposer.SourcesOf(pages));
 
     public async Task LiftDeskAsync(Guid deskId, string outputPath, CancellationToken ct = default)
     {
@@ -1297,12 +1514,13 @@ public sealed class BenchService
             return;
         }
 
+        var newLock = await Task.Run(() => NewFileLockFor(selected), ct).ConfigureAwait(false);   // D-223
         var bytes = await _composer.ComposeAsync(selected, ct, desk.NormalizeSize).ConfigureAwait(false);
         bytes = ApplyWatermark(bytes, desk, selected, allComposed: true);
         bytes = ApplyHeaderFooter(bytes, desk, selected);
         bytes = ApplyNumbering(bytes, desk, selected);
         bytes = ApplyBookmarks(bytes, desk, selected);
-        await File.WriteAllBytesAsync(outputPath, bytes, ct).ConfigureAwait(false);
+        ChuvadiReader.Core.Documents.NewFileLock.WriteBytes(outputPath, bytes, newLock, ScratchFiles.IsWorkingCopy(_paths, outputPath));
     }
 
     /// <summary>Export with bookmarks (#47): builds a per-source-section outline (each source's
@@ -1432,7 +1650,7 @@ public sealed class BenchService
         var tmp = Path.Combine(ScratchFiles.Folder(_paths), $"chuvadi-bench-{Guid.NewGuid():N}.pdf");
         try
         {
-            await _composer.ComposeToFileAsync(pages, tmp, ct, desk.NormalizeSize).ConfigureAwait(false);
+            await _composer.ComposeToFileAsync(pages, tmp, ct, desk.NormalizeSize, working: true).ConfigureAwait(false);
             return await _export.ExportAsync(tmp, folder, format, allPages: true,
                 currentPageIndex: 0, dpi: dpi, baseNameOverride: SafeName(desk.Name), ct: ct).ConfigureAwait(false);
         }
@@ -1538,9 +1756,45 @@ public sealed class BenchService
         Raise();
     }
 
+    // ── two page numbers (AR18, D-223) ─────────────────────────────────────────────
+
+    private static readonly System.Text.RegularExpressions.Regex PageToken =
+        new(@"\{page(:[^}]*)?\}", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, PageNumberChoice> _pageNumberChoice = new();
+
+    /// <summary>The footer slots of <paramref name="desk"/> that show a page number while its page numbering is on
+    /// (AR18); empty when the desk numbers its pages once.</summary>
+    public static IReadOnlyList<string> FooterPageNumberSlots(Desk desk)
+    {
+        if (desk.Numbering is null || desk.HeaderFooter is not { FooterHasText: true } hf || ChuvadiReader.Core.Documents.LibraryHolds.HeaderFooterHeld) return [];
+        return new[] { hf.FooterLeft, hf.FooterCenter, hf.FooterRight }.Where(t => !string.IsNullOrEmpty(t) && PageToken.IsMatch(t)).ToList();
+    }
+
+    /// <summary>AR18 (D-223): what the person chose, before this Bind, for a desk that numbers its pages twice.
+    /// It is for the operation about to run: the desk's own settings are never changed, and the next Bind asks
+    /// again. With no answer, both are kept, as set.</summary>
+    public void SetPageNumberChoice(Guid deskId, PageNumberChoice choice) => _pageNumberChoice[deskId] = choice;
+
+    /// <summary>D-225: the desk has a header or footer set that is left out of what is saved while they are held.</summary>
+    public static bool HeaderFooterLeftOut(Desk desk) =>
+        ChuvadiReader.Core.Documents.LibraryHolds.HeaderFooterHeld && desk.HeaderFooter is { HasAnyContent: true };
+
+    private PageNumberChoice PageNumbersFor(Desk desk) =>
+        FooterPageNumberSlots(desk).Count == 0 ? PageNumberChoice.Both : _pageNumberChoice.GetValueOrDefault(desk.Id, PageNumberChoice.Both);
+
     private byte[] ApplyHeaderFooter(byte[] bytes, Desk desk, IReadOnlyList<BenchPage> composed)
     {
         var hf = desk.HeaderFooter;
+        if (hf is not null && PageNumbersFor(desk) == PageNumberChoice.NumberingOnly)
+        {
+            // The footer slots that show the page number are left out of this file; the rest of the footer stays.
+            hf = hf.Clone();
+            if (PageToken.IsMatch(hf.FooterLeft)) hf.FooterLeft = string.Empty;
+            if (PageToken.IsMatch(hf.FooterCenter)) hf.FooterCenter = string.Empty;
+            if (PageToken.IsMatch(hf.FooterRight)) hf.FooterRight = string.Empty;
+        }
+
         if (hf is null || !hf.HasAnyContent)
         {
             return bytes;
@@ -1558,7 +1812,7 @@ public sealed class BenchService
         {
             return _stamp.ApplyHeaderFooter(bytes, hf, pageIdx, filePath, DateTimeOffset.Now);
         }
-        catch
+        catch (Exception ex) when (ex is not ChuvadiReader.Core.Documents.TextNotHeldException)   // AT-39: a refusal is said, never swallowed
         {
             return bytes; // never let a footer failure block the bind
         }
@@ -1593,7 +1847,7 @@ public sealed class BenchService
     private byte[] ApplyNumbering(byte[] bytes, Desk desk, IReadOnlyList<BenchPage> composed)
     {
         var num = desk.Numbering;
-        if (num is null)
+        if (num is null || PageNumbersFor(desk) == PageNumberChoice.FooterOnly)
         {
             return bytes;
         }
@@ -1602,7 +1856,7 @@ public sealed class BenchService
         {
             return _stamp.ApplyNumbering(bytes, num, composed.Count);
         }
-        catch
+        catch (Exception ex) when (ex is not ChuvadiReader.Core.Documents.TextNotHeldException)   // AT-39: a refusal is said, never swallowed
         {
             return bytes; // numbering must never block the bind
         }
@@ -1614,7 +1868,15 @@ public sealed class BenchService
 
     /// <summary>Captures the whole bench — shelf sources and every desk/page/setting — as a
     /// serializable DTO. Sources are recorded by path, not embedded.</summary>
-    public BenchSessionDto ExportSession() => new()
+    /// <remarks>WT-34 / D-230: where the host doesn't trust paths (the portal), no path is written: each source
+    /// gets a key made of its place and file name, the pages point at that key, and a picture page keeps only its
+    /// file name.</remarks>
+    public BenchSessionDto ExportSession()
+    {
+        var trusted = _sessionSources.TrustsPaths;
+        var keys = _sources.ToDictionary(s => s.Path, s => trusted ? s.Path : SessionKey(s.Index, s.FileName), StringComparer.OrdinalIgnoreCase);
+        string KeyOf(string? path) => string.IsNullOrEmpty(path) ? string.Empty : keys.TryGetValue(path, out var k) ? k : (trusted ? path : string.Empty);
+        return new()
     {
         Version = 1,
         Sources = _sources
@@ -1622,7 +1884,7 @@ public sealed class BenchService
             .Select(s => new SessionSourceDto
             {
                 Index = s.Index,
-                Path = s.Path,
+                Path = KeyOf(s.Path),
                 FileName = s.FileName,
                 PageFilter = s.PageFilter?.ToList(),
                 Collapsed = s.Collapsed,
@@ -1643,13 +1905,13 @@ public sealed class BenchService
                 {
                     SourceIndex = p.SourceIndex,
                     OriginalIndex = p.OriginalIndex,
-                    SourcePath = p.SourcePath,
+                    SourcePath = KeyOf(p.SourcePath),
                     SourceName = p.SourceName,
                     Rotation = p.Rotation,
                     IsBlank = p.IsBlank,
                     BackgroundHex = p.BackgroundHex,
                     IsImage = p.IsImage,
-                    ImagePath = p.ImagePath,
+                    ImagePath = trusted || p.ImagePath is null ? p.ImagePath : Path.GetFileName(p.ImagePath),
                     Crop = p.Crop,
                     CropMode = p.CropMode,
                     Margins = p.Margins,
@@ -1657,6 +1919,21 @@ public sealed class BenchService
             })
             .ToList(),
     };
+    }
+
+    private static string SessionKey(int index, string fileName) => $"#{index}/{Path.GetFileName(fileName)}";
+
+    /// <summary>WT-34 / D-230: on a host that doesn't trust paths, the person's own file with this name (newest first),
+    /// or null. The name in the session file is only ever compared, never opened.</summary>
+    private string? PersonsFileNamed(IReadOnlyList<string> files, string? name)
+    {
+        var bare = Path.GetFileName(name ?? string.Empty);
+        if (string.IsNullOrWhiteSpace(bare)) return null;
+        return files.FirstOrDefault(f => string.Equals(Path.GetFileName(f), bare, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>D-230: the line for a source or picture that isn't among the person's files.</summary>
+    public static string UploadAgainText(string fileName) => $"Upload {Path.GetFileName(fileName)} again to bring its pages back.";
 
     /// <summary>Replaces the whole bench with a restored session. Each source is re-opened from its
     /// path; a source whose file is missing is skipped (and its pages with it), and every skip is
@@ -1665,6 +1942,7 @@ public sealed class BenchService
     public async Task<SessionImportResult> ImportSessionAsync(BenchSessionDto session, CancellationToken ct = default)
     {
         var result = new SessionImportResult();
+        _restore ??= Task.CompletedTask;   // D-203: a session opened by hand replaces what the restore would bring
 
         foreach (var source in _sources)
         {
@@ -1676,39 +1954,45 @@ public sealed class BenchService
         _selectionAnchor = null;
         _activeDesk = null;
 
-        // Re-open the sources first, by path. Skipped sources are remembered so their pages drop.
+        // Re-open the sources first. Skipped sources are remembered so their pages drop. WT-34 / D-230: where the host
+        // doesn't trust paths, a session file's path is only the key its pages point at; the file opened is the
+        // person's own file with the same name, never a path from the session file.
+        var trusted = _sessionSources.TrustsPaths;
+        var persons = trusted ? [] : _sessionSources.PersonsFiles();
         var byPath = new Dictionary<string, BenchSource>(StringComparer.OrdinalIgnoreCase);
         foreach (var sd in session.Sources.OrderBy(s => s.Index))
         {
-            if (byPath.ContainsKey(sd.Path))
+            var key = sd.Path ?? string.Empty;
+            if (byPath.ContainsKey(key))
             {
                 continue;
             }
 
+            var open = trusted ? sd.Path : PersonsFileNamed(persons, sd.FileName);
             try
             {
-                if (!File.Exists(sd.Path))
+                if (string.IsNullOrEmpty(open) || !File.Exists(open))
                 {
-                    throw new FileNotFoundException(sd.Path);
+                    throw new FileNotFoundException(sd.FileName);
                 }
 
-                var pdfSession = await _reader.OpenAsync(sd.Path, sd.FileName, null, ct).ConfigureAwait(false);
+                var pdfSession = await OpenForShelfAsync(open, Path.GetFileName(sd.FileName), ct).ConfigureAwait(false);   // BUG-19, D-207: asks if not known
                 var src = new BenchSource
                 {
                     Index = _sources.Count == 0 ? 0 : _sources.Max(s => s.Index) + 1,
-                    Path = sd.Path,
+                    Path = open,
                     FileName = sd.FileName,
                     Session = pdfSession,
                 };
                 src.PageFilter = sd.PageFilter is { Count: > 0 } ? sd.PageFilter.ToList() : null;
                 src.Collapsed = sd.Collapsed;
                 _sources.Add(src);
-                byPath[sd.Path] = src;
+                byPath[key] = src;
             }
             catch
             {
                 result.SourcesMissing++;
-                result.Warnings.Add($"Source not found — skipped: {sd.FileName}");
+                result.Warnings.Add(trusted ? $"Source not found — skipped: {sd.FileName}" : UploadAgainText(sd.FileName));
             }
         }
         result.SourcesLoaded = _sources.Count;
@@ -1747,10 +2031,14 @@ public sealed class BenchService
                 }
                 else if (pd.IsImage)
                 {
-                    if (string.IsNullOrEmpty(pd.ImagePath) || !File.Exists(pd.ImagePath))
+                    // WT-34: a picture is the person's own file with that name, where paths aren't trusted.
+                    var image = trusted ? pd.ImagePath : PersonsFileNamed(persons, pd.ImagePath);
+                    if (string.IsNullOrEmpty(image) || !File.Exists(image))
                     {
                         result.PagesSkipped++;
-                        result.Warnings.Add($"Image not found — skipped: {Path.GetFileName(pd.ImagePath ?? "(unknown)")}");
+                        result.Warnings.Add(trusted
+                            ? $"Image not found — skipped: {Path.GetFileName(pd.ImagePath ?? "(unknown)")}"
+                            : UploadAgainText(pd.ImagePath ?? "(unknown)"));
                         continue;
                     }
 
@@ -1761,14 +2049,14 @@ public sealed class BenchService
                         SourceIndex = -1,
                         OriginalIndex = -1,
                         IsImage = true,
-                        ImagePath = pd.ImagePath,
+                        ImagePath = image,
                         Rotation = pd.Rotation,
                         Crop = pd.Crop,
                         CropMode = pd.CropMode,
                         Margins = pd.Margins,
                     });
                 }
-                else if (byPath.TryGetValue(pd.SourcePath, out var src))
+                else if (byPath.TryGetValue(pd.SourcePath ?? string.Empty, out var src))
                 {
                     desk.Pages.Add(new BenchPage
                     {
@@ -1798,6 +2086,7 @@ public sealed class BenchService
         }
 
         ClearHistory();
+        NoteUnsaved();
         Raise();
         return result;
     }
@@ -1841,6 +2130,10 @@ public sealed class BenchService
         Raise();
     }
 
+    /// <summary>SC14: the N-up and booklet files Arrange made in the working folder this run. Reset deletes them
+    /// (desks kept for the next start may still use them, so closing the app doesn't).</summary>
+    private readonly List<string> _madeHere = new();
+
     public void Reset()
     {
         foreach (var source in _sources)
@@ -1848,11 +2141,20 @@ public sealed class BenchService
             source.Session.Dispose();
         }
 
+        foreach (var made in _madeHere)
+        {
+            try { if (File.Exists(made)) File.Delete(made); } catch { /* best effort */ }
+        }
+
+        _madeHere.Clear();
+
         _sources.Clear();
         _desks.Clear();
         _selected.Clear();
         _selectionAnchor = null;
         _activeDesk = null;
+        _restore ??= Task.CompletedTask;   // D-203: Reset is a use of Arrange; nothing kept is brought back after it
+        DiscardKept();
         EnsureDesk();
         ClearHistory();
         Raise();
@@ -1866,4 +2168,17 @@ public sealed class BenchService
         HashSet<Guid> Selected,
         Guid? Anchor,
         Guid? ActiveDesk);
+}
+
+/// <summary>AR18 (D-223): for a desk whose page numbering and footer both show the page number, what one Bind keeps.</summary>
+public enum PageNumberChoice
+{
+    /// <summary>Both, as set.</summary>
+    Both,
+
+    /// <summary>The page numbering; the footer slot that shows the page number is left out.</summary>
+    NumberingOnly,
+
+    /// <summary>The footer; the page numbering is left out.</summary>
+    FooterOnly,
 }

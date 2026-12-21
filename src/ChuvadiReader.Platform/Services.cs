@@ -48,6 +48,15 @@ public interface IFileWriteBack
 
     /// <summary>Commits one file, or every file inside a folder path returned by a folder picker.</summary>
     Task<WriteBackResult> CommitAsync(string localPath, CancellationToken ct = default);
+
+    /// <summary>
+    /// P-11: before a save writes into the file the person opened (<paramref name="localPath"/> is the path the tab
+    /// works on), the host checks that the file behind it is still the one that was opened. On Android the tab works on
+    /// a copy, so Core's SourceGuard can't see the person's document (AT-34). Throws Core's <c>SourceChangedException</c>
+    /// with SourceGuard's sentence when it was replaced, moved or deleted, so nothing at all is written: not the person's
+    /// file, and not the working copy either. Hosts whose paths are the real file have nothing to add.
+    /// </summary>
+    Task CheckSourceAsync(string localPath, CancellationToken ct = default) => Task.CompletedTask;
 }
 
 /// <summary>Host default for desktop: paths are real files.</summary>
@@ -57,6 +66,175 @@ public sealed class NoFileWriteBack : IFileWriteBack
 
     public Task<WriteBackResult> CommitAsync(string localPath, CancellationToken ct = default) =>
         Task.FromResult(WriteBackResult.NotNeeded);
+}
+
+/// <summary>
+/// How a file or folder path is shown to the person: tooltips, accessible names (TalkBack reads them),
+/// and the Library and watched-folder paths. Desktop paths are the real files, so they show as they
+/// are; on Android every document is a working copy in the app's private cache, so the host shows
+/// the document's own name and where it came from instead (AT-07).
+/// </summary>
+public interface IPathLabels
+{
+    /// <summary>The person-facing label for a path; empty for a null or empty path.</summary>
+    string Describe(string? path);
+}
+
+/// <summary>Default: the path itself (Windows, macOS, Linux, Web).</summary>
+public sealed class PlainPathLabels : IPathLabels
+{
+    public string Describe(string? path) => path ?? string.Empty;
+}
+
+/// <summary>
+/// D-158: whose drawn page images these are. A page image is served only to its owner. In the app hosts there is one
+/// person and one process, so the default is a constant. The portal registers its own (per connection): the
+/// signed-in user and their session, the same value its page-image endpoint checks on every request.
+/// </summary>
+public interface IPageImageOwner
+{
+    /// <summary>The owner of images drawn now. Never null.</summary>
+    string Current { get; }
+}
+
+/// <summary>Default for the app hosts (Windows, macOS, Linux, Android): one person per process.</summary>
+public sealed class LocalPageImageOwner : IPageImageOwner
+{
+    public string Current => "local";
+}
+
+/// <summary>
+/// D-202 (parse process, engine step 1): starts the engine, a separate process that does all the library work of
+/// reading files, so a file that crashes or exhausts the reader takes down the engine and not the app. The host's only
+/// job is to start the process and hand back its streams; the kit does the rest (the client, time limits, noticing a
+/// death, restarts, holding back after repeated crashes, reopening documents).
+/// </summary>
+public interface IParseEngineHost
+{
+    /// <summary>False where the host has no engine yet (it then reads in the app, as before engine step 1).</summary>
+    bool HasEngine { get; }
+
+    /// <summary>Starts one engine process with <paramref name="start"/>'s limits.</summary>
+    Task<IEngineProcess> StartAsync(EngineStart start, CancellationToken ct = default);
+
+    /// <summary>W-13 (D-247 (a)): the limits this host's engines run under and when the viewing engine starts. The
+    /// desktop's unless the host says otherwise (the portal: <see cref="EngineProfile.Portal"/>).</summary>
+    EngineProfile Profile => EngineProfile.Desktop;
+}
+
+/// <summary>When the viewing engine starts.</summary>
+public enum EngineStartsWhen
+{
+    /// <summary>About a second after the first screen, never in its way (E1; the desktop apps).</summary>
+    SoonAfterFirstScreen,
+
+    /// <summary>With the first document (E2): a person who opens nothing holds no engine (the portal, where many people
+    /// share one server; D-221 Android when it gets its step).</summary>
+    FirstDocument,
+}
+
+/// <summary>W-13 (D-247 (a)): a host's engine limits and start time, registered with its <see cref="IParseEngineHost"/>.
+/// A writing job's engine runs under the same limits, as "tool".</summary>
+/// <param name="Limits">The viewing engine's limits.</param>
+/// <param name="Starts">When the viewing engine starts.</param>
+public sealed record EngineProfile(EngineStart Limits, EngineStartsWhen Starts)
+{
+    /// <summary>D-219: 1 GB heap under a 1.5 GB hard cap, started soon after the first screen.</summary>
+    public static readonly EngineProfile Desktop = new(new EngineStart(HeapLimitBytes: 1L << 30, HardLimitBytes: 3L << 29), EngineStartsWhen.SoonAfterFirstScreen);
+
+    /// <summary>W-13: 768 MB heap under a 1 GB cap, started with the first document. The portal also puts each engine
+    /// in its own memory group (W-1); the hard cap here is the same number, enforced by the engine itself on Linux.</summary>
+    public static readonly EngineProfile Portal = new(new EngineStart(HeapLimitBytes: 768L << 20, HardLimitBytes: 1L << 30), EngineStartsWhen.FirstDocument);
+}
+
+/// <summary>The limits an engine runs under (D-219: desktop 1 GB heap, 1.5 GB hard cap; D-221: Android lower).</summary>
+/// <param name="HeapLimitBytes">The managed-heap cap the runtime enforces inside the engine.</param>
+/// <param name="HardLimitBytes">The operating system's cap on the whole process, where the host has one (a Windows job
+/// object); 0 for none.</param>
+/// <param name="Purpose">"view" for the long-lived viewing engine; "tool" for a writing job's.</param>
+public sealed record EngineStart(long HeapLimitBytes, long HardLimitBytes, string Purpose = "view");
+
+/// <summary>One running engine process.</summary>
+public interface IEngineProcess : IDisposable
+{
+    /// <summary>App → engine.</summary>
+    Stream Input { get; }
+
+    /// <summary>Engine → app.</summary>
+    Stream Output { get; }
+
+    /// <summary>The engine's error stream, which the kit watches: the runtime writes "Stack overflow" or "Fatal error"
+    /// there before the process finishes dying (on Windows, seconds before).</summary>
+    TextReader Errors { get; }
+
+    /// <summary>Completes when the process has ended.</summary>
+    Task Exited { get; }
+
+    /// <summary>Ends the process now (a time limit passed, or it is known to be dying).</summary>
+    void Kill();
+}
+
+/// <summary>
+/// W-10 (D-247 (b)): where a host keeps the appearance settings (theme, interface size, motion, reading and Arrange
+/// layout; the list is <c>ChuvadiReader.Core.Storage.AppearanceSettings.Keys</c>), when not with the rest of the app's
+/// state. The portal keeps them only in the person's own browser, nothing on the server; the desktop apps keep them
+/// with everything else (<see cref="NoAppearanceStorage"/>). Names, folders, recent files and paths never come here.
+/// </summary>
+/// <remarks>The kit can ask before the page's scripts are reachable (a settings page loaded first): answer null then
+/// (the defaults show), never throw.</remarks>
+public interface IAppearanceStorage
+{
+    /// <summary>True where this host keeps appearance settings here, apart from the app's state.</summary>
+    bool KeepsAppearance { get; }
+
+    Task<string?> GetAsync(string key, CancellationToken ct = default);
+
+    Task SetAsync(string key, string value, CancellationToken ct = default);
+}
+
+/// <summary>Default: appearance settings stay with the rest of the app's state.</summary>
+public sealed class NoAppearanceStorage : IAppearanceStorage
+{
+    public bool KeepsAppearance => false;
+
+    public Task<string?> GetAsync(string key, CancellationToken ct = default) => Task.FromResult<string?>(null);
+
+    public Task SetAsync(string key, string value, CancellationToken ct = default) => Task.CompletedTask;
+}
+
+/// <summary>Default: no engine; files are read in the app (hosts before their engine step).</summary>
+public sealed class NoParseEngineHost : IParseEngineHost
+{
+    public bool HasEngine => false;
+
+    public Task<IEngineProcess> StartAsync(EngineStart start, CancellationToken ct = default) =>
+        throw new NotSupportedException("This host has no parse engine.");
+}
+
+/// <summary>
+/// WT-34 / D-230: where Arrange's Open session… may take a session file's PDFs and pictures from. A session file is
+/// something a person hands in, so on a host shared by many people (the portal) the paths inside it are never
+/// trusted: each source is matched by its file name to a file the person has in this session, and the session file
+/// written for download carries no paths. On a person's own device (Windows, macOS, Linux, Android) the paths are
+/// their own files and are trusted, as before.
+/// </summary>
+public interface ISessionSources
+{
+    /// <summary>True: open what a session file names by its path. False: match by file name to <see cref="PersonsFiles"/>
+    /// only, and write no paths into a session file.</summary>
+    bool TrustsPaths { get; }
+
+    /// <summary>When <see cref="TrustsPaths"/> is false: the full paths of the files the person has in this session
+    /// (their uploads), newest first. Nothing else is ever opened from a session file.</summary>
+    IReadOnlyList<string> PersonsFiles();
+}
+
+/// <summary>Default for the app hosts (Windows, macOS, Linux, Android): one person, their own files.</summary>
+public sealed class OwnSessionSources : ISessionSources
+{
+    public bool TrustsPaths => true;
+
+    public IReadOnlyList<string> PersonsFiles() => [];
 }
 
 /// <summary>Folders the app uses. Replaces direct use of Environment.SpecialFolder in Core and Ui.</summary>
@@ -148,6 +326,41 @@ public interface IAppLifecycle
     /// a card or a drawer). When nobody does, the host performs its default (leave the app).
     /// </summary>
     event Func<bool>? BackRequested;
+
+    /// <summary>
+    /// D-234 (AT-40, with Android's P-12): the Back nothing on screen took (raised after <see cref="BackRequested"/>
+    /// when no handler consumed it). The Ui goes Home (a Settings section to Settings) and returns true; on Home it
+    /// returns false and the host leaves, asking first about unsaved work (<see cref="IUnsavedWork"/>). A host never
+    /// walks the web view's history. Hosts without a Back gesture never raise it.
+    /// </summary>
+    event Func<bool>? HomeRequested { add { } remove { } }
+}
+
+/// <summary>
+/// D-190, D-194: work that closing the app would lose (marks drawn on a PDF and not saved; desks arranged and
+/// neither bound nor saved in a session). The kit fills this; a host
+/// only reads it. Before its window closes (the close button, Alt F4, Cmd Q, the last Back on Android) a host
+/// checks <see cref="HasUnsavedWork"/> and, when it is true, holds the close and awaits
+/// <see cref="ConfirmCloseAsync"/>: the Ui shows each such file and asks Save / Save as / Discard / Cancel
+/// (only Save as where <see cref="PlatformCapabilities.SaveInPlace"/> is false, as on the portal), after asking
+/// about Arrange (Save session / Discard / Cancel). The portal calls the same before Sign out.
+/// True: close now. False: the person chose Cancel, or the question is already on screen; stay open.
+/// A close the host cannot hold (the computer shutting down, the app swiped away) cannot be asked about.
+/// </summary>
+public interface IUnsavedWork
+{
+    /// <summary>True when closing now would lose something. Cheap; safe to read from any thread.</summary>
+    bool HasUnsavedWork { get; }
+
+    /// <summary>Asks the person. Callable from any thread (the Ui moves to its own dispatcher); the task
+    /// completes when the person has answered. Bring the window to the front first if it is not.</summary>
+    Task<bool> ConfirmCloseAsync();
+
+    /// <summary>D-194: raised when <see cref="HasUnsavedWork"/> changes, on whatever thread the change happened.
+    /// For a host that must act before a close is under way: on Linux a sign-out or shutdown can only be held
+    /// by a lock taken beforehand, so the host takes it when this turns true and gives it up when it turns
+    /// false. Hosts that only ask at close time need not listen.</summary>
+    event Action? Changed;
 }
 
 /// <summary>One command the Ui offers (the same list the Ctrl K command bar shows).</summary>

@@ -81,6 +81,11 @@ public sealed record PageShape(int ViewRotation, IReadOnlyList<ShapeAnno> Items)
 /// </summary>
 public sealed class RedactService
 {
+    private readonly ChuvadiReader.Core.Engine.IJobEngine? _jobs;
+
+    /// <param name="jobs">Step 3 (D-202 A2): where the kit has one, the redacted copy is written in a short-lived engine of its own.</param>
+    public RedactService(ChuvadiReader.Core.Engine.IJobEngine? jobs = null) => _jobs = jobs;
+
     /// <summary>Redaction-only convenience wrapper.</summary>
     public Task RedactToFileAsync(
         string sourcePath,
@@ -128,9 +133,75 @@ public sealed class RedactService
             throw new InvalidOperationException("Nothing to save — no redactions, shapes, images or text.");
         }
 
+        if (_jobs is not null && await Task.Run(() => ChuvadiReader.Core.Engine.EngineJobs.Ask(_jobs, ChuvadiReader.Core.Engine.EngineJobs.Mark,
+                MarkJob(null, sourcePath, outputPath, redactions, overlayHex, texts, images, shapes),
+                ChuvadiReader.Core.Engine.JobJson.Default.MarkArgs, ChuvadiReader.Core.Engine.JobJson.Default.NoAnswer, System.IO.Path.GetFileName(sourcePath), ct), ct).ConfigureAwait(false) is not null)
+        {
+            return;   // flattened in a job's engine
+        }
+
         await Task.Run(() =>
         {
-            byte[] current = File.ReadAllBytes(sourcePath);
+            var current = Flatten(File.ReadAllBytes(sourcePath), redactions, overlayHex, texts, images, shapes);
+            File.WriteAllBytes(outputPath, current);
+        }, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>D-207: the same work on a source already in memory, through its lock: <paramref name="source"/> is read
+    /// with <paramref name="saveLock"/>'s open password (decrypted in memory only) and the result comes back with the
+    /// same lock (<see cref="SourceLock"/>). Nothing is written to disk here.</summary>
+    public Task<byte[]> FlattenAsync(
+        byte[] source,
+        SaveLock saveLock,
+        IReadOnlyDictionary<int, PageRedaction> redactions,
+        string overlayHex,
+        IReadOnlyDictionary<int, PageText> texts,
+        IReadOnlyDictionary<int, PageImage> images,
+        IReadOnlyDictionary<int, PageShape> shapes,
+        CancellationToken ct = default)
+    {
+        if (!redactions.Any(kv => kv.Value.Boxes.Count > 0) && !texts.Any(kv => kv.Value.Items.Count > 0)
+            && !images.Any(kv => kv.Value.Items.Count > 0) && !shapes.Any(kv => kv.Value.Items.Count > 0))
+        {
+            throw new InvalidOperationException("Nothing to save — no redactions, shapes, images or text.");
+        }
+
+        return Task.Run(() =>
+        {
+            if (ChuvadiReader.Core.Engine.EngineJobs.AskWithData(_jobs, ChuvadiReader.Core.Engine.EngineJobs.Mark,
+                    MarkJob(ChuvadiReader.Core.Engine.LockWire.From(saveLock), null, null, redactions, overlayHex, texts, images, shapes),
+                    ChuvadiReader.Core.Engine.JobJson.Default.MarkArgs, ChuvadiReader.Core.Engine.JobJson.Default.NoAnswer, null, ct, source) is { } flattened)
+            {
+                return flattened.Data;   // Mark's save, in a job's engine, with the same lock
+            }
+
+            var plain = SourceLock.Plain(source, saveLock.OpenPassword);
+            ct.ThrowIfCancellationRequested();
+            var done = SourceLock.KeepInfo(plain, Flatten(plain, redactions, overlayHex, texts, images, shapes));   // BUG-03
+            return SourceLock.Lock(done, saveLock);
+        }, ct);
+    }
+
+    private static ChuvadiReader.Core.Engine.MarkArgs MarkJob(ChuvadiReader.Core.Engine.LockWire? held, string? source, string? output,
+        IReadOnlyDictionary<int, PageRedaction> redactions, string overlayHex, IReadOnlyDictionary<int, PageText> texts,
+        IReadOnlyDictionary<int, PageImage> images, IReadOnlyDictionary<int, PageShape> shapes) =>
+        new(held, source, output, redactions.ToDictionary(kv => kv.Key, kv => kv.Value), overlayHex, texts.ToDictionary(kv => kv.Key, kv => kv.Value),
+            images.ToDictionary(kv => kv.Key, kv => kv.Value), shapes.ToDictionary(kv => kv.Key, kv => kv.Value));
+
+    private byte[] Flatten(
+        byte[] current,
+        IReadOnlyDictionary<int, PageRedaction> redactions,
+        string overlayHex,
+        IReadOnlyDictionary<int, PageText> texts,
+        IReadOnlyDictionary<int, PageImage> images,
+        IReadOnlyDictionary<int, PageShape> shapes)
+    {
+        var hasRedactions = redactions.Any(kv => kv.Value.Boxes.Count > 0);
+        var hasText = texts.Any(kv => kv.Value.Items.Count > 0);
+        var hasImages = images.Any(kv => kv.Value.Items.Count > 0);
+        var hasShapes = shapes.Any(kv => kv.Value.Items.Count > 0);
+        LibraryHolds.CheckTextHeld(texts.Values.SelectMany(p => p.Items).Select(i => i.Text));   // D-210: refuse, never garble
+        {
             var mappedRects = new Dictionary<int, List<RectangleF>>();
 
             // 1) Redactions — true removal.
@@ -150,7 +221,8 @@ public sealed class RedactService
                         // chuvadi-pdf 3.14.1: RedactionRect.Bounds is BOTTOM-LEFT / y-up — the same
                         // frame the verify guard uses to compare against TextExtractor fragments — so
                         // the apply rect and the verify rect are now one and the same.
-                        var r = MapToPdf(box, rot, pdfPage.Width, pdfPage.Height);
+                        var shown = ShownBox.Of(pdfPage);   // D-160: a fraction of the box the page shows
+                        var r = Shift(MapToPdf(box, rot, shown.W, shown.H), shown);
                         opts.Rectangles.Add(new RedactionRect(pageIndex, r));
                         rects.Add(r);
                     }
@@ -209,8 +281,8 @@ public sealed class RedactService
                 }
             }
 
-            File.WriteAllBytes(outputPath, current);
-        }, ct).ConfigureAwait(false);
+            return current;
+        }
     }
 
     private static byte[] StampText(byte[] source, int pageIndex, int viewRotation, TextAnno item)
@@ -219,11 +291,14 @@ public sealed class RedactService
         if (pageIndex < 0 || pageIndex >= target.PageCount) return source;
 
         var pdfPage = target.Pages[pageIndex];
-        double w = pdfPage.Width, h = pdfPage.Height;
+        var shown = ShownBox.Of(pdfPage);   // D-160: the overlay covers the shown box
         var rot = NormalizeRotation(pdfPage.Rotate + viewRotation);
 
-        // Box rect in y-up content space — used as the rotation centre for the stamp transform.
-        var rect = MapToPdf(new NormBox(item.X, item.Y, item.W, item.H), rot, w, h);
+        // B-32: the text is laid out on the page as it was shown (turned by the page's /Rotate and the view), in
+        // the box as it was drawn, and that page is then placed on the page's own space. So the text keeps its
+        // box's width and reads upright on screen whichever way the page is turned.
+        var (w, h) = shown.ShownSize(rot);
+        double x = item.X * w, yTop = item.Y * h, bw = item.W * w, bh = item.H * h;
 
         var overlay = PdfDocumentBuilder.Create();
         var pb = overlay.AddPage(new PageSize(w, h));
@@ -231,20 +306,15 @@ public sealed class RedactService
         var color = SafeColor(item.ColorHex);
         var align = ParseAlign(item.Align);
         var lineHeight = item.LineHeight <= 0 ? 1.2 : item.LineHeight;
-        // DrawTextBlock uses the same TOP-LEFT / y-down frame as the other authoring primitives:
-        // its y is the block's TOP edge measured from the page top. Passing the y-up top edge
-        // (rect.Y + rect.Height) vertically MIRRORS the text, so convert to the top-down top edge.
-        double yTop = h - (rect.Y + rect.Height);
-
-        pb.DrawTextBlock(item.Text, rect.X, yTop, rect.Width, rect.Height, font, item.FontSizePt, color, align, lineHeight);
+        // DrawTextBlock uses the TOP-LEFT / y-down frame of the other authoring primitives: its y is the block's
+        // top edge measured from the page top.
+        pb.DrawTextBlock(item.Text, x, yTop, bw, bh, font, item.FontSizePt, color, align, lineHeight);
 
         using var overlayDoc = PdfDocument.Open(new MemoryStream(overlay.ToByteArray(), writable: false));
 
-        // Effective rotation = the text's own angle plus the page's view rotation so the
-        // text reads upright relative to how the page was shown. Negated for PDF's CCW,
-        // y-up space vs the screen's CW, y-down. Rotate about the box centre.
-        double eff = item.Rotation + rot;
-        var t = RotateAboutCentre(eff, rect);
+        // The text's own angle (clockwise on screen) about its box's centre, in the shown page's y-up space.
+        var rect = new RectangleF((float)x, (float)(h - yTop - bh), (float)bw, (float)bh);
+        var t = RotateAboutCentre(item.Rotation, rect).Multiply(shown.FromShown(rot));
 
         using var ms = new MemoryStream();
         PageStamper.Place(ms, target, pageIndex, overlayDoc, 0, t, StampPlacement.Overlay);
@@ -279,7 +349,8 @@ public sealed class RedactService
         using var target = PdfDocument.Open(new MemoryStream(source, writable: false));
         if (pageIndex < 0 || pageIndex >= target.PageCount) return source;
         var pdfPage = target.Pages[pageIndex];
-        double w = pdfPage.Width, h = pdfPage.Height;
+        var shown = ShownBox.Of(pdfPage);   // D-160
+        double w = shown.W, h = shown.H;
         var rot = NormalizeRotation(pdfPage.Rotate + viewRotation);
 
         var overlay = PdfDocumentBuilder.Create();
@@ -288,7 +359,7 @@ public sealed class RedactService
 
         using var overlayDoc = PdfDocument.Open(new MemoryStream(overlay.ToByteArray(), writable: false));
         var rectYUp = MapToPdf(new NormBox(item.X, item.Y, item.W, item.H), rot, w, h);
-        var t = RotateAboutCentre(item.Rotation, rectYUp);
+        var t = AtShown(RotateAboutCentre(item.Rotation, rectYUp), shown);
         var placement = item.BehindContent ? StampPlacement.Underlay : StampPlacement.Overlay;
         using var ms = new MemoryStream();
         PageStamper.Place(ms, target, pageIndex, overlayDoc, 0, t, placement);
@@ -303,19 +374,23 @@ public sealed class RedactService
         using var target = PdfDocument.Open(new MemoryStream(source, writable: false));
         if (pageIndex < 0 || pageIndex >= target.PageCount) return source;
         var pdfPage = target.Pages[pageIndex];
-        double w = pdfPage.Width, h = pdfPage.Height;
+        var shown = ShownBox.Of(pdfPage);   // D-160
         var rot = NormalizeRotation(pdfPage.Rotate + viewRotation);
-        var rect = MapToPdfTopLeft(new NormBox(item.X, item.Y, item.W, item.H), rot, w, h);
+
+        // B-32: drawn on the page as it was shown and then placed on the page's own space (see StampText), so the
+        // picture keeps its shape and stays upright on screen whichever way the page is turned.
+        var (w, h) = shown.ShownSize(rot);
+        double x = item.X * w, yTop = item.Y * h, bw = item.W * w, bh = item.H * h;
 
         var overlay = PdfDocumentBuilder.Create();
         var pb = overlay.AddPage(new PageSize(w, h));
         // Opacity 0–1; treat a non-positive value as "unset" → fully opaque.
         double op = item.Opacity <= 0 ? 1.0 : Math.Clamp(item.Opacity, 0.0, 1.0);
-        pb.DrawImage(item.ImageBytes, rect.X, rect.Y, rect.Width, rect.Height, op);
+        pb.DrawImage(item.ImageBytes, x, yTop, bw, bh, op);
 
         using var overlayDoc = PdfDocument.Open(new MemoryStream(overlay.ToByteArray(), writable: false));
-        var rectYUp = MapToPdf(new NormBox(item.X, item.Y, item.W, item.H), rot, w, h);
-        var t = RotateAboutCentre(item.Rotation, rectYUp);
+        var rectYUp = new RectangleF((float)x, (float)(h - yTop - bh), (float)bw, (float)bh);
+        var t = RotateAboutCentre(item.Rotation, rectYUp).Multiply(shown.FromShown(rot));
         var placement = item.BehindContent ? StampPlacement.Underlay : StampPlacement.Overlay;
         using var ms = new MemoryStream();
         PageStamper.Place(ms, target, pageIndex, overlayDoc, 0, t, placement);
@@ -434,7 +509,13 @@ public sealed class RedactService
     {
         try
         {
-            using var doc = PdfDocument.Open(sourcePath);
+            if (ChuvadiReader.Core.Engine.EngineJobs.Ask(_jobs, ChuvadiReader.Core.Engine.EngineJobs.Tagged, new ChuvadiReader.Core.Engine.PathJobArgs(sourcePath),
+                    ChuvadiReader.Core.Engine.JobJson.Default.PathJobArgs, ChuvadiReader.Core.Engine.JobJson.Default.YesNo, System.IO.Path.GetFileName(sourcePath)) is { } asked)
+            {
+                return asked.Yes;   // read in a job's engine
+            }
+
+            using var doc = PdfFiles.Open(sourcePath);
             var catalog = doc.Catalog;
             return catalog is not null
                 && catalog.Keys.Any(k => (k?.ToString() ?? string.Empty)
@@ -451,7 +532,12 @@ public sealed class RedactService
     /// <summary>One text match: the page it is on (0-based), its box(es) in normalised
     /// top-left page fractions (ready for the overlay layer and for redaction), and a short
     /// context snippet for the matches list.</summary>
-    public sealed record RedactSearchMatch(int PageIndex, IReadOnlyList<NormBox> Boxes, string Snippet);
+    public sealed record RedactSearchMatch(int PageIndex, IReadOnlyList<NormBox> Boxes, string Snippet)
+    {
+        /// <summary>F-1: the page is shown turned a quarter either way, so the text (and its boxes) runs up or down
+        /// the screen. A highlight then gets its extra room across the text, which is sideways.</summary>
+        public bool Sideways { get; init; }
+    }
 
     /// <summary>Built-in regex preset groups (financial / medical / general PII), sourced from
     /// the library's <see cref="CommonPatterns"/>. A seam for a future library-side expansion —
@@ -474,8 +560,15 @@ public sealed class RedactService
     {
         var results = new List<RedactSearchMatch>();
         if (string.IsNullOrEmpty(query)) return results;
+        if (_jobs is not null && await Task.Run(() => ChuvadiReader.Core.Engine.EngineJobs.Ask(_jobs, ChuvadiReader.Core.Engine.EngineJobs.RedactSearch,
+                new ChuvadiReader.Core.Engine.TextSearchArgs(sourcePath, query, caseSensitive, wholeWord, pageStart, pageEnd, 0),
+                ChuvadiReader.Core.Engine.JobJson.Default.TextSearchArgs, ChuvadiReader.Core.Engine.JobJson.Default.ListRedactSearchMatch, System.IO.Path.GetFileName(sourcePath), ct), ct).ConfigureAwait(false) is { } found)
+        {
+            return found;   // searched in a job's engine, so viewing never waits behind it
+        }
 
-        using var doc = PdfDocument.Open(sourcePath);
+
+        using var doc = PdfFiles.Open(sourcePath);
         var opts = new SearchOptions
         {
             CaseSensitive = caseSensitive,
@@ -492,18 +585,17 @@ public sealed class RedactService
         {
             if (m.PageNumber < 0 || m.PageNumber >= doc.PageCount) continue;
             var page = doc.Pages[m.PageNumber];
-            double w = page.Width, h = page.Height;
-            if (w <= 0 || h <= 0) continue;
+            var shown = ShownBox.Of(page);   // D-160: fractions of the box the page shows
+            int turn = ShownBox.TurnOf(page);   // F-1: and of the page as shown, turned by its /Rotate
+            if (shown.W <= 0 || shown.H <= 0) continue;
 
             var boxes = new List<NormBox>(m.BoundingBoxes.Count);
             foreach (var r in m.BoundingBoxes)
             {
                 // Search boxes are in PDF user space (bottom-left origin, y UP). Convert to the
-                // app's normalised top-left / y-DOWN fractions used by the overlay layer and by
-                // MapToPdf for redaction.
-                double nx = r.X / w;
-                double ny = (h - (r.Y + r.Height)) / h;
-                boxes.Add(new NormBox(nx, ny, r.Width / w, r.Height / h));
+                // app's normalised top-left / y-DOWN fractions of the page as shown, used by the overlay
+                // layer and by MapToPdf for redaction.
+                boxes.Add(shown.Fractions(turn, r.X, r.Y, r.Width, r.Height));
             }
             if (boxes.Count == 0) continue;
 
@@ -520,7 +612,7 @@ public sealed class RedactService
             perPageCount.TryGetValue(m.PageNumber, out var nth);
             perPageCount[m.PageNumber] = nth + 1;
             var at = NthIndexOf(text, query, nth, caseSensitive);
-            results.Add(new RedactSearchMatch(m.PageNumber, boxes, MakeSnippet(text, at, query.Length, query)));
+            results.Add(new RedactSearchMatch(m.PageNumber, boxes, MakeSnippet(text, at, query.Length, query)) { Sideways = turn is 90 or 270 });
         }
 
         return results;
@@ -586,6 +678,15 @@ public sealed class RedactService
         if (!hasBoxes && !hasPatterns)
             throw new InvalidOperationException("Nothing to redact — no boxes and no patterns.");
 
+        if (_jobs is not null && patterns.All(p => p.Validator is null) && await Task.Run(() => ChuvadiReader.Core.Engine.EngineJobs.Ask(_jobs, ChuvadiReader.Core.Engine.EngineJobs.Redact,
+                new ChuvadiReader.Core.Engine.RedactArgs(sourcePath, outputPath, boxesByPage.ToDictionary(kv => kv.Key, kv => kv.Value.ToList()),
+                    [.. patterns.Select(p => new ChuvadiReader.Core.Engine.PatternWire(p.Regex.ToString(), (int)p.Regex.Options, p.Regex.MatchTimeout.Ticks, p.PageIndices is { } pages ? [.. pages] : null))],
+                    glyphOnly, overlayHex, padding),
+                ChuvadiReader.Core.Engine.JobJson.Default.RedactArgs, ChuvadiReader.Core.Engine.JobJson.Default.NoAnswer, System.IO.Path.GetFileName(sourcePath), ct), ct).ConfigureAwait(false) is not null)
+        {
+            return;   // redacted in a job's engine (a pattern with a validator is applied in the app)
+        }
+
         await Task.Run(() =>
         {
             byte[] current = File.ReadAllBytes(sourcePath);
@@ -610,10 +711,11 @@ public sealed class RedactService
                 var verifyRects = new List<RectangleF>();
                 foreach (var box in boxes)
                 {
-                    var padded = Pad(box, padding, pdfPage.Width, pdfPage.Height);
+                    var shown = ShownBox.Of(pdfPage);   // D-160
+                    var padded = Pad(box, padding, shown.W, shown.H);
                     // 3.14.1: RedactionRect.Bounds is BOTTOM-LEFT / y-up, which is the same frame the
                     // verify guard uses against TextExtractor fragments — so apply == verify rect.
-                    var r = MapToPdf(padded, rot, pdfPage.Width, pdfPage.Height);
+                    var r = Shift(MapToPdf(padded, rot, shown.W, shown.H), shown);
                     opts.Rectangles.Add(new RedactionRect(pageIndex, r));
                     verifyRects.Add(r);
                 }
@@ -781,6 +883,14 @@ public sealed class RedactService
             (float)(uw * w),
             (float)(uh * h));
     }
+
+    /// <summary>D-160: a rectangle in the shown box's frame, moved into the page's user space.</summary>
+    internal static RectangleF Shift(RectangleF r, ShownBox shown) =>
+        shown.AtOrigin ? r : new RectangleF((float)(r.X + shown.X0), (float)(r.Y + shown.Y0), r.Width, r.Height);
+
+    /// <summary>D-160: an overlay drawn in the shown box's frame, placed at the box's corner (after its own transform).</summary>
+    internal static Transform AtShown(Transform t, ShownBox shown) =>
+        shown.AtOrigin ? t : t.Multiply(Transform.CreateTranslation(shown.X0, shown.Y0));
 
     private static (double X, double Y) InverseRotate(double x, double y, int rotation) => rotation switch
     {

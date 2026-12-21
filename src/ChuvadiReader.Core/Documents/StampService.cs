@@ -23,10 +23,30 @@ public sealed class StampService
     private readonly IAppPaths? _paths;
 
     /// <param name="paths">Host folders; intermediate files go to its working folder (system temp when null).</param>
-    public StampService(IAppPaths? paths = null) => _paths = paths;
+    private readonly ChuvadiReader.Core.Engine.IJobEngine? _jobs;
+
+    /// <param name="paths">Host folders.</param>
+    /// <param name="jobs">Step 3 (D-202 A2): where the kit has one, a tab's stamp is laid in a short-lived engine of its own.</param>
+    public StampService(IAppPaths? paths = null, ChuvadiReader.Core.Engine.IJobEngine? jobs = null)
+    {
+        _paths = paths;
+        _jobs = jobs;
+    }
 
     /// <summary>Stamp a text watermark onto the given pages. Returns the input unchanged
     /// when there is nothing to do.</summary>
+    /// <summary>AT-33: the text a stamp would write that the saved file can't hold, checked before anything asks
+    /// where to save (on Android the system's save picker makes the file as soon as a name is picked, so a refusal
+    /// after it left an empty file behind). Null when everything is held. The same checks the writers make.</summary>
+    public static string? TextNotHeld(DeskWatermark? wm, DeskHeaderFooter? hf, DeskNumbering? numbering = null, int pageCount = 0)
+    {
+        var texts = new List<string?>();
+        if (wm is not null && !string.IsNullOrWhiteSpace(wm.Text)) texts.Add(wm.Text);
+        if (hf is { HasAnyContent: true } && !LibraryHolds.HeaderFooterHeld) texts.AddRange([hf.HeaderLeft, hf.HeaderCenter, hf.HeaderRight, hf.FooterLeft, hf.FooterCenter, hf.FooterRight]);
+        if (numbering is not null && pageCount > 0) texts.AddRange(numbering.Stamps(pageCount).Select(p => p.Item2));
+        return LibraryHolds.TextNotHeld(string.Concat(texts.Where(t => !string.IsNullOrEmpty(t))));
+    }
+
     public byte[] ApplyWatermark(byte[] src, DeskWatermark? wm, int[] pageIndices)
     {
         if (wm is null || string.IsNullOrWhiteSpace(wm.Text) || pageIndices.Length == 0)
@@ -34,11 +54,12 @@ public sealed class StampService
             return src;
         }
 
-        var temp = ScratchFiles.NewFile(ScratchFiles.Folder(_paths));
-        try
+        LibraryHolds.CheckTextHeld([wm.Text]);   // D-210: refuse, never garble
+
+        // D-207: opened from memory, never from a scratch file: a locked source's pages are decrypted here and must
+        // not reach the disk unlocked.
         {
-            File.WriteAllBytes(temp, src);
-            using var doc = PdfDocument.Open(temp);
+            using var doc = PdfDocument.Open(new MemoryStream(src, writable: false));
             using var ms = new MemoryStream();
             var opts = new TextWatermarkOptions(wm.Text)
             {
@@ -52,26 +73,22 @@ public sealed class StampService
             WatermarkStamper.ApplyText(ms, doc, opts);
             return ms.ToArray();
         }
-        finally
-        {
-            try { File.Delete(temp); } catch { }
-        }
     }
 
     /// <summary>Stamp a header/footer band onto the given pages. Returns the input unchanged
     /// when there is nothing to do.</summary>
     public byte[] ApplyHeaderFooter(byte[] src, DeskHeaderFooter? hf, int[] pageIndices, string filePath, DateTimeOffset timestamp)
     {
-        if (hf is null || !hf.HasAnyContent || pageIndices.Length == 0)
+        if (hf is null || !hf.HasAnyContent || pageIndices.Length == 0 || LibraryHolds.HeaderFooterHeld)   // D-225
         {
             return src;
         }
 
-        var temp = ScratchFiles.NewFile(ScratchFiles.Folder(_paths));
-        try
+        LibraryHolds.CheckTextHeld([hf.HeaderLeft, hf.HeaderCenter, hf.HeaderRight, hf.FooterLeft, hf.FooterCenter, hf.FooterRight]);   // D-210
+
+        // D-207: from memory, never a scratch file (a locked source is decrypted here).
         {
-            File.WriteAllBytes(temp, src);
-            using var doc = PdfDocument.Open(temp);
+            using var doc = PdfDocument.Open(new MemoryStream(src, writable: false));
             using var ms = new MemoryStream();
 
             var header = hf.HeaderHasText
@@ -105,10 +122,6 @@ public sealed class StampService
             HeaderFooter.Apply(ms, doc, opts);
             return ms.ToArray();
         }
-        finally
-        {
-            try { File.Delete(temp); } catch { }
-        }
     }
 
     /// <summary>Per-page page/Bates numbering (#40). Executes the numbering plan from
@@ -127,6 +140,7 @@ public sealed class StampService
             return src;
         }
 
+        LibraryHolds.CheckTextHeld(plan.Select(p => p.Item2));   // D-210 / D-217: see the note to the coordinator
         var bytes = src;
         foreach (var (pageIndex, text) in plan)
         {
@@ -143,7 +157,11 @@ public sealed class StampService
             return bytes;
         }
 
-        double pw = target.Pages[pageIndex].Width, ph = target.Pages[pageIndex].Height;
+        // D-160: the number sits inside the box the page shows (its CropBox), not in a part the file hides.
+        // B-32: and at the foot (or head) of the page as shown, whichever way the page is turned.
+        var shown = ShownBox.Of(target.Pages[pageIndex]);
+        int turn = ShownBox.TurnOf(target.Pages[pageIndex]);
+        var (pw, ph) = shown.ShownSize(turn);
         const double margin = 24;
         var lineH = num.FontSize * 1.4;
         var boxW = Math.Max(1, pw - 2 * margin);
@@ -163,7 +181,7 @@ public sealed class StampService
 
         using var overlayDoc = PdfDocument.Open(new MemoryStream(overlay.ToByteArray(), writable: false));
         using var ms = new MemoryStream();
-        PageStamper.Place(ms, target, pageIndex, overlayDoc, 0, Transform.Identity, StampPlacement.Overlay);
+        PageStamper.Place(ms, target, pageIndex, overlayDoc, 0, shown.FromShown(turn), StampPlacement.Overlay);
         return ms.ToArray();
     }
 
@@ -178,7 +196,7 @@ public sealed class StampService
         var bytes = await File.ReadAllBytesAsync(srcPath, ct).ConfigureAwait(false);
 
         int total;
-        using (var doc = PdfDocument.Open(srcPath))
+        using (var doc = PdfFiles.Open(srcPath))
         {
             total = doc.PageCount;
         }
@@ -197,6 +215,42 @@ public sealed class StampService
 
         await File.WriteAllBytesAsync(outPath, bytes, ct).ConfigureAwait(false);
     }
+
+    /// <summary>D-207: watermark and header/footer on a source already in memory, through its lock: read with
+    /// <paramref name="saveLock"/>'s open password (in memory only), returned with the same lock.</summary>
+    public Task<byte[]> ApplyAsync(
+        byte[] source, SaveLock saveLock,
+        DeskWatermark? wm, DeskHeaderFooter? hf,
+        string filePath, CancellationToken ct = default) => Task.Run(() =>
+    {
+        if (ChuvadiReader.Core.Engine.EngineJobs.AskWithData(_jobs, ChuvadiReader.Core.Engine.EngineJobs.Stamp, new ChuvadiReader.Core.Engine.StampArgs(ChuvadiReader.Core.Engine.LockWire.From(saveLock), wm, hf, filePath,
+                System.Globalization.CultureInfo.CurrentCulture.Name),
+                ChuvadiReader.Core.Engine.JobJson.Default.StampArgs, ChuvadiReader.Core.Engine.JobJson.Default.NoAnswer, Path.GetFileName(filePath), ct, source) is { } stamped)
+        {
+            return stamped.Data;   // laid in a job's engine, with the same lock
+        }
+
+        var plain = SourceLock.Plain(source, saveLock.OpenPassword);
+        var bytes = plain;
+        int total;
+        using (var doc = PdfDocument.Open(new MemoryStream(bytes, writable: false)))
+        {
+            total = doc.PageCount;
+        }
+
+        if (wm is not null && !string.IsNullOrWhiteSpace(wm.Text))
+        {
+            bytes = ApplyWatermark(bytes, wm, ResolveRange(wm.AllPages, wm.FromPage, wm.ToPage, total));
+        }
+
+        ct.ThrowIfCancellationRequested();
+        if (hf is not null && hf.HasAnyContent)
+        {
+            bytes = ApplyHeaderFooter(bytes, hf, ResolveRange(hf.AllPages, hf.FromPage, hf.ToPage, total), filePath, DateTimeOffset.Now);
+        }
+
+        return SourceLock.Lock(SourceLock.KeepInfo(plain, bytes), saveLock);   // BUG-03
+    }, ct);
 
     /// <summary>Resolve a 1-based inclusive AllPages / From..To range to 0-based page indices.</summary>
     public static int[] ResolveRange(bool allPages, int fromPage, int toPage, int total)

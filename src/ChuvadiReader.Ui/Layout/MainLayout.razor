@@ -14,8 +14,12 @@
 @inject IAppStorage Storage
 @inject ShellService Shell
 @inject BenchService Bench
+@inject SessionService Sessions
+@inject ChuvadiReader.Platform.IFileWriteBack WriteBack
 @inject UserProfileService Profile
 @inject ChuvadiReader.Platform.IPlatformInfo Platform
+@inject ChuvadiReader.Platform.IPathLabels PathLabels
+@inject ChuvadiReader.Platform.IAppLifecycle Life
 
 @*
     D-10 shell. One thin 40 px top bar (wordmark · tabs · ‹ n / N › · Document ▾ · Ctrl K ·
@@ -29,31 +33,41 @@
     <ChuvadiReader.Ui.Components.Settings.PreferencesHost />
     @if (ShellLayout is ChuvadiReader.Platform.ShellLayout.Tablet or ChuvadiReader.Platform.ShellLayout.Phone)
     {
-        <ChuvadiReader.Ui.Components.Platform.Phone.TouchSupport />
+        <ChuvadiReader.Ui.Components.Platform.Phone.TouchSupport StatusSlot="_statusSlot" />
     }
-@if (IsPortal && Platform.Capabilities.DropFiles)
-{
-    @* D-89 A: the portal catches dropped documents itself (the browser would otherwise open them),
-       on every layout, phone included. Never rendered on desktop or Android. *@
-    <ChuvadiReader.Ui.Components.Platform.Portal.PortalDropCatcher />
-}
+    @if (IsPortal && Platform.Capabilities.DropFiles)
+    {
+        @* D-89 A: the portal catches dropped documents itself (the browser would otherwise open them),
+           on every layout, phone included. Never rendered on desktop or Android. *@
+        <ChuvadiReader.Ui.Components.Platform.Portal.PortalDropCatcher />
+    }
 
     @if (ShellLayout == ChuvadiReader.Platform.ShellLayout.Phone)
     {
         <ChuvadiReader.Ui.Components.Platform.Phone.PhoneShell RequestMode="RequestMode" ModeDisabledReason="ModeDisabledReason"
-                                                               Open="AddTab" Find="FindNow" Go="Go" OnDocView="OnDocView">
-            @Body
+                                                               Open="AddTab" Find="FindNow" Go="Go" OnDocView="OnDocView"
+                                                               SwitchTab="SwitchTab" CloseTab="CloseTab"
+                                                               OpenLabel="@(IsPortal ? "Upload" : "Open")" OpenIcon="@(IsPortal ? "upload" : "folder")"
+                                                               MenuFooter="@(Platform.Chrome.AccountMenu ? PortalMenuFooter : null)"
+                                                               StatusSlot="_statusSlot">
+            <CascadingValue Value="_statusSlot" IsFixed="true">@PageBody</CascadingValue>
         </ChuvadiReader.Ui.Components.Platform.Phone.PhoneShell>
     }
     else
     {
     <header class="topbar @(_leftOpen ? "lb-open" : null)" @onmousedown="StartDrag">
         <div class="tb-left">
-            @if (Platform.Chrome.Buttons == ChuvadiReader.Platform.WindowButtons.Left)
-            {
-                <WindowButtons Side="ChuvadiReader.Platform.WindowButtons.Left" />
-            }
+            @* B-19 (D-110 A): left-hand window buttons sit inside the brand cell, so the cell keeps the left
+               bar's width and its divider stays in line; the wordmark moves along. *@
             <div class="tb-brandbox">
+                @if (Platform.Chrome.ButtonLayout is { } layoutL)
+                {
+                    <WindowButtons Side="ChuvadiReader.Platform.WindowButtons.Left" Items="layoutL.Left" />
+                }
+                else if (Platform.Chrome.Buttons == ChuvadiReader.Platform.WindowButtons.Left)
+                {
+                    <WindowButtons Side="ChuvadiReader.Platform.WindowButtons.Left" />
+                }
                 <button class="tb-brand" @onclick='() => Go("/")' @onmousedown:stopPropagation="true" @ondblclick:stopPropagation="true" title="Home">
                     @if (_leftOpen)
                     {
@@ -70,7 +84,7 @@
                 {
                     var isActive = t.Id == Tabs.Active?.Id && OnDocView;
                     <div class="rtab @(isActive ? "active" : null) fmt-@t.Format.ToString().ToLowerInvariant()" @key="t.Id"
-                         data-tab-id="@t.Id" @onclick="() => SwitchTab(t.Id)" title="@t.Path"
+                         data-tab-id="@t.Id" @onclick="() => SwitchTab(t.Id)" title="@PathLabels.Describe(t.Path)"
                          @onmousedown:stopPropagation="true" @ondblclick:stopPropagation="true"
                          @onmouseup="(e) => OnTabMouseUp(e, t.Id)">
                         <span class="rtab-ic"><Icon Name="@t.Format.IconName()" Size="12" /></span>
@@ -102,60 +116,70 @@
             }
         </div>
 
-        <div class="tb-mid" @onmousedown:stopPropagation="true" @ondblclick:stopPropagation="true">
-            @if (Shell.HasCounter && OnDocView)
-            {
-                <div class="tb-pager" title="@CounterTitle">
-                    <button class="tb-pg-btn" @onclick="() => Shell.GoToAsync(Shell.CounterCurrent - Shell.CounterStep)" disabled="@(Shell.CounterCurrent <= 1)" aria-label="Previous @Shell.CounterUnit"><Icon Name="chevron-left" Size="14" /></button>
-                    <input class="tb-pg-box" value="@Shell.CounterCurrent" @onchange="OnPagerChange" @onkeydown="OnPagerKey" inputmode="numeric" aria-label="@Shell.CounterUnit number" />
-                    <span class="tb-pg-total">@CounterPrefix/ @Shell.CounterTotal</span>
-                    <button class="tb-pg-btn" @onclick="() => Shell.GoToAsync(Shell.CounterCurrent + Shell.CounterStep)" disabled="@(Shell.CounterCurrent >= Shell.CounterTotal)" aria-label="Next @Shell.CounterUnit"><Icon Name="chevron-right" Size="14" /></button>
-                </div>
-            }
+        @* W-01: the bar's empty space moves the window (and a double press maximises); only the controls
+           keep the press. .tb-ctl draws no box (display: contents), so the layout is unchanged. *@
+        <div class="tb-mid">
+            <span class="tb-ctl" @onmousedown:stopPropagation="true" @ondblclick:stopPropagation="true">
+                @if (Shell.HasCounter && OnDocView)
+                {
+                    <div class="tb-pager" title="@CounterTitle">
+                        <button class="tb-pg-btn" @onclick="() => Shell.GoToAsync(Shell.CounterCurrent - Shell.CounterStep)" disabled="@(Shell.CounterCurrent <= 1)" aria-label="Previous @Shell.CounterUnit"><Icon Name="chevron-left" Size="14" /></button>
+                        <input class="tb-pg-box" @bind="PagerBox" @bind:event="onchange" @onkeydown="OnPagerKey" inputmode="numeric" aria-label="@Shell.CounterUnit number" />
+                        <span class="tb-pg-total">@CounterPrefix/ @Shell.CounterTotal</span>
+                        <button class="tb-pg-btn" @onclick="() => Shell.GoToAsync(Shell.CounterCurrent + Shell.CounterStep)" disabled="@(Shell.CounterCurrent >= Shell.CounterTotal)" aria-label="Next @Shell.CounterUnit"><Icon Name="chevron-right" Size="14" /></button>
+                    </div>
+                }
+            </span>
         </div>
 
-        <div class="tb-right" @onmousedown:stopPropagation="true" @ondblclick:stopPropagation="true">
-            @if (Shell.DocumentMenu.Count > 0 && OnDocView)
-            {
-                <span class="tb-doc-wrap">
-                    <button class="tb-doc @(_docMenuOpen ? "on" : null)" @onclick="() => _docMenuOpen = !_docMenuOpen" title="Document actions">Document<Icon Name="chevron-down" Size="12" /></button>
-                    @if (_docMenuOpen)
-                    {
-                        <div class="pop-scrim" @onclick="() => _docMenuOpen = false"></div>
-                        <div class="pop tb-docmenu">
-                            @foreach (var c in Shell.DocumentMenu)
-                            {
-                                @if (c.Id.StartsWith("sep", StringComparison.Ordinal))
+        <div class="tb-right">
+            <span class="tb-ctl" @onmousedown:stopPropagation="true" @ondblclick:stopPropagation="true">
+                @if (Shell.DocumentMenu.Count > 0 && OnDocView)
+                {
+                    <span class="tb-doc-wrap">
+                        <button class="tb-doc @(_docMenuOpen ? "on" : null)" @onclick="() => _docMenuOpen = !_docMenuOpen" title="Document actions">Document<Icon Name="chevron-down" Size="12" /></button>
+                        @if (_docMenuOpen)
+                        {
+                            <div class="pop-scrim" @onclick="() => _docMenuOpen = false"></div>
+                            <div class="pop tb-docmenu">
+                                @foreach (var c in Shell.DocumentMenu)
                                 {
-                                    <div class="pop-sep"></div>
+                                    @if (c.Id.StartsWith("sep", StringComparison.Ordinal))
+                                    {
+                                        <div class="pop-sep"></div>
+                                    }
+                                    else
+                                    {
+                                        <button class="pop-item" disabled="@(!c.IsEnabled)" title="@(c.DisabledReason ?? c.Label)" @onclick="() => RunDocCommand(c)">
+                                            <Icon Name="@c.Icon" Size="15" /><span class="pop-l">@c.Label</span><span class="pop-k">@(c.Keys is null ? null : Platform.Keys.Format(c.Keys))</span>
+                                        </button>
+                                    }
                                 }
-                                else
-                                {
-                                    <button class="pop-item" disabled="@(!c.IsEnabled)" title="@(c.DisabledReason ?? c.Label)" @onclick="() => RunDocCommand(c)">
-                                        <Icon Name="@c.Icon" Size="15" /><span class="pop-l">@c.Label</span><span class="pop-k">@(c.Keys is null ? null : Platform.Keys.Format(c.Keys))</span>
-                                    </button>
-                                }
-                            }
-                        </div>
-                    }
-                </span>
-            }
-            <button class="tb-cmd" @onclick="OpenCommandBar" title="Find or do anything (@Platform.Keys.Format("Ctrl K"))">
-                <Icon Name="search" Size="13" /><span class="tb-cmd-t">Find or do anything…</span><span class="kbd">@Platform.Keys.Format("Ctrl K")</span>
-            </button>
-            <button class="tb-icon" @onclick="ToggleTheme" title="@(Theme.Current.IsDark() ? "Switch to Cream paper" : "Switch to Night paper")" aria-label="Toggle light and dark"><Icon Name="@(Theme.Current.IsDark() ? "shift-day" : "shift-night")" Size="16" /></button>
-            @if (Platform.Chrome.Buttons == ChuvadiReader.Platform.WindowButtons.Right)
-            {
-                <div class="traffic">
-                    <button class="tl tl-min" @onclick="() => Win.Minimize()" aria-label="Minimize"><Icon Name="minus" Size="10" /></button>
-                    <button class="tl tl-max" @onclick="() => Win.ToggleMaximize()" aria-label="@(Win.IsMaximized ? "Restore" : "Maximize")"><Icon Name="@(Win.IsMaximized ? "restore" : "square")" Size="9" /></button>
-                    <button class="tl tl-close" @onclick="() => Win.Close()" aria-label="Close"><Icon Name="x" Size="10" /></button>
-                </div>
-            }
-            @if (Platform.Chrome.AccountMenu)
-            {
-                <ChuvadiReader.Ui.Components.Platform.Portal.AccountMenu />
-            }
+                            </div>
+                        }
+                    </span>
+                }
+                <button class="tb-cmd" @onclick="OpenCommandBar" title="Find or do anything (@Platform.Keys.Format("Ctrl K"))">
+                    <Icon Name="search" Size="13" /><span class="tb-cmd-t">Find or do anything…</span><span class="kbd">@Platform.Keys.Format("Ctrl K")</span>
+                </button>
+                <button class="tb-icon" @onclick="ToggleTheme" title="@(Theme.Current.IsDark() ? "Switch to Cream paper" : "Switch to Night paper")" aria-label="Toggle light and dark"><Icon Name="@(Theme.Current.IsDark() ? "shift-day" : "shift-night")" Size="16" /></button>
+                @if (Platform.Chrome.ButtonLayout is { } layoutR)
+                {
+                    <WindowButtons Side="ChuvadiReader.Platform.WindowButtons.Right" Items="layoutR.Right" />
+                }
+                else if (Platform.Chrome.Buttons == ChuvadiReader.Platform.WindowButtons.Right)
+                {
+                    <div class="traffic">
+                        <button class="tl tl-min" @onclick="() => Win.Minimize()" title="Minimize" aria-label="Minimize"><Icon Name="minus" Size="10" /></button>
+                        <button class="tl tl-max" @onclick="() => Win.ToggleMaximize()" title="@(Win.IsMaximized ? "Restore down" : "Maximize")" aria-label="@(Win.IsMaximized ? "Restore" : "Maximize")"><Icon Name="@(Win.IsMaximized ? "restore" : "square")" Size="9" /></button>
+                        <button class="tl tl-close" @onclick="() => Win.Close()" title="Close" aria-label="Close"><Icon Name="x" Size="10" /></button>
+                    </div>
+                }
+                @if (Platform.Chrome.AccountMenu)
+                {
+                    <ChuvadiReader.Ui.Components.Platform.Portal.AccountMenu />
+                }
+            </span>
         </div>
     </header>
 
@@ -186,12 +210,12 @@
         </nav>
 
         <main class="content">
-            @Body
+            <CascadingValue Value="_statusSlot" IsFixed="true">@PageBody</CascadingValue>
         </main>
     </div>
 
     <footer class="statusbar">
-        <span class="sb-item"><span class="status-dot@(Platform.Capabilities.ServerSide ? " server" : null)"></span>@(Platform.Capabilities.ServerSide ? "processed on the server · encrypted at rest · only you can see it" : "offline · on this device")</span>
+        <span class="sb-item"><span class="status-dot@(Platform.Capabilities.ServerSide ? " server" : null)"></span>@(Platform.Capabilities.ServerSide ? "processed on the server · kept in memory only · only you can see it" : "offline · on this device")</span>
         <span class="sb-div"></span>
         @if (IsPortal)
         {
@@ -205,6 +229,16 @@
         {
             <span class="sb-div"></span>
             <span class="sb-activity">@Shell.Activity</span>
+        }
+        @if (_statusSlot.Label is { } slotLabel)
+        {
+            @* D-191: the encoding a text file was read as; the button opens "Read this file as". *@
+            <span class="sb-div"></span>
+            <button type="button" class="sb-btn" title="@_statusSlot.Title" aria-label="@($"{_statusSlot.Title} Now {slotLabel}")" @onclick="RunStatusSlot">@slotLabel<Icon Name="chevron-down" Size="10" /></button>
+            @if (_statusSlot.Note is { } slotNote)
+            {
+                <span class="sb-note" role="status">@slotNote</span>
+            }
         }
         @if (Shell.Progress is { } p)
         {
@@ -238,9 +272,235 @@
     }
 
     <CommandBar @ref="_cmdBar" Commands="AllCommands" FindText="@(OnDocView ? Shell.FindTextHandler : null)" />
+
+    @* D-198, until Pdf 3.35.1: before every page operation, what each file will lose. Same card as the close
+       question; Cancel is where the keyboard starts. *@
+    @if (_pageOpAsk is { } opFiles)
+    {
+        <div class="closeq-scrim"></div>
+        <div class="closeq pageopq" role="alertdialog" aria-modal="true" aria-labelledby="pageopq-title" @onkeydown="OnPageOpAskKey">
+            <span class="closeq-edge" tabindex="0" aria-hidden="true" @onfocus="() => FocusPageOpAskAsync(last: true)"></span>
+            <div class="closeq-title" id="pageopq-title">The new file will not have everything</div>
+            <div class="closeq-text">
+                Until the next update, making a new file from pages leaves some of the original out.
+                @if (opFiles.Count == 1)
+                {
+                    <span class="pageopq-file">@PageOpLine(opFiles[0], one: true)</span>
+                }
+                else
+                {
+                    <ul class="pageopq-list">
+                        @foreach (var f in opFiles)
+                        {
+                            <li><b>@f.FileName</b>: @PageOpLine(f, one: false)</li>
+                        }
+                    </ul>
+                }
+                @if (opFiles.Any(f => f.HasLayers))
+                {
+                    <span class="pageopq-layers">@(opFiles.Count == 1 ? "It has layers" : "Files with layers"): a layer that is hidden in the file may show in the new one. Check the result before you rely on it.</span>
+                }
+            </div>
+            <div class="closeq-btns">
+                <button class="fc-btn primary" @ref="_pageOpAskFirst" @onclick="() => AnswerPageOp(true)">Continue</button>
+                <span class="closeq-gap"></span>
+                <button class="fc-btn" @ref="_pageOpAskLast" @onclick="() => AnswerPageOp(false)">Cancel</button>
+            </div>
+            <span class="closeq-edge" tabindex="0" aria-hidden="true" @onfocus="() => FocusPageOpAskAsync(last: false)"></span>
+        </div>
+    }
+
+    @* D-225 (2): a question that asks for a password (a page operation on a file whose permissions forbid it). Same
+       card as the close question; the field is where the keyboard starts. *@
+    @if (_pwAsk is { } pwq)
+    {
+        <div class="closeq-scrim"></div>
+        <div class="closeq pwq" role="alertdialog" aria-modal="true" aria-labelledby="pwq-title" @onkeydown="OnPwAskKey">
+            <span class="closeq-edge" tabindex="0" aria-hidden="true" @onfocus="() => FocusPwAskAsync(last: true)"></span>
+            <div class="closeq-title" id="pwq-title">@pwq.Title</div>
+            <div class="closeq-text">@pwq.Text</div>
+            <input class="pwq-in" type="password" autocomplete="off" aria-label="Password" @ref="_pwAskField" @bind="_pwText" @bind:event="oninput" />
+            @if (pwq.Error is { Length: > 0 } pwErr)
+            {
+                <div class="closeq-err">@pwErr</div>
+            }
+            <div class="closeq-btns">
+                <button class="fc-btn primary" disabled="@string.IsNullOrEmpty(_pwText)" @onclick="() => AnswerPw(_pwText)">Continue</button>
+                <span class="closeq-gap"></span>
+                <button class="fc-btn" @ref="_pwAskLast" @onclick="() => AnswerPw(null)">Cancel</button>
+            </div>
+            <span class="closeq-edge" tabindex="0" aria-hidden="true" @onfocus="() => FocusPwAskAsync(last: false)"></span>
+        </div>
+    }
+
+    @* D-223: a question with one answer to pick (which lock a new file gets; AR18's two page numbers). Same card
+       as the close question; Cancel is where the keyboard starts. *@
+    @if (_choiceAsk is { } choice)
+    {
+        <div class="closeq-scrim"></div>
+        <div class="closeq choiceq" role="alertdialog" aria-modal="true" aria-labelledby="choiceq-title" @onkeydown="OnChoiceAskKey">
+            <span class="closeq-edge" tabindex="0" aria-hidden="true" @onfocus="() => FocusChoiceAskAsync(last: true)"></span>
+            <div class="closeq-title" id="choiceq-title">@choice.Title</div>
+            <div class="closeq-text">@choice.Text</div>
+            <div class="choiceq-options">
+                @for (var i = 0; i < choice.Options.Count; i++)
+                {
+                    var index = i;
+                    var option = choice.Options[i];
+                    <button class="fc-btn choiceq-option" @ref="_choiceRefs[Math.Min(index, _choiceRefs.Length - 1)]" @onclick="() => AnswerChoice(index)">
+                        <b>@option.Label</b>
+                        @if (!string.IsNullOrEmpty(option.Detail))
+                        {
+                            <span class="choiceq-detail">@option.Detail</span>
+                        }
+                    </button>
+                }
+            </div>
+            <div class="closeq-btns">
+                <span class="closeq-gap"></span>
+                <button class="fc-btn" @ref="_choiceAskLast" @onclick="() => AnswerChoice(null)">Cancel</button>
+            </div>
+            <span class="closeq-edge" tabindex="0" aria-hidden="true" @onfocus="() => FocusChoiceAskAsync(last: false)"></span>
+        </div>
+    }
+
+    @* D-190: the question before a tab, several tabs or the app closes with unsaved marks. One file at a time. *@
+    @if (_closeAsk is { } ask)
+    {
+        <div class="closeq-scrim"></div>
+        <div class="closeq" role="alertdialog" aria-modal="true" aria-labelledby="closeq-title" @onkeydown="OnCloseAskKey">
+            @* The keyboard stays in the card while it asks: Shift Tab from the first button goes to Cancel and Tab
+               from Cancel to the first button. Without these two stops Tab went on to the page behind the scrim,
+               where Esc no longer cancelled and Enter worked the control underneath. *@
+            <span class="closeq-edge" tabindex="0" aria-hidden="true" @onfocus="() => FocusCloseAskAsync(last: true)"></span>
+            @if (ask.Tab is { } askTab)
+            {
+                @if (ask.Kind == CloseKind.Bookmarks)
+                {
+                    @* D-195: bookmarks added, renamed, moved or removed in the panel and not yet saved into the file. *@
+                    <div class="closeq-title" id="closeq-title">Save the bookmarks of <b>@askTab.FileName</b>?</div>
+                    <div class="closeq-text">
+                        You changed its bookmarks and have not saved them. The changes are lost if you close without saving.
+                        @if (ask.Of > 1)
+                        {
+                            <span class="closeq-of"> File @ask.Index of @ask.Of.</span>
+                        }
+                    </div>
+                }
+                else if (ask.Kind == CloseKind.Redactions)
+                {
+                    @* D-195: no Save here. Saving in Protect means making the redacted copy, which stays a
+                       deliberate act there: Cancel, and save the copy in Protect, to keep them. *@
+                    <div class="closeq-title" id="closeq-title">Discard the redaction areas on <b>@askTab.FileName</b>?</div>
+                    <div class="closeq-text">
+                        @(ask.Count == 1 ? "It has 1 redaction area in Protect that is" : $"It has {ask.Count} redaction areas in Protect that are") not in a redacted copy yet. To keep @(ask.Count == 1 ? "it" : "them"), choose Cancel and save the redacted copy in Protect.
+                        @if (ask.Of > 1)
+                        {
+                            <span class="closeq-of"> File @ask.Index of @ask.Of.</span>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="closeq-title" id="closeq-title">Save the marks on <b>@askTab.FileName</b>?</div>
+                    <div class="closeq-text">
+                        @(ask.Count == 1 ? "It has 1 mark that is not saved. It is lost" : $"It has {ask.Count} marks that are not saved. They are lost") if you close without saving.
+                        @if (ask.Of > 1)
+                        {
+                            <span class="closeq-of"> File @ask.Index of @ask.Of.</span>
+                        }
+                    </div>
+                }
+            }
+            else
+            {
+                @* D-203: Arrange's desks, changed since they were last kept. Save keeps them for the next start (no file
+                   dialog); Discard clears them; Cancel keeps the app open. *@
+                <div class="closeq-title" id="closeq-title">Keep what you arranged?</div>
+                @if (ArrangeEndsWithSession)
+                {
+                    @* D-206: on the portal the desks end with the session, so the card offers a download. *@
+                    <div class="closeq-text">@ChuvadiReader.Ui.Components.Platform.PlatformText.ArrangeAtSignOut(ask.Of)</div>
+                }
+                else
+                {
+                    <div class="closeq-text">
+                        @(ask.Of == 1 ? "1 desk in Arrange has changed." : $"{ask.Of} desks in Arrange have changed.")
+                        Save keeps your desks for the next time the app starts. Discard clears them.
+                    </div>
+                }
+            }
+            @if (_closeAskError is { Length: > 0 } why)
+            {
+                <div class="closeq-err">@why</div>
+            }
+            <div class="closeq-btns">
+                @if (ask.Kind == CloseKind.Arrange && ArrangeEndsWithSession)
+                {
+                    <button class="fc-btn primary" @ref="_closeAskFirst" disabled="@_closeAskBusy" @onclick="() => AnswerClose(CloseAnswer.SaveAs)">Save session…</button>
+                }
+                else if (ask.Kind == CloseKind.Arrange)
+                {
+                    <button class="fc-btn primary" @ref="_closeAskFirst" disabled="@_closeAskBusy" @onclick="() => AnswerClose(CloseAnswer.Save)">Save</button>
+                }
+                else if (ask.Kind == CloseKind.Bookmarks)
+                {
+                    <button class="fc-btn primary" @ref="_closeAskFirst" disabled="@_closeAskBusy" @onclick="() => AnswerClose(CloseAnswer.Save)">Save bookmarks</button>
+                }
+                else if (ask.Kind == CloseKind.Redactions)
+                {
+                }
+                else if (ask.CanSaveInto)
+                {
+                    <button class="fc-btn primary" @ref="_closeAskFirst" disabled="@_closeAskBusy" @onclick="() => AnswerClose(CloseAnswer.Save)">Save</button>
+                    <button class="fc-btn" disabled="@_closeAskBusy" @onclick="() => AnswerClose(CloseAnswer.SaveAs)">Save as…</button>
+                }
+                else
+                {
+                    <button class="fc-btn primary" @ref="_closeAskFirst" disabled="@_closeAskBusy" @onclick="() => AnswerClose(CloseAnswer.SaveAs)">Save as…</button>
+                }
+                @if (ask.Kind == CloseKind.Redactions)
+                {
+                    @* the only action besides Cancel, so it is where the keyboard starts *@
+                    <button class="fc-btn danger" @ref="_closeAskFirst" disabled="@_closeAskBusy" @onclick="() => AnswerClose(CloseAnswer.Discard)">Discard</button>
+                }
+                else
+                {
+                    <button class="fc-btn danger" disabled="@_closeAskBusy" @onclick="() => AnswerClose(CloseAnswer.Discard)">Discard</button>
+                }
+                <span class="closeq-gap"></span>
+                <button class="fc-btn" @ref="_closeAskLast" disabled="@_closeAskBusy" @onclick="() => AnswerClose(CloseAnswer.Cancel)">Cancel</button>
+            </div>
+            <span class="closeq-edge" tabindex="0" aria-hidden="true" @onfocus="() => FocusCloseAskAsync(last: false)"></span>
+        </div>
+    }
 </div>
 
 @code {
+    // AR59 (Windows Test re-test, 2 Dec): an error in a page (a click on Arrange's shelf, say) stopped the whole
+    // interface: Blazor's red strip, the clock frozen, nothing answering, and nothing in the error log. The page is
+    // now held in an error boundary: only it is replaced, by a plain message with a way back; the side bar, the
+    // tabs and every open file stay, and the error goes to the host's error log through the framework's logger.
+    private ErrorBoundary? _pageBoundary;
+
+    private RenderFragment PageBody => @<ErrorBoundary @ref="_pageBoundary">
+        <ChildContent>@Body</ChildContent>
+        <ErrorContent>
+            <div class="pagefail" role="alert">
+                <Icon Name="warning" Size="40" />
+                <div class="pagefail-t">Something went wrong on this page.</div>
+                <div class="pagefail-sub">Your open files and unsaved changes are kept. The error was written to Chuvadi's error log.</div>
+                <button class="pagefail-btn" @onclick="RecoverPage">Go back to Home</button>
+            </div>
+        </ErrorContent>
+    </ErrorBoundary>;
+
+    private void RecoverPage()
+    {
+        Go("/");
+        _pageBoundary?.Recover();
+    }
+
     private static readonly (DocMode Mode, string Icon, string Label, string Key)[] _modeDefs =
     {
         (DocMode.Read, "reading-mode", "Read", "1"),
@@ -256,9 +516,28 @@
     private bool _docMenuOpen;
     private bool _leftOpen = true;
 
+    /// <summary>ST15 (D-214): the window is narrower than 760 px. The opened side bar then floats over the page
+    /// (it takes no room from it) and closes after a pick; the remembered choice is not changed.</summary>
+    private bool _narrow;
+
+    [JSInvokable]
+    public Task OnNarrow(bool narrow)
+    {
+        if (narrow == _narrow) return Task.CompletedTask;
+        _narrow = narrow;
+        if (narrow) _leftOpen = false;   // a narrow window starts with the page, not the bar over it
+        return InvokeAsync(StateHasChanged);
+    }
+
+    private void CloseLeftIfNarrow()
+    {
+        if (_narrow) _leftOpen = false;
+    }
+
     private async Task ToggleLeft()
     {
         _leftOpen = !_leftOpen;
+        if (_narrow) return;   // ST15: opening it over a narrow window is for one pick, not a new choice
         try
         {
             await Storage.SetAsync("leftbar.open", _leftOpen ? "1" : "0");
@@ -272,10 +551,408 @@
     private ChuvadiReader.Platform.ShellLayout ShellLayout => ChuvadiReader.Platform.ShellLayouts.Shell(Platform);
 
     private bool IsPortal => Platform.Kind == ChuvadiReader.Platform.PlatformKind.Web;
+
+    // Web portal on a phone (D-32, U-10 a): account block at the foot of the ⋮ sheet. Static: one delegate per process;
+    // its body runs only when a phone renders the sheet.
+    private static readonly RenderFragment<EventCallback> PortalMenuFooter = close => b =>
+    {
+        b.OpenComponent<ChuvadiReader.Ui.Components.Platform.Portal.PortalPhoneAccount>(0);
+        b.AddComponentParameter(1, "OnDone", close);
+        b.CloseComponent();
+    };
     private readonly HashSet<Guid> _fading = new();
+
+    // ── D-190: ask before closing with unsaved marks ───────────────────────
+    private enum CloseAnswer { Save, SaveAs, Discard, Cancel }
+    private enum CloseKind { Marks, Bookmarks, Redactions, Arrange }
+
+    // Tab: the file asked about; null for the question about Arrange (then Of is the number of desks).
+    // Count: how many marks, bookmarks or redaction areas the question is about.
+    private sealed record CloseAsk(CloseKind Kind, ReaderTab? Tab, int Index, int Of, bool CanSaveInto, int Count);
+    private CloseAsk? _closeAsk;
+    private TaskCompletionSource<CloseAnswer>? _closeAnswer;
+    private string? _closeAskError;
+    private bool _closeAskBusy;
+    private bool _closeAskFocus;
+    private ElementReference _closeAskFirst;
+    private ElementReference _closeAskLast;
+
+    /// <summary>TabsService.CloseGuard. Shows each tab in turn and asks. Marks chosen to be saved are saved at once;
+    /// marks chosen to be discarded are dropped only when every tab has an answer, so Cancel loses nothing.</summary>
+    private Task<bool> ConfirmCloseAsync(IReadOnlyList<ReaderTab> tabs)
+    {
+        var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = InvokeAsync(async () =>
+        {
+            try { done.TrySetResult(await AskAboutEachAsync(tabs)); }
+            catch (Exception ex) { _closeAsk = null; done.TrySetException(ex); }
+        });
+        return done.Task;
+    }
+
+    private async Task<bool> AskAboutEachAsync(IReadOnlyList<ReaderTab> tabs)
+    {
+        var discard = new List<ITabUnsaved>();
+        try
+        {
+            for (int i = 0; i < tabs.Count; i++)
+            {
+                var tab = tabs[i];
+                if (!tab.HasUnsavedWork) continue;
+
+                // Show the file the question is about, on the Reader page (which does the saving). A file that is
+                // open only in Protect has no tab to show: Protect itself is shown, with that file.
+                if (Tabs.IsDetached(tab))
+                {
+                    Tabs.ProtectPath = tab.Path;
+                    if (!IsAt("/redact")) Nav.NavigateTo("/redact");
+                }
+                else
+                {
+                    if (!ReferenceEquals(Tabs.Active, tab)) await Tabs.ActivateAsync(tab.Id);
+                    if (!IsAt("/reader")) Nav.NavigateTo("/reader");
+                }
+
+                // D-195: one question for each kind of unsaved work the file has: marks, bookmarks, redaction areas.
+                foreach (var (kind, work) in new (CloseKind, ITabUnsaved?)[]
+                         { (CloseKind.Marks, tab.Marks), (CloseKind.Bookmarks, tab.Bookmarks), (CloseKind.Redactions, tab.Redactions) })
+                {
+                    if (work?.HasUnsaved != true) continue;
+                    _closeAskError = null;
+                    while (true)
+                    {
+                        _closeAsk = new CloseAsk(kind, tab, i + 1, tabs.Count, kind == CloseKind.Marks && CanSaveInto(tab), work.Count);
+                        _closeAnswer = new TaskCompletionSource<CloseAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
+                        _closeAskBusy = false;
+                        _closeAskFocus = true;
+                        StateHasChanged();
+                        var answer = await _closeAnswer.Task;
+
+                        if (answer == CloseAnswer.Cancel) return false;
+                        if (answer == CloseAnswer.Discard) { discard.Add(work); break; }
+
+                        _closeAskBusy = true;
+                        StateHasChanged();
+                        var failed = kind == CloseKind.Bookmarks
+                            ? await SaveBookmarksOfActiveAsync()
+                            : await SaveMarksOfActiveAsync(answer == CloseAnswer.SaveAs);
+                        if (failed is null) break;                  // saved
+                        _closeAskError = failed.Length > 0 ? failed : null;   // empty: the person backed out of the save; ask again
+                    }
+                }
+            }
+
+            foreach (var work in discard) work.Discard();
+            return true;
+        }
+        finally
+        {
+            _closeAsk = null;
+            _closeAnswer = null;
+            _closeAskBusy = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task<string?> SaveBookmarksOfActiveAsync()
+    {
+        for (int i = 0; i < 60 && Shell.SaveBookmarksHandler is null; i++) await Task.Delay(50);
+        return Shell.SaveBookmarksHandler is { } save
+            ? await save()
+            : "The file isn't on screen yet. Try again.";
+    }
+
+    // The Reader page installs the save when it is shown; after a move to it, that takes a moment.
+    private async Task<string?> SaveMarksOfActiveAsync(bool saveAs)
+    {
+        for (int i = 0; i < 60 && Shell.SaveMarksHandler is null; i++) await Task.Delay(50);
+        return Shell.SaveMarksHandler is { } save
+            ? await save(saveAs)
+            : "The file isn't on screen yet. Try again.";
+    }
+
+    // ── D-203 (was D-194): Arrange asks at app close ─────────────────────────
+    /// <summary>BenchService.CloseGuard. Shows Arrange and asks Save / Discard / Cancel. Save keeps the desks for
+    /// the next start in the app's own data, with no file dialog; Discard clears what is kept.</summary>
+    private Task<bool> ConfirmArrangeCloseAsync()
+    {
+        var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = InvokeAsync(async () =>
+        {
+            try { done.TrySetResult(await AskAboutArrangeAsync()); }
+            catch (Exception ex) { _closeAsk = null; done.TrySetException(ex); }
+        });
+        return done.Task;
+    }
+
+    private async Task<bool> AskAboutArrangeAsync()
+    {
+        try
+        {
+            if (!IsAt("/bench")) Nav.NavigateTo("/bench");
+            _closeAskError = null;
+            while (Bench.HasUnsavedWork)
+            {
+                _closeAsk = new CloseAsk(CloseKind.Arrange, null, 1, Bench.UnsavedDeskCount, false, 0);
+                _closeAnswer = new TaskCompletionSource<CloseAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
+                _closeAskBusy = false;
+                _closeAskFocus = true;
+                StateHasChanged();
+                var answer = await _closeAnswer.Task;
+
+                if (answer == CloseAnswer.Cancel) return false;
+                if (answer == CloseAnswer.Discard)
+                {
+                    Bench.DiscardKept();   // nothing comes back on the next start
+                    return true;
+                }
+
+                _closeAskBusy = true;
+                StateHasChanged();
+                if (answer == CloseAnswer.SaveAs)
+                {
+                    // D-206 (portal): the desks as a session file, downloaded; the host's Sign out waits for it.
+                    var path = await Picker.PickSaveSessionAsync("bench-session");
+                    if (string.IsNullOrEmpty(path)) continue;          // backed out of the save: ask again
+                    try
+                    {
+                        await Sessions.SaveSessionAsync(path, Bench.ExportSession());
+                        await WriteBack.DeliverOrThrowAsync(path);
+                        Bench.MarkAllKept();
+                    }
+                    catch (Exception ex)   // whatever stopped the save, the question stays up and says so
+                    {
+                        _closeAskError = $"Couldn't save the session: {ex.Message}";
+                    }
+
+                    continue;
+                }
+
+                try
+                {
+                    await Bench.KeepAsync();
+                }
+                catch (Exception ex)   // whatever stopped the keep, the question stays up and says so
+                {
+                    _closeAskError = $"Couldn't keep the desks: {ex.Message}";
+                    _closeAskBusy = false;
+                    continue;
+                }
+            }
+
+            return true;
+        }
+        finally
+        {
+            _closeAsk = null;
+            _closeAnswer = null;
+            _closeAskBusy = false;
+            StateHasChanged();
+        }
+    }
+
+    // "Save" writes into the file, as Ctrl S does. It is offered only where the host saves into the file the
+    // person opened (PlatformCapabilities.SaveInPlace; D-194: false on the portal, whose Save as is a download)
+    // and only for a file that can be written. Otherwise the card offers only Save as.
+    private bool CanSaveInto(ReaderTab tab)
+    {
+        if (!Platform.Capabilities.SaveInPlace) return false;
+        try
+        {
+            var info = new System.IO.FileInfo(tab.Path);
+            return info.Exists && !info.IsReadOnly;
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    private void AnswerClose(CloseAnswer answer) => _closeAnswer?.TrySetResult(answer);
+
+    private bool ArrangeEndsWithSession => ChuvadiReader.Ui.Components.Platform.PlatformText.ArrangeEndsWithSession(Platform);
+
+    // D-198: the page-operation question (ShellService.ConfirmPageOperationAsync asks through here).
+    private IReadOnlyList<PageOperationFile>? _pageOpAsk;
+    private TaskCompletionSource<bool>? _pageOpAnswer;
+    private ElementReference _pageOpAskFirst, _pageOpAskLast;
+    private bool _pageOpAskFocus;
+
+    private static string PageOpLine(PageOperationFile f, bool one)
+    {
+        if (f.Lost.Count == 0)
+            return one ? $"{f.FileName} has none of what is left out (bookmarks, form fields, links to places in the file, page labels, language, tags)."
+                       : "nothing is left out";   // WT-29: was "none of what is left out", hard to read in the list
+        string items = f.Lost.Count == 1 ? f.Lost[0] : string.Join(", ", f.Lost.Take(f.Lost.Count - 1)) + " and " + f.Lost[^1];
+        return one ? $"The new file will not have the {items} of {f.FileName}." : $"its {items}";
+    }
+
+    private Task<bool> AskAboutPageOpAsync(IReadOnlyList<PageOperationFile> files)
+    {
+        var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = InvokeAsync(async () =>
+        {
+            _pageOpAnswer?.TrySetResult(false);            // one question at a time
+            var answer = _pageOpAnswer = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _pageOpAsk = files;
+            _pageOpAskFocus = true;
+            StateHasChanged();
+            bool goOn = await answer.Task;
+            if (ReferenceEquals(_pageOpAnswer, answer)) { _pageOpAsk = null; _pageOpAnswer = null; StateHasChanged(); }
+            done.TrySetResult(goOn);
+        });
+        return done.Task;
+    }
+
+    private void AnswerPageOp(bool goOn) => _pageOpAnswer?.TrySetResult(goOn);
+
+    // D-225 (2): the password question (ShellService.PasswordAskHandler asks through here).
+    private PasswordQuestion? _pwAsk;
+    private TaskCompletionSource<string?>? _pwAnswer;
+    private string? _pwText;
+    private ElementReference _pwAskField, _pwAskLast;
+    private bool _pwAskFocus;
+
+    private Task<string?> AskPasswordAsync(PasswordQuestion question)
+    {
+        var done = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = InvokeAsync(async () =>
+        {
+            _pwAnswer?.TrySetResult(null);            // one question at a time
+            var answer = _pwAnswer = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _pwAsk = question;
+            _pwText = null;
+            _pwAskFocus = true;
+            StateHasChanged();
+            var typed = await answer.Task;
+            if (ReferenceEquals(_pwAnswer, answer)) { _pwAsk = null; _pwAnswer = null; _pwText = null; StateHasChanged(); }
+            done.TrySetResult(typed);
+        });
+        return done.Task;
+    }
+
+    private void AnswerPw(string? typed) => _pwAnswer?.TrySetResult(string.IsNullOrEmpty(typed) ? null : typed);
+
+    private async Task FocusPwAskAsync(bool last)
+    {
+        try { await (last ? _pwAskLast : _pwAskField).FocusAsync(); }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException or JSDisconnectedException) { }
+    }
+
+    private void OnPwAskKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") AnswerPw(null);
+        else if (e.Key == "Enter" && !string.IsNullOrEmpty(_pwText)) AnswerPw(_pwText);
+    }
+
+    // D-223: the one-answer question (ShellService.AskChoiceAsync asks through here).
+    private ChoiceQuestion? _choiceAsk;
+    private TaskCompletionSource<int?>? _choiceAnswer;
+    private readonly ElementReference[] _choiceRefs = new ElementReference[8];
+    private ElementReference _choiceAskLast;
+    private bool _choiceAskFocus;
+
+    private Task<int?> AskChoiceAsync(ChoiceQuestion question)
+    {
+        var done = new TaskCompletionSource<int?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = InvokeAsync(async () =>
+        {
+            _choiceAnswer?.TrySetResult(null);            // one question at a time
+            var answer = _choiceAnswer = new TaskCompletionSource<int?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _choiceAsk = question;
+            _choiceAskFocus = true;
+            StateHasChanged();
+            var picked = await answer.Task;
+            if (ReferenceEquals(_choiceAnswer, answer)) { _choiceAsk = null; _choiceAnswer = null; StateHasChanged(); }
+            done.TrySetResult(picked);
+        });
+        return done.Task;
+    }
+
+    private void AnswerChoice(int? index) => _choiceAnswer?.TrySetResult(index);
+
+    private async Task FocusChoiceAskAsync(bool last)
+    {
+        try { await (last ? _choiceAskLast : _choiceRefs[0]).FocusAsync(); }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException or JSDisconnectedException) { }
+    }
+
+    private void OnChoiceAskKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") AnswerChoice(null);
+    }
+
+    private async Task FocusPageOpAskAsync(bool last)
+    {
+        try { await (last ? _pageOpAskLast : _pageOpAskFirst).FocusAsync(); }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException or JSDisconnectedException) { }
+    }
+
+    private void OnPageOpAskKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") AnswerPageOp(false);
+    }
+
+    private async Task FocusCloseAskAsync(bool last)
+    {
+        try { await (last ? _closeAskLast : _closeAskFirst).FocusAsync(); }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException or JSDisconnectedException) { }   // the card closed meanwhile
+    }
+
+    private void OnCloseAskKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape" && !_closeAskBusy) AnswerClose(CloseAnswer.Cancel);
+    }
+
+    // D-205: Android's Back (button or gesture) while a question is on screen is Cancel, as Escape is. It is
+    // consumed even while a save runs, so the screen never moves under the question. Hosts without Back never raise it.
+    private bool OnBackOnQuestion()
+    {
+        if (_closeAsk is not null)
+        {
+            if (!_closeAskBusy) _ = InvokeAsync(() => AnswerClose(CloseAnswer.Cancel));
+            return true;
+        }
+
+        if (_pageOpAsk is not null)
+        {
+            _ = InvokeAsync(() => AnswerPageOp(false));
+            return true;
+        }
+
+        if (_choiceAsk is not null)
+        {
+            _ = InvokeAsync(() => AnswerChoice(null));
+            return true;
+        }
+
+        if (_pwAsk is not null)
+        {
+            _ = InvokeAsync(() => AnswerPw(null));
+            return true;
+        }
+
+        return false;
+    }
+
+    // D-191: one status-bar button the page in view owns (the Reader's encoding button).
+    private readonly StatusBarSlot _statusSlot = new();
+
+    private void OnStatusSlotChanged() => InvokeAsync(StateHasChanged);
+
+    private Task RunStatusSlot() => _statusSlot.Run?.Invoke() ?? Task.CompletedTask;
 
     protected override void OnInitialized()
     {
+        _statusSlot.Changed += OnStatusSlotChanged;
+        Tabs.CloseGuard = ConfirmCloseAsync;
+        Bench.CloseGuard = ConfirmArrangeCloseAsync;
+        Shell.PageOperationAskHandler = AskAboutPageOpAsync;
+        Shell.ChoiceAskHandler = AskChoiceAsync;
+        Shell.PasswordAskHandler = AskPasswordAsync;
+        Bench.OpenPasswordAsk = AskPasswordAsync;   // D-207: the shelf asks with the same card
+        Life.BackRequested += OnBackOnQuestion;   // subscribed before the shells', so a question is answered first
+        Life.HomeRequested += OnHomeRequested;    // D-234: the Back nobody took
         Theme.Changed += OnThemeChanged;
         Win.StateChanged += OnWinChanged;
         Tabs.Changed += OnTabsChanged;
@@ -283,15 +960,35 @@
         Shell.CommandBarRequested += OpenCommandBarFromService;
         OpenDoc.Requested += OnOpenRequested;
         Nav.LocationChanged += OnLocationChanged;
+        // D-164: a file was waiting before the Ui came up (Open with, a launch with a file): start on the Reader,
+        // which opens it at once, instead of drawing Home first and leaving it when the shell is ready.
+        if (OpenDoc.PendingPath is not null)
+        {
+            OnOpenRequested();
+        }
+
         if (Platform.Kind != ChuvadiReader.Platform.PlatformKind.Windows)
         {
             Platform.FormFactorChanged += OnFormFactorChanged;
+            Platform.ChromeChanged += OnChromeChanged;
         }
 
     }
 
     // ── where are we ──────────────────────────────────────────────────────
     private string Path => "/" + Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].TrimEnd('/');
+
+    /// <summary>D-234 (AT-40): Back that nothing on screen took. From any page it goes Home (a Settings section goes to
+    /// Settings); on Home it answers false, so the host leaves the app (asking first about unsaved work).</summary>
+    private bool OnHomeRequested()
+    {
+        if (IsAt("/")) return false;
+        // A Settings section (settings?section=…, the phone's section page) goes back to the list, as the phone's own
+        // Back button does; everything else goes Home.
+        var to = IsAt("/settings") && Nav.Uri.Contains("section=", StringComparison.OrdinalIgnoreCase) ? "/settings" : "/";
+        _ = InvokeAsync(() => Go(to));
+        return true;
+    }
 
     private bool IsAt(string p) => p == "/" ? Path == "/" : Path.StartsWith(p, StringComparison.OrdinalIgnoreCase);
 
@@ -327,6 +1024,7 @@
 
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
     {
+        _pageBoundary?.Recover();   // AR59: going to another page leaves the failed one behind
         _docMenuOpen = false;
         if (!OnDocView)
         {
@@ -338,7 +1036,11 @@
         StateHasChanged();
     }
 
-    private void Go(string path) => Nav.NavigateTo(path);
+    private void Go(string path)
+    {
+        CloseLeftIfNarrow();
+        Nav.NavigateTo(path);
+    }
 
     // ── modes ─────────────────────────────────────────────────────────────
     private string? ModeDisabledReason(DocMode m)
@@ -354,6 +1056,7 @@
 
     private async Task RequestMode(DocMode m)
     {
+        CloseLeftIfNarrow();   // ST15
         if (ModeDisabledReason(m) is not null)
         {
             return;
@@ -391,14 +1094,24 @@
     private async Task SyncShelfAsync()
     {
         var ordered = Tabs.Tabs
-            .Where(t => !t.Format.IsViewOnly() && t.Error is null && System.IO.File.Exists(t.Path))
+            // BUG-19: an unlocked tab's file goes on with its password (PdfPasswords); one still waiting for its
+            // password is left until it is unlocked, instead of an error toast every time Arrange opens.
+            .Where(t => !t.Format.IsViewOnly() && t.Error is null && !t.NeedsPassword && System.IO.File.Exists(t.Path))
             .OrderBy(t => t.Id == Tabs.Active?.Id ? 0 : 1)
             .ToList();
         foreach (var t in ordered)
         {
+            // BUG-19 (D-207): the password given in the tab goes with it, even if no tool noted it yet.
+            if (!string.IsNullOrEmpty(t.Password) || !string.IsNullOrEmpty(t.OwnerPassword))
+                ChuvadiReader.Core.Documents.PdfPasswords.Remember(t.Path, t.Password, t.OwnerPassword);
+            if (_shelfDeclined.Contains(t.Path)) continue;   // asked once and cancelled: not asked again each time
             try
             {
                 await Bench.AddSourceAsync(t.Path, t.FileName);
+            }
+            catch (BenchService.NeedsPasswordException)
+            {
+                _shelfDeclined.Add(t.Path);   // the person cancelled; Add file brings it, asking again
             }
             catch (Exception ex)
             {
@@ -407,8 +1120,11 @@
         }
     }
 
+    private readonly HashSet<string> _shelfDeclined = new(StringComparer.Ordinal);
+
     private async Task FindNow()
     {
+        CloseLeftIfNarrow();   // ST15
         if (Shell.FindHandler is not null && OnDocView)
         {
             await Shell.FindHandler();
@@ -423,10 +1139,12 @@
 
     private void OnShellChanged()
     {
-        foreach (var m in Shell.Messages.Where(m => !m.IsError && _fading.Add(m.Id)).ToList())
+        // UI31: error messages used to stay until closed, stacking over the desk's Bind button. They stay longer
+        // than a success (15 s, time to read) and then go; one carrying an action (Undo, Open) still goes after 15 s.
+        foreach (var m in Shell.Messages.Where(m => _fading.Add(m.Id)).ToList())
         {
             var id = m.Id;
-            _ = Task.Delay(6000).ContinueWith(_ => InvokeAsync(() => Shell.Dismiss(id)));
+            _ = Task.Delay(m.IsError || m.ActionLabel is not null ? 15000 : 6000).ContinueWith(_ => InvokeAsync(() => Shell.Dismiss(id)));
         }
 
         _ = InvokeAsync(StateHasChanged);
@@ -434,7 +1152,15 @@
 
     // A file dropped on the window (handled WPF-side) sets a pending open; bring
     // the reader forward so it consumes it.
-    private void OnOpenRequested() => InvokeAsync(() => Nav.NavigateTo("/reader"));
+    // Already on the Reader: it takes the request live (OnOpenRequestedLive), so navigating again would
+    // only add another "/reader" history entry — a Back press that does nothing visible on Android (P-07).
+    private void OnOpenRequested() => InvokeAsync(() =>
+    {
+        if (!Nav.ToBaseRelativePath(Nav.Uri).StartsWith("reader", StringComparison.OrdinalIgnoreCase))
+        {
+            Nav.NavigateTo("/reader");
+        }
+    });
 
     private async Task SwitchTab(string id)
     {
@@ -513,11 +1239,15 @@
     {
         _tabMenuOpen = false;
         await Tabs.CloseAllAsync();
-        Nav.NavigateTo("/");
+        if (Tabs.Tabs.Count == 0)   // D-190: Cancel on the unsaved-marks question keeps the tabs
+        {
+            Nav.NavigateTo("/");
+        }
     }
 
     private async Task AddTab()
     {
+        CloseLeftIfNarrow();   // ST15
         var path = await Picker.PickDocumentAsync();
         if (string.IsNullOrEmpty(path))
         {
@@ -533,14 +1263,22 @@
     }
 
     // ── top bar pager + Document menu ─────────────────────────────────────
-    private async Task OnPagerChange(ChangeEventArgs e)
+    // B-40: bound both ways, so a number the view can't go to (a hidden sheet, a page past the end, a word) is
+    // replaced by the one in view: Blazor knows the box held what was typed and puts the real number back.
+    private string PagerBox
     {
-        if (int.TryParse(e.Value?.ToString(), out var n))
+        get => Shell.CounterCurrent.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        set => _ = OnPagerChange(value);
+    }
+
+    private async Task OnPagerChange(string? typed)
+    {
+        if (int.TryParse(typed, out var n))
         {
             await Shell.GoToAsync(n);
         }
 
-        StateHasChanged();
+        await InvokeAsync(StateHasChanged);
     }
 
     private Task OnPagerKey(KeyboardEventArgs e) => Task.CompletedTask;
@@ -636,6 +1374,43 @@
     // ── lifecycle / theme / window ────────────────────────────────────────
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_closeAskFocus && _closeAsk is not null)
+        {
+            _closeAskFocus = false;
+            // The redaction question has no Save: the keyboard starts on Cancel there, not on Discard.
+            try { await (_closeAsk.Kind == CloseKind.Redactions ? _closeAskLast : _closeAskFirst).FocusAsync(); }
+            catch (Exception ex) when (ex is JSException or InvalidOperationException or JSDisconnectedException) { }
+        }
+
+        if (_pwAskFocus && _pwAsk is not null)
+        {
+            _pwAskFocus = false;
+            try { await _pwAskField.FocusAsync(); }
+            catch (Exception ex) when (ex is JSException or InvalidOperationException or JSDisconnectedException) { }
+        }
+
+        if (_choiceAskFocus && _choiceAsk is not null)
+        {
+            _choiceAskFocus = false;
+            try { await _choiceAskLast.FocusAsync(); }
+            catch (Exception ex) when (ex is JSException or InvalidOperationException or JSDisconnectedException) { }
+        }
+
+        if (_pageOpAskFocus && _pageOpAsk is not null)
+        {
+            _pageOpAskFocus = false;
+            try { await _pageOpAskLast.FocusAsync(); }
+            catch (Exception ex) when (ex is JSException or InvalidOperationException or JSDisconnectedException) { }
+        }
+
+        // The shell's own commands, for hosts with a native menu bar (IAppCommands; macOS). Only raises
+        // Shell.Changed when they actually differ, so this can't re-render in a loop. Other hosts have no
+        // menu bar to fill, so they skip it: no extra render at startup, nothing changes there.
+        if (Platform.Chrome.NativeMenuBar)
+        {
+            Shell.SetGlobalCommands(GlobalCommands().ToList());
+        }
+
         if (!firstRender)
         {
             return;
@@ -752,16 +1527,33 @@
         StateHasChanged();
     });
 
+    // D-101: the desktop's window-button layout changed (Linux: GTK's setting); redraw the top bar.
+    private void OnChromeChanged() => _ = InvokeAsync(StateHasChanged);
+
     public async ValueTask DisposeAsync()
     {
         if (Platform.Kind != ChuvadiReader.Platform.PlatformKind.Windows)
         {
             Platform.FormFactorChanged -= OnFormFactorChanged;
+            Platform.ChromeChanged -= OnChromeChanged;
         }
 
+        if (Tabs.CloseGuard == ConfirmCloseAsync) Tabs.CloseGuard = null;
+        if (Bench.CloseGuard == ConfirmArrangeCloseAsync) Bench.CloseGuard = null;
+        _closeAnswer?.TrySetResult(CloseAnswer.Cancel);
+        if (Shell.PageOperationAskHandler == AskAboutPageOpAsync) Shell.PageOperationAskHandler = null;
+        if (Shell.ChoiceAskHandler == AskChoiceAsync) Shell.ChoiceAskHandler = null;
+        if (Shell.PasswordAskHandler == AskPasswordAsync) Shell.PasswordAskHandler = null;
+        if (Bench.OpenPasswordAsk == AskPasswordAsync) Bench.OpenPasswordAsk = null;
+        _pwAnswer?.TrySetResult(null);
+        Life.BackRequested -= OnBackOnQuestion;
+        Life.HomeRequested -= OnHomeRequested;
+        _choiceAnswer?.TrySetResult(null);
+        _pageOpAnswer?.TrySetResult(false);
         Theme.Changed -= OnThemeChanged;
         Win.StateChanged -= OnWinChanged;
         Tabs.Changed -= OnTabsChanged;
+        _statusSlot.Changed -= OnStatusSlotChanged;
         Shell.Changed -= OnShellChanged;
         Shell.CommandBarRequested -= OpenCommandBarFromService;
         OpenDoc.Requested -= OnOpenRequested;

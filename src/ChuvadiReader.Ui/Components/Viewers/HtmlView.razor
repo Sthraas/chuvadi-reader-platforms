@@ -18,11 +18,11 @@
 <div class="htv" @ref="_root">
     @if (_error is not null)
     {
-        <ViewerMessage IconName="warning" Error="true" Text="@_error" />
+        <ViewerMessage IconName="warning" Error="true" Text="@_error" Detail="@_errorDetail" OnClose="OnStopOpening" OnRetry="RetryCallback" />
     }
     else if (_doc is null || _result is null)
     {
-        @if (!string.IsNullOrEmpty(Path)) { <ViewerMessage IconName="clock" Text="Opening…" /> }
+        @if (!string.IsNullOrEmpty(Path)) { <ViewerMessage IconName="clock" Text="Opening…" /><SlowOpenNote OnStop="OnStopOpening" /> }
     }
     else if (ShowSource)
     {
@@ -73,6 +73,7 @@
     private HtmlSanitizeResult? _result;
     private string _srcdoc = "";
     private string? _error;
+    private string? _errorDetail;
     private string? _loaded;
     private int _version;
     private bool _allowRemote;
@@ -80,6 +81,9 @@
     private string? _query;
     private double _scale = -1;
     private SourceLines? _src;
+    private int? _loadedCodePage;
+
+    private ChuvadiReader.Core.Engine.IViewEngine? Engine => Services.GetService(typeof(ChuvadiReader.Core.Engine.IViewEngine)) as ChuvadiReader.Core.Engine.IViewEngine;
 
     private TextViewService Service =>
         Services.GetService(typeof(TextViewService)) as TextViewService ?? new TextViewService();
@@ -88,10 +92,11 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        if (Path != _loaded)
+        if (Path != _loaded || CodePage != _loadedCodePage)
         {
+            if (Path != _loaded) _allowRemote = false;   // reading the same file again keeps its pictures choice
             _loaded = Path;
-            _allowRemote = false;
+            _loadedCodePage = CodePage;
             _wasSource = ShowSource;
             _query = Q(FindQuery);
             _scale = Scale;
@@ -125,13 +130,14 @@
         _doc = null;
         _result = null;
         _srcdoc = "";
-        _error = null;
+        _error = null; _errorDetail = null;
         if (string.IsNullOrEmpty(Path)) return;
         try
         {
             var path = Path;
             var svc = Service;
-            var doc = await Task.Run(() => svc.Load(path));
+            var codePage = CodePage;
+            var doc = await Task.Run(() => svc.Load(path, codePage));
             if (v != _version || Disposed) return;
             _doc = doc;
             await SanitizeAsync(findChanged: _query is not null);
@@ -139,13 +145,15 @@
             await ReportOutlineAsync(_result.Outline);
             if (!ShowSource) await ReportCounterAsync(1, Sections, ViewerCounter.Section, force: true);
             await ReportStatusAsync(StatusText());
+            await ReportEncodingAsync(doc);
         }
         catch (Exception ex)
         {
             if (v != _version) return;
-            _error = Describe(ex, "page");
+            (_error, _errorDetail) = Describe(ex, "a web page");
             await ReportOutlineAsync(Array.Empty<ViewerOutlineEntry>());
             await ReportStatusAsync("HTML · couldn't open");
+            await ReportEncodingFailedAsync(Path);
         }
     }
 
@@ -156,9 +164,10 @@
         var allow = _allowRemote;
         var q = _query;
         var css = BaseCss(_scale);
+        var engine = Engine;
         var (result, srcdoc) = await Task.Run(() =>
         {
-            var r = HtmlSanitizer.Sanitize(text, allow, q);
+            var r = engine?.SanitizeHtml(text, allow, q) ?? HtmlSanitizer.Sanitize(text, allow, q);   // D-207: in the engine
             return (r, HtmlSanitizer.BuildSrcDoc(r.BodyHtml, allow, css, r.Title));
         });
         _result = result;
@@ -276,36 +285,6 @@
         if (FrameShown) await JsVoidAsync("frameScrollToAnchor", _root, anchor);
     }
 
-    /// <summary>A web or mail link was clicked in the rendered page. Nothing opens until the
-    /// person confirms; then the system browser / mail app opens it (outside Chuvadi).</summary>
-    [JSInvokable]
-    public Task OnExternalLink(string url)
-    {
-        if (!IExternalLinks.IsAllowed(url)) return Task.CompletedTask;
-        var shell = Services.GetService(typeof(ShellService)) as ShellService;
-        var links = Services.GetService(typeof(IExternalLinks)) as IExternalLinks;
-        if (shell is null) return Task.CompletedTask;
-        var shown = DisplayUrl(url);
-        if (links is null || !links.IsAvailable)
-        {
-            shell.Notify($"This link goes outside Chuvadi: {shown}");
-            return Task.CompletedTask;
-        }
-        shell.Notify($"Open {shown} in your browser?", false, "Open", async () =>
-        {
-            if (!await links.OpenAsync(url)) shell.Notify($"Couldn't open {shown}.", isError: true);
-        });
-        return Task.CompletedTask;
-    }
-
-    private static string DisplayUrl(string url)
-    {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var u)) return url;
-        if (u.Scheme == Uri.UriSchemeMailto) return u.UserInfo.Length > 0 ? $"{u.UserInfo}@{u.Host}" : url;
-        var s = u.Host + (u.AbsolutePath == "/" ? "" : u.AbsolutePath);
-        return s.Length > 60 ? s[..57] + "…" : s;
-    }
-
     protected override async ValueTask DisposeCoreAsync()
     {
         if (_frameHooked) await JsVoidAsync("frameDetach", _root);
@@ -316,4 +295,7 @@
     /// <summary>Rendered view: the page's visible text. Source view: the file exactly as stored.</summary>
     public override string GetAllText() =>
         ShowSource ? _doc?.Text ?? "" : _result?.PlainText ?? "";
+
+    /// <summary>B-44: Try again after the file stopped the reader.</summary>
+    protected override Task RetryAsync() => LoadAsync();
 }

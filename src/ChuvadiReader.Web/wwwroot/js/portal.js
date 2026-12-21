@@ -312,9 +312,67 @@
         report();
     }
 
+    // D-181: while the open document has unsaved marks, the browser asks before a reload, a close or a move to
+    // another site ("Leave site? Changes you made may not be saved"). The wording and look are the browser's.
+    // A reload brings the tabs back (D-174) but not marks that were never saved.
+    var unsavedMarks = false;
+    function guardLeave(on) { unsavedMarks = on === true; }
+    window.addEventListener('beforeunload', function (e) {
+        if (!unsavedMarks) return undefined;
+        e.preventDefault();
+        e.returnValue = ''; // older browsers need a value set
+        return '';
+    });
+
     // Leave for another portal address. Only same-origin paths; returns at once, navigates after.
+    // WT-31: Sign out in a fixed order. The page's own moves (the Ui going Home after the close card,
+    // Blazor's history changes, a download link just clicked) must be over before the full page load to the
+    // sign-out address starts, and nothing may start a move after it: in WebKit a later move cancelled that
+    // load ("Frame load interrupted", "Navigation canceled by policy check"). So: wait until the page has
+    // been quiet for a moment (capped), then stop all in-page moves and go.
+    var lastMove = 0, departing = false;
+    function noteMove() { lastMove = Date.now(); }
+    ['pushState', 'replaceState'].forEach(function (name) {
+        var original = history[name];
+        if (typeof original !== 'function') return;
+        history[name] = function () {
+            if (departing) return undefined; // the page is leaving for good: no in-page move may cancel that
+            noteMove();
+            return original.apply(this, arguments);
+        };
+    });
+    window.addEventListener('popstate', noteMove);
+    var plainDownload = download;
+    download = function (url, name) { noteMove(); return plainDownload(url, name); };
+    function leaveWhenSettled(path, quietMs, maxMs) {
+        if (typeof path !== 'string' || path.charAt(0) !== '/' || path.charAt(1) === '/') return Promise.resolve(false);
+        var quiet = Math.max(50, quietMs | 0), until = Date.now() + Math.max(quiet, maxMs | 0);
+        return new Promise(function (resolve) {
+            (function check() {
+                var now = Date.now();
+                if (now - lastMove < quiet && now < until) { setTimeout(check, 50); return; }
+                departing = true;
+                unsavedMarks = false; // the person has answered the card
+                window.location.assign(path);
+                resolve(true);
+            })();
+        });
+    }
+
+    // WT-30: Sign out ends the person's tabs while this tab's own load of the sign-out address is still on its
+    // way (Development ends them in /signout itself, Sangam on the way back), and the ended tab is then sent to
+    // the signed-out page. Sent now, that move cancelled the sign-out load ("Navigation canceled by policy
+    // check" in WebKit, ERR_ABORTED in Chromium). A tab already leaving ends on the signed-out page anyway, so
+    // it is left to finish; only if it is somehow still here a while later is it sent.
+    var departLeaveDelayMs = 10000;
     function leave(path) {
         if (typeof path !== 'string' || path.charAt(0) !== '/' || path.charAt(1) === '/') return;
+        unsavedMarks = false; // the portal itself is leaving (the session ended): no question
+        if (departing) {
+            setTimeout(function () { window.location.replace(path); }, departLeaveDelayMs);
+            return;
+        }
+        departing = true;
         setTimeout(function () { window.location.replace(path); }, 0);
     }
 
@@ -388,8 +446,85 @@
         }
     });
     document.addEventListener('drop', function (e) {
-        if (hasFiles(e) && !e.defaultPrevented && !isFileInput(e.target)) e.preventDefault();
+        if (hasFiles(e) && !e.defaultPrevented && !isFileInput(e.target)) {
+            e.preventDefault();
+            holdForCatcher(e.dataTransfer);
+        }
     });
 
-    window.chvdPortal = { pick: pick, download: download, print: print, copyImage: copyImage, copyText: copyText, openLink: openLink, watchViewport: watchViewport, leave: leave, trackActivity: trackActivity, stillHere: stillHere };
+    // WT-27: a document dropped in the first moment after the page appears, before the drop catcher can
+    // take it, used to be cancelled without a word. It is kept and handed to the catcher's own file input
+    // as soon as that is live, so it goes through exactly the checks and messages of any other drop.
+    // (Once the catcher is live, a document drop that reaches this handler is one the Ui did not want, and is not kept.)
+    // Image-only drops are not kept: the catcher doesn't take those (the Reader places them on a page).
+    var held = null, heldSince = 0;
+    function isImageOnly(files) {
+        for (var i = 0; i < files.length; i++) {
+            if (!(files[i].type && files[i].type.indexOf('image/') === 0)) return false;
+        }
+        return files.length > 0;
+    }
+    function holdForCatcher(dt) {
+        // Only a drop made before the catcher is live is kept. Once it is live, a document drop that still
+        // ends up here is one the Ui chose not to take (it hides the catcher when a drop isn't wanted): that
+        // stays a cancelled drop, as before.
+        if (catcherInput()) return;
+        var files = dt && dt.files ? Array.prototype.slice.call(dt.files, 0, 64) : [];
+        if (files.length === 0 || isImageOnly(files)) return;
+        held = files;
+        heldSince = Date.now();
+        deliverHeld();
+    }
+    // The catcher's input is live once Blazor's InputFile has set itself up on it (it marks the element);
+    // should that mark ever go away, an input that has been there for a second is taken as live.
+    var inputSeen = 0;
+    function catcherInput() {
+        var input = document.querySelector('.pdrop input[type=file]');
+        if (!input) { inputSeen = 0; return null; }
+        if (!inputSeen) inputSeen = Date.now();
+        return (input._blazorInputFileNextFileId !== undefined || Date.now() - inputSeen > 1000) ? input : null;
+    }
+    function deliverHeld() {
+        if (!held) return;
+        var input = catcherInput();
+        if (!input) {
+            if (Date.now() - heldSince < 20000) setTimeout(deliverHeld, 150); else held = null;
+            return;
+        }
+        var files = held;
+        held = null;
+        try {
+            var dt = new DataTransfer();
+            files.forEach(function (f) { dt.items.add(f); });
+            input.files = dt.files;
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+        } catch (err) {
+            // A browser that can't put files into an input: the drop is lost, as before.
+        }
+    }
+
+    // WT-38 (D-249 (a)): marks a browser Back or Forward (popstate), so the portal can tell it from the app's own
+    // navigation and offer it to the Ui first. Read once, and only within a moment of the event.
+    var backAt = 0;
+    window.addEventListener('popstate', function () { backAt = Date.now(); }, true);
+    function takeBack() {
+        var recent = backAt !== 0 && Date.now() - backAt < 500;
+        backAt = 0;
+        return recent;
+    }
+
+    // W-10 (D-247 (b)): the person's appearance settings, kept in their own browser. Keys come already scoped to
+    // the signed-in person (a hash, never their id), so two people sharing a browser don't see each other's.
+    // Storage may be blocked or full (private modes, policies): reading then gives nothing and writing does nothing.
+    var appearancePrefix = 'chvd.appearance.';
+    function appearanceGet(key) {
+        if (typeof key !== 'string' || key.indexOf(appearancePrefix) !== 0) return null;
+        try { return window.localStorage.getItem(key); } catch (e) { return null; }
+    }
+    function appearanceSet(key, value) {
+        if (typeof key !== 'string' || key.indexOf(appearancePrefix) !== 0 || typeof value !== 'string') return false;
+        try { window.localStorage.setItem(key, value); return true; } catch (e) { return false; }
+    }
+
+    window.chvdPortal = { takeBack: takeBack, appearanceGet: appearanceGet, appearanceSet: appearanceSet, guardLeave: guardLeave, pick: pick, download: function (u, n) { return download(u, n); }, leaveWhenSettled: leaveWhenSettled, print: print, copyImage: copyImage, copyText: copyText, openLink: openLink, watchViewport: watchViewport, leave: leave, trackActivity: trackActivity, stillHere: stillHere, dropCatcherLive: function () { return !!catcherInput(); } };
 })();

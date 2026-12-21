@@ -12,11 +12,17 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\ChuvadiReader.Hosting\ChuvadiReader.Hosting.csproj" />
+    <!-- Built first, not referenced: the engine tests start the real engine program from its own output. -->
+    <ProjectReference Include="..\..\src\ChuvadiReader.Engine\ChuvadiReader.Engine.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <ItemGroup>
     <!-- The Windows host's registration list, read as text by the drift test. -->
     <None Include="..\..\src\ChuvadiReader.Windows\App.xaml.cs" Link="WindowsApp.xaml.cs.txt" CopyToOutputDirectory="PreserveNewest" />
     <!-- The Windows Open dialog's filter, read as text by the openable-types test. -->
     <None Include="..\..\src\ChuvadiReader.Windows\Platform\WpfFilePicker.cs" Link="WpfFilePicker.cs.txt" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The Ui's markup, read as text by the path-label drift test (AT-07). -->
+    <None Include="..\..\src\ChuvadiReader.Ui\**\*.razor" Exclude="..\..\src\ChuvadiReader.Ui\bin\**;..\..\src\ChuvadiReader.Ui\obj\**" LinkBase="UiSources" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\ChuvadiReader.Ui\wwwroot\js\reader.js" LinkBase="UiSources\wwwroot\js" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\ChuvadiReader.Ui\wwwroot\js\redact.js" LinkBase="UiSources\wwwroot\js" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

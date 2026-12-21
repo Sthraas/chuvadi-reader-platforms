@@ -1,5 +1,6 @@
 using System.Globalization;
 using Chuvadi.Pdf.Documents;
+using ChuvadiReader.Core.Documents;
 
 namespace ChuvadiReader.Core.Reader;
 
@@ -93,13 +94,14 @@ public sealed class MeasureService
     public MeasureResult? Measure(IPdfSession session, int pageIndex, PagePoint a, PagePoint b, int viewRotation = 0)
     {
         ArgumentNullException.ThrowIfNull(session);
-        var doc = (session as ChuvadiPdfSession)?.PdfDocument;
-        if (doc is null || pageIndex < 0 || pageIndex >= doc.PageCount)
+        // D-152: never waits for a page that is rendering; the next pointer move measures again.
+        if (session is not ChuvadiPdfSession pdf
+            || !pdf.TryUseDocument(doc => pageIndex >= 0 && pageIndex < doc.PageCount ? Measure(doc.Pages[pageIndex], a, b, viewRotation) : null, out var result))
         {
             return null;
         }
 
-        return Measure(doc.Pages[pageIndex], a, b, viewRotation);
+        return result;
     }
 
     /// <summary>Measures on a file (opened and closed for the call).</summary>
@@ -118,13 +120,13 @@ public sealed class MeasureService
     public PolylineMeasureResult? MeasurePolyline(IPdfSession session, int pageIndex, IReadOnlyList<PagePoint> points, bool closed, int viewRotation = 0)
     {
         ArgumentNullException.ThrowIfNull(session);
-        var doc = (session as ChuvadiPdfSession)?.PdfDocument;
-        if (doc is null || pageIndex < 0 || pageIndex >= doc.PageCount)
+        if (session is not ChuvadiPdfSession pdf
+            || !pdf.TryUseDocument(doc => pageIndex >= 0 && pageIndex < doc.PageCount ? MeasurePolyline(doc.Pages[pageIndex], points, closed, viewRotation) : null, out var result))
         {
             return null;
         }
 
-        return MeasurePolyline(doc.Pages[pageIndex], points, closed, viewRotation);
+        return result;
     }
 
     /// <summary>Measures a polyline on a file.</summary>
@@ -286,8 +288,8 @@ public sealed class MeasureService
     /// or null when they fall under different viewports or none.</summary>
     private static PdfViewport? GoverningViewport(PdfPage page, (double X, double Y) p, (double X, double Y) q)
     {
-        // Read the list once and compare by position: the library builds viewport objects on
-        // each access, so two FindViewport results for the same region aren't the same instance.
+        // The spec's rule is "the last viewport containing the point", so compare by position in
+        // the page's list (the library reads it once per page since chuvadi-pdf 3.32.0).
         var vps = page.Viewports;
         int ip = LastContaining(vps, p), iq = LastContaining(vps, q);
         return ip >= 0 && ip == iq ? vps[ip] : null;
@@ -326,14 +328,15 @@ public sealed class MeasureService
     };
 
     /// <summary>Maps displayed-page fractions to default user space: undo the display rotation
-    /// (same convention as RedactService.MapToPdf), then scale to the MediaBox and flip y.</summary>
+    /// (same convention as RedactService.MapToPdf), then scale to the shown box (D-160: the CropBox within the
+    /// MediaBox, what the page shows) and flip y.</summary>
     private readonly record struct PageGeometry(double X0, double Y0, double W, double H, int Rotation)
     {
         public static PageGeometry Of(PdfPage page, int viewRotation)
         {
-            var mb = page.MediaBox;
+            var shown = ShownBox.Of(page);
             int rot = (((page.Rotate + viewRotation) % 360) + 360) % 360;
-            return new PageGeometry(Math.Min(mb.X1, mb.X2), Math.Min(mb.Y1, mb.Y2), Math.Abs(mb.Width), Math.Abs(mb.Height), rot);
+            return new PageGeometry(shown.X0, shown.Y0, shown.W, shown.H, rot);
         }
 
         public double DisplayWidth => Rotation is 90 or 270 ? H : W;

@@ -14,15 +14,19 @@
     }
     else if (_error is not null)
     {
-        <ViewerMessage IconName="warning" Error="true" Text="@_error" />
+        <ViewerMessage IconName="warning" Error="true" Text="@_error" Detail="@_errorDetail" OnClose="OnStopOpening" OnRetry="RetryCallback" />
     }
     else if (_view is null)
     {
-        @if (!string.IsNullOrEmpty(Path)) { <ViewerMessage IconName="clock" Text="Opening…" /> }
+        @if (!string.IsNullOrEmpty(Path)) { <ViewerMessage IconName="clock" Text="Opening…" /><SlowOpenNote OnStop="OnStopOpening" /> }
     }
     else
     {
         <div class="dv-stage" @ref="_scroll">
+            @if (_view.LeftOut.Count > 0)
+            {
+                <div class="dv-leftout" role="note">Part of this document is damaged and is left out: @string.Join(", ", _view.LeftOut).</div>
+            }
             <article class="dv-sheet @(_view.Landscape ? "ls" : null)" @ref="_page" style="zoom:@Css(Scale)">
                 @if (_view.Header.Count > 0)
                 {
@@ -59,6 +63,7 @@
     private List<Item> _items = new();
     private List<ViewerOutlineEntry> _outline = new();
     private string? _error;
+    private string? _errorDetail;
     private string? _loaded;
     private string? _password;      // in memory for this tab only
     private bool _locked, _busy;
@@ -97,8 +102,8 @@
     private async Task LoadAsync()
     {
         var v = ++_version;
-        _view = null;
-        _error = null;
+        Release();
+        _error = null; _errorDetail = null;
         _items = new();
         _outline = new();
         if (string.IsNullOrEmpty(Path)) { _locked = false; return; }
@@ -113,10 +118,11 @@
 
         var path = Path;
         var pw = _password;
+        var token = NewLoadToken();
         try
         {
             _busy = true;
-            var view = await Task.Run(() => Docx.Load(path, pw));
+            var view = await Task.Run(() => Docx.Load(path, pw, token)).WaitAsync(token); // B-24: never wait past a stop
             if (v != _version || Disposed) return;
             _locked = false;
             _unlockError = null;
@@ -129,19 +135,28 @@
             _unlockError = pw is null ? null : "That password didn't work. Try again.";
             _password = null;
         }
+        catch (OperationCanceledException)
+        {
+            // B-08b: the time limit ran out (a stop or a new load also cancels; then nothing is shown).
+            if (v != _version || Disposed) return;
+            _locked = false;
+            _error = SlowOpenNote.GaveUp;
+        }
         catch (Exception ex)
         {
             if (v != _version) return;
-            if (pw is not null)
+            if (pw is not null && ex is not DocumentViewException && ex is not ChuvadiReader.Core.Engine.EngineStoppedException)
             {
-                _locked = true; // a wrong password can surface as a read failure
+                // D-168: Docs 2.1.0 reports a wrong password as a password error (caught above) and a damaged
+                // protected file as a format error, so a file the service could name as damaged is shown as damaged.
+                _locked = true; // anything else with a password given can still be the password
                 _unlockError = $"Couldn't open it with that password: {ex.Message}";
                 _password = null;
             }
             else
             {
                 _locked = false;
-                _error = Describe(ex, "document");
+                (_error, _errorDetail) = Describe(ex, "a Word document");
             }
         }
         finally
@@ -252,6 +267,24 @@
         return sb.ToString().TrimEnd('\n').Replace('\n', ' ');
     }
 
-    protected override ValueTask DisposeCoreAsync() =>
-        _view is null ? ValueTask.CompletedTask : new(JsVoidAsync("detach", _scroll));
+    protected override async ValueTask DisposeCoreAsync()
+    {
+        if (_view is not null)
+        {
+            try { await JsVoidAsync("detach", _scroll); }
+            finally { Release(); }
+        }
+    }
+
+    // WT-19: the document is let go (closed tab, another file, a reload); a heavy one gives its memory back.
+    private void Release()
+    {
+        var bytes = _view?.LoadedBytes ?? 0;
+        _view = null;
+        _items = new();
+        ChuvadiReader.Core.Documents.ViewMemory.Released(bytes);
+    }
+
+    /// <summary>B-44: Try again after the file stopped the reader.</summary>
+    protected override Task RetryAsync() => LoadAsync();
 }

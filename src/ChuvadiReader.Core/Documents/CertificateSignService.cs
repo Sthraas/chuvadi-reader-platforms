@@ -27,6 +27,12 @@ public sealed record CertificateSignOptions
 
     /// <summary>Signing time; default now.</summary>
     public DateTimeOffset? SigningTime { get; init; }
+
+    /// <summary>D-228: a box on the page showing who signed and when; null signs invisibly.</summary>
+    public SignatureBox? Box { get; init; }
+
+    /// <summary>The zone the box's time is written in; default the computer's own.</summary>
+    public TimeZoneInfo? TimeZone { get; init; }
 }
 
 /// <summary>What the Sign card shows about a certificate before signing.</summary>
@@ -40,26 +46,63 @@ public sealed record CertificateSummary(
     string Thumbprint)
 {
     public bool IsCurrentlyValid => DateTimeOffset.UtcNow >= NotBefore && DateTimeOffset.UtcNow <= NotAfter;
+
+    /// <summary>PR19 (D-236): signing with a certificate that has expired (or isn't valid yet) is asked about first;
+    /// the person may go on. Null when the certificate is valid now. "Sign anyway" is option 0.</summary>
+    public ChuvadiReader.Core.Reader.ChoiceQuestion? ValidityQuestion(DateTimeOffset? now = null)
+    {
+        var at = now ?? DateTimeOffset.UtcNow;
+        static string Day(DateTimeOffset d) => d.ToLocalTime().ToString("d MMMM yyyy", System.Globalization.CultureInfo.CurrentCulture);
+        (string Title, string Text)? q = at > NotAfter
+            ? ("This certificate has expired", $"It expired on {Day(NotAfter)}. A signature made with it will show as not valid to anyone who checks it, here and in other PDF readers.")
+            : at < NotBefore
+                ? ("This certificate isn't valid yet", $"It becomes valid on {Day(NotBefore)}. A signature made with it now will show as not valid to anyone who checks it, here and in other PDF readers.")
+                : null;
+        return q is { } t
+            ? new ChuvadiReader.Core.Reader.ChoiceQuestion(t.Title, t.Text, [new("Sign anyway", "The copy is signed with this certificate."), new("Cancel", "Nothing is signed.")])
+            : null;
+    }
 }
 
 /// <summary>
-/// Certificate signing (Protect › Sign with certificate). Reading a .pfx/.p12 works; signing
-/// itself is disabled until chuvadi-pdf's <c>PdfSigner.Sign</c> works (it fails in 3.30.1 with
-/// "Could not locate /Contents value in the signed PDF output"). The app does not work around
-/// the library, so the button is greyed out with <see cref="WaitingReason"/>.
+/// Certificate signing (Protect › Sign with certificate): signs a copy of a PDF with the
+/// certificate and private key in a .pfx/.p12, through chuvadi-pdf's <c>PdfSigner.Sign</c>
+/// (working since 3.31.2) for a file with no signature yet and <c>PdfCounterSigner.AddSignature</c>
+/// for a file that is already signed (the library's own rule: an added signature is appended, so
+/// the earlier ones stay valid). The source is never written to. The .pfx is read with .NET's
+/// own PKCS#12 loader, and the key signs through .NET's RSA / ECDSA.
 /// </summary>
 public sealed class CertificateSignService
 {
-    /// <summary>Shown on the greyed-out Sign with certificate button.</summary>
-    public const string WaitingReason = "Waiting on the PDF library — certificate signing fails in chuvadi-pdf 3.30.1";
+    private readonly ChuvadiReader.Core.Engine.IJobEngine? _jobs;
 
-    /// <summary>False until the library's signing call works.</summary>
-    public static bool IsAvailable => false;
+    /// <param name="jobs">Step 3 (D-202 A2): where the kit has one, the file is signed in a short-lived engine of its own.</param>
+    public CertificateSignService(ChuvadiReader.Core.Engine.IJobEngine? jobs = null) => _jobs = jobs;
 
-    /// <summary>False in 3.30: the incremental signing path ignores
-    /// <see cref="PdfSigningOptions.Appearance"/>, so signatures are invisible (shown in the
-    /// Signatures card, not on the page).</summary>
-    public bool SupportsVisibleAppearance => false;
+    /// <summary>True since chuvadi-pdf 3.31.2.</summary>
+    public static bool IsAvailable => true;
+
+    /// <summary>D-228: a signature can also show a box on the page (<see cref="CertificateSignOptions.Box"/>), drawn
+    /// by the library's default appearance (3.32.0). The Reader offers it once <see cref="LibraryHolds.VisibleSignatureHeld"/>
+    /// is lifted.</summary>
+    public bool SupportsVisibleAppearance => true;
+
+    /// <summary>D-228 (5): the names of earlier signatures whose boxes the new <paramref name="box"/> would cover,
+    /// so the Reader can say so (it never blocks). Empty when the file can't be read here.</summary>
+    public IReadOnlyList<string> CoveredBy(string sourcePath, SignatureBox box)
+    {
+        try
+        {
+            using var doc = PdfDocument.Open(new MemoryStream(File.ReadAllBytes(sourcePath), writable: false), leaveOpen: false);
+            if (box.PageIndex < 0 || box.PageIndex >= doc.PageCount) return [];
+            var rect = box.ToPdfRectangle(doc.Pages[box.PageIndex]);
+            return EarlierSignatureBox.On(doc, box.PageIndex).Where(e => e.Overlaps(rect)).Select(e => e.FieldName).Distinct().ToList();
+        }
+        catch (Exception)
+        {
+            return [];
+        }
+    }
 
     /// <summary>Opens a .pfx/.p12 and describes its signing certificate. Throws
     /// <see cref="CryptographicException"/> on a wrong password or unreadable file.</summary>
@@ -87,6 +130,14 @@ public sealed class CertificateSignService
         CertificateSignOptions? options = null,
         CancellationToken ct = default)
     {
+        if (_jobs is not null && await Task.Run(() => ChuvadiReader.Core.Engine.EngineJobs.Ask(_jobs, ChuvadiReader.Core.Engine.EngineJobs.Sign,
+                new ChuvadiReader.Core.Engine.SignArgs(sourcePath, outputPath, pfxPath, pfxPassword, options?.Reason, options?.Location, options?.ContactInfo, options?.FieldName,
+                    options?.SigningTime, options?.Box, options?.TimeZone?.ToSerializedString(), options is not null),
+                ChuvadiReader.Core.Engine.JobJson.Default.SignArgs, ChuvadiReader.Core.Engine.JobJson.Default.NoAnswer, Path.GetFileName(sourcePath), ct), ct).ConfigureAwait(false) is not null)
+        {
+            return;   // signed in a job's engine
+        }
+
         var (leaf, others) = LoadPfx(pfxPath, pfxPassword);
         try
         {
@@ -99,9 +150,9 @@ public sealed class CertificateSignService
         }
     }
 
-    /// <summary>Signing is waiting on the PDF library (chuvadi-pdf 3.30.1): <c>PdfSigner.Sign</c>
-    /// fails with "Could not locate /Contents value in the signed PDF output". The app does not
-    /// work around a library gap, so this throws until the library is fixed.</summary>
+    /// <summary>Signs <paramref name="sourcePath"/> with <paramref name="certificate"/> (which must
+    /// hold its private key) and writes the signed copy to <paramref name="outputPath"/>. The copy
+    /// is verified before it is kept; a copy that fails verification is not written.</summary>
     public Task SignAsync(
         string sourcePath,
         string outputPath,
@@ -109,7 +160,123 @@ public sealed class CertificateSignService
         CertificateSignOptions? options = null,
         IEnumerable<X509Certificate2>? chain = null,
         CancellationToken ct = default)
-        => throw new NotSupportedException(WaitingReason);
+    {
+        ArgumentNullException.ThrowIfNull(certificate);
+        PasswordService.GuardPaths(sourcePath, outputPath);
+        if (!certificate.HasPrivateKey)
+        {
+            throw new InvalidOperationException("This certificate has no private key, so it can't sign.");
+        }
+
+        options ??= new CertificateSignOptions();
+        var chainDer = (chain ?? Array.Empty<X509Certificate2>())
+            .Where(c => !string.Equals(c.Thumbprint, certificate.Thumbprint, StringComparison.OrdinalIgnoreCase))
+            .Select(c => c.RawData)
+            .ToList();
+
+        return Task.Run(() =>
+        {
+            ct.ThrowIfCancellationRequested();
+            if (PdfDocument.RequiresPassword(sourcePath))
+            {
+                throw new InvalidOperationException("Remove the file's password before signing it.");
+            }
+
+            byte[] source = File.ReadAllBytes(sourcePath);
+            using var signer = new BclCmsSigner(certificate);
+            byte[] signed;
+            string fieldName;
+            int signaturesBefore;
+            using (var doc = PdfDocument.Open(new MemoryStream(source, writable: false), leaveOpen: false))
+            {
+                var existing = SignatureReader.Read(doc.Catalog, doc.Objects);
+                signaturesBefore = existing.Count;
+                fieldName = string.IsNullOrWhiteSpace(options.FieldName) ? NextFieldName(existing) : options.FieldName!.Trim();
+                var signingTime = options.SigningTime ?? DateTimeOffset.UtcNow;
+                SignatureAppearance? appearance = null;
+                if (options.Box is { } box)
+                {
+                    // D-228: the box on the page. Its name always comes from the certificate, so it can't name another signer.
+                    if (box.PageIndex < 0 || box.PageIndex >= doc.PageCount)
+                    {
+                        throw new InvalidOperationException("The signature box is on a page this file doesn't have.");
+                    }
+
+                    if (box.Picture is { Length: > 0 } pic && !SignatureBox.IsJpegOrPng(pic))
+                    {
+                        throw new InvalidOperationException("The signature picture must be a JPEG or PNG.");
+                    }
+
+                    var boxText = SignatureBox.Text(
+                        certificate.GetNameInfo(X509NameType.SimpleName, false),
+                        signingTime,
+                        options.Reason, options.Location, box.ShowReason, box.ShowPlace, options.TimeZone);
+                    LibraryHolds.CheckTextHeld([boxText]);   // D-210: a name or reason the standard fonts can't hold is refused, not garbled
+                    appearance = new SignatureAppearance
+                    {
+                        PageIndex = box.PageIndex,
+                        Rectangle = box.ToPdfRectangle(doc.Pages[box.PageIndex]),
+                        Text = boxText,
+                        Image = box.Picture is { Length: > 0 } p ? p : null,
+                    };
+                }
+
+                var signOptions = new PdfSigningOptions
+                {
+                    SignatureFieldName = fieldName,
+                    Reason = Blank(options.Reason),
+                    Location = Blank(options.Location),
+                    ContactInfo = Blank(options.ContactInfo),
+                    SigningTime = signingTime,
+                    Appearance = appearance,
+                    ExtraCertificates = chainDer.Select(ChuvadiX509.Decode).ToList(),
+                };
+
+                ct.ThrowIfCancellationRequested();
+
+                // The library's rule: the first signature goes through PdfSigner; a file that is
+                // already signed gets its next signature appended, so the earlier ones stay valid.
+                // PR21: "already signed" is also a file that carries a signature's byte range though the reader lists
+                // none (signed by another tool); appending keeps its signature too.
+                bool signedAlready = existing.Count > 0 || source.AsSpan().IndexOf("/ByteRange"u8) >= 0;
+                signed = !signedAlready
+                    ? PdfSigner.Sign(doc, signer, signOptions)
+                    : PdfCounterSigner.AddSignature(source, signer, signOptions);
+            }
+
+            VerifyNewSignature(signed, fieldName, signaturesBefore);
+
+            ct.ThrowIfCancellationRequested();
+            PasswordService.WriteAtomically(outputPath, s => s.Write(signed, 0, signed.Length), ct);
+        }, ct);
+    }
+
+    private static void VerifyNewSignature(byte[] signed, string fieldName, int signaturesBefore)
+    {
+        using var doc = PdfDocument.Open(new MemoryStream(signed, writable: false), leaveOpen: false);
+        var all = SignatureReader.Read(doc.Catalog, doc.Objects);
+        // PR21: the countersigner names the field it appends itself ("Signature" + its count: F08's "Sig1" plus
+        // "Signature2"), so the new signature is the one asked for or, failing that, the last one, when there is now
+        // one more than before.
+        var sig = all.LastOrDefault(s => string.Equals(s.FieldName, fieldName, StringComparison.Ordinal))
+            ?? (all.Count > signaturesBefore ? all[^1] : null)
+            ?? throw new InvalidOperationException("Signing didn't produce a signature field.");
+        var r = sig.Verify(doc, SignatureVerifyOptions.Default);
+        if (!r.IntegrityVerified)
+        {
+            throw new InvalidOperationException("The signed copy failed verification (" + r.Status + "): " + r.Message);
+        }
+    }
+
+    internal static string NextFieldName(IReadOnlyList<PdfSignature> existing)
+    {
+        var used = new HashSet<string>(existing.Select(s => s.FieldName ?? string.Empty), StringComparer.Ordinal);
+        int n = 1;
+        while (used.Contains("Signature" + n)) n++;
+        return "Signature" + n;
+    }
+
+    private static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
 
     private static (X509Certificate2 Leaf, List<X509Certificate2> Others) LoadPfx(string pfxPath, string pfxPassword)
@@ -142,4 +309,46 @@ public sealed class CertificateSignService
             c.Thumbprint);
     }
 
+    /// <summary>A chuvadi <see cref="ISigner"/> backed by the .NET key of an
+    /// <see cref="X509Certificate2"/> (SHA-256; RSA PKCS#1 v1.5 or ECDSA with a DER signature,
+    /// as CMS expects).</summary>
+    internal sealed class BclCmsSigner : ISigner, IDisposable
+    {
+        private const string Sha256WithRsa = "1.2.840.113549.1.1.11";
+        private const string EcdsaWithSha256 = "1.2.840.10045.4.3.2";
+
+        private readonly RSA? _rsa;
+        private readonly ECDsa? _ecdsa;
+
+        public BclCmsSigner(X509Certificate2 certificate)
+        {
+            _rsa = certificate.GetRSAPrivateKey();
+            _ecdsa = _rsa is null ? certificate.GetECDsaPrivateKey() : null;
+            if (_rsa is null && _ecdsa is null)
+            {
+                throw new NotSupportedException("Only RSA and ECDSA certificates can sign.");
+            }
+
+            Certificate = ChuvadiX509.Decode(certificate.RawData);
+            // Parameters absent, matching the library's own RsaPkcs1V15Signer / EcdsaCmsSigner.
+            SignatureAlgorithm = new AlgorithmIdentifier(new ObjectIdentifier(_rsa is not null ? Sha256WithRsa : EcdsaWithSha256), null!);
+        }
+
+        public ChuvadiX509 Certificate { get; }
+
+        public ChuvadiHash HashAlgorithm => ChuvadiHash.Sha256;
+
+        public AlgorithmIdentifier SignatureAlgorithm { get; }
+
+        public byte[] Sign(byte[] dataToSign) =>
+            _rsa is not null
+                ? _rsa.SignData(dataToSign, BclHash.SHA256, RSASignaturePadding.Pkcs1)
+                : _ecdsa!.SignData(dataToSign, BclHash.SHA256, DSASignatureFormat.Rfc3279DerSequence);
+
+        public void Dispose()
+        {
+            _rsa?.Dispose();
+            _ecdsa?.Dispose();
+        }
+    }
 }

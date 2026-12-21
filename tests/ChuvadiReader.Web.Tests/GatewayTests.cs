@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using ChuvadiReader.Web.Auth;
 using ChuvadiReader.Web.Files;
+using ChuvadiReader.Web.Hosting;
 using ChuvadiReader.Web.Hosting.Workers;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -196,6 +197,35 @@ public class GatewayTests(GatewayFixture gateway) : IClassFixture<GatewayFixture
     }
 
     [Fact]
+    public async Task A_dead_workers_late_clean_up_leaves_its_replacements_files_and_socket_alone()
+    {
+        // Seen while measuring a memory limit: the page reconnected the instant its worker was killed, the
+        // replacement started in the same folder, and the dead worker's exit handler then ran its clean-up.
+        // It must not delete the live worker's files (the person's uploads) or its socket.
+        using var c = gateway.Client("gw-late-clean");
+        Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/")).StatusCode);
+        var first = gateway.WorkerOf("gw-late-clean");
+        first.Process.Kill();
+        await first.Process.WaitForExitAsync();
+        Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/")).StatusCode);
+        var second = gateway.WorkerOf("gw-late-clean");
+        Assert.NotEqual(first.Id, second.Id);
+        var kept = Path.Combine(second.Folder, "data", "kept.txt");
+        await File.WriteAllTextAsync(kept, "a person's file");
+
+        gateway.Pool.CleanAfter(first); // the old worker's clean-up, arriving late
+
+        Assert.True(File.Exists(kept));
+        Assert.True(File.Exists(second.Socket));
+        Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/")).StatusCode);
+        Assert.Equal(second.Id, gateway.WorkerOf("gw-late-clean").Id);
+
+        await gateway.Pool.StopAsync(second.Key); // and its own clean-up still removes everything
+        Assert.False(Directory.Exists(second.Folder));
+        Assert.False(File.Exists(second.Socket));
+    }
+
+    [Fact]
     public async Task When_every_slot_is_taken_new_people_are_told_the_portal_is_busy()
     {
         var users = new List<HttpClient>();
@@ -295,6 +325,62 @@ public class GatewayTests(GatewayFixture gateway) : IClassFixture<GatewayFixture
         var css = await c.GetAsync("/css/portal.css");
         Assert.Equal(HttpStatusCode.OK, css.StatusCode);
         Assert.DoesNotContain(gateway.Pool.Running, w => w.Key == UserKey.FromSub("gw-static"));
+    }
+
+    [Fact]
+    public async Task A_relayed_reader_page_keeps_the_portals_full_content_policy()
+    {
+        // WT-01: Blazor adds "frame-ancestors 'self'" to interactive pages; relayed, it must add to the
+        // gateway's policy, not replace it.
+        using var c = gateway.Client("gw-csp");
+        var r = await c.GetAsync("/");
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        var policies = r.Headers.GetValues("Content-Security-Policy").ToList();
+        Assert.Contains(SecurityHeaders.ContentSecurityPolicy, policies);
+        Assert.All(policies, p => Assert.Contains("frame-ancestors 'self'", p, StringComparison.Ordinal));
+        Assert.Equal("nosniff", r.Headers.GetValues("X-Content-Type-Options").Single());
+    }
+
+    [Fact]
+    public async Task A_page_image_address_from_nobody_is_a_plain_404_at_the_gateway()
+    {
+        // WT-20: answered before any sign-in redirect and before any worker is started for it.
+        using var nobody = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = gateway.Base };
+        using var r = await nobody.GetAsync("/_chvd/pages/0123456789abcdef0123456789abcdef.png");
+        Assert.Equal(HttpStatusCode.NotFound, r.StatusCode);
+        Assert.Null(r.Headers.Location);
+
+        using var someone = gateway.Client("gw-img");
+        Assert.Equal(HttpStatusCode.NotFound, (await someone.GetAsync("/_chvd/pages/0123456789abcdef0123456789abcdef.png")).StatusCode); // signed in, unknown: relayed, 404
+    }
+
+    [Fact]
+    public async Task The_circuit_opens_only_from_the_portals_own_pages()
+    {
+        // WT-07: a foreign Origin (a sibling sub-domain counts as same-site for the cookie) is refused.
+        using var own = gateway.Client("gw-origin");
+        using var ok = await own.PostAsync("/_blazor/negotiate?negotiateVersion=1", null);
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+
+        foreach (var origin in new[] { "https://evil.example", "null" })
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Post, "/_blazor/negotiate?negotiateVersion=1");
+            req.Headers.Remove("Origin");
+            req.Headers.TryAddWithoutValidation("Origin", origin);
+            using var foreign = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = gateway.Base };
+            foreign.DefaultRequestHeaders.Add("X-Dev-User", "gw-origin");
+            Assert.Equal(HttpStatusCode.Forbidden, (await foreign.SendAsync(req)).StatusCode);
+        }
+
+        using var bare = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = gateway.Base };
+        bare.DefaultRequestHeaders.Add("X-Dev-User", "gw-origin");
+        Assert.Equal(HttpStatusCode.Forbidden, (await bare.PostAsync("/_blazor/negotiate?negotiateVersion=1", null)).StatusCode); // opening needs an Origin
+
+        // A closing page's beacon (Safari sends no usable Origin) still ends its circuit; a foreign one doesn't.
+        Assert.NotEqual(HttpStatusCode.Forbidden, (await bare.PostAsync("/_blazor/disconnect", new StringContent("circuitId=x"))).StatusCode);
+        using var evil = new HttpRequestMessage(HttpMethod.Post, "/_blazor/disconnect") { Content = new StringContent("circuitId=x") };
+        evil.Headers.TryAddWithoutValidation("Origin", "https://evil.example");
+        Assert.Equal(HttpStatusCode.Forbidden, (await bare.SendAsync(evil)).StatusCode);
     }
 }
 

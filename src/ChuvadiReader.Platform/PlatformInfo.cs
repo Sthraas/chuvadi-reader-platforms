@@ -63,7 +63,27 @@ public sealed record ShellChrome(
     bool NativeMenuBar,
     bool AccountMenu,
     bool TitleBarDrag,
-    int CornerRadiusPx);
+    int CornerRadiusPx)
+{
+    /// <summary>
+    /// The desktop's own button layout, followed exactly: which buttons, in which order, on which side
+    /// (Linux: GNOME/KDE via GTK's <c>gtk-decoration-layout</c>, e.g. close only, or close on the left and
+    /// maximise on the right). Null: the platform's usual set on the side <see cref="Buttons"/> names
+    /// (Windows, macOS).
+    /// </summary>
+    public WindowButtonLayout? ButtonLayout { get; init; }
+}
+
+/// <summary>One window button.</summary>
+public enum WindowButton
+{
+    Minimize,
+    Maximize,
+    Close,
+}
+
+/// <summary>Window buttons in order at each end of the top bar (either list may be empty).</summary>
+public sealed record WindowButtonLayout(IReadOnlyList<WindowButton> Left, IReadOnlyList<WindowButton> Right);
 
 /// <summary>
 /// What this host can do. The Ui hides or locks a control whose capability is false
@@ -123,7 +143,16 @@ public interface IPlatformInfo
 
     InputKinds Input { get; }
 
+    /// <summary>The window chrome the Ui draws. Can change at run time (Linux: the desktop's button layout,
+    /// GTK's <c>gtk-decoration-layout</c>, changed in GNOME Tweaks or KDE settings); see <see cref="ChromeChanged"/>.</summary>
     ShellChrome Chrome { get; }
+
+    /// <summary>
+    /// Raised after <see cref="Chrome"/> returns a new value (D-101). Raise it on the host's UI thread, as
+    /// <see cref="FormFactorChanged"/>; the Ui redraws the top bar (window buttons). Hosts whose chrome never
+    /// changes don't declare it: the default does nothing. The Ui listens only on non-Windows platforms.
+    /// </summary>
+    event Action? ChromeChanged { add { } remove { } }
 
     PlatformCapabilities Capabilities { get; }
 

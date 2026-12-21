@@ -9,11 +9,13 @@
 @inject PressService Press
 @inject DocumentPropertiesService DocProps
 @inject SessionService Session
+@inject ChuvadiReader.Platform.IPlatformInfo Platform
 @inject RedactRequestService RedactReq
 @inject BenchDropService BenchDrop
 @inject ChuvadiReader.Platform.IFileWriteBack WriteBack
 @inject ChuvadiReader.Platform.IAppPaths Paths
 @inject ChuvadiReader.Platform.IPlatformInfo Platform
+@inject ChuvadiReader.Platform.IPathLabels PathLabels
 @implements IAsyncDisposable
 
 <PageTitle>Chuvadi · Bench</PageTitle>
@@ -38,13 +40,18 @@
 
     @if (_status is not null)
     {
-        <div class="bench-status @(_error ? "err" : "ok")">
+        <div class="bench-status @(_error ? "err" : "ok") @(_statusNote is not null && !_error ? "has-note" : null)">
             @_status
             @if (_resultPath is not null && !_error)
             {
                 <button class="bench-status-open" @onclick="OpenResult">Open</button>
             }
             <button class="bench-status-x" @onclick="() => _status = null" aria-label="Dismiss"><Icon Name="x" Size="13" /></button>
+            @if (_statusNote is not null && !_error)
+            {
+                @* B-39 (D-210): on its own line, in body type *@
+                <div class="bench-savenote">@_statusNote</div>
+            }
         </div>
     }
 
@@ -59,13 +66,13 @@
             {
                 <div class="shelf-empty">
                     <Icon Name="folder" Size="20" />
-                    <span>Fetch a PDF to start.</span>
-                    <button class="bt bt-fetch" @onclick="FetchFile" disabled="@_fetching"><Icon Name="folder" Size="14" /> Fetch a file</button>
+                    <span>@ChuvadiReader.Ui.Components.Platform.PlatformText.FetchOrUpload(Platform, "Fetch a PDF to start.", "Upload a PDF to start.")</span>
+                    <button class="bt bt-fetch" @onclick="FetchFile" disabled="@_fetching"><Icon Name="folder" Size="14" /> @ChuvadiReader.Ui.Components.Platform.PlatformText.FetchOrUpload(Platform, "Fetch a file", "Upload a file")</button>
                 </div>
             }
             else if (BenchSvc.HasSources)
             {
-                <button class="shelf-add" @onclick="FetchFile" disabled="@_fetching" title="Fetch another PDF onto the shelf">
+                <button class="shelf-add" @onclick="FetchFile" disabled="@_fetching" title="@(ChuvadiReader.Ui.Components.Platform.PlatformText.FetchOrUpload(Platform, "Fetch another PDF onto the shelf", "Upload another PDF onto the shelf"))">
                     <Icon Name="folder" Size="14" /><span>Add a file</span>
                 </button>
                 <div class="shelf-zoom" title="Thumbnail size">
@@ -136,16 +143,14 @@
                         {
                             <div class="shelf-filter">
                                 <div class="sf-row">
-                                    <input class="sf-input" placeholder="Search this file…" value="@GetSrcQuery(s.Index)"
-                                           @oninput="e => SetSrcQuery(s.Index, e.Value?.ToString())"
+                                    <input class="sf-input" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Search this file…" @bind:get="GetSrcQuery(s.Index)" @bind:set="(string? v) => SetSrcQuery(s.Index, v)" @bind:event="oninput"
                                            @onkeydown="e => OnSearchKey(e, s.Index)" />
                                     <button class="sf-go" @onclick="() => RunSrcSearch(s.Index)" disabled="@_srcSearching.Contains(s.Index)" title="Search this file" aria-label="Search">
                                         @if (_srcSearching.Contains(s.Index)) { <span class="bspin sf-spin"></span> } else { <Icon Name="loupe" Size="13" /> }
                                     </button>
                                 </div>
                                 <div class="sf-row">
-                                    <input class="sf-input sf-range" placeholder="Pages e.g. 1-5, 8" value="@GetSrcRange(s.Index)"
-                                           @oninput="e => SetSrcRange(s.Index, e.Value?.ToString())"
+                                    <input class="sf-input sf-range" placeholder="Pages e.g. 1-5, 8" @bind:get="GetSrcRange(s.Index)" @bind:set="(string? v) => SetSrcRange(s.Index, v)" @bind:event="oninput"
                                            @onkeydown="e => OnRangeKey(e, s.Index)" />
                                     <button class="sf-go" @onclick="() => ApplyRange(s.Index)" title="Show only these pages" aria-label="Apply range"><Icon Name="check" Size="13" /></button>
                                     @if (BenchSvc.HasPageFilter(s.Index))
@@ -198,7 +203,10 @@
                 var sel = BenchSvc.SelectedInDesk(deskId);
                 <div class="desk @(_perRow == 3 ? "compact" : null)" style="@(desk.ColorHex is { } dcol ? $"--desk-accent:{dcol}" : "")">
                     <div class="desk-h">
+                        @if (!TouchDesks)
+                        {
                         <button class="desk-swatch @(desk.ColorHex is null ? "empty" : null)" style="@(desk.ColorHex is { } sc ? $"background:{sc}" : "")" @onclick="() => ToggleDeskPalette(deskId)" title="Desk colour" aria-label="Desk colour"></button>
+                        }
                         <input class="desk-name" value="@desk.Name"
                                @onchange="@(e => RenameDesk(deskId, e.Value?.ToString()))"
                                spellcheck="false" />
@@ -208,15 +216,18 @@
                         }
                         @if (desk.HeaderFooter is not null)
                         {
-                            <span class="desk-wm desk-hf" title="Header / footer set">HF</span>
+                            <span class="desk-wm desk-hf @(LibraryHolds.HeaderFooterHeld ? "held" : null)" title="@(LibraryHolds.HeaderFooterHeld ? "Header / footer set, left out until the next update" : "Header / footer set")">HF</span>
                         }
                         @if (desk.Numbering is not null)
                         {
                             <span class="desk-wm desk-num" title="@NumberingChipTitle(desk.Numbering)">№</span>
                         }
+                        @if (!TouchDesks)
+                        {
                         <button class="desk-wm desk-bm @(desk.AddBookmarks ? "on" : "off")" @onclick="() => BenchSvc.SetDeskBookmarks(deskId, !desk.AddBookmarks)" title="@(desk.AddBookmarks ? "Bookmarks added on Bind (one per source, originals nested) — click to turn off" : "No bookmarks on Bind — click to turn on")">BM</button>
+                        }
                         <span class="desk-count">@desk.Pages.Count pg</span>
-                        @if (!desk.IsEmpty)
+                        @if (!desk.IsEmpty && !TouchDesks)
                         {
                             <button class="desk-sel" @onclick="() => BenchSvc.SelectAllInDesk(deskId)" title="Select all pages on this desk (@Platform.Keys.Format("Ctrl A"))" aria-label="Select all">All</button>
                             <button class="desk-sel" @onclick="() => BenchSvc.InvertSelectionInDesk(deskId)" title="Invert selection on this desk" aria-label="Invert selection">Inv</button>
@@ -225,21 +236,88 @@
                         {
                             <span class="desk-wm desk-size-chip" title="Every page normalised to @desk.NormalizeSize at Bind / Export">@(desk.NormalizeSize == "Letter" ? "LTR" : "A4")</span>
                         }
+                        @if (!TouchDesks)
+                        {
                         <button class="desk-ord" @onclick="() => BenchSvc.MoveDesk(deskId, -1)" title="Move desk left" aria-label="Move left">&#8592;</button>
                         <button class="desk-ord" @onclick="() => BenchSvc.MoveDesk(deskId, 1)" title="Move desk right" aria-label="Move right">&#8594;</button>
                         <button class="desk-dup" @onclick="() => DuplicateDesk(deskId)" disabled="@(!BenchSvc.CanAddDesk)" title="Duplicate this desk (pages + settings)" aria-label="Duplicate desk"><Icon Name="copy" Size="13" /></button>
-                        @if (!desk.IsEmpty)
+                        }
+                        @if (!desk.IsEmpty && !TouchDesks)
                         {
                             <button class="desk-clear" @onclick="() => ClearDesk(deskId)" title="Delete all pages on this desk" aria-label="Delete all pages">Clear</button>
                         }
                         <button class="desk-more" @onclick="() => ToggleDeskMenu(deskId)" title="More desk actions" aria-label="More actions">⋯</button>
+                        @if (!TouchDesks)
+                        {
                         <button class="desk-del" @onclick="() => RemoveDesk(deskId)" title="Delete desk" aria-label="Delete desk"><Icon Name="trash" Size="14" /></button>
+                        }
                     </div>
                     @if (_deskMenu == deskId)
                     {
-                        <div class="desk-menu">
+                        @* AT-50 (D-245): the same items; on the phone and tablet a bottom sheet over the Shelf, as the
+                           phone's other menus, scrolling, every item reachable; on desktop the menu as before. *@
+                        RenderFragment deskItems = @<text>
                             <button @onclick="() => OpenDeskInReader(deskId)" disabled="@(_busy || desk.IsEmpty)"><Icon Name="reader" Size="13" /> Open in Reader</button>
-                            <button @onclick="() => SendDeskToRedact(deskId)" disabled="@(_busy || desk.IsEmpty)"><Icon Name="redact" Size="13" /> Send to Redact</button>
+                            @if (!LibraryHolds.RedactionHeld)   @* D-198: redaction is hidden until the next update *@
+                            {
+                                <button @onclick="() => SendDeskToRedact(deskId)" disabled="@(_busy || desk.IsEmpty)"><Icon Name="redact" Size="13" /> Send to Redact</button>
+                            }
+                            @if (TouchDesks)
+                            {
+                                @* Touch (Portal & Android 12f / 12i): the desk's footer actions live here, with their
+                                   labels, instead of a toolbar under every desk. *@
+                                <div class="desk-menu-sep"></div>
+                                @if (!desk.IsEmpty)
+                                {
+                                    <button @onclick="() => DeskMenuDo(() => BenchSvc.SelectAllInDesk(deskId))"><Icon Name="check" Size="13" /> Select all pages</button>
+                                    <button @onclick="() => DeskMenuDo(() => BenchSvc.InvertSelectionInDesk(deskId))"><Icon Name="refresh" Size="13" /> Invert selection</button>
+                                }
+                                <button @onclick="() => DeskMenuDo(() => BenchSvc.SetDeskBookmarks(deskId, !desk.AddBookmarks))"><Icon Name="bookmark" Size="13" /> Bookmarks on Bind: @(desk.AddBookmarks ? "on" : "off")</button>
+                                <button @onclick="() => DeskMenuDo(() => ToggleDeskPalette(deskId))"><Icon Name="circle" Size="13" /> Desk colour</button>
+                                <button @onclick="() => DeskMenuDo(() => BenchSvc.MoveDesk(deskId, -1))"><Icon Name="arrow-left" Size="13" /> Move desk left</button>
+                                <button @onclick="() => DeskMenuDo(() => BenchSvc.MoveDesk(deskId, 1))"><Icon Name="arrow-right" Size="13" /> Move desk right</button>
+                                <button @onclick="() => DeskMenuDo(() => DuplicateDesk(deskId))" disabled="@(!BenchSvc.CanAddDesk)"><Icon Name="copy" Size="13" /> Duplicate desk</button>
+                                <div class="desk-menu-sep"></div>
+                                <button @onclick="() => DeskMenuDo(() => FetchImageToDesk(deskId))"><Icon Name="file-image" Size="13" /> Image</button>
+                                <button @onclick="() => DeskMenuDo(() => AddBlank(deskId))"><Icon Name="file" Size="13" /> Blank page</button>
+                                <button @onclick="() => DeskMenuDo(() => ReverseDesk(deskId))" disabled="@(desk.Pages.Count < 2)"><Icon Name="rotate-ccw" Size="13" /> Reverse</button>
+                                <button @onclick="() => DeskMenuDo(() => SortDesk(deskId))" disabled="@(desk.Pages.Count < 2)"><Icon Name="menu" Size="13" /> Sort into source order</button>
+                                <button @onclick="() => DeskMenuDo(() => OpenImpose(deskId))" disabled="@(desk.IsEmpty || !BenchSvc.CanAddDesk)"><Icon Name="columns" Size="13" /> Impose</button>
+                                <button @onclick="() => DeskMenuDo(() => OpenNumbering(deskId))" disabled="@desk.IsEmpty"><Icon Name="hash" Size="13" /> Number pages</button>
+                                <select class="desk-menu-size" title="Normalise every page to this size at Bind / Export" @onchange="e => SetDeskSize(deskId, e.Value?.ToString())">
+                                    <option value="" selected="@string.IsNullOrEmpty(desk.NormalizeSize)">Size: original</option>
+                                    <option value="A4" selected="@(desk.NormalizeSize == "A4")">Size: A4</option>
+                                    <option value="Letter" selected="@(desk.NormalizeSize == "Letter")">Size: Letter</option>
+                                </select>
+                                <div class="desk-menu-sep"></div>
+                                <button @onclick="() => DeskMenuDo(() => OpenWatermark(deskId))"><Icon Name="watermark" Size="13" /> Watermark</button>
+                                <button class="@(LibraryHolds.HeaderFooterHeld ? "held" : null)" aria-disabled="@(LibraryHolds.HeaderFooterHeld ? "true" : null)" title="@(LibraryHolds.HeaderFooterHeld ? LibraryHolds.HeaderFooterBack : null)" @onclick="() => DeskMenuDo(() => OpenHeaderFooter(deskId))"><Icon Name="text-box" Size="13" /> Header / footer</button>
+                                <button @onclick="() => DeskMenuDo(() => OpenScatter(deskId))" disabled="@desk.IsEmpty"><Icon Name="split" Size="13" /> Scatter</button>
+                                <button @onclick="() => DeskMenuDo(() => OpenExport(deskId))" disabled="@desk.IsEmpty"><Icon Name="download" Size="13" /> Export</button>
+                                <button @onclick="() => DeskMenuDo(() => LiftDesk(deskId))" disabled="@(_busy || sel == 0)"><Icon Name="upload" Size="13" /> Lift@(sel > 0 ? $" ({sel})" : " selected")</button>
+                                @if (sel > 0)
+                                {
+                                    @* Touch (D-163): a page tile's hover actions, labelled, for the selected pages. The
+                                       single-page ones (split, crop, margins) show when exactly one page is selected. *@
+                                    <button @onclick="() => DeskMenuDo(() => BenchSvc.DuplicateSelected(deskId))"><Icon Name="copy" Size="13" /> Duplicate selected (@sel)</button>
+                                    <button @onclick="() => DeskMenuDo(() => BenchSvc.RotateSelected(deskId, clockwise: true))"><Icon Name="refresh" Size="13" /> Rotate selected (@sel)</button>
+                                    @if (sel == 1 && desk.Pages.FirstOrDefault(p => BenchSvc.IsSelected(p.Id)) is { } one)
+                                    {
+                                        var oneId = one.Id;
+                                        <button @onclick="() => DeskMenuDo(() => SplitHere(oneId))"><Icon Name="split" Size="13" /> Split desk at this page</button>
+                                        <button @onclick="() => DeskMenuDo(() => OpenCrop(oneId))" disabled="@one.IsBlank"><Icon Name="square" Size="13" /> @(one.Crop != null ? "Crop: edit or clear" : "Crop this page")</button>
+                                        <button @onclick="() => DeskMenuDo(() => OpenMargins(oneId))"><Icon Name="compress" Size="13" /> @(one.Margins != null ? "Margins: edit or clear" : "Add margins")</button>
+                                    }
+                                    <button @onclick="() => DeskMenuDo(() => DeleteSelected(deskId))"><Icon Name="trash" Size="13" /> Delete selected (@sel)</button>
+                                }
+                                <button @onclick="() => DeskMenuDo(() => BindDesk(deskId))" disabled="@(_busy || desk.IsEmpty)"><Icon Name="save" Size="13" /> Bind desk</button>
+                                <div class="desk-menu-sep"></div>
+                                @if (!desk.IsEmpty)
+                                {
+                                    <button @onclick="() => DeskMenuDo(() => ClearDesk(deskId))"><Icon Name="trash" Size="13" /> Delete all pages</button>
+                                }
+                                <button @onclick="() => DeskMenuDo(() => RemoveDesk(deskId))"><Icon Name="trash" Size="13" /> Delete desk</button>
+                            }
                             <div class="desk-menu-sep"></div>
                             <button @onclick="() => SaveDeskAsTemplate(deskId)" disabled="@_busy">Save as template…</button>
                             @if (_templates.Count == 0)
@@ -254,7 +332,17 @@
                                     <button class="desk-menu-tpl" @onclick="() => ApplyDeskTemplate(deskId, t)" disabled="@_busy" title="Apply &quot;@t.Name&quot; settings to this desk">@t.Name</button>
                                 }
                             }
-                        </div>
+                        </text>;
+                        @if (TouchDesks)
+                        {
+                            <ChuvadiReader.Ui.Components.Platform.Phone.PhoneSheet Title="@DeskSheetTitle(desk)" Action="Done" OnClose="CloseDeskMenu">
+                                <div class="desk-menu desk-menu-sheet">@deskItems</div>
+                            </ChuvadiReader.Ui.Components.Platform.Phone.PhoneSheet>
+                        }
+                        else
+                        {
+                            <div class="desk-menu">@deskItems</div>
+                        }
                     }
                     @if (_deskPalette == deskId)
                     {
@@ -300,9 +388,9 @@
                                                 var pgIndex = desk.Pages.IndexOf(pg);
                                                 var wmForPage = desk.Watermark is { } dw && (dw.AllPages || BenchSvc.IsSelected(pg.Id)) ? dw : null;
                                             }
-                                            @if (!pg.IsBlank && !pg.IsImage && (wmForPage is not null || desk.HeaderFooter is not null))
+                                            @if (!pg.IsBlank && !pg.IsImage && (wmForPage is not null || (desk.HeaderFooter is not null && !LibraryHolds.HeaderFooterHeld)))
                                             {
-                                                <StampPreview Watermark="wmForPage" HeaderFooter="desk.HeaderFooter"
+                                                <StampPreview Watermark="wmForPage" HeaderFooter="@(LibraryHolds.HeaderFooterHeld ? null : desk.HeaderFooter)"
                                                               PageNumber="pgIndex + 1" TotalPages="desk.Pages.Count"
                                                               FileName="@(string.IsNullOrWhiteSpace(desk.Name) ? "document.pdf" : desk.Name + ".pdf")" />
                                             }
@@ -352,9 +440,11 @@
                         }
                     </div>
 
+                    @if (!TouchDesks)
+                    {
                     <div class="desk-foot">
                         <div class="desk-foot-acts">
-                            <button class="bt sm" @onclick="() => FetchImageToDesk(deskId)" title="Fetch image"><Icon Name="file-image" Size="13" /><span class="btxt">Image</span></button>
+                            <button class="bt sm" @onclick="() => FetchImageToDesk(deskId)" title="@(ChuvadiReader.Ui.Components.Platform.PlatformText.FetchOrUpload(Platform, "Fetch image", "Upload image"))"><Icon Name="file-image" Size="13" /><span class="btxt">Image</span></button>
                             <button class="bt sm" @onclick="() => AddBlank(deskId)" title="Add blank page"><Icon Name="file" Size="13" /><span class="btxt">Blank</span></button>
                             <button class="bt sm" @onclick="() => ReverseDesk(deskId)" disabled="@(desk.Pages.Count < 2)" title="Reverse page order"><Icon Name="rotate-ccw" Size="13" /><span class="btxt">Reverse</span></button>
                             <button class="bt sm" @onclick="() => SortDesk(deskId)" disabled="@(desk.Pages.Count < 2)" title="Sort pages into source order"><Icon Name="menu" Size="13" /><span class="btxt">Sort</span></button>
@@ -374,13 +464,14 @@
                         }
                         <div class="desk-foot-out">
                             <button class="bt sm" @onclick="() => OpenWatermark(deskId)" title="Watermark"><Icon Name="watermark" Size="13" /><span class="btxt">Watermark</span></button>
-                            <button class="bt sm" @onclick="() => OpenHeaderFooter(deskId)" title="Header / footer"><Icon Name="text-box" Size="13" /><span class="btxt">Footer</span></button>
+                            <button class="bt sm @(LibraryHolds.HeaderFooterHeld ? "held" : null)" aria-disabled="@(LibraryHolds.HeaderFooterHeld ? "true" : null)" @onclick="() => OpenHeaderFooter(deskId)" title="@(LibraryHolds.HeaderFooterHeld ? LibraryHolds.HeaderFooterBack : "Header / footer")"><Icon Name="text-box" Size="13" /><span class="btxt">Footer</span></button>
                             <button class="bt sm" @onclick="() => OpenScatter(deskId)" disabled="@desk.IsEmpty" title="Scatter"><Icon Name="split" Size="13" /><span class="btxt">Scatter</span></button>
                             <button class="bt sm" @onclick="() => OpenExport(deskId)" disabled="@desk.IsEmpty" title="Export"><Icon Name="download" Size="13" /><span class="btxt">Export</span></button>
                             <button class="bt sm" @onclick="() => LiftDesk(deskId)" disabled="@(_busy || sel == 0)" title="Lift selected"><Icon Name="upload" Size="13" /><span class="btxt">Lift@(sel > 0 ? $" ({sel})" : "")</span></button>
                             <button class="bt sm bt-bind" @onclick="() => BindDesk(deskId)" disabled="@(_busy || desk.IsEmpty)" title="Bind desk"><Icon Name="save" Size="13" /><span class="btxt">Bind</span></button>
                         </div>
                     </div>
+                    }
                 </div>
             }
 
@@ -658,7 +749,7 @@
                 </div>
                 <p class="modal-body">Write every page of this desk as its own single-page PDF into:</p>
                 <div class="folder-row">
-                    <span class="folder-path" title="@_scatterFolder">@_scatterFolder</span>
+                    <span class="folder-path" title="@PathLabels.Describe(_scatterFolder)">@PathLabels.Describe(_scatterFolder)</span>
                     @if (Platform.Capabilities.PickFolders)
                     {
                         <button class="link" @onclick="ChangeScatterFolder">change…</button>
@@ -710,7 +801,7 @@
                 else
                 {
                     <div class="folder-row">
-                        <span class="folder-path" title="@_expFolder">@_expFolder</span>
+                        <span class="folder-path" title="@PathLabels.Describe(_expFolder)">@PathLabels.Describe(_expFolder)</span>
                         @if (Platform.Capabilities.PickFolders)
                     {
                         <button class="link" @onclick="ChangeExportFolder">change…</button>
@@ -873,7 +964,7 @@
                 </div>
                 <p class="modal-note">@PresetHint(_pressPreset)</p>
                 <div class="folder-row">
-                    <span class="folder-path" title="@_pressFolder">@_pressFolder</span>
+                    <span class="folder-path" title="@PathLabels.Describe(_pressFolder)">@PathLabels.Describe(_pressFolder)</span>
                     @if (Platform.Capabilities.PickFolders)
                     {
                         <button class="link" @onclick="ChangePressFolder">change…</button>
@@ -881,7 +972,7 @@
                 </div>
                 @if (_pressResult is { } r)
                 {
-                    <div class="press-result">Saved <b>@r.SavedPercent.ToString("0.#")%</b> · @Fmt(r.BeforeBytes) → @Fmt(r.AfterBytes)</div>
+                    <div class="press-result"><b>@r.SavedLabel</b> · @Fmt(r.BeforeBytes) → @Fmt(r.AfterBytes)</div>
                 }
                 <div class="modal-foot">
                     @if (_pressResult is not null)
@@ -932,7 +1023,7 @@
                     <span>Clear the bench?</span>
                     <button @onclick="() => _showReset = false" aria-label="Close"><Icon Name="x" Size="16" /></button>
                 </div>
-                <p class="modal-body">This removes every source and desk. Bound files already saved are untouched.</p>
+                <p class="modal-body">This removes every source and desk, here and the next time the app starts. Files already saved are untouched.</p>
                 <div class="modal-foot">
                     <span style="flex:1"></span>
                     <button class="ghost" @onclick="() => _showReset = false">Cancel</button>
@@ -1039,7 +1130,7 @@
                                 string? svgA = null;
                                 if (!cp.A.IsBlank && !cp.A.IsImage)
                                 {
-                                    BenchSvc.TryGetThumb(cp.A, out svgA);
+                                    BenchSvc.TryGetThumb(cp.A, large: true, out svgA);
                                 }
                             }
                             <div class="cmp-page" style="@PageAspectStyle(svgA);transform:rotate(@(cp.A.Rotation)deg)">
@@ -1065,7 +1156,7 @@
                                 string? svgB = null;
                                 if (!cp.B.IsBlank && !cp.B.IsImage)
                                 {
-                                    BenchSvc.TryGetThumb(cp.B, out svgB);
+                                    BenchSvc.TryGetThumb(cp.B, large: true, out svgB);
                                 }
                             }
                             <div class="cmp-page" style="@PageAspectStyle(svgB);transform:rotate(@(cp.B.Rotation)deg)">
@@ -1092,9 +1183,9 @@
     </div>
 
     <div class="mview-rails">
-        <SideRail Kind="tools" Heading="ARRANGE">
+        <SideRail Kind="tools" Heading="TOOLS" Label="ARRANGE">
             <RailButton Icon="shelf" Label="Shelf" Active="!_shelfHidden" OnClick="() => _shelfHidden = !_shelfHidden" />
-            <RailButton Icon="folder" Label="Fetch file" Disabled="@(_busy || _fetching)" OnClick="FetchFile" />
+            <RailButton Icon="folder" Label="@(ChuvadiReader.Ui.Components.Platform.PlatformText.FetchOrUpload(Platform, "Fetch file", "Upload file"))" Disabled="@(_busy || _fetching)" OnClick="FetchFile" />
             <RailButton Icon="plus" Label="Add desk" Disabled="@(_busy || !BenchSvc.CanAddDesk)" DisabledReason="@(BenchSvc.CanAddDesk ? null : "30-desk limit reached")" OnClick="AddDesk" />
             <RailButton Icon="page-add" Label="Blank page" Disabled="@(_busy || FocusDeskId is null)" OnClick="AddBlankToFocused" />
             <RailSep />
@@ -1143,6 +1234,11 @@
     private string? _resultPath;
 
     private Guid? _deskMenu;
+
+    /// <summary>AT-50: the desk's actions sheet is titled with the desk's name.</summary>
+    private static string DeskSheetTitle(Desk desk) => string.IsNullOrWhiteSpace(desk.Name) ? "Desk" : desk.Name;
+
+    private void CloseDeskMenu() => _deskMenu = null;
     private bool _sessionMenu;
     private List<DeskTemplateDto> _templates = new();
     private int _perRow = 1;
@@ -1189,6 +1285,14 @@
     protected override async Task OnInitializedAsync()
     {
         BenchSvc.EnsureDesk();
+        // D-203: the desks kept at the last close come back the first time Arrange is opened in this run.
+        await BenchSvc.EnsureRestoredAsync();
+        if (BenchSvc.RestoreResult is { } back)
+        {
+            _error = false;
+            _status = $"Your desks are back. Skipped {back.SourcesMissing} missing source(s) and {back.PagesSkipped} page(s): {string.Join("; ", back.Warnings.Take(4))}{(back.Warnings.Count > 4 ? "…" : "")}";
+        }
+
         BenchSvc.Changed += OnBenchChanged;
         ShellPublish();
         BenchDrop.SetBenchActive(true);
@@ -1229,6 +1333,11 @@
             {
                 await BenchSvc.AddSourceAsync(p, System.IO.Path.GetFileName(p));
                 added++;
+            }
+            catch (BenchService.NeedsPasswordException ex)
+            {
+                _error = true;
+                _status = ex.Message;   // D-207: cancelled at the password card
             }
             catch (Exception ex)
             {
@@ -1356,7 +1465,18 @@
         {
             foreach (var path in paths)
             {
-                await BenchSvc.AddSourceAsync(path, System.IO.Path.GetFileName(path));
+                try
+                {
+                    await BenchSvc.AddSourceAsync(path, System.IO.Path.GetFileName(path));
+                }
+                catch (BenchService.NeedsPasswordException ex)
+                {
+                    _status = ex.Message; _error = true;   // D-207: cancelled at the password card; the others still go on
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _status = $"Couldn't add {System.IO.Path.GetFileName(path)}: {ex.Message}"; _error = true;
+                }
             }
         }
         finally
@@ -1372,7 +1492,9 @@
         if (paths.Count == 0) return;
         foreach (var path in paths)
         {
-            BenchSvc.AddImageToDesk(deskId, path);
+            // CR70 / CR71: a damaged or enormous image is said and left out; the others still go on.
+            try { BenchSvc.AddImageToDesk(deskId, path); }
+            catch (InvalidOperationException ex) { _status = ex.Message; _error = true; _resultPath = null; }
         }
     }
 
@@ -1593,6 +1715,21 @@
         _status = $"Applied template \"{template.Name}\" to the desk.";
     }
 
+    // Tablet and phone: the desk footer's actions are in the desk's ··· menu (TouchDesks).
+    private bool TouchDesks => Platform.FormFactor != ChuvadiReader.Platform.FormFactor.Desktop;
+
+    private void DeskMenuDo(Action act)
+    {
+        _deskMenu = null;
+        act();
+    }
+
+    private Task DeskMenuDo(Func<Task> act)
+    {
+        _deskMenu = null;
+        return act();
+    }
+
     private async Task OpenDeskInReader(Guid deskId) => await BindDeskAndRoute(deskId, toRedact: false);
 
     private async Task SendDeskToRedact(Guid deskId) => await BindDeskAndRoute(deskId, toRedact: true);
@@ -1605,6 +1742,7 @@
         {
             return;
         }
+        if (!await PageOpsOkAsync(deskId)) return;   // D-198
 
         _busy = true;
         _busyLabel = toRedact ? "Sending to Redact…" : "Opening in Reader…";
@@ -1695,9 +1833,9 @@
 
         foreach (var page in new[] { p.A, p.B })
         {
-            if (!page.IsBlank && !page.IsImage && !BenchSvc.TryGetThumb(page, out _))
+            if (!page.IsBlank && !page.IsImage && !BenchSvc.TryGetThumb(page, large: true, out _))
             {
-                await BenchSvc.RenderThumbAsync(page);
+                await BenchSvc.RenderThumbAsync(page, large: true);   // D-226
             }
         }
 
@@ -1821,9 +1959,25 @@
         var page = BenchSvc.Desks.SelectMany(d => d.Pages).FirstOrDefault(p => p.Id == pageId);
         if (page is null || page.IsBlank) return;
         _cropPageId = pageId;
-        _cropThumb = BenchSvc.TryGetThumb(page, out var svg) ? FitCropSvg(svg) : null;
+        _cropThumb = BenchSvc.TryGetThumb(page, large: true, out var svg) ? FitCropSvg(svg) : null;
         _cropDrawing = false; _cropHasSel = false;
         _selX = _selY = _selW = _selH = 0; _cropOvW = _cropOvH = 0;
+        if (_cropThumb is null && !page.IsImage) _ = DrawCropThumbAsync(page);   // D-226: drawn now, at Crop's size
+    }
+
+    private async Task DrawCropThumbAsync(BenchPage page)
+    {
+        try
+        {
+            var svg = await BenchSvc.RenderThumbAsync(page, large: true);
+            if (_cropPageId != page.Id) return;   // closed or another page meanwhile
+            _cropThumb = FitCropSvg(svg);
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The crop box still works on an empty page; the page shows when it can be drawn.
+        }
     }
 
     // The library emits the page SVG at natural size with units (e.g. width="612pt").
@@ -2056,8 +2210,60 @@
         return result.Count == 0 ? null : result;
     }
 
+    // D-198, until Pdf 3.35.1: every page operation asks first, naming what each file will lose. The files asked
+    // about are the ones this desk (or, for all desks, any desk) takes pages from; each is asked about once per run.
+    // D-223: the same call asks which lock the new file gets when the desk's PDFs are locked in different ways. AR18: before a Bind (numbers: the operation stamps the desk's page numbers),
+    // a desk whose numbering and footer both show the page number asks which to keep, for this Bind only.
+    private async Task<bool> PageOpsOkAsync(Guid? deskId, bool numbers = true)
+    {
+        var desks = BenchSvc.Desks.Where(d => (deskId is null || d.Id == deskId) && !d.IsEmpty).ToList();
+        if (!numbers)
+        {
+            return await Shell.ConfirmPageOperationAsync(desks.SelectMany(d => d.Pages).Select(pg => pg.SourcePath));
+        }
+
+        // AT-33: text a stamp can't hold is refused before anything is picked, so no empty file is left behind.
+        foreach (var desk in desks)
+        {
+            if (ChuvadiReader.Core.Documents.StampService.TextNotHeld(desk.Watermark, desk.HeaderFooter, desk.Numbering, desk.Pages.Count) is { } why)
+            {
+                _status = why; _error = true; _resultPath = null;
+                StateHasChanged();
+                return false;
+            }
+        }
+
+        if (!await Shell.ConfirmPageOperationAsync(desks.SelectMany(d => d.Pages).Select(pg => pg.SourcePath))) return false;
+        if (desks.Any(ChuvadiReader.Core.Reader.BenchService.HeaderFooterLeftOut)) Shell.Notify(LibraryHolds.HeaderFooterLeftOut);   // D-225
+        foreach (var desk in desks)
+        {
+            var slots = ChuvadiReader.Core.Reader.BenchService.FooterPageNumberSlots(desk);
+            if (slots.Count == 0) continue;
+            var picked = await Shell.AskChoiceAsync(TwoPageNumbersQuestion(desk, slots));
+            if (picked is not { } i) return false;
+            BenchSvc.SetPageNumberChoice(desk.Id, (ChuvadiReader.Core.Reader.PageNumberChoice)i);
+        }
+
+        return true;
+    }
+
+    private static ChuvadiReader.Core.Reader.ChoiceQuestion TwoPageNumbersQuestion(ChuvadiReader.Core.Reader.Desk desk, IReadOnlyList<string> slots)
+    {
+        var name = string.IsNullOrWhiteSpace(desk.Name) ? "This desk" : $"“{desk.Name.Trim()}”";
+        var shown = string.Join("”, “", slots);
+        return new(
+            "Two page numbers on each page",
+            $"{name} has page numbering on, and its footer also shows the page number. What should the new file have? This is for this file only; the desk keeps its settings.",
+            [
+                new("Both", "Page numbering and the footer, as set."),
+                new("Page numbering only", $"The footer’s “{shown}” is left out; the rest of the footer stays."),
+                new("Footer only", "Page numbering is left out."),
+            ]);
+    }
+
     private async Task BindDesk(Guid deskId)
     {
+        if (!await PageOpsOkAsync(deskId)) return;   // D-198
         var path = await Picker.PickSavePdfAsync(BenchSvc.SuggestName(deskId) + ".pdf");
         if (string.IsNullOrWhiteSpace(path)) return;
         await RunSave(() => BenchSvc.BindDeskAsync(deskId, path!), path!, "Bound", "Binding desk…");
@@ -2065,6 +2271,7 @@
 
     private async Task LiftDesk(Guid deskId)
     {
+        if (!await PageOpsOkAsync(deskId)) return;   // D-198
         var path = await Picker.PickSavePdfAsync(BenchSvc.SuggestName(deskId) + "-lift.pdf");
         if (string.IsNullOrWhiteSpace(path)) return;
         await RunSave(() => BenchSvc.LiftDeskAsync(deskId, path!), path!, "Lifted", "Lifting pages…");
@@ -2072,6 +2279,7 @@
 
     private async Task BindAll()
     {
+        if (!await PageOpsOkAsync(null)) return;   // D-198
         var folder = await Picker.PickFolderAsync();
         if (string.IsNullOrWhiteSpace(folder)) return;
         _busy = true; _busyLabel = "Binding all desks…"; _status = null; _error = false; StateHasChanged();
@@ -2080,7 +2288,7 @@
         {
             var n = await BenchSvc.BindAllAsync(folder!);
             if (n > 0) await WriteBack.DeliverOrThrowAsync(folder);
-            _status = n == 0 ? "Nothing to bind." : $"Bound {n} desk{(n == 1 ? "" : "s")} into {folder}";
+            _status = n == 0 ? "Nothing to bind." : $"Bound {n} desk{(n == 1 ? "" : "s")} into {PathLabels.Describe(folder)}";
             _resultPath = null;
         }
         catch (Exception ex) { _status = ex.Message; _error = true; }
@@ -2089,6 +2297,7 @@
 
     private async Task CombineAll()
     {
+        if (!await PageOpsOkAsync(null)) return;   // D-198
         var path = await Picker.PickSavePdfAsync("Combined.pdf");
         if (string.IsNullOrWhiteSpace(path)) return;
         _busy = true; _busyLabel = "Combining all desks…"; _status = null; _error = false; StateHasChanged();
@@ -2097,7 +2306,7 @@
         {
             var n = await BenchSvc.CombineAllAsync(path!);
             if (n > 0) await WriteBack.DeliverOrThrowAsync(path);
-            _status = n == 0 ? "Nothing to combine." : $"Combined {n} desk{(n == 1 ? "" : "s")} → {System.IO.Path.GetFileName(path)}";
+            _status = n == 0 ? "Nothing to combine." : $"Saved → {System.IO.Path.GetFileName(path)} · {n} desk{(n == 1 ? "" : "s")} combined";   // D-232
             _resultPath = n == 0 ? null : path;
         }
         catch (Exception ex) { _status = ex.Message; _error = true; }
@@ -2106,18 +2315,21 @@
 
     private async Task RunSave(Func<Task> action, string path, string verb, string? busyLabel = null)
     {
-        _busy = true; _busyLabel = busyLabel ?? "Working…"; _status = null; _error = false; StateHasChanged();
+        _busy = true; _busyLabel = busyLabel ?? "Working…"; _status = null; _statusNote = null; _error = false; StateHasChanged();
         await Task.Yield();
         try
         {
             await action();
             await WriteBack.DeliverOrThrowAsync(path);
-            _status = $"{verb} → {System.IO.Path.GetFileName(path)}";
+            _status = $"Saved → {System.IO.Path.GetFileName(path)}";   // D-232: every save says where it went
+            _statusNote = verb == "Bound" ? BenchSvc.LastWriteNote : null;
             _resultPath = path;
         }
         catch (Exception ex) { _status = ex.Message; _error = true; }
         finally { _busy = false; _busyLabel = null; StateHasChanged(); }
     }
+
+    private string? _statusNote;   // B-39
 
     private void OpenResult()
     {
@@ -2357,8 +2569,7 @@
         </select>
         @if (GetKey(band, slot) == "custom")
         {
-            <input class="modal-input hf-slot-custom" placeholder="text" value="@GetBand(band, slot)"
-                   @oninput="e => SetBand(band, slot, e.Value?.ToString() ?? string.Empty)" disabled="@(!BandOn(band))" />
+            <input class="modal-input hf-slot-custom" placeholder="text" @bind:get="GetBand(band, slot)" @bind:set="(string? v) => SetBand(band, slot, v ?? string.Empty)" @bind:event="oninput" disabled="@(!BandOn(band))" />
         }
     </div>;
 
@@ -2422,6 +2633,13 @@
 
     private void OpenHeaderFooter(Guid deskId)
     {
+        if (LibraryHolds.HeaderFooterHeld)
+        {
+            // D-225 (1): held, as D-198 holds redaction; a tap still answers with the reason (D-187).
+            Shell.Notify(LibraryHolds.HeaderFooterBack);
+            return;
+        }
+
         _deskMenu = null;
         var hf = BenchSvc.FindDesk(deskId)?.HeaderFooter;
         _hfQuick = hf?.QuickMode ?? true;
@@ -2513,6 +2731,7 @@
 
     private async Task RunImpose(Guid deskId)
     {
+        if (!await PageOpsOkAsync(deskId)) return;   // D-198
         _impBusy = true; _status = null; _error = false; StateHasChanged();
         await Task.Yield();
         try
@@ -2636,13 +2855,14 @@
 
     private async Task RunScatter(Guid deskId)
     {
+        if (!await PageOpsOkAsync(deskId, numbers: false)) return;   // D-198
         _busy = true; StateHasChanged();
         try
         {
             var n = await BenchSvc.ScatterDeskAsync(deskId, _scatterFolder);
             if (n > 0) await WriteBack.DeliverOrThrowAsync(_scatterFolder);
             _scatterDesk = null;
-            _status = $"Scattered {n} page{(n == 1 ? "" : "s")} into {_scatterFolder}";
+            _status = $"Scattered {n} page{(n == 1 ? "" : "s")} into {PathLabels.Describe(_scatterFolder)}";
             _error = false; _resultPath = null;
         }
         catch (Exception ex) { _status = ex.Message; _error = true; }
@@ -2676,6 +2896,7 @@
 
     private async Task RunExport(Guid deskId)
     {
+        if (!await PageOpsOkAsync(deskId, numbers: _expPdf)) return;   // D-198
         if (_expPdf)
         {
             var path = await Picker.PickSavePdfAsync(SafeFileName(DeskName(deskId)));
@@ -2698,7 +2919,7 @@
 
                 await WriteBack.DeliverOrThrowAsync(path);
                 _expDesk = null;
-                _status = $"Exported PDF: {System.IO.Path.GetFileName(path)}";
+                _status = $"Saved → {System.IO.Path.GetFileName(path)}";   // D-232
                 _error = false; _resultPath = path;
             }
             catch (Exception ex) { _status = ex.Message; _error = true; }
@@ -2712,7 +2933,7 @@
             var n = await BenchSvc.ExportDeskAsync(deskId, _expFolder, _expFormat, _expDpi, _expSelectedOnly);
             if (n > 0) await WriteBack.DeliverOrThrowAsync(_expFolder);
             _expDesk = null;
-            _status = $"Exported {n} image{(n == 1 ? "" : "s")} into {_expFolder}";
+            _status = $"Saved {n} image{(n == 1 ? "" : "s")} → {PathLabels.Describe(_expFolder)}";   // D-232
             _error = false; _resultPath = null;
         }
         catch (Exception ex) { _status = ex.Message; _error = true; }
@@ -2864,6 +3085,7 @@
             }
         }
         catch (JSException) { }
+        catch (JSDisconnectedException) { }   // the page's connection is already gone (closed, reloaded)
         catch (InvalidOperationException) { }
         _ref?.Dispose();
     }

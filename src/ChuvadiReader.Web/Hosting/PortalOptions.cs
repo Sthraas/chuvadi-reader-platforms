@@ -60,6 +60,10 @@ public sealed class PortalOptions
     /// Empty hides the line.</summary>
     public string? TermsUrl { get; set; } = "/terms";
 
+    /// <summary>"Privacy" beside "Terms of use" on the sign-in page and in the account menu: the portal's
+    /// privacy notice, served before sign-in (D-86, D-97). Empty hides it.</summary>
+    public string? PrivacyUrl { get; set; } = "/privacy";
+
     /// <summary>"Account settings" in the account menu: Sangam's own self-service page (D-35). Empty hides the item.</summary>
     public string? AccountSettingsUrl { get; set; }
 
@@ -87,6 +91,10 @@ public sealed class PortalOptions
 
     /// <summary>Worker mode only, set by the gateway: the user key of the one person this worker serves.</summary>
     public string? WorkerOwner { get; set; }
+
+    /// <summary>Worker mode only, set by the gateway (W-3, W-4): the person's recent reader stops and refused file
+    /// fingerprints, which this worker's engine ledger starts from.</summary>
+    public string? LedgerSeed { get; set; }
 }
 
 /// <summary>Per-person worker processes (section <c>Portal:Workers</c>).</summary>
@@ -103,15 +111,29 @@ public sealed class WorkerOptions
     /// <summary>Hard memory cap of one worker's managed heap, in MB (<c>DOTNET_GCHeapHardLimit</c>).</summary>
     public int MemoryLimitMB { get; set; } = 1536;
 
+    /// <summary>W-1, W-15: the kernel's cap on one worker's whole memory (its memory group's <c>memory.max</c>; no
+    /// swap), in MB, above the heap cap so the heap cap is met first and this is the backstop. 0: the heap cap
+    /// plus 256 MB. Only where memory groups are on.</summary>
+    public int GroupLimitMB { get; set; }
+
+    /// <summary>The worker group's cap in bytes (<see cref="GroupLimitMB"/>, or the heap cap plus 256 MB).</summary>
+    public long GroupLimitBytes => (GroupLimitMB > 0 ? GroupLimitMB : (long)MemoryLimitMB + 256) * 1024 * 1024;
+
     /// <summary>Most people signed in at once; more get a "the portal is full" page.</summary>
     public int MaxWorkers { get; set; } = 40;
 
     /// <summary>How long a worker may take to start.</summary>
     public TimeSpan StartTimeout { get; set; } = TimeSpan.FromSeconds(30);
 
-    /// <summary>A worker with no open tab and no request for this long is stopped (its files go with it).</summary>
+    /// <summary>A worker with no connection, no signed-in session's documents (D-174) and no request for this
+    /// long is stopped (its files go with it).</summary>
     public TimeSpan IdleStop { get; set; } = TimeSpan.FromMinutes(2);
 
     /// <summary>How often the gateway checks its workers.</summary>
     public TimeSpan CheckInterval { get; set; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>The longest the gateway waits for a worker's answer to one of its own calls (end a session,
+    /// show a warning, announce a restart, health). A worker that hasn't answered by then counts as not
+    /// reached: the call is logged and given up, so nothing else waits behind it (WT-24).</summary>
+    public TimeSpan ControlTimeout { get; set; } = TimeSpan.FromSeconds(10);
 }

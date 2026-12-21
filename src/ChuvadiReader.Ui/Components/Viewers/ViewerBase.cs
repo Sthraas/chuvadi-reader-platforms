@@ -4,6 +4,10 @@ using Microsoft.JSInterop;
 
 namespace ChuvadiReader.Ui.Components.Viewers;
 
+/// <summary>How a text-type file was read: the encoding's name and code page, whether the person chose it, and how
+/// many bytes do not fit it (D-191). An empty <see cref="Name"/> means the file could not be read that way.</summary>
+public sealed record ViewerEncoding(string Path, string Name, int CodePage, bool Chosen, int BytesNotFitting);
+
 /// <summary>
 /// Common contract of the view-only viewers (D-07, D-09): DocxView, XlsxView, MarkdownView,
 /// TextView and HtmlView. The Reader hosts one per non-PDF tab and drives it through these
@@ -12,6 +16,39 @@ namespace ChuvadiReader.Ui.Components.Viewers;
 /// </summary>
 public abstract class ViewerBase : ComponentBase, IAsyncDisposable
 {
+    [Inject] private IServiceProvider ViewerServices { get; set; } = default!;
+
+    /// <summary>A web or mail link was clicked in a viewer (HTML, Markdown, Word). Nothing opens until the person
+    /// confirms; then the system browser / mail app opens it, outside Chuvadi (BUG-01: Markdown opened at once).</summary>
+    [JSInvokable]
+    public Task OnExternalLink(string url)
+    {
+        if (!ChuvadiReader.Core.Window.IExternalLinks.IsAllowed(url)) return Task.CompletedTask;
+        var shell = ViewerServices.GetService(typeof(ChuvadiReader.Core.Reader.ShellService)) as ChuvadiReader.Core.Reader.ShellService;
+        var links = ViewerServices.GetService(typeof(ChuvadiReader.Core.Window.IExternalLinks)) as ChuvadiReader.Core.Window.IExternalLinks;
+        if (shell is null) return Task.CompletedTask;
+        var shown = DisplayUrl(url);
+        if (links is null || !links.IsAvailable)
+        {
+            shell.Notify($"This link goes outside Chuvadi: {shown}");
+            return Task.CompletedTask;
+        }
+
+        shell.Notify($"Open {shown} in your browser?", false, "Open", async () =>
+        {
+            if (!await links.OpenAsync(url)) shell.Notify($"Couldn't open {shown}.", isError: true);
+        });
+        return Task.CompletedTask;
+    }
+
+    private static string DisplayUrl(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u)) return url;
+        if (u.Scheme == Uri.UriSchemeMailto) return u.UserInfo.Length > 0 ? $"{u.UserInfo}@{u.Host}" : url;
+        var s = u.Host + (u.AbsolutePath == "/" ? "" : u.AbsolutePath);
+        return s.Length > 60 ? s[..57] + "…" : s;
+    }
+
     [Inject] protected IJSRuntime JS { get; set; } = default!;
 
     /// <summary>The file to show. Changing it loads the new file.</summary>
@@ -42,6 +79,17 @@ public abstract class ViewerBase : ComponentBase, IAsyncDisposable
 
     /// <summary>One-line description for the status bar, e.g. "Markdown · rendered · 186 words".</summary>
     [Parameter] public EventCallback<string> OnStatus { get; set; }
+
+    /// <summary>Text, Markdown and HTML: read the file as this code page (one of
+    /// <see cref="TextEncodings.All"/>); null works the encoding out from the file. Changing it reads the same
+    /// bytes again; the file is never changed (D-191).</summary>
+    [Parameter] public int? CodePage { get; set; }
+
+    /// <summary>Text, Markdown and HTML: how the file was read, fired after each load.</summary>
+    [Parameter] public EventCallback<ViewerEncoding> OnEncoding { get; set; }
+
+    /// <summary>"Stop opening" on a slow open (B-08b): the Reader closes the tab.</summary>
+    [Parameter] public EventCallback OnStopOpening { get; set; }
 
     /// <summary>Go to page / section / line / sheet <paramref name="index"/> (1-based).</summary>
     public abstract Task GoToAsync(int index);
@@ -132,17 +180,70 @@ public abstract class ViewerBase : ComponentBase, IAsyncDisposable
     protected Task ReportStatusAsync(string status) =>
         OnStatus.HasDelegate ? OnStatus.InvokeAsync(status) : Task.CompletedTask;
 
-    /// <summary>Friendly message for a load failure.</summary>
-    protected static string Describe(Exception ex, string kind) => ex switch
+    protected Task ReportEncodingAsync(TextDocument doc) =>
+        OnEncoding.HasDelegate
+            ? OnEncoding.InvokeAsync(new ViewerEncoding(doc.Path, doc.EncodingName, doc.CodePage, doc.EncodingChosen, doc.BytesNotFitting))
+            : Task.CompletedTask;
+
+    /// <summary>The file could not be read as text (for one, a UTF-16 file with no mark looks like binary data).
+    /// The Reader still offers the encodings, since choosing the right one is the way to open it.</summary>
+    protected Task ReportEncodingFailedAsync(string path) =>
+        OnEncoding.HasDelegate
+            ? OnEncoding.InvokeAsync(new ViewerEncoding(path, "", 0, CodePage is not null, 0))
+            : Task.CompletedTask;
+
+    /// <summary>A load failure as WT-10 words it (B-25): a plain sentence, and the system's own text as the detail
+    /// shown under a collapsed Details. <paramref name="what"/> is "a Word document", "an Excel workbook", ….
+    /// B-44: notes whether the file stopped the reader, so its card offers Try again.</summary>
+    protected (string Text, string? Detail) Describe(Exception ex, string what)
     {
-        DocumentViewException dve => dve.Message,
-        _ => $"Couldn't open this {kind}: {ex.Message}",
+        StoppedReader = ex is Core.Engine.EngineStoppedException;
+        return Words(ex, what);
+    }
+
+    private static (string Text, string? Detail) Words(Exception ex, string what) => ex switch
+    {
+        DocumentViewException dve => (dve.Message, dve.InnerException?.Message),
+        Core.Engine.EngineStoppedException stop => (Core.Engine.EngineStop.From(stop).ViewerText, Core.Engine.EngineStop.From(stop).Detail),   // D-202 step 2; B-44: no marks line
+        IOException or UnauthorizedAccessException => (Core.Reader.TabsService.CantRead, ex.Message),
+        _ => ($"This file is damaged or isn't {what} Chuvadi can read.", ex.Message),
     };
+
+    /// <summary>B-44 (D-247 A): the last load failed because the file stopped Chuvadi's reader (the engine).</summary>
+    protected bool StoppedReader { get; private set; }
+
+    /// <summary>B-44: reads the file again through a new engine, as a PDF's Try again does. Each viewer re-runs its load.</summary>
+    protected abstract Task RetryAsync();
+
+    /// <summary>B-44: the card's Try again, when the file stopped the reader; none otherwise.</summary>
+    protected EventCallback RetryCallback => StoppedReader
+        ? EventCallback.Factory.Create(this, async () =>
+        {
+            StoppedReader = false;
+            await RetryAsync();
+            StateHasChanged();
+        })
+        : default;
 
     protected virtual ValueTask DisposeCoreAsync() => ValueTask.CompletedTask;
 
+    private CancellationTokenSource? _loadCancel;
+
+    /// <summary>
+    /// B-08b (D-136): a token for one load, handed to the library. It is cancelled when the next load starts,
+    /// when the viewer goes away (the tab closed, "Stop opening"), and after <see cref="SlowOpenNote.GiveUpAfter"/>,
+    /// when the slow-open note gives up; the library then stops reading within a moment.
+    /// </summary>
+    protected CancellationToken NewLoadToken()
+    {
+        _loadCancel?.Cancel();
+        _loadCancel = new CancellationTokenSource(SlowOpenNote.GiveUpAfter);
+        return _loadCancel.Token;
+    }
+
     public async ValueTask DisposeAsync()
     {
+        _loadCancel?.Cancel();
         if (_disposed) return;
         try { await DisposeCoreAsync(); } catch { /* teardown */ }
         _disposed = true;

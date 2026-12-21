@@ -1,11 +1,15 @@
 @*
-    Excel (.xlsx), view-only (D-07). XlsxViewService's sheets as a grid: column letters, row numbers,
-    column widths, cell styles, frozen header rows, sheet tabs along the bottom, and the Grid / As
+    Excel (.xlsx), view-only (D-07). XlsxViewService's sheets as a grid: column letters, row numbers, the
+    file's column widths and row heights, hidden rows and columns, merged cells, borders and fills, rich text,
+    data bars and icons, frozen rows and columns, sheet tabs along the bottom (hidden sheets dimmed), and the Grid / As
     printed toggle (As printed waits for the Layout library). Password-protected workbooks show the
     unlock card; the password lives only in this component. Counter unit: sheet.
+    D-161: every cell shows its display text (its number format, by Chuvadi.Sheets, in the system culture);
+    copy, Find and the value bar use the value the file stores (hover a cell, or click or tap it).
 *@
 @inherits ViewerBase
 @inject XlsxViewService Xlsx
+@inject ChuvadiReader.Platform.IPlatformInfo PlatformInfo
 
 <div class="xv">
     @if (_locked)
@@ -14,53 +18,95 @@
     }
     else if (_error is not null)
     {
-        <ViewerMessage IconName="warning" Error="true" Text="@_error" />
+        <ViewerMessage IconName="warning" Error="true" Text="@_error" Detail="@_errorDetail" OnClose="OnStopOpening" OnRetry="RetryCallback" />
     }
     else if (_wb is null)
     {
-        @if (!string.IsNullOrEmpty(Path)) { <ViewerMessage IconName="clock" Text="Opening…" /> }
+        @if (!string.IsNullOrEmpty(Path)) { <ViewerMessage IconName="clock" Text="Opening…" /><SlowOpenNote OnStop="OnStopOpening" /> }
     }
     else
     {
-        var s = _wb.Sheets[_active];
-        var lastRow = Math.Min(Math.Max(s.LastRow + 2, 24), 5000);
-        var lastCol = Math.Min(Math.Max(s.LastCol + 1, 12), 256);
-        <div class="xv-gridwrap" @ref="_scroll">
-            <table class="xv-grid" style="zoom:@Css(Scale)">
-                <thead>
-                    <tr>
-                        <th class="xv-corner"></th>
-                        @for (int c = 1; c <= lastCol; c++)
-                        {
-                            <th class="xv-colhdr" style="@ColWidthStyle(s, c)">@ColLetter(c)</th>
-                        }
-                    </tr>
-                </thead>
-                <tbody>
-                    @for (int r = 1; r <= lastRow; r++)
-                    {
-                        <tr>
-                            <th class="xv-rowhdr">@r</th>
-                            @for (int c = 1; c <= lastCol; c++)
-                            {
-                                var cell = Cell(r, c);
-                                <td class="xv-cell @(cell is null ? "empty" : null) @(s.FreezeRows > 0 && r <= s.FreezeRows ? "frozen-row" : null) @(cell is not null && _hits.Contains((r, c)) ? "hit" : null)"
-                                    style="@CellStyle(cell)">@cell?.Text</td>
-                            }
-                        </tr>
-                    }
-                </tbody>
-            </table>
+        var s = Cur;
+        var g = _grid!;
+        var zoom = Zoom(s);
+        <div class="xv-valbar" hidden aria-live="polite"><span class="xv-val-addr"></span><span class="xv-val-text"></span><span class="xv-val-more"></span></div>
+        @* The grid is drawn as a window onto the sheet: only the rows and columns on screen exist as elements
+           (B-09/B-10, E-05), each cell placed at the offset its row heights and column widths give (E-06 to E-08),
+           so a sheet of any size, with hidden rows, merged cells and its own sizes, is shown as the file holds it. *@
+        <div class="xv-gridwrap @(s.ShowGridLines ? null : "nolines")" @ref="_scroll" dir="@(s.RightToLeft ? "rtl" : "ltr")">
+            <div class="xv-canvas" style="width:@Px(g.HeadW + g.TotalW);height:@Px(HeadH + g.TotalH);zoom:@Css(zoom)">
+                <div class="xv-top" style="height:@Px(HeadH + g.FrozenH)">
+                    <div class="xv-pane" style="inset-inline-start:@Px(g.HeadW + g.FrozenW);top:0;width:@Px(g.TotalW - g.FrozenW);height:@Px(HeadH + g.FrozenH)">
+                        @ColHeaders(g, _c0, _c1, g.FrozenW)
+                        <div class="xv-pane" style="inset-inline-start:0;top:@Px(HeadH);width:100%;height:@Px(g.FrozenH)">
+                            @Pane(s, g, 1, g.FrozenRows, _c0, _c1, g.FrozenW, 0)
+                        </div>
+                    </div>
+                    <div class="xv-top-left" style="width:@Px(g.HeadW + g.FrozenW);height:@Px(HeadH + g.FrozenH)">
+                        <div class="xv-corner" style="width:@Px(g.HeadW);height:@Px(HeadH)"></div>
+                        <div class="xv-pane" style="inset-inline-start:@Px(g.HeadW);top:0;width:@Px(g.FrozenW);height:@Px(HeadH + g.FrozenH)">
+                            @ColHeaders(g, 1, g.FrozenCols, 0)
+                            <div class="xv-pane" style="inset-inline-start:0;top:@Px(HeadH);width:100%;height:@Px(g.FrozenH)">
+                                @Pane(s, g, 1, g.FrozenRows, 1, g.FrozenCols, 0, 0)
+                            </div>
+                        </div>
+                        <div class="xv-pane" style="inset-inline-start:0;top:@Px(HeadH);width:@Px(g.HeadW);height:@Px(g.FrozenH)">
+                            @RowHeaders(g, 1, g.FrozenRows, 0)
+                        </div>
+                    </div>
+                </div>
+                <div class="xv-left" style="width:@Px(g.HeadW + g.FrozenW);height:@Px(g.TotalH - g.FrozenH)">
+                    <div class="xv-pane" style="inset-inline-start:0;top:0;width:@Px(g.HeadW);height:100%">
+                        @RowHeaders(g, _r0, _r1, g.FrozenH)
+                    </div>
+                    <div class="xv-pane" style="inset-inline-start:@Px(g.HeadW);top:0;width:@Px(g.FrozenW);height:100%">
+                        @Pane(s, g, _r0, _r1, 1, g.FrozenCols, 0, g.FrozenH)
+                    </div>
+                </div>
+                <div class="xv-pane xv-body" style="inset-inline-start:@Px(g.HeadW + g.FrozenW);top:@Px(HeadH + g.FrozenH);width:@Px(g.TotalW - g.FrozenW);height:@Px(g.TotalH - g.FrozenH)">
+                    @Pane(s, g, _r0, _r1, _c0, _c1, g.FrozenW, g.FrozenH)
+                </div>
+            </div>
         </div>
 
+        @if (_fit is { } fit)
+        {
+            @* D-190: a double press on a header's edge fits it. The candidates are drawn here, out of sight and
+               outside the zoomed sheet, with the cells' own styles; the script reads how much room they need. *@
+            <div class="xv-measure @(fit.Column ? "col" : "row")" @ref="_measureBox" aria-hidden="true">
+                @foreach (var (cell, width) in fit.Cells)
+                {
+                    <div class="xv-t @(!fit.Column && cell.Wrap ? "wrap" : null)" style="@MeasureStyle(fit.Column, cell, width, s.RightToLeft)"><span class="xv-s">@CellText(cell)</span></div>
+                }
+            </div>
+        }
+
+        @if (HiddenHitsLine(s, g) is { } hiddenHits)
+        {
+            @* D-188 (U-19 a): a match in a hidden row or column has nothing to outline on the sheet, so it is named.
+               D-192 (U-20 a): it sits under the sheet, next to the tabs' match counts: the Find box floats over the
+               top of the viewer and covered it there (a tenth of the sentence at 1280 px, nearly half on a phone). *@
+            <div class="xv-hiddenhits" role="status">@hiddenHits</div>
+        }
         <div class="xv-bar">
+            @if (_own is not null)
+            {
+                <button type="button" class="xv-resetsizes" @onclick="ResetSizes"
+                        title="The column widths and row heights you changed are for viewing only; the file is not changed. This puts back the file's own sizes.">File's own sizes</button>
+            }
             <div class="xv-tabs" role="tablist" aria-label="Sheets">
                 @for (int i = 0; i < _wb.Sheets.Count; i++)
                 {
                     var idx = i;
+                    if (!SheetShown(idx)) continue;   // D-214
                     <button type="button" role="tab" aria-selected="@(idx == _active ? "true" : "false")"
-                            class="xv-tab @(idx == _active ? "on" : null)" @onclick="() => SelectAsync(idx)">
+                            class="xv-tab @(idx == _active ? "on" : null) @(_wb.Sheets[idx].Hidden ? "hidden-sheet" : null)"
+                            title="@(_wb.Sheets[idx].Hidden ? "This sheet is hidden in the workbook" : null)" @onclick="() => SelectAsync(idx)">
                         @_wb.Sheets[idx].Name
+                        @if (_wb.Sheets[idx].Hidden)
+                        {
+                            <span class="xv-tab-hidden">hidden</span>
+                        }
                         @if (_sheetHits.Length > idx && _sheetHits[idx] > 0)
                         {
                             <span class="xv-tab-hits" title="@_sheetHits[idx] matching cells">@_sheetHits[idx]</span>
@@ -68,6 +114,15 @@
                     </button>
                 }
             </div>
+            @if (s.ConditionalColoursHeld)
+            {
+                @* D-200: until the next update conditional formats are not evaluated; the cells are as the file holds them. *@
+                <span class="xv-drawings xv-condheld" title="This sheet colours some cells by rule. Those colours are not drawn in this version; the values are.">@LibraryHolds.ConditionalColoursBack</span>
+            }
+            @if (s.Drawings > 0)
+            {
+                <span class="xv-drawings" title="Pictures, shapes and charts are part of this sheet. Chuvadi can't draw them yet.">@(s.Drawings == 1 ? "1 picture or chart isn't shown" : $"{s.Drawings} pictures or charts aren't shown")</span>
+            }
             <div class="xv-mode" role="group" aria-label="View">
                 <button type="button" class="xv-mode-btn on" aria-pressed="true"><Icon Name="grid-view" Size="13" /> Grid</button>
                 <span title="Coming with the Layout library">
@@ -79,20 +134,111 @@
 </div>
 
 @code {
+    /// <summary>D-190: the tab's own column widths and row heights for this file (viewing only). Null: this view
+    /// keeps them itself, for as long as it lives.</summary>
+    [Parameter] public SheetSizeMemory? Sizes { get; set; }
+
+    /// <summary>D-214: "Show hidden rows, columns and sheets". Off (the default), the workbook shows as in Excel:
+    /// hidden rows, columns and sheets aren't there. On, they are shown greyed (and hidden sheets marked), view only.</summary>
+    [Parameter] public bool ShowHidden { get; set; }
+
+    private bool _shownHidden;
+    private readonly Dictionary<SheetView, SheetView> _revealed = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>The sheet in front, with its hidden rows and columns given room when the switch is on.</summary>
+    private SheetView Cur
+    {
+        get
+        {
+            var sheet = _wb!.Sheets[_active];
+            if (!ShowHidden) return sheet;
+            if (!_revealed.TryGetValue(sheet, out var shown)) _revealed[sheet] = shown = sheet.WithHiddenShown();
+            return shown;
+        }
+    }
+
+    private bool SheetShown(int i) => ShowHidden || !_wb!.Sheets[i].Hidden;
+
+    // B-41 (D-234): with hidden sheets off, the counter, its number box and arrows count only the sheets on show
+    // ("1 / 2", not "3 / 7"), matching what they can reach; with the switch on, every sheet counts.
+    private int ShownCount
+    {
+        get
+        {
+            int n = 0;
+            for (int i = 0; _wb is not null && i < _wb.Sheets.Count; i++) if (SheetShown(i)) n++;
+            return Math.Max(1, n);
+        }
+    }
+
+    /// <summary>The 1-based place of sheet <paramref name="i"/> among the sheets on show.</summary>
+    private int ShownPos(int i)
+    {
+        int n = 0;
+        for (int j = 0; _wb is not null && j <= i && j < _wb.Sheets.Count; j++) if (SheetShown(j)) n++;
+        return Math.Max(1, n);
+    }
+
+    /// <summary>The sheet at 1-based place <paramref name="pos"/> among those on show (clamped to the first and last).</summary>
+    private int ShownIndex(int pos)
+    {
+        int last = FirstShownSheet(), n = 0;
+        for (int i = 0; _wb is not null && i < _wb.Sheets.Count; i++)
+        {
+            if (!SheetShown(i)) continue;
+            last = i;
+            if (++n >= pos) return i;
+        }
+
+        return last;
+    }
+
+    private int FirstShownSheet()
+    {
+        for (int i = 0; _wb is not null && i < _wb.Sheets.Count; i++) if (SheetShown(i)) return i;
+        return 0;
+    }
+
+    private SheetSizeMemory? _localSizes;
+    private SheetSizeMemory SizeMemory => Sizes ?? (_localSizes ??= new SheetSizeMemory());
+
+    /// <summary>The sheet on screen's own sizes, or null when it is shown at the file's.</summary>
+    private SheetSizeMemory.Sizes? _own => _wb is null ? null : SizeMemory.Find(Path, Cur.Name);
+
+    private sealed record Fit(bool Column, int Index, IReadOnlyList<(SheetCell Cell, double Width)> Cells);
+    private Fit? _fit;
+    private ElementReference _measureBox;
+
     private WorkbookView? _wb;
     private string? _error;
+    private string? _errorDetail;
     private string? _loaded;
     private string? _password;      // in memory for this tab only
     private bool _locked, _busy;
     private string? _unlockError;
     private int _version;
     private int _active;
-    private Dictionary<(int, int), SheetCell> _index = new();
     private HashSet<(int, int)> _hits = new();
     private int[] _sheetHits = Array.Empty<int>();
     private string? _query;
     private bool _scrollToHit;
     private ElementReference _scroll;
+
+    // WT-19: the workbook is let go (closed tab, another file, a reload); a heavy one gives its memory back.
+    private void Release()
+    {
+        var bytes = _wb?.LoadedBytes ?? 0;
+        _wb?.Remote?.Dispose();   // D-202 B1: the engine lets its copy go
+        _wb = null;
+        ChuvadiReader.Core.Documents.ViewMemory.Released(bytes);
+    }
+
+    protected override ValueTask DisposeCoreAsync()
+    {
+        Release();
+        return ValueTask.CompletedTask;
+    }
+    private bool _valueBarOn;      // the grid's click listener is on (the grid element lives while a workbook is shown)
 
     protected override async Task OnParametersSetAsync()
     {
@@ -105,6 +251,14 @@
             _query = Q(FindQuery);
             await LoadAsync();
             return;
+        }
+        if (ShowHidden != _shownHidden && _wb is not null)
+        {
+            _shownHidden = ShowHidden;
+            if (!SheetShown(_active)) _active = FirstShownSheet();
+            Reindex();
+            await ReportSheetsAsync();
+            await ApplyFindAsync(jumpToHits: false);
         }
         if (Q(FindQuery) != _query)
         {
@@ -121,9 +275,11 @@
     private async Task LoadAsync()
     {
         var v = ++_version;
-        _wb = null;
-        _error = null;
-        _index = new();
+        Release();
+        _valueBarOn = false;
+        _windowOn = false;
+        _grid = null;
+        _error = null; _errorDetail = null;
         _hits = new();
         _sheetHits = Array.Empty<int>();
         if (string.IsNullOrEmpty(Path)) { _locked = false; return; }
@@ -138,15 +294,18 @@
 
         var path = Path;
         var pw = _password;
+        var token = NewLoadToken();
         try
         {
             _busy = true;
-            var wb = await Task.Run(() => Xlsx.Load(path, pw));
+            var wb = await Task.Run(() => Xlsx.Load(path, pw, token)).WaitAsync(token); // B-24: never wait past a stop
             if (v != _version || Disposed) return;
             _locked = false;
             _unlockError = null;
             _wb = wb;
-            _active = 0;
+            _revealed.Clear();
+            _shownHidden = ShowHidden;
+            _active = FirstShownSheet();   // D-214: a hidden first sheet isn't where the workbook opens
             Reindex();
         }
         catch (DocumentViewException ex) when (ex.Reason == ViewErrorReason.PasswordProtected)
@@ -156,10 +315,17 @@
             _unlockError = pw is null ? null : "That password didn't work. Try again.";
             _password = null;
         }
+        catch (OperationCanceledException)
+        {
+            // B-08b: the time limit ran out (a stop or a new load also cancels; then nothing is shown).
+            if (v != _version || Disposed) return;
+            _locked = false;
+            _error = SlowOpenNote.GaveUp;
+        }
         catch (Exception ex)
         {
             if (v != _version) return;
-            if (pw is not null)
+            if (pw is not null && ex is not ChuvadiReader.Core.Engine.EngineStoppedException)   // D-202 step 2: a stop is said as a stop
             {
                 _locked = true; // a wrong password can surface as a read failure
                 _unlockError = $"Couldn't open it with that password: {ex.Message}";
@@ -168,7 +334,7 @@
             else
             {
                 _locked = false;
-                _error = Describe(ex, "workbook");
+                (_error, _errorDetail) = Describe(ex, "an Excel workbook");
             }
         }
         finally
@@ -184,10 +350,7 @@
             return;
         }
 
-        await ReportOutlineAsync(_wb.Sheets
-            .Select((sh, i) => new ViewerOutlineEntry(sh.Name, 1, SheetAnchor(i + 1))).ToList());
-        await ReportCounterAsync(1, _wb.Sheets.Count, ViewerCounter.Sheet, force: true);
-        await ReportStatusAsync($"{_wb.Sheets.Count} sheet{(_wb.Sheets.Count == 1 ? "" : "s")}");
+        await ReportSheetsAsync();
         if (_query is not null) await ApplyFindAsync(jumpToHits: true);
     }
 
@@ -205,7 +368,7 @@
         if (_wb is null || i < 0 || i >= _wb.Sheets.Count) return;
         _active = i;
         Reindex();
-        await ReportCounterAsync(i + 1, _wb.Sheets.Count, ViewerCounter.Sheet);
+        await ReportCounterAsync(ShownPos(i), ShownCount, ViewerCounter.Sheet);
         if (_query is not null) { MarkActiveHits(); _scrollToHit = _hits.Count > 0; }
     }
 
@@ -220,8 +383,8 @@
             for (int i = 0; i < _wb.Sheets.Count; i++)
             {
                 int n = 0;
-                foreach (var c in _wb.Sheets[i].Cells)
-                    if (c.Text.Contains(_query, StringComparison.OrdinalIgnoreCase)) n++;
+                if (!SheetShown(i)) { _sheetHits[i] = 0; continue; }   // D-214: hidden sheets aren't searched while hidden
+                n = _wb.Sheets[i].FindCells(_query).Count;   // D-202 B1: in the engine when the cells are there
                 _sheetHits[i] = n;
                 total += n;
             }
@@ -229,7 +392,7 @@
             {
                 _active = Array.FindIndex(_sheetHits, n => n > 0);
                 Reindex();
-                await ReportCounterAsync(_active + 1, _wb.Sheets.Count, ViewerCounter.Sheet);
+                await ReportCounterAsync(ShownPos(_active), ShownCount, ViewerCounter.Sheet);
             }
         }
         MarkActiveHits();
@@ -241,20 +404,248 @@
     {
         _hits = new();
         if (_wb is null || _query is null) return;
-        foreach (var c in _wb.Sheets[_active].Cells)
-            if (c.Text.Contains(_query, StringComparison.OrdinalIgnoreCase)) _hits.Add((c.Row, c.Col));
+        foreach (var hit in Cur.FindCells(_query)) _hits.Add(hit);
     }
+
+    /// <summary>D-188: the sheet's Find matches that sit in a hidden row or column, in words with their cells:
+    /// "2 matches are in hidden cells: A5 (hidden row), C6 (hidden column)"; the first five, then "and 12 more".
+    /// Null when there are none.</summary>
+    private string? HiddenHitsLine(SheetView s, GridLayout g)
+    {
+        if (_hits.Count == 0) return null;
+        var hidden = new List<string>();
+        foreach (var (row, col) in _hits.OrderBy(h => h.Item1).ThenBy(h => h.Item2))
+        {
+            bool rowHidden = s.RowHeightPx(row) <= 0, colHidden = s.ColWidthPx(col) <= 0;
+            if (!rowHidden && !colHidden) continue;
+            string where = rowHidden && colHidden ? "hidden row and column" : rowHidden ? "hidden row" : "hidden column";
+            hidden.Add($"{ColLetter(col)}{row.ToString(System.Globalization.CultureInfo.InvariantCulture)} ({where})");
+        }
+
+        if (hidden.Count == 0) return null;
+        string lead = hidden.Count == 1 ? "1 match is in a hidden cell: " : $"{hidden.Count} matches are in hidden cells: ";
+        return lead + string.Join(", ", hidden.Take(5)) + (hidden.Count > 5 ? $" and {hidden.Count - 5} more" : null);
+    }
+
+    /// <summary>D-171: Find looks in the value the file stores and in the text the cell shows, so both 1234567 and
+    /// 12,34,567 find the cell, and "March" finds a date shown as 15 March 2023.</summary>
+    internal static bool Matches(SheetCell c, string query) => c.Matches(query);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_scrollToHit && _wb is not null)
+        if (_wb is not null && !_valueBarOn)
+        {
+            // D-161: click or tap a cell to see the value it stores. This can run for a render from before the
+            // grid was drawn (the workbook finished loading while that render was on its way to the browser,
+            // which is the usual case on the Web portal), so the flag is set only once the script says the
+            // listener is on; otherwise the next render asks again. A reload in between starts over.
+            var v = _version;
+            var on = await JsAsync<bool>("gridValueBar", _scroll);
+            if (v == _version && on) _valueBarOn = true;
+        }
+
+        if (_wb is not null && !_windowOn)
+        {
+            // The script tells us which part of the sheet is on screen (scrolling, resizing); asked for until it is on.
+            var v = _version;
+            var on = await JsAsync<bool>("gridWindow", _scroll, Self);
+            if (v == _version && on)
+            {
+                _windowOn = true;
+                // D-190: drag a header's edge, double press to fit. M-29: a host with no touch screen (the Mac) treats every
+                // pointer as a mouse, since Mac Catalyst at times hands WebKit a mouse drag as a touch.
+                await JsVoidAsync("gridResize", _scroll, Self, PlatformInfo.Input.HasFlag(ChuvadiReader.Platform.InputKinds.Touch));
+            }
+        }
+
+        if (_fit is { } fit && _wb is not null && _grid is not null)
+        {
+            // The candidates are on the page now: read the room they need, then drop them.
+            var need = await JsAsync<double>("gridMeasure", _measureBox, fit.Column);
+            if (ReferenceEquals(fit, _fit))
+            {
+                _fit = null;
+                ApplyFit(fit, need);
+                StateHasChanged();
+            }
+        }
+
+        if (_goHome && _wb is not null)
+        {
+            _goHome = false;
+            await JsVoidAsync("scrollGridHome", _scroll);
+        }
+
+        if (_scrollToHit && _wb is not null && _grid is { } g)
         {
             _scrollToHit = false;
-            await JsVoidAsync("scrollToSelector", _scroll, "td.hit");
+            // Bring the first hit (top-most, then left-most) to the middle; the window follows the scroll.
+            var (row, col) = _hits.Count == 0 ? (0, 0) : _hits.OrderBy(h => h.Item1).ThenBy(h => h.Item2).First();
+            if (row > 0 && row <= g.LastRow && col <= g.LastCol)
+            {
+                double zoom = Zoom(Cur);
+                double x = row > 0 && col > g.FrozenCols ? (g.ColLeft[col] - g.FrozenW + g.ColWidth(col) / 2) * zoom : -1;
+                double y = row > g.FrozenRows ? (g.RowTop[row] - g.FrozenH + g.RowHeight(row) / 2) * zoom : -1;
+                await JsVoidAsync("scrollGridToCell", _scroll, x, y, (g.HeadW + g.FrozenW) * zoom, (HeadH + g.FrozenH) * zoom);
+            }
         }
     }
 
-    public override Task GoToAsync(int index) => SelectAsync(index - 1);
+    /// <summary>The part of the sheet on screen, from the script (scroll offsets and the view's size, in screen
+    /// pixels). The drawn window moves only when the view nears its edge, so most scrolling draws nothing new.</summary>
+    [JSInvokable]
+    public Task OnGridWindow(double left, double top, double width, double height)
+    {
+        if (_wb is null || _grid is not { } g || Disposed) return Task.CompletedTask;
+        double zoom = Zoom(Cur);
+        _view = (left / zoom, top / zoom, width / zoom, height / zoom);
+        if (PlaceWindow(g, force: false)) StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    // ── D-190: sizes for viewing only ────────────────────────────────────────────────────────────
+
+    /// <summary>A header's edge was dragged: that column or row gets the new size (pixels at 100 %), on screen only.</summary>
+    [JSInvokable]
+    public Task OnGridResize(bool column, int index, double px)
+    {
+        if (_wb is null || _grid is not { } g || Disposed || !Resizable(g, column, index)) return Task.CompletedTask;
+        var sheet = Cur;
+        if (column) SizeMemory.SetColumn(Path, sheet.Name, index, px);
+        else SizeMemory.SetRow(Path, sheet.Name, index, px);
+        Replace(g, sheet);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>A double press on a header's edge: fit that column to its widest text, or that row to its tallest.</summary>
+    [JSInvokable]
+    public Task OnGridFit(bool column, int index)
+    {
+        if (_wb is null || _grid is not { } g || Disposed || !Resizable(g, column, index)) return Task.CompletedTask;
+        _fit = new Fit(column, index, FitCandidates(g, column, index));
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    // A hidden row or column is not there to resize; it stays hidden.
+    private static bool Resizable(GridLayout g, bool column, int index) =>
+        column ? index >= 1 && index <= g.LastCol && g.ColWidth(index) > 0
+               : index >= 1 && index <= g.LastRow && g.RowHeight(index) > 0;
+
+    /// <summary>How many cells a fit looks at. Past that, a column is fitted to its longest texts by length.</summary>
+    private const int FitLooksAt = 60;
+
+    /// <summary>The cells a fit measures: the column's or row's cells with text, merged cells left out (as Excel
+    /// leaves them out). For a column, the ones likely to be widest (longest line, larger or bold font first).</summary>
+    private IReadOnlyList<(SheetCell, double)> FitCandidates(GridLayout g, bool column, int index)
+    {
+        bool Counts(SheetCell c) => c.Text.Length > 0 && !g.MergeAt.ContainsKey((c.Row, c.Col)) && !g.Covered.Contains((c.Row, c.Col));
+        if (!column)
+        {
+            return g.RowCells(index) is { Length: > 0 } row
+                ? row.Where(Counts).Where(c => g.ColWidth(c.Col) > 0).Take(FitLooksAt * 5).Select(c => (c, g.ColWidth(c.Col))).ToList()
+                : [];
+        }
+
+        static double Likely(SheetCell c)
+        {
+            int longest = 0;
+            foreach (var line in c.Text.Split('\n')) longest = Math.Max(longest, line.Length);
+            return longest * (c.FontSizePt ?? 11) * (c.Bold ? 1.1 : 1) + c.Indent * 9;
+        }
+
+        return _wb!.Sheets[_active].CellsInColumn(index)
+            .Where(c => Counts(c) && g.RowHeight(c.Row) > 0)
+            .OrderByDescending(Likely).Take(FitLooksAt).Select(c => (c, 0d)).ToList();
+    }
+
+    private void ApplyFit(Fit fit, double need)
+    {
+        if (_wb is null || _grid is not { } g) return;
+        var sheet = Cur;
+        if (need <= 0)
+        {
+            // Nothing to fit to: back to the file's own size.
+            if (fit.Column) SizeMemory.ClearColumn(Path, sheet.Name, fit.Index);
+            else SizeMemory.ClearRow(Path, sheet.Name, fit.Index);
+        }
+        else if (fit.Column) SizeMemory.SetColumn(Path, sheet.Name, fit.Index, Math.Ceiling(need) + 1);
+        else SizeMemory.SetRow(Path, sheet.Name, fit.Index, Math.Ceiling(need) + 1);
+        g.Place(sheet, SizeMemory.Find(Path, sheet.Name));
+        PlaceWindow(g, force: true);
+    }
+
+    private static string MeasureStyle(bool column, SheetCell cell, double width, bool rtl) =>
+        (column ? null : "width:" + Px(width + 1) + ";") + TextStyle(cell, rtl);
+
+    private void ResetSizes()
+    {
+        if (_wb is null || _grid is not { } g) return;
+        var sheet = Cur;
+        SizeMemory.Reset(Path, sheet.Name);
+        Replace(g, sheet);
+    }
+
+    private void Replace(GridLayout g, SheetView sheet)
+    {
+        g.Place(sheet, SizeMemory.Find(Path, sheet.Name));
+        PlaceWindow(g, force: true);
+        StateHasChanged();
+    }
+
+    private (double Left, double Top, double W, double H) _view = (0, 0, 1600, 1000);
+
+    /// <summary>Sets the drawn rows and columns from what is on screen; true when they changed.</summary>
+    private bool PlaceWindow(GridLayout g, bool force)
+    {
+        double bodyW = Math.Max(50, _view.W - g.HeadW - g.FrozenW), bodyH = Math.Max(50, _view.H - HeadH - g.FrozenH);
+        int vr0 = g.RowAt(g.FrozenH + _view.Top), vr1 = g.RowAt(g.FrozenH + _view.Top + bodyH);
+        int vc0 = g.ColAt(g.FrozenW + _view.Left), vc1 = g.ColAt(g.FrozenW + _view.Left + bodyW);
+        if (!force && vr0 - 4 >= _r0 && vr1 + 4 <= _r1 && vc0 - 2 >= _c0 && vc1 + 2 <= _c1) return false;
+        int r0 = Math.Max(g.FrozenRows + 1, vr0 - RowsBeyond), r1 = Math.Min(g.LastRow, vr1 + RowsBeyond);
+        int c0 = Math.Max(g.FrozenCols + 1, vc0 - ColsBeyond), c1 = Math.Min(g.LastCol, vc1 + ColsBeyond);
+        // At the sheet's edges the window can't reach past them; that is not a change.
+        if (!force && r0 == _r0 && r1 == _r1 && c0 == _c0 && c1 == _c1) return false;
+        (_r0, _r1, _c0, _c1) = (r0, r1, c0, c1);
+        return true;
+    }
+
+    private const int RowsBeyond = 30, ColsBeyond = 8;
+    private int _r0 = 1, _r1, _c0 = 1, _c1;
+    private bool _windowOn, _goHome;
+
+    public override Task GoToAsync(int index) => SelectFromOutsideAsync(ShownIndex(index));   // B-41: a place among the shown
+
+    // The title bar's sheet arrows and number box, and the outline, call in from outside this component, so nothing
+    // redraws it by itself: the number moved and the sheet stayed. A press on a sheet tab is this component's own
+    // event and always redrew.
+    private async Task SelectFromOutsideAsync(int i)
+    {
+        if (_wb is not null && i >= 0 && i < _wb.Sheets.Count && !SheetShown(i))
+        {
+            // B-40 (D-214): the pager, the number box and a swipe skip a hidden sheet in the way they were going;
+            // with no shown sheet that way, the view stays and the number goes back to it.
+            int step = i >= _active ? 1 : -1, j = i;
+            while (j >= 0 && j < _wb.Sheets.Count && !SheetShown(j)) j += step;
+            i = j >= 0 && j < _wb.Sheets.Count ? j : _active;
+            if (i == _active) await ReportCounterAsync(ShownPos(i), ShownCount, ViewerCounter.Sheet, force: true);
+        }
+
+        await SelectAsync(i);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>The outline lists the sheets on show (D-214), and the counter names the one in view: a hidden first
+    /// sheet means the workbook opens on a later one.</summary>
+    private async Task ReportSheetsAsync()
+    {
+        if (_wb is null) return;
+        await ReportOutlineAsync(_wb.Sheets
+            .Select((sh, i) => (sh, i)).Where(x => SheetShown(x.i))
+            .Select(x => new ViewerOutlineEntry(x.sh.Name, 1, SheetAnchor(x.i + 1))).ToList());
+        await ReportCounterAsync(ShownPos(_active), ShownCount, ViewerCounter.Sheet, force: true);
+        await ReportStatusAsync($"{ShownCount} sheet{(ShownCount == 1 ? "" : "s")}");   // B-41: the sheets on show
+    }
 
     /// <summary>Anchors are "sheet-N" (from the outline) or a sheet name.</summary>
     public override Task ScrollToAnchorAsync(string anchor)
@@ -262,48 +653,336 @@
         if (_wb is null || string.IsNullOrEmpty(anchor)) return Task.CompletedTask;
         if (anchor.StartsWith("sheet-", StringComparison.Ordinal)
             && int.TryParse(anchor.AsSpan(6), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n))
-            return SelectAsync(n - 1);
+            return SelectFromOutsideAsync(n - 1);
         var byName = _wb.Sheets.ToList().FindIndex(sh => sh.Name == anchor);
-        return byName >= 0 ? SelectAsync(byName) : Task.CompletedTask;
+        return byName >= 0 ? SelectFromOutsideAsync(byName) : Task.CompletedTask;
     }
 
-    /// <summary>Every sheet as tab-separated rows (cell text as displayed), sheets separated by a
+    /// <summary>Every sheet as tab-separated rows (each cell's stored value, D-161), sheets separated by a
     /// blank line and headed by their name when there is more than one.</summary>
-    public override string GetAllText()
-    {
-        if (_wb is null) return "";
-        var sb = new System.Text.StringBuilder();
-        foreach (var sh in _wb.Sheets)
-        {
-            if (_wb.Sheets.Count > 1)
-            {
-                if (sb.Length > 0) sb.Append('\n');
-                sb.Append(sh.Name).Append('\n');
-            }
-            if (sh.IsEmpty) continue;
-            var map = new Dictionary<(int, int), SheetCell>(sh.Cells.Count);
-            foreach (var c in sh.Cells) map[(c.Row, c.Col)] = c;
-            for (int r = sh.FirstRow; r <= sh.LastRow; r++)
-            {
-                for (int c = sh.FirstCol; c <= sh.LastCol; c++)
-                {
-                    if (c > sh.FirstCol) sb.Append('\t');
-                    if (map.TryGetValue((r, c), out var cell)) sb.Append(cell.Text);
-                }
-                sb.Append('\n');
-            }
-        }
-        return sb.ToString();
-    }
+    public override string GetAllText() => _wb?.ToText() ?? "";   // D-202 B1: asked of the engine when the cells are there
 
     private void Reindex()
     {
-        _index = new();
+        _grid = null;
         if (_wb is null) return;
-        foreach (var c in _wb.Sheets[_active].Cells) _index[(c.Row, c.Col)] = c;
+        var sheet = Cur;
+        _grid = new GridLayout(sheet, SizeMemory.Find(Path, sheet.Name));
+        _view = (0, 0, _view.W, _view.H);
+        _goHome = true;
+        PlaceWindow(_grid, force: true);
     }
 
-    private SheetCell? Cell(int r, int c) => _index.TryGetValue((r, c), out var v) ? v : null;
+    private GridLayout? _grid;
+
+    /// <summary>The column header's height at 100 %.</summary>
+    private const double HeadH = 20;
+
+    /// <summary>E-16: the sheet opens at the zoom the file stores for it, times the reader's own text size.</summary>
+    private double Zoom(SheetView s) => Scale * s.Zoom / 100.0;
+
+    private static string Px(double v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "px";
+
+    /// <summary>Where every row and column of one sheet is, at 100 %: offsets from the file's own heights and widths
+    /// (hidden ones take no room), the frozen part, merged ranges and the cells of each row in column order.</summary>
+    private sealed class GridLayout
+    {
+        public readonly int LastRow, LastCol, FrozenRows, FrozenCols;
+        public readonly double[] RowTop, ColLeft;     // [n] = where row or column n starts; [last + 1] = the total
+        public readonly double HeadW;
+        public double FrozenW, FrozenH;
+        private readonly SheetView _sheet;
+        private readonly Dictionary<int, SheetCell[]> _rows = new();      // D-202 B1: rows asked for, by block
+        private readonly HashSet<int> _blocksAsked = new();
+        private const int Block = 128;
+
+        /// <summary>A row's cells in column order (empty when it has none), asked of the sheet a block at a time:
+        /// from the app's own cells, or from the engine when the cells are there (D-202 B1).</summary>
+        public SheetCell[] RowCells(int r)
+        {
+            if (_rows.TryGetValue(r, out var have)) return have;
+            int b = r / Block;
+            if (!_blocksAsked.Add(b)) return [];
+            foreach (var g in _sheet.CellsInRows(Math.Max(1, b * Block), b * Block + Block - 1).GroupBy(c => c.Row))
+                _rows[g.Key] = g.OrderBy(c => c.Col).ToArray();
+            return _rows.TryGetValue(r, out var now) ? now : [];
+        }
+
+        /// <summary>The cell at row <paramref name="r"/>, column <paramref name="c"/>, or null.</summary>
+        public SheetCell? CellAt(int r, int c)
+        {
+            foreach (var cell in RowCells(r))
+            {
+                if (cell.Col == c) return cell;
+                if (cell.Col > c) break;
+            }
+
+            return null;
+        }
+        public readonly Dictionary<(int, int), SheetMerge> MergeAt = new();   // by top-left cell
+        public readonly HashSet<(int, int)> Covered = new();                  // inside a merge, not its top-left
+        public readonly IReadOnlyList<SheetMerge> Merges;
+
+        public double TotalW => ColLeft[LastCol + 1];
+        public double TotalH => RowTop[LastRow + 1];
+
+        public GridLayout(SheetView s, SheetSizeMemory.Sizes? own)
+        {
+            _sheet = s;
+            int lastRow = Math.Max(s.LastRow, s.CellLastRow), lastCol = Math.Max(s.LastCol, s.CellLastCol);   // D-202 B1: the extent, not every cell
+
+            foreach (var m in s.Merges)
+            {
+                if (m.LastRow > lastRow) lastRow = Math.Min(m.LastRow, lastRow + 1000);
+                if (m.LastCol > lastCol) lastCol = Math.Min(m.LastCol, lastCol + 100);
+            }
+
+            // A little empty grid after the last cell, as a sheet has; never fewer rows and columns than fill a window.
+            LastRow = Math.Min(1048576, Math.Max(lastRow + 2, 40));
+            LastCol = Math.Min(16384, Math.Max(lastCol + 1, 20));
+            FrozenRows = Math.Clamp(s.FreezeRows, 0, LastRow - 1);
+            FrozenCols = Math.Clamp(s.FreezeCols, 0, LastCol - 1);
+
+            RowTop = new double[LastRow + 2];
+            ColLeft = new double[LastCol + 2];
+            Place(s, own);
+            HeadW = Math.Max(36, 14 + 7 * LastRow.ToString(System.Globalization.CultureInfo.InvariantCulture).Length);
+
+            Merges = s.Merges;
+            foreach (var m in s.Merges)
+            {
+                MergeAt[(m.Row, m.Col)] = m;
+                // Very large merges are rare; the covered cells are only looked up for cells that exist.
+                if ((long)(m.LastRow - m.Row + 1) * (m.LastCol - m.Col + 1) <= 100_000)
+                {
+                    for (int r = m.Row; r <= m.LastRow; r++)
+                        for (int c = m.Col; c <= m.LastCol; c++)
+                            if (r != m.Row || c != m.Col) Covered.Add((r, c));
+                }
+            }
+        }
+
+        /// <summary>Sets where every row and column starts: the file's sizes, or the person's own where they set
+        /// one (D-190; viewing only). A row or column the file hides stays hidden whatever was set.</summary>
+        public void Place(SheetView s, SheetSizeMemory.Sizes? own)
+        {
+            for (int r = 1; r <= LastRow; r++)
+            {
+                double h = s.RowHeightPx(r);
+                if (h > 0 && own is not null && own.Rows.TryGetValue(r, out var mine)) h = mine;
+                RowTop[r + 1] = RowTop[r] + h;
+            }
+
+            for (int c = 1; c <= LastCol; c++)
+            {
+                double w = s.ColWidthPx(c);
+                if (w > 0 && own is not null && own.Cols.TryGetValue(c, out var mine)) w = mine;
+                ColLeft[c + 1] = ColLeft[c] + w;
+            }
+
+            FrozenH = RowTop[FrozenRows + 1];
+            FrozenW = ColLeft[FrozenCols + 1];
+        }
+
+        public double RowHeight(int r) => RowTop[r + 1] - RowTop[r];
+
+        public double ColWidth(int c) => ColLeft[c + 1] - ColLeft[c];
+
+        /// <summary>The row at an offset from the sheet's top (the last one before it when between rows).</summary>
+        public int RowAt(double y) => At(RowTop, LastRow, y);
+
+        public int ColAt(double x) => At(ColLeft, LastCol, x);
+
+        private static int At(double[] starts, int last, double offset)
+        {
+            int lo = 1, hi = last;
+            while (lo < hi)
+            {
+                int mid = (lo + hi + 1) / 2;
+                if (starts[mid] <= offset) lo = mid; else hi = mid - 1;
+            }
+
+            return lo;
+        }
+    }
+
+    private SheetCell? Cell(int r, int c) => _grid?.CellAt(r, c);   // D-202 B1: from the rows asked for, not a whole-sheet index
+
+    private RenderFragment ColHeaders(GridLayout g, int c0, int c1, double originX) => @<text>
+        @for (int c = c0; c <= c1; c++)
+        {
+            double w = g.ColWidth(c);
+            if (w <= 0) continue;   // E-06: a hidden column has no header; the letters skip it, as in Excel
+            <div class="xv-colhdr @(_own?.Cols.ContainsKey(c) == true ? "own" : null)" data-c="@c" style="inset-inline-start:@Px(g.ColLeft[c] - originX);width:@Px(w);height:@Px(HeadH)">@ColLetter(c)</div>
+        }
+    </text>;
+
+    private RenderFragment RowHeaders(GridLayout g, int r0, int r1, double originY) => @<text>
+        @for (int r = r0; r <= r1; r++)
+        {
+            double h = g.RowHeight(r);
+            if (h <= 0) continue;
+            <div class="xv-rowhdr @(_own?.Rows.ContainsKey(r) == true ? "own" : null)" data-r="@r" style="top:@Px(g.RowTop[r] - originY);height:@Px(h);width:@Px(g.HeadW)">@r</div>
+        }
+    </text>;
+
+    /// <summary>How far past the window a cell is still drawn, so text that runs over from a cell just off screen
+    /// (and a merged range that starts there) is not missing.</summary>
+    private const int SpillCols = 20;
+
+    /// <summary>One part of the grid (the body, or a frozen part): its gridlines and its cells, placed from the
+    /// part's own corner (<paramref name="ox"/>, <paramref name="oy"/> are where that corner is on the sheet).</summary>
+    private RenderFragment Pane(SheetView s, GridLayout g, int r0, int r1, int c0, int c1, double ox, double oy) => @<text>
+        @if (r1 >= r0 && c1 >= c0)
+        {
+            @if (s.ShowGridLines)
+            {
+                @for (int r = r0; r <= r1; r++)
+                {
+                    if (g.RowHeight(r) <= 0) continue;
+                    <div class="xv-hl" style="top:@Px(g.RowTop[r + 1] - oy - 1)"></div>
+                }
+                @for (int c = c0; c <= c1; c++)
+                {
+                    if (g.ColWidth(c) <= 0) continue;
+                    <div class="xv-vl" style="inset-inline-start:@Px(g.ColLeft[c + 1] - ox - 1)"></div>
+                }
+            }
+            @for (int r = r0; r <= r1; r++)
+            {
+                if (g.RowCells(r) is not { Length: > 0 } cells) continue;
+                // A cell belongs to one part only: the frozen columns, or the columns that scroll.
+                int colMin = c0 > g.FrozenCols ? g.FrozenCols + 1 : 1, colMax = c0 > g.FrozenCols ? g.LastCol : g.FrozenCols;
+                foreach (var cell in cells)
+                {
+                    if (cell.Col < Math.Max(colMin, c0 - SpillCols)) continue;
+                    if (cell.Col > Math.Min(colMax, c1 + SpillCols)) break;
+                    if (g.Covered.Contains((r, cell.Col))) continue;
+                    @CellBox(s, g, cells, cell, ox, oy)
+                }
+            }
+            @* A merged range that starts above or before the window but reaches into it. *@
+            @foreach (var m in g.Merges)
+            {
+                if (m.LastRow < r0 || m.Row > r1 || m.LastCol < c0 || m.Col > c1) continue;
+                if (m.Row >= r0 && m.Col >= c0 - SpillCols) continue;   // drawn above, with its row
+                // Its top-left cell must be in this part (frozen or scrolling), or it is that part's to draw.
+                if ((m.Row <= g.FrozenRows) != (r0 <= g.FrozenRows) || (m.Col <= g.FrozenCols) != (c0 <= g.FrozenCols)) continue;
+                if (Cell(m.Row, m.Col) is { } anchor && g.RowCells(m.Row) is { Length: > 0 } row)
+                {
+                    @CellBox(s, g, row, anchor, ox, oy)
+                }
+            }
+        }
+    </text>;
+
+    private RenderFragment? CellBox(SheetView sheet, GridLayout g, SheetCell[] row, SheetCell cell, double ox, double oy)
+    {
+        bool rtl = sheet.RightToLeft;
+        int r = cell.Row, c = cell.Col, lastR = r, lastC = c;
+        bool merged = g.MergeAt.TryGetValue((r, c), out var m);
+        if (merged)
+        {
+            lastR = Math.Min(m.LastRow, g.LastRow);
+            lastC = Math.Min(m.LastCol, g.LastCol);
+        }
+
+        double x = g.ColLeft[c], w = g.ColLeft[lastC + 1] - x, y = g.RowTop[r], h = g.RowTop[lastR + 1] - y;
+        if (w <= 0 || h <= 0) return null;   // E-06: in a hidden row or column
+
+        // E-09: text that doesn't fit runs over the empty cells beside it, up to the next cell that holds something
+        // (to the right for left-aligned text, to the left for right-aligned, both ways when centred). Numbers,
+        // wrapped text and merged cells stay inside their cell.
+        double textX = x, textW = w;
+        bool spills = !merged && !cell.Wrap && !cell.IsNumber && cell.Rotation == 0 && cell.Text.Length > 0 && cell.Bar is null;
+        if (spills)
+        {
+            // Left and right are sides of the screen. On a right-to-left sheet the columns run the other way, so text
+            // that starts at a cell's left edge runs towards the lower columns.
+            string align = cell.Align.ToLowerInvariant();
+            if (rtl) align = align switch { "left" => "right", "right" => "left", _ => align };
+            int at = Array.IndexOf(row, cell);
+            if (align is "left" or "center")
+            {
+                int stop = Math.Min(g.LastCol + 1, c + SpillCols + 1);
+                for (int i = at + 1; i < row.Length; i++)
+                {
+                    if (!Blocks(g, row[i])) continue;
+                    stop = Math.Min(stop, row[i].Col);
+                    break;
+                }
+
+                textW = g.ColLeft[stop] - textX;
+            }
+
+            if (align is "right" or "center")
+            {
+                int stop = Math.Max(0, c - SpillCols - 1);
+                for (int i = at - 1; i >= 0; i--)
+                {
+                    if (!Blocks(g, row[i])) continue;
+                    stop = Math.Max(stop, row[i].Col);
+                    break;
+                }
+
+                double left = g.ColLeft[stop + 1];
+                textW += textX - left;
+                textX = left;
+            }
+
+            if (align == "center")
+            {
+                // Centred text spreads evenly: as far as the nearer blocking cell allows on both sides.
+                double reach = Math.Min(x - textX, textX + textW - (x + w));
+                textX = x - reach;
+                textW = w + 2 * reach;
+            }
+
+            spills = textW > w + 0.5;
+        }
+
+        string address = ColLetter(c) + r.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        string? title = cell.StyleOnly && cell.Note is null && cell.Link is null ? null
+            : (cell.BarText ?? cell.Value) + (cell.Link is null ? null : "\n\nLink: " + cell.Link) + (cell.Note is null ? null : "\n\n" + cell.Note);
+        // The box sits on the gridlines around the cell (one pixel up and to the start), where Excel draws borders.
+        return @<div class="xv-cell @(merged ? "merged" : null) @(sheet.IsHiddenCell(r, c) ? "hidden-part" : null) @(cell.StyleOnly ? "empty" : null) @(r <= g.FrozenRows ? "frozen-row" : null) @(!cell.StyleOnly && _hits.Contains((r, c)) ? "hit" : null) @(cell.Link is null ? null : "link")"
+                    style="inset-inline-start:@Px(x - ox - 1);top:@Px(y - oy - 1);width:@Px(w + 1);height:@Px(h + 1);@BoxStyle(cell)"
+                    title="@title" data-a="@(cell.StyleOnly ? null : address)" data-v="@(cell.StyleOnly ? null : cell.BarText ?? cell.Value)" data-n="@cell.Note" data-l="@cell.Link">
+            @if (cell.Bar is { } bar)
+            {
+                <div class="xv-databar @(bar.FromRight ? "end" : null)" style="width:calc(@Css(bar.Percent)% - 4px);@BarStyle(bar)"></div>
+            }
+            @if (cell.Icon is { } icon)
+            {
+                <span class="xv-icon" aria-hidden="true">@IconGlyph(icon)</span>
+            }
+            @if (cell.Note is not null)
+            {
+                <span class="xv-note" aria-hidden="true"></span>
+            }
+            @if (cell.Text.Length > 0 && cell.Bar is not { ShowValue: false } && cell.Icon is not { ShowValue: false })
+            {
+                <div class="xv-t @(spills ? (cell.Fill is null && cell.FillCss is null ? "spill" : "spill filled") : null) @(cell.Wrap ? "wrap" : null) @(cell.Rotation == 255 ? "stacked" : null)"
+                     style="inset-inline-start:@Px(textX - x);width:@Px(textW + 1);@TextStyle(cell, rtl)">
+                    <span class="xv-s" style="@(cell.Rotation is not 0 and not 255 ? $"transform:rotate({-cell.Rotation}deg);" : null)">@CellText(cell)</span>
+                </div>
+            }
+        </div>;
+    }
+
+    /// <summary>A cell stops its neighbour's text from running over it when it holds something or is part of a merge.</summary>
+    private static bool Blocks(GridLayout g, SheetCell c) =>
+        c.Text.Length > 0 || g.MergeAt.ContainsKey((c.Row, c.Col)) || g.Covered.Contains((c.Row, c.Col));
+
+    /// <summary>The display text: rich-text runs with their own fonts (E-12); a "*x" format repeats x to fill the cell
+    /// where the library says (FillIndex).</summary>
+    private static RenderFragment? CellText(SheetCell? cell) => cell switch
+    {
+        null => null,
+        { Runs: { Count: > 0 } runs } => @<text>@foreach (var run in runs) { <span style="@RunStyle(run)">@run.Text</span> }</text>,
+        { FillCharacter: char fill, FillIndex: int at } when at >= 0 && at <= cell.Text.Length => @<span class="xv-fill"><span>@cell.Text[..at]</span><span class="xv-rep" aria-hidden="true">@(new string(fill, 256))</span><span>@cell.Text[at..]</span></span>,
+        _ => @<text>@cell.Text</text>,
+    };
 
     private static string ColLetter(int col)
     {
@@ -318,23 +997,124 @@
         return sb.ToString();
     }
 
-    private static string? ColWidthStyle(SheetView s, int col) =>
-        s.ColWidths.TryGetValue(col, out var w) ? $"width:{(w * 7).ToString(System.Globalization.CultureInfo.InvariantCulture)}px" : null;
+    private static string Inv(double v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 
-    private static string? CellStyle(SheetCell? c)
+    /// <summary>The cell's own box: its fill and its borders (E-11).</summary>
+    private static string BoxStyle(SheetCell c)
     {
-        if (c is null) return null;
         var sb = new System.Text.StringBuilder();
-        sb.Append("text-align:").Append(c.Align.ToLowerInvariant() switch { "center" => "center", "right" => "right", _ => "left" }).Append(';');
-        sb.Append("vertical-align:").Append(c.VAlign.ToLowerInvariant() switch { "top" => "top", "center" or "middle" => "middle", _ => "bottom" }).Append(';');
-        if (c.Bold) sb.Append("font-weight:700;");
-        if (c.Italic) sb.Append("font-style:italic;");
-        if (c.Underline) sb.Append("text-decoration:underline;");
-        if (c.FontName is { } fn) sb.Append($"font-family:'{fn}';");
-        if (c.FontSizePt is { } fz) sb.Append($"font-size:{fz.ToString(System.Globalization.CultureInfo.InvariantCulture)}pt;");
-        if (c.Wrap) sb.Append("white-space:normal;");
-        if (c.Color is { } col) sb.Append($"color:{col};");
-        if (c.Fill is { } fill) sb.Append($"background-color:{fill};");
+        if (c.Fill is { } fill) sb.Append("background-color:").Append(fill).Append(';');
+        if (c.FillCss is { } css) sb.Append("background:").Append(css).Append(';');
+        if (c.BorderTop is { } t) sb.Append("border-top:").Append(t).Append(';');
+        if (c.BorderBottom is { } b) sb.Append("border-bottom:").Append(b).Append(';');
+        if (c.BorderLeft is { } l) sb.Append("border-inline-start:").Append(l).Append(';');
+        if (c.BorderRight is { } r) sb.Append("border-inline-end:").Append(r).Append(';');
         return sb.ToString();
     }
+
+    /// <summary>The cell's text: alignment both ways, font, colour, indent (E-11).</summary>
+    private static string TextStyle(SheetCell c, bool rtl)
+    {
+        var sb = new System.Text.StringBuilder();
+        string h = c.Align.ToLowerInvariant() switch { "center" or "centercontinuous" => "center", "right" => "right", _ => "left" };
+        // Left and right are sides of the screen (as in Excel), also on a right-to-left sheet, where the row runs
+        // from the right: there the start of the row is the right side.
+        bool atRowStart = h == (rtl ? "right" : "left");
+        sb.Append("justify-content:").Append(h == "center" ? "center" : atRowStart ? "flex-start" : "flex-end").Append(';');
+        sb.Append("text-align:").Append(c.Align.ToLowerInvariant() is "justify" or "distributed" ? "justify" : h).Append(';');
+        sb.Append("align-items:").Append(c.VAlign.ToLowerInvariant() switch { "top" => "flex-start", "center" or "middle" => "center", _ => "flex-end" }).Append(';');
+        if (c.Bold) sb.Append("font-weight:700;");
+        if (c.Italic) sb.Append("font-style:italic;");
+        if (c.Underline || c.Strike)
+        {
+            sb.Append("text-decoration:").Append(c.Underline ? "underline " : null).Append(c.Strike ? "line-through " : null)
+              .Append(c.DoubleUnderline ? "double" : null).Append(';');
+        }
+
+        if (c.FontName is { } fn) sb.Append("font-family:'").Append(fn.Replace("'", "", StringComparison.Ordinal)).Append("';");
+        double? size = c.FontSizePt;
+        if (c.VPos is { } pos)
+        {
+            sb.Append("vertical-align:").Append(pos).Append(';');
+            size = (size ?? 11) * 0.7;
+        }
+
+        if (size is { } fz) sb.Append("font-size:").Append(Inv(fz)).Append("pt;");
+        if (c.Color is { } col) sb.Append("color:").Append(col).Append(';');
+        if (c.Indent > 0) sb.Append(h == "right" ? "padding-right:" : "padding-left:").Append(Inv(3 + c.Indent * 9)).Append("px;");
+        if (c.Icon is not null && atRowStart) sb.Append("padding-inline-start:20px;");
+        return sb.ToString();
+    }
+
+    private static string RunStyle(SheetRun r)
+    {
+        var sb = new System.Text.StringBuilder();
+        if (r.Bold is { } bold) sb.Append(bold ? "font-weight:700;" : "font-weight:400;");
+        if (r.Italic is { } italic) sb.Append(italic ? "font-style:italic;" : "font-style:normal;");
+        if (r.Underline == true || r.Strike == true)
+        {
+            sb.Append("text-decoration:").Append(r.Underline == true ? "underline " : null).Append(r.Strike == true ? "line-through" : null).Append(';');
+        }
+
+        if (r.FontName is { } fn) sb.Append("font-family:'").Append(fn.Replace("'", "", StringComparison.Ordinal)).Append("';");
+        double? size = r.FontSizePt;
+        if (r.VPos is { } pos)
+        {
+            sb.Append("vertical-align:").Append(pos).Append(';');
+            size = (size ?? 11) * 0.7;
+        }
+
+        if (size is { } fz) sb.Append("font-size:").Append(Inv(fz)).Append("pt;");
+        if (r.Color is { } col) sb.Append("color:").Append(col).Append(';');
+        return sb.ToString();
+    }
+
+    /// <summary>E-13: a data bar, solid or fading to white as Excel's gradient bars do.</summary>
+    private static string BarStyle(SheetBar bar)
+    {
+        string fill = bar.Gradient
+            ? $"background:linear-gradient(to {(bar.FromRight ? "left" : "right")}, {bar.Color}, #FFFFFF);"
+            : $"background:{bar.Color};";
+        return fill + (bar.Border is { } b ? $"border:1px solid {b};" : null);
+    }
+
+    /// <summary>E-13: an icon from a conditional format's set, drawn as a shape in the set's colours: arrows, traffic
+    /// lights and signs, flags, ticks and crosses, and ratings (bars filled to the icon's rank). Index 0 is the lowest.</summary>
+    private static RenderFragment IconGlyph(SheetIcon icon)
+    {
+        string set = icon.Set;
+        int n = Math.Max(2, icon.Count), i = Math.Clamp(icon.Index, 0, n - 1);
+        double rank = (double)i / (n - 1);   // 0 lowest … 1 highest
+        bool grey = set.Contains("Gray", StringComparison.OrdinalIgnoreCase);
+        string colour = grey ? "#6B6B6B" : rank >= 0.75 ? "#2E9E4F" : rank <= 0.25 ? "#D9372B" : "#E3A21A";
+        if (set.Contains("Arrow", StringComparison.OrdinalIgnoreCase) || set.Contains("Triangle", StringComparison.OrdinalIgnoreCase))
+        {
+            // Up for the highest, down for the lowest, level (or slanted, in the 4 and 5 sets) between.
+            double turn = 180 - rank * 180;   // 0° = up
+            return @<svg viewBox="0 0 16 16" width="14" height="14"><path d="M8 2 L13 8 H10 V14 H6 V8 H3 Z" fill="@colour" transform="rotate(@Inv(turn) 8 8)" /></svg>;
+        }
+
+        if (set.Contains("Symbol", StringComparison.OrdinalIgnoreCase))
+        {
+            string d = rank >= 0.75 ? "M3 8.5 L6.5 12 L13 4.5" : rank <= 0.25 ? "M4 4 L12 12 M12 4 L4 12" : "M8 3.5 V9.5 M8 12 V12.5";
+            return @<svg viewBox="0 0 16 16" width="14" height="14"><circle cx="8" cy="8" r="7.5" fill="@colour" /><path d="@d" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" /></svg>;
+        }
+
+        if (set.Contains("Flag", StringComparison.OrdinalIgnoreCase))
+        {
+            return @<svg viewBox="0 0 16 16" width="14" height="14"><path d="M4 1.5 V14.5" stroke="#555555" stroke-width="1.5" /><path d="M4.5 2 H13 L10.5 5.5 L13 9 H4.5 Z" fill="@colour" /></svg>;
+        }
+
+        if (set.Contains("Rating", StringComparison.OrdinalIgnoreCase) || set.Contains("Quarters", StringComparison.OrdinalIgnoreCase) || set.Contains("Boxes", StringComparison.OrdinalIgnoreCase))
+        {
+            int bars = n - 1, lit = i;
+            return @<svg viewBox="0 0 16 16" width="14" height="14">@for (int b = 0; b < bars; b++) { double bw = 14.0 / bars - 1, bh = 4 + 9.0 * (b + 1) / bars; <rect x="@Inv(1 + b * (bw + 1))" y="@Inv(15 - bh)" width="@Inv(bw)" height="@Inv(bh)" fill="@(b < lit ? "#3F6FB5" : "#C9CED6")" /> }</svg>;
+        }
+
+        // Traffic lights, signs and anything else: a disc in the rank's colour.
+        return @<svg viewBox="0 0 16 16" width="14" height="14"><circle cx="8" cy="8" r="6.5" fill="@colour" stroke="rgba(0,0,0,.25)" /></svg>;
+    }
+
+    /// <summary>B-44: Try again after the file stopped the reader.</summary>
+    protected override Task RetryAsync() => LoadAsync();
 }

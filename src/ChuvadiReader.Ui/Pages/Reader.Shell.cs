@@ -49,6 +49,19 @@ public partial class Reader
     private string? _certSummary;
     private bool _certBusy;
 
+    // D-228: the visible signature box (offered once LibraryHolds.VisibleSignatureHeld is lifted, with Pdf 3.35.1)
+    private bool _certBoxOn = true;
+    private int _certBoxPage = -1;
+    private NormBox _certBox = SignatureBox.DefaultSpot;
+    private bool _certShowReason;
+    private bool _certShowPlace;
+    private byte[]? _certPicture;            // chosen each time, held only while the card is open, never written anywhere
+    private string? _certPictureName;
+    private IReadOnlyList<string> _certCovers = Array.Empty<string>();
+    private (double X, double Y, NormBox From, bool Resize)? _certDrag;
+    private string? _certNameFor;
+    private string? _certName;
+
     // View-only viewers
     private ViewerBase? _viewer;
     private IReadOnlyList<ViewerOutlineEntry> _viewerOutline = Array.Empty<ViewerOutlineEntry>();
@@ -56,6 +69,8 @@ public partial class Reader
     private string? _viewerFind;
     private string _viewerFindInput = string.Empty;
     private bool _viewerFindOpen;
+    private bool _focusViewerFind;   // set when the person opens Find; OnAfterRenderAsync then focuses the box
+    private bool _selectViewerFind;  // D-254 (N-8 (b)): Find was filled from the selection, so the focus highlights it
     private int _viewerFindCount;
     private string? _viewerStatus;
     private int _textSize = 100;
@@ -64,9 +79,12 @@ public partial class Reader
     private bool _showSource;
 
     // Markup undo / redo (snapshots of every overlay)
-    private readonly Stack<MkState> _mkUndo = new();
-    private readonly Stack<MkState> _mkRedo = new();
+    private Stack<MkState> _mkUndo => _marks.Undo;   // kept with the tab, like the marks
+    private Stack<MkState> _mkRedo => _marks.Redo;
     private MkState? _pendingSnap;
+    private Func<bool, Task<string?>>? _saveMarksHandler;
+    private Func<Task<string?>>? _saveBookmarksHandler;
+    private bool _unsavedTold;
 
     private sealed record MkState(
         Dictionary<int, List<TextBox>> Texts,
@@ -81,6 +99,10 @@ public partial class Reader
         _counterHandler = p => InvokeAsync(() => CounterGoAsync(p));
         _findHandler = () => InvokeAsync(OpenFindFromShell);
         Shell.CounterHandler = _counterHandler;
+        _saveMarksHandler = SaveMarksForCloseAsync;   // called by the shell's close question, on the dispatcher
+        Shell.SaveMarksHandler = _saveMarksHandler;
+        _saveBookmarksHandler = SaveBookmarksForCloseAsync;
+        Shell.SaveBookmarksHandler = _saveBookmarksHandler;
         Shell.FindHandler = _findHandler;
         _findTextHandler = q => InvokeAsync(() => FindTextAsync(q));
         Shell.FindTextHandler = _findTextHandler;
@@ -89,9 +111,25 @@ public partial class Reader
     }
 
     /// <summary>Open a Protect tool requested by the redaction view (after the document loads).</summary>
+    // A tab its Document ▾ items can run on: a PDF once its session is open, any other format once loaded.
+    private static bool DocReady(ReaderTab tab) => tab.Format.IsViewOnly() ? !tab.IsLoading : tab.Session is not null;
+
     private async Task ConsumePendingToolAsync()
     {
         var tool = Shell.PendingTool;
+        if (tool is not null && tool.StartsWith("doc:", StringComparison.Ordinal) && Tab is { } docTab && DocReady(docTab))
+        {
+            // A Document ▾ item chosen in Arrange (tablet / phone): run it here, on the active tab.
+            Shell.PendingTool = null;
+            if (DocumentMenuItems(docTab).FirstOrDefault(c => c.Id == tool[4..]) is { IsEnabled: true } cmd)
+            {
+                await cmd.Run();
+                StateHasChanged();
+            }
+
+            return;
+        }
+
         if (tool is null || Tab?.Session is null)
         {
             return;
@@ -144,6 +182,16 @@ public partial class Reader
         }
 
         // The next page may already have installed its own handlers; only remove ours.
+        if (Shell.SaveMarksHandler == _saveMarksHandler)
+        {
+            Shell.SaveMarksHandler = null;
+        }
+
+        if (Shell.SaveBookmarksHandler == _saveBookmarksHandler)
+        {
+            Shell.SaveBookmarksHandler = null;
+        }
+
         if (Shell.CounterHandler == _counterHandler)
         {
             Shell.CounterHandler = null;
@@ -180,17 +228,19 @@ public partial class Reader
         _card = _card == "view" ? "view" : null;
         _sigReport = null;
         _showSigBanner = true;
-        _viewer = null;
+        // B-33: the reference is set only when a viewer is created, so it is dropped only for a tab that has no
+        // viewer. For a viewer tab it is either already this tab's (the page drew before this ran) or is replaced
+        // when this tab's own viewer is created (each is keyed by its tab).
+        if (tab is null || !tab.Format.IsViewOnly()) _viewer = null;
         _viewerOutline = Array.Empty<ViewerOutlineEntry>();
         _viewerCounter = null;
         _viewerFind = null;
         _viewerFindOpen = false;
         _viewerFindCount = 0;
         _viewerStatus = null;
+        _viewerEncoding = null;
         _showSource = false;
-        _mkUndo.Clear();
-        _mkRedo.Clear();
-        _bmLoadedFor = null;
+        UseBookmarksOf(tab);   // D-195: this tab's own bookmark edits, or none yet (then read from the file)
         if (_pagesDrawer && tab is not null && !tab.Format.IsViewOnly())
         {
             EnsureBookmarksLoaded();
@@ -323,12 +373,21 @@ public partial class Reader
             return;
         }
 
-        if (Shell.PendingTool is not null && Tab?.Session is not null)
+        // D-194: hosts that must act before a close is under way (Linux holds a sign-out) hear when this changes.
+        bool unsavedNow = _marks.HasUnsaved || _bmEdits.HasUnsaved;
+        if (unsavedNow != _unsavedTold)
+        {
+            _unsavedTold = unsavedNow;
+            Tabs.NoteUnsavedMarksChanged();
+        }
+
+        if (Shell.PendingTool is not null && Tab is { } pt && (pt.Session is not null || DocReady(pt)))
         {
             _ = InvokeAsync(ConsumePendingToolAsync);
         }
 
         var tab = Tab;
+        PublishEncoding(tab);
         if (tab is null)
         {
             Shell.ClearCounter();
@@ -357,7 +416,7 @@ public partial class Reader
             Shell.SetCounterStep(PageStep);
             var activity = LocalMode switch
             {
-                DocMode.Mark => $"Mark · {MarkCountLabel}{(OverlayCount > 0 ? " · unsaved" : "")}",
+                DocMode.Mark => $"Mark · {MarkCountLabel}{(_marks.HasUnsaved ? " · unsaved" : "")}",
                 DocMode.Protect => "Protect · always writes a new file",
                 _ => $"Read · page {CurPage} of {d.PageCount}{(_sigReport is { HasSignatures: true } r ? " · " + r.Headline : "")}",
             };
@@ -374,9 +433,15 @@ public partial class Reader
             Shell.SetActivity(tab.IsLoading ? $"Opening {tab.FileName}…" : null);
         }
 
-        Shell.SetDocumentMenu(DocumentMenuItems(tab).ToList());
-        Shell.RegisterCommands(this, ReaderCommands(tab).ToList());
+        // H-35: these run from outside the Reader too (the phone's ⋮ sheet and floating button, a shortcut through the
+        // shell, a native menu bar), where nothing redraws the Reader by itself: what a command changes (a card, a
+        // refusal on the Marks card, "Saved → …") would wait for the next redraw. So each redraws after it runs.
+        Shell.SetDocumentMenu(DocumentMenuItems(tab).Select(Redrawing).ToList());
+        Shell.RegisterCommands(this, ReaderCommands(tab).Select(Redrawing).ToList());
     }
+
+    /// <summary>H-35: the command, then a redraw of the Reader.</summary>
+    private ShellCommand Redrawing(ShellCommand c) => c with { Run = async () => { await c.Run(); await InvokeAsync(StateHasChanged); } };
 
     private async Task CounterGoAsync(int target)
     {
@@ -402,14 +467,23 @@ public partial class Reader
 
     private static ShellCommand Sep(string id) => new("sep." + id, "", "", "", null, () => Task.CompletedTask);
 
+    // A command that changes the Reader's own state re-renders it: commands run from MainLayout's Document
+    // menu, the command bar or the phone ⋮ sheet, whose click re-renders only the layout.
+    private Func<Task> T(Action a) => () => { a(); StateHasChanged(); return Task.CompletedTask; };
+
     private IEnumerable<ShellCommand> DocumentMenuItems(ReaderTab tab)
     {
         var isPdf = !tab.Format.IsViewOnly();
         var notPdf = isPdf ? null : "Convert to PDF first";
         yield return new("doc.props", "Properties", "Document", "info", null, DocProperties, notPdf);
-        yield return new("doc.export", "Export pages as images", "Document", "download", null, () => { DocExport(); return Task.CompletedTask; }, notPdf);
-        yield return new("doc.press", "Reduce file size (Press)", "Document", "compress", null, () => { DocPress(); return Task.CompletedTask; }, notPdf, "compress");
-        yield return new("doc.print", "Print", "Document", "print", "Ctrl P", () => { OpenCard("print"); return Task.CompletedTask; }, notPdf);
+        yield return new("doc.export", "Export pages as images", "Document", "download", null, T(DocExport), notPdf);
+        yield return new("doc.press", "Reduce file size (Press)", "Document", "compress", null, T(DocPress), notPdf, "compress");
+        yield return new("doc.print", "Print", "Document", "print", "Ctrl P", T(() => OpenCard("print")), notPdf);
+        if (HasEncoding(tab.Format))
+        {
+            yield return new("doc.encoding", "Read this file as…", "Document", "text-box", null, OpenEncodingCard, null, "charset code page read as");
+        }
+
         yield return Sep("1");
         yield return new("doc.flatten", "Flatten forms & marks", "Document", "compress", null, DocFlatten, notPdf ?? (_flattening ? "Flattening…" : null));
         yield return new("doc.password", "Password-protect a copy", "Document", "doc-lock", null, () => { OpenProtectCard("password"); return Task.CompletedTask; }, notPdf);
@@ -444,14 +518,12 @@ public partial class Reader
 
         if (tab.Format.IsViewOnly())
         {
-            yield return new("v.find", "Find in this file", "Read", "find-in-page", null, () => { OpenViewerFind(); return Task.CompletedTask; });
+            yield return new("v.find", "Find in this file", "Read", "find-in-page", null, OpenViewerFind);
             yield return new("v.copy", "Copy all text", "Read", "copy", null, CopyAllViewerText);
             yield return new("v.outline", "Outline", "Read", "outline", null, () => { TogglePagesDrawer(); return Task.CompletedTask; }, _viewerOutline.Count == 0 ? "No headings in this file" : null);
             yield return new("v.view", "View options", "View", "sliders", null, () => { ToggleCard("view"); return Task.CompletedTask; });
             yield break;
         }
-
-        Func<Task> T(Action a) => () => { a(); StateHasChanged(); return Task.CompletedTask; };
 
         // Read
         yield return new("r.pages", "Pages & outline", "Read", "page-single", null, T(TogglePagesDrawer), Keywords: "thumbnails bookmarks");
@@ -491,11 +563,16 @@ public partial class Reader
         }
 
         // Protect
-        yield return new("p.redact", "Redact box", "Protect", "redact", LocalMode == DocMode.Protect ? "R" : null, () => GoRedact(false), Entitlements.CanRedact ? null : "Not in this edition");
-        yield return new("p.find", "Find & redact", "Protect", "find-in-page", null, () => GoRedact(true), Entitlements.CanRedact ? null : "Not in this edition");
+        // D-198: redaction stays in the list, greyed, saying when it comes back (same rule as tools not built yet).
+        string? redactOff = LibraryHolds.RedactionHeld ? LibraryHolds.RedactionBack : Entitlements.CanRedact ? null : "Not in this edition";
+        yield return new("p.redact", "Redact box", "Protect", "redact", LocalMode == DocMode.Protect && redactOff is null ? "R" : null, () => GoRedact(false), redactOff);
+        yield return new("p.find", "Find & redact", "Protect", "find-in-page", null, () => GoRedact(true), redactOff);
         yield return new("p.stamp", "Stamp (header & footer)", "Protect", "stamp", null, T(() => OpenProtectCard("stamp")));
         yield return new("p.watermark", "Watermark", "Protect", "watermark", null, T(() => OpenProtectCard("watermark")));
-        yield return new("p.cert", "Sign with certificate", "Protect", "certification", null, T(() => OpenProtectCard("cert")), CertificateSignService.IsAvailable ? null : CertificateSignService.WaitingReason, "digital signature pfx");
+        // D-187: off on the Web portal. Greyed with its reason; on a touch screen it still runs, and the card gives the reason.
+        var certOff = ChuvadiReader.Ui.Components.Platform.PlatformText.CertificateSigningOff(Platform);
+        var certTap = certOff is not null && ChuvadiReader.Ui.Components.Platform.PlatformText.ReasonOnTap(Platform);
+        yield return new("p.cert", "Sign with certificate", "Protect", "certification", null, T(() => OpenProtectCard("cert")), certTap ? null : certOff, "digital signature pfx") { Dimmed = certTap };
 
         // View
         yield return new("v.zoomin", "Zoom in", "View", "zoom-in", null, T(ZoomIn));
@@ -607,7 +684,16 @@ public partial class Reader
             CloseStampPreview();
         }
 
+        if (_card == "cert" && card != "cert")
+        {
+            ForgetCertBox();
+        }
+
         _card = card;
+        if (card == "cert")
+        {
+            _ = StartCertBox();
+        }
     }
 
     private void ToggleCard(string card)
@@ -629,6 +715,11 @@ public partial class Reader
             CloseStampPreview();
         }
 
+        if (_card == "cert")
+        {
+            ForgetCertBox();
+        }
+
         _card = null;
     }
 
@@ -639,14 +730,22 @@ public partial class Reader
     /// </summary>
     private bool OnBackRequested()
     {
-        if (!_measureOn && _card is null)
+        if (!_measureOn && _card is null && !_findOpen && !_viewerFindOpen)   // H-36: a viewer's Find bar too
         {
             return false;
         }
 
         _ = InvokeAsync(() =>
         {
-            if (_measureOn)
+            if (_findOpen && !_measureOn && _card is null)
+            {
+                CloseFind();   // AT-44: the Find bar is what's on top; the next Back goes Home (D-234)
+            }
+            else if (_viewerFindOpen && !_measureOn && _card is null)
+            {
+                CloseViewerFind();   // H-36: the same for Find in a Word, Excel, text or web file
+            }
+            else if (_measureOn)
             {
                 CloseMeasure();
             }
@@ -809,9 +908,10 @@ public partial class Reader
             return;
         }
 
+        CertificateSummary who;
         try
         {
-            var who = CertSign.InspectPfx(_certPath, _certPwd);
+            who = CertSign.InspectPfx(_certPath, _certPwd);
             _certSummary = $"{who.SubjectName} · issued by {who.IssuerName}";
         }
         catch (Exception ex)
@@ -820,9 +920,21 @@ public partial class Reader
             return;
         }
 
-        var output = await Picker.PickSavePdfAsync(System.IO.Path.GetFileNameWithoutExtension(source) + " (signed).pdf");
+        // PR19 (D-236): an expired certificate (or one not valid yet) is said first; the person may sign anyway.
+        if (who.ValidityQuestion() is { } validity && await Shell.AskChoiceAsync(validity) != 0)
+        {
+            return;
+        }
+
+        var output = await Picker.PickSavePdfAsync(NewFileNames.Suggest(source, NewFileNames.Signed, Prefs.Naming)   /* PS13 */);
         if (string.IsNullOrEmpty(output))
         {
+            return;
+        }
+
+        if (NewFileNames.RefusedAsSource(Prefs.Naming, source, output))
+        {
+            Shell.Notify(NewFileNames.ChooseAnother, isError: true);   // D-239 1: never onto the file being signed
             return;
         }
 
@@ -834,8 +946,10 @@ public partial class Reader
             {
                 Reason = string.IsNullOrWhiteSpace(_certReason) ? null : _certReason,
                 Location = string.IsNullOrWhiteSpace(_certLocation) ? null : _certLocation,
+                Box = CertBoxShown ? new SignatureBox(_certBoxPage, _certBox, RotationFor(_certBoxPage), _certShowReason, _certShowPlace, _certPicture) : null,
             });
             _certPwd = string.Empty;
+            ForgetCertBox();
             await OnProtectedSaved(output);
         }
         catch (Exception ex)
@@ -849,9 +963,142 @@ public partial class Reader
         }
     }
 
+    // ── D-228: the visible signature box ────────────────────────────────
+    /// <summary>The box is offered: Protect is back (Pdf 3.35.1) and this host signs at all.</summary>
+    private bool CertBoxOffered =>
+        !LibraryHolds.VisibleSignatureHeld && ChuvadiReader.Ui.Components.Platform.PlatformText.CertificateSigningOff(Platform) is null;
+
+    /// <summary>The box is on the page now (offered, not turned off, and its page known).</summary>
+    private bool CertBoxShown => CertBoxOffered && _certBoxOn && _certBoxPage >= 0;
+
+    /// <summary>D-228 (1): a new box starts at the bottom-right of the last page, and the Reader goes there so it is seen.</summary>
+    private async Task StartCertBox()
+    {
+        if (!CertBoxOffered || Doc is not { } d) return;
+        _certBoxPage = Math.Max(0, d.PageCount - 1);
+        _certBox = SignatureBox.DefaultSpot;
+        _certDrag = null;
+        CheckCertCovers();
+        if (_certBoxOn)
+        {
+            await GoTo(_certBoxPage + 1, 0.5);   // 1-based; the page's lower half in view, where the box is
+        }
+
+        StateHasChanged();
+    }
+
+    /// <summary>D-228 (3): the picture is never kept: it goes when the card closes or the signed copy is saved.</summary>
+    private void ForgetCertBox()
+    {
+        _certPicture = null;
+        _certPictureName = null;
+        _certDrag = null;
+        _certCovers = Array.Empty<string>();
+    }
+
+    /// <summary>D-228 (4): "Don't show a box on the page" is one click, and so is bringing it back.</summary>
+    private async Task SetCertBox(bool on)
+    {
+        _certBoxOn = on;
+        if (on)
+        {
+            await StartCertBox();
+        }
+        else
+        {
+            _certCovers = Array.Empty<string>();
+        }
+    }
+
+    /// <summary>D-228 (5): earlier signatures whose boxes this one would cover; said in the card, never blocking.</summary>
+    private void CheckCertCovers()
+    {
+        _certCovers = CertBoxShown && Tab?.Path is { } path
+            ? CertSign.CoveredBy(path, new SignatureBox(_certBoxPage, _certBox, RotationFor(_certBoxPage)))
+            : Array.Empty<string>();
+    }
+
+    private async Task PickCertPicture()
+    {
+        IReadOnlyList<string> paths;
+        try { paths = await Picker.PickImagesAsync(); }
+        catch (Exception ex) { Shell.Notify("Couldn't choose a picture: " + ex.Message, isError: true); return; }
+        if (paths.Count == 0) return;
+        byte[] bytes;
+        try { bytes = await System.IO.File.ReadAllBytesAsync(paths[0]); }
+        catch (Exception ex) { Shell.Notify("Couldn't read the picture: " + ex.Message, isError: true); return; }
+        if (!SignatureBox.IsJpegOrPng(bytes))
+        {
+            Shell.Notify("Choose a JPEG or PNG picture for the signature.", isError: true);
+            return;
+        }
+
+        _certPicture = bytes;
+        _certPictureName = System.IO.Path.GetFileName(paths[0]);
+    }
+
+    private void RemoveCertPicture()
+    {
+        _certPicture = null;
+        _certPictureName = null;
+    }
+
+    /// <summary>What the box will say, shown in the box while it is placed (the name is the certificate's once one is chosen).</summary>
+    private string CertBoxPreviewText()
+    {
+        string key = (_certPath ?? "") + "\n" + _certPwd;
+        if (key != _certNameFor)
+        {
+            _certNameFor = key;
+            _certName = null;
+            if (_certPath is not null && !string.IsNullOrEmpty(_certPwd))
+            {
+                try { _certName = CertSign.InspectPfx(_certPath, _certPwd).SubjectName; } catch (Exception) { }   // a wrong password: the placeholder stays
+            }
+        }
+
+        return SignatureBox.Text(_certName ?? "(name from the certificate)", DateTimeOffset.Now, _certReason, _certLocation, _certShowReason, _certShowPlace);
+    }
+
+    private string? CertPictureData => _certPicture is null ? null
+        : "data:" + (_certPicture[0] == 0xFF ? "image/jpeg" : "image/png") + ";base64," + Convert.ToBase64String(_certPicture);
+
+    private async Task CertBoxDown(PointerEventArgs e, bool resize)
+    {
+        if (!await CacheLayerRect(_certBoxPage)) return;
+        double x = (e.ClientX - _mkRect.L) / _mkRect.W, y = (e.ClientY - _mkRect.T) / _mkRect.H;
+        _certDrag = (x, y, _certBox, resize);
+    }
+
+    private void CertBoxMove(PointerEventArgs e)
+    {
+        if (_certDrag is not { } d) return;
+        double dx = (e.ClientX - _mkRect.L) / _mkRect.W - d.X, dy = (e.ClientY - _mkRect.T) / _mkRect.H - d.Y;
+        _certBox = SignatureBox.Clamp(d.Resize
+            ? d.From with { W = d.From.W + dx, H = d.From.H + dy }
+            : d.From with { X = d.From.X + dx, Y = d.From.Y + dy });
+    }
+
+    private void CertBoxUp(PointerEventArgs e)
+    {
+        if (_certDrag is null) return;
+        CertBoxMove(e);
+        _certDrag = null;
+        CheckCertCovers();
+    }
+
     // ── Protect → redaction workspace ────────────────────────────────────
+    // D-198, AT-30: where a tooltip can't be read (touch), a tap on a held redaction button says why it is greyed.
+    private void SayRedactionHeld() => Shell.Notify(LibraryHolds.RedactionBack);
+
     private async Task GoRedact(bool find)
     {
+        if (LibraryHolds.RedactionHeld)
+        {
+            Shell.Notify(LibraryHolds.RedactionBack);   // D-198
+            return;
+        }
+
         if (!Entitlements.CanRedact)
         {
             Shell.Notify("Redaction isn't included in this edition.", isError: true);
@@ -953,40 +1200,7 @@ public partial class Reader
         return new MkState(texts, shapes, images, MkSignature());
     }
 
-    private string MkSignature()
-    {
-        var sb = new System.Text.StringBuilder();
-        foreach (var (p, l) in _texts.OrderBy(k => k.Key))
-        {
-            foreach (var t in l)
-            {
-                sb.Append('t').Append(p).Append(t.X).Append(',').Append(t.Y).Append(',').Append(t.W).Append(',').Append(t.H)
-                  .Append(t.Text).Append(t.FontFamily).Append(t.Bold).Append(t.Italic).Append(t.FontSizePt).Append(t.ColorHex)
-                  .Append(t.Align).Append(t.Rotation).Append('|');
-            }
-        }
-
-        foreach (var (p, l) in _shapes.OrderBy(k => k.Key))
-        {
-            foreach (var s in l)
-            {
-                sb.Append('s').Append(p).Append(s.Kind).Append(s.X).Append(',').Append(s.Y).Append(',').Append(s.W).Append(',').Append(s.H)
-                  .Append(s.FillHex).Append(s.StrokeHex).Append(s.StrokeWidthPt).Append(s.Rotation).Append(s.BehindContent)
-                  .Append(s.Points?.Count ?? 0).Append('|');
-            }
-        }
-
-        foreach (var (p, l) in _images.OrderBy(k => k.Key))
-        {
-            foreach (var i in l)
-            {
-                sb.Append('i').Append(p).Append(i.X).Append(',').Append(i.Y).Append(',').Append(i.W).Append(',').Append(i.H)
-                  .Append(i.Opacity).Append(i.Rotation).Append(i.BehindContent).Append(i.Bytes.Length).Append('|');
-            }
-        }
-
-        return sb.ToString();
-    }
+    private string MkSignature() => _marks.Signature();
 
     /// <summary>Push the current marks onto the undo stack (call before a change).</summary>
     private void MkSnap()
@@ -1163,11 +1377,119 @@ public partial class Reader
         return Task.CompletedTask;
     }
 
-    private Task OnViewerStatus(string status)
+    // ── text encoding (D-191) ────────────────────────────────────────────
+    /// <summary>The status bar's button, drawn by the layout.</summary>
+    [CascadingParameter] public ChuvadiReader.Ui.Layout.StatusBarSlot? StatusSlot { get; set; }
+
+    private bool _encReady;                    // Recents (which holds the remembered choices) has been read
+    // A file that is open but not in Recents has nowhere to keep its choice; it holds for this session only.
+    private readonly Dictionary<string, int> _encSession = new(StringComparer.OrdinalIgnoreCase);
+    private ViewerEncoding? _viewerEncoding;   // how the file in view was read
+    private string? _encDetected;              // what Automatic reads the file as
+    private string? _encDetectedFor;
+
+    private static bool HasEncoding(DocumentFormat format) =>
+        format is DocumentFormat.Text or DocumentFormat.Markdown or DocumentFormat.Html;
+
+    private int? EncodingFor(ReaderTab tab) =>
+        Recents.TextEncodingFor(tab.Path) ?? (_encSession.TryGetValue(tab.Path, out var cp) ? cp : null);
+
+    /// <summary>Whether the choice has somewhere to be kept (Core keeps it with the file's Recents entry).</summary>
+    private bool InRecents(ReaderTab tab) =>
+        Recents.Items.Any(i => string.Equals(i.Path, tab.Path, StringComparison.OrdinalIgnoreCase));
+
+    private static string EncodingNote(ViewerEncoding e) =>
+        $"{e.BytesNotFitting:N0} byte{(e.BytesNotFitting == 1 ? " doesn't" : "s don't")} fit {e.Name}";
+
+    private Task OnViewerEncoding(ViewerEncoding e)
+    {
+        _viewerEncoding = e;
+        if (!e.Chosen)
+        {
+            (_encDetected, _encDetectedFor) = (e.Name.Length > 0 ? e.Name : null, e.Path);
+        }
+
+        PublishShell();
+        return Task.CompletedTask;
+    }
+
+    private async Task OpenEncodingCard()
+    {
+        if (Tab is not { } tab || !HasEncoding(tab.Format)) return;
+        _card = "encoding";
+        StateHasChanged();
+        if (_encDetectedFor == tab.Path) return;
+
+        // Opened with a remembered choice: what Automatic would read the file as isn't known yet. Work it out
+        // once for the list; a file that can't be read automatically (binary-looking) just shows no name.
+        var path = tab.Path;
+        try
+        {
+            var name = await Task.Run(() => new TextViewService().Load(path).EncodingName);
+            (_encDetected, _encDetectedFor) = (name, path);
+        }
+        catch (Exception ex) when (ex is DocumentViewException or IOException or UnauthorizedAccessException)
+        {
+            (_encDetected, _encDetectedFor) = (null, path);
+        }
+
+        StateHasChanged();
+    }
+
+    private async Task ChooseEncoding(int? codePage)
+    {
+        if (Tab is not { } tab || EncodingFor(tab) == codePage) return;
+        // Kept with the file's Recents entry (D-191, Core); Automatic forgets it.
+        if (await Recents.SetTextEncodingAsync(tab.Path, codePage) || codePage is null)
+        {
+            _encSession.Remove(tab.Path);
+        }
+        else if (codePage is int chosen)
+        {
+            _encSession[tab.Path] = chosen;
+        }
+        StateHasChanged();   // the viewer reads the same bytes again with the new choice
+    }
+
+    /// <summary>Fills or empties the status bar's encoding button for the tab in view.</summary>
+    private void PublishEncoding(ReaderTab? tab)
+    {
+        if (StatusSlot is null) return;
+        if (tab is not null && HasEncoding(tab.Format) && _viewerEncoding is { } e && e.Path == tab.Path)
+        {
+            // A file that couldn't be read that way (no name) keeps the button: the right encoding may open it.
+            var label = e.Name.Length > 0 ? e.Name
+                : EncodingFor(tab) is int chosen ? TextEncodings.NameOf(chosen) : "Automatic";
+            StatusSlot.Set(label, e.BytesNotFitting > 0 ? EncodingNote(e) : null, "Read this file as…", OpenEncodingCard);
+        }
+        else
+        {
+            StatusSlot.Clear();
+        }
+    }
+
+    private async Task OnViewerStatus(string status)
     {
         _viewerStatus = status;
         PublishShell();
-        return Task.CompletedTask;
+        if (_openingNoted is not null)
+        {
+            _openingNoted = null;
+            await Tabs.OpenedAsync();   // HO33: the viewer got through its file
+        }
+    }
+
+    /// <summary>HO33: the viewer tab whose file is being opened now, noted so a crash while opening it is known at
+    /// the next start.</summary>
+    private string? _openingNoted;
+    private string? _openingSeen;
+
+    private async Task NoteViewerOpeningAsync()
+    {
+        if (Tab is not { } t || !t.Format.IsViewOnly() || t.Error is not null || t.Id == _openingSeen) return;
+        _openingSeen = t.Id;
+        _openingNoted = t.Id;
+        await Tabs.MarkOpeningAsync(t);
     }
 
     private async Task ViewerGoAnchor(string anchor)
@@ -1178,9 +1500,34 @@ public partial class Reader
         }
     }
 
-    private void OpenViewerFind()
+    private async Task OpenViewerFind()
     {
+        // RD39 (D-236): words selected on the page fill Find and are looked for at once.
+        if (await SelectionForFind() is { } sel)
+        {
+            _viewerFindInput = sel;
+            _viewerFind = sel;
+            _selectViewerFind = true;
+        }
+
         _viewerFindOpen = true;
+        _focusViewerFind = true;
+    }
+
+    /// <summary>RD39 (D-236): the words selected on the page, read before Find takes the focus (the selection goes when
+    /// the box is focused). One line of up to 200 characters; null when nothing (or too much) is selected.</summary>
+    private async Task<string?> SelectionForFind()
+    {
+        if (_js is null) return null;
+        try
+        {
+            var s = (await _js.InvokeAsync<string?>("selectedText"))?.Trim();
+            return string.IsNullOrEmpty(s) || s.Length > 200 || s.Contains('\n') || s.Contains('\r') ? null : s;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private void CloseViewerFind()
@@ -1236,7 +1583,7 @@ public partial class Reader
     {
         if (Tab is { } t && t.Format.IsViewOnly())
         {
-            OpenViewerFind();
+            await OpenViewerFind();
             StateHasChanged();
             return;
         }

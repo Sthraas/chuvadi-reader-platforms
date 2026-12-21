@@ -142,10 +142,20 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
     private readonly ILogger<WorkerPool> _log;
     private readonly ILoggerFactory _logs;
     private readonly string _socketFolder;
+    private readonly ConcurrentDictionary<string, LostWorker> _lost = new(StringComparer.Ordinal);
     private bool _disposed;
 
-    public WorkerPool(IOptions<PortalOptions> portal, IHostEnvironment env, ILoggerFactory logs)
+    /// <summary>W-2: how long a lost worker is still told about on the person's next page.</summary>
+    internal static readonly TimeSpan LostNoteKept = TimeSpan.FromMinutes(15);
+
+    private readonly CgroupTree? _groups;
+    private readonly CrashLedger _ledger;
+
+    public WorkerPool(IOptions<PortalOptions> portal, IHostEnvironment env, ILoggerFactory logs, CgroupTree? groups = null, CrashLedger? ledger = null)
     {
+        _groups = groups;
+        _ledger = ledger ?? new CrashLedger();
+        _groups?.PrepareGateway();   // W-1: the gateway into its leaf, controllers on below the service (or logged off)
         _portal = portal.Value;
         _options = _portal.Workers;
         _env = env;
@@ -162,9 +172,52 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
 
     public int Count => _workers.Count;
 
+    /// <summary>W-3, W-4: the per-person crash ledger.</summary>
+    public CrashLedger Ledger => _ledger;
+
     /// <summary>The running workers (for supervision and tests).</summary>
     public IReadOnlyList<WorkerProcess> Running
         => _workers.Values.Where(l => l.IsValueCreated && l.Value.IsCompletedSuccessfully).Select(l => l.Value.Result).ToList();
+
+    /// <summary>
+    /// W-2 (D-202): a person's worker that ended without the gateway ending it on purpose (it crashed, or the system
+    /// ended it), or that the gateway ended because it stopped answering. The person's next page says so, once.
+    /// Deliberate stops (idle, sign-out, shutdown) are never noted, and signing out drops the note.
+    /// </summary>
+    public sealed record LostWorker(DateTimeOffset At, int? ExitCode, bool StoppedAnswering);
+
+    /// <summary>W-2: the note for this person's lost worker, if there is a recent one; taking it clears it.</summary>
+    public LostWorker? TakeLost(string key)
+        => _lost.TryRemove(key, out var lost) && DateTimeOffset.UtcNow - lost.At < LostNoteKept ? lost : null;
+
+    /// <summary>W-2 and WT-28: a worker didn't answer a request. If it has ended (waiting up to <paramref name="wait"/>
+    /// for the system to report it), it leaves the pool at once and is noted as lost, so the person's next page says
+    /// what happened instead of "Your session stopped"; true when it has ended.</summary>
+    public async Task<bool> NoticeEndAsync(WorkerProcess worker, TimeSpan wait)
+    {
+        if (!worker.HasExited)
+        {
+            using var limit = new CancellationTokenSource(wait);
+            try
+            {
+                await worker.Process.WaitForExitAsync(limit.Token).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or InvalidOperationException)
+            {
+            }
+        }
+
+        if (!worker.HasExited)
+        {
+            return false;
+        }
+
+        await OnExitedAsync(worker).ConfigureAwait(false);
+        return true;
+    }
+
+    private void NoteLost(WorkerProcess worker, int? code, bool stoppedAnswering)
+        => _lost[worker.Key] = new LostWorker(DateTimeOffset.UtcNow, code, stoppedAnswering);
 
     /// <summary>The signed-in person's worker, started if needed.</summary>
     public async Task<WorkerProcess> GetAsync(ClaimsPrincipal user, CancellationToken ct)
@@ -177,6 +230,12 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
             if (!_workers.ContainsKey(key) && _workers.Count >= _options.MaxWorkers)
             {
                 throw new WorkerPoolFullException();
+            }
+
+            // W-3: three stops in a minute, and the next start waits (5, 20, then 60 s); the page says until when.
+            if (!_workers.ContainsKey(key) && _ledger.RestUntil(key) is { } until)
+            {
+                throw new WorkerRestingException(until);
             }
 
             var lazy = _workers.GetOrAdd(key, k => new Lazy<Task<WorkerProcess>>(() => StartAsync(k, sub)));
@@ -197,7 +256,9 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
                 return worker;
             }
 
-            // It died between requests; its exit handler cleans up. Start a fresh one.
+            // It died between requests, and this request heard of it before its exit handler ran: handle the exit
+            // here (it leaves the pool, is cleaned up, and is noted as lost for W-2), then start a fresh one.
+            await OnExitedAsync(worker).ConfigureAwait(false);
             _workers.TryRemove(new KeyValuePair<string, Lazy<Task<WorkerProcess>>>(key, lazy));
         }
     }
@@ -205,26 +266,35 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
     private async Task<WorkerProcess> StartAsync(string key, string sub)
     {
         var folder = Path.Combine(WorkersRoot, key);
-        if (Directory.Exists(folder))
-        {
-            Directory.Delete(folder, recursive: true); // left by a worker that died
-        }
-
-        foreach (var sub2 in new[] { folder, Path.Combine(folder, "home"), Path.Combine(folder, "tmp"), Path.Combine(folder, "data") })
-        {
-            SpaceLayout.CreatePrivateDirectory(sub2);
-        }
-
         var socket = Path.Combine(_socketFolder, key[..16] + ".sock");
-        File.Delete(socket);
+        lock (FolderGate(key))
+        {
+            // Left by a worker that died. Under the person's gate: the dead worker's own clean-up may be
+            // running at this very moment, and must neither trip this up nor delete what is made here.
+            DeleteFolder(folder);
+            foreach (var sub2 in new[] { folder, Path.Combine(folder, "home"), Path.Combine(folder, "tmp"), Path.Combine(folder, "data") })
+            {
+                SpaceLayout.CreatePrivateDirectory(sub2);
+            }
+
+            File.Delete(socket);
+        }
         var secret = Acme.AcmeJws.Base64Url(RandomNumberGenerator.GetBytes(32));
 
         var psi = StartInfo(folder, socket, key);
         var process = new Process { StartInfo = psi, EnableRaisingEvents = true };
         var started = Stopwatch.StartNew();
         process.Start();
+        _groups?.PlaceWorker(process.Id, key, _options.GroupLimitBytes);   // W-1: before it reads anything (it waits for the secret below)
         var log = _logs.CreateLogger("ChuvadiReader.Web.Worker." + key[..8]);
-        process.OutputDataReceived += (_, e) => { if (e.Data is { Length: > 0 } line) log.LogInformation("{Line}", line); };
+        WorkerProcess? current = null;
+        process.OutputDataReceived += (_, e) =>
+        {
+            if (e.Data is { Length: > 0 } line)
+            {
+                OnWorkerOutput(key, current, log, line);
+            }
+        };
         process.ErrorDataReceived += (_, e) => { if (e.Data is { Length: > 0 } line) log.LogWarning("{Line}", line); };
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
@@ -255,6 +325,7 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
         };
         var client = new HttpClient(handler) { BaseAddress = new Uri("http://worker/"), Timeout = Timeout.InfiniteTimeSpan };
         var worker = new WorkerProcess(key, sub, process, socket, folder, secret, client);
+        current = worker;
         process.Exited += (_, _) => _ = OnExitedAsync(worker);
 
         // Ready when its control endpoint answers.
@@ -358,6 +429,8 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
         env["Portal__DesktopAppUrl"] = _portal.DesktopAppUrl;
         env["Portal__AccountSettingsUrl"] = _portal.AccountSettingsUrl ?? string.Empty;
         env["Portal__TermsUrl"] = _portal.TermsUrl ?? string.Empty;
+        env["Portal__PrivacyUrl"] = _portal.PrivacyUrl ?? string.Empty;
+        env["Portal__LedgerSeed"] = _ledger.SeedFor(key) ?? string.Empty;   // W-3, W-4: the kit carries on where it was
         return psi;
     }
 
@@ -408,32 +481,67 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
             }
 
             _log.Log(code == 0 ? LogLevel.Information : LogLevel.Warning, "Worker {Key} (pid {Pid}) ended with code {Code}", worker.Key[..8], worker.Id, code);
+            NoteLost(worker, code, stoppedAnswering: false);   // still the person's own: nobody ended it on purpose
+            _ledger.WorkerDied(worker.Key);                     // W-3
         }
 
-        Clean(worker.Folder, worker.Socket);
+        CleanAfter(worker);
         return Task.CompletedTask;
     }
 
-    private void Clean(string folder, string socket)
+    private readonly ConcurrentDictionary<string, object> _folderGates = new(StringComparer.Ordinal);
+
+    private object FolderGate(string key) => _folderGates.GetOrAdd(key, _ => new object());
+
+    /// <summary>
+    /// Removes a worker's folder (the person's files) and socket once it has ended. A person's worker always
+    /// uses the same folder and socket, so when a replacement has already been started (the page reconnected
+    /// the moment the old one died, or the person came back just as an idle worker was stopped), those now
+    /// belong to the replacement: its start cleared the old worker's files, and they are left alone here.
+    /// Before this, a late clean-up could delete a live worker's files and socket.
+    /// </summary>
+    internal void CleanAfter(WorkerProcess worker)
+    {
+        lock (FolderGate(worker.Key))
+        {
+            if (_workers.TryGetValue(worker.Key, out var current)
+                && !(current.IsValueCreated && current.Value.IsCompletedSuccessfully && ReferenceEquals(current.Value.Result, worker)))
+            {
+                _log.LogDebug("Worker {Key}: a newer worker has its folder; nothing to remove", worker.Key[..8]);
+                return;
+            }
+
+            try
+            {
+                DeleteFolder(worker.Folder);
+                File.Delete(worker.Socket);
+                _groups?.RemoveWorker(worker.Key);   // W-1: its groups, once empty
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _log.LogWarning("Couldn't remove a worker's files yet: {Message}", ex.Message);
+            }
+        }
+    }
+
+    private static void DeleteFolder(string folder)
     {
         try
         {
-            if (Directory.Exists(folder))
-            {
-                Directory.Delete(folder, recursive: true);
-            }
-
-            File.Delete(socket);
+            Directory.Delete(folder, recursive: true);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (DirectoryNotFoundException)
         {
-            _log.LogWarning("Couldn't remove a worker's files yet: {Message}", ex.Message);
+            // Already gone.
         }
     }
 
     /// <summary>Stops a person's worker (sign-in ended, idle) and deletes its folder.</summary>
-    public async Task StopAsync(string key)
+    public Task StopAsync(string key) => StopAsync(key, stoppedAnswering: false);
+
+    private async Task StopAsync(string key, bool stoppedAnswering)
     {
+        _lost.TryRemove(key, out _);
         if (!_workers.TryRemove(key, out var lazy) || !lazy.IsValueCreated)
         {
             return;
@@ -450,7 +558,17 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
         }
 
         await worker.DisposeAsync().ConfigureAwait(false);
-        Clean(worker.Folder, worker.Socket);
+        CleanAfter(worker);
+        if (stoppedAnswering)
+        {
+            NoteLost(worker, null, stoppedAnswering: true);
+            _ledger.WorkerDied(key);   // W-3: counts as a stop
+        }
+        else
+        {
+            _ledger.Forget(key);       // W-3, W-4: ended on purpose (idle with no session, or shutdown): the sign-in is over
+        }
+
         _log.LogInformation("Worker {Key} stopped", key[..8]);
     }
 
@@ -461,35 +579,75 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
 
     private async Task SuperviseOneAsync(WorkerProcess worker, CancellationToken ct)
     {
-        Health? health;
-        try
+        var (reached, health) = await ControlAsync<Health>(worker, HttpMethod.Get, "/health", null, ct).ConfigureAwait(false);
+        if (ct.IsCancellationRequested)
         {
-            using var req = new HttpRequestMessage(HttpMethod.Get, WorkerHost.ControlPrefix + "/health");
-            worker.Sign(req, null);
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeout.CancelAfter(TimeSpan.FromSeconds(10));
-            using var resp = await worker.Client.SendAsync(req, timeout.Token).ConfigureAwait(false);
-            health = await resp.Content.ReadFromJsonAsync<Health>(timeout.Token).ConfigureAwait(false);
-            worker.FailedChecks = 0;
+            return;
         }
-        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException && !ct.IsCancellationRequested)
+
+        if (!reached || health is null)
         {
             if (++worker.FailedChecks >= 3)
             {
                 _log.LogWarning("Worker {Key} stopped answering; ending it", worker.Key[..8]);
-                await StopAsync(worker.Key).ConfigureAwait(false);
+                await StopAsync(worker.Key, stoppedAnswering: true).ConfigureAwait(false);
             }
 
             return;
         }
 
-        if (health is { Circuits: 0 } && DateTimeOffset.UtcNow - worker.LastUsed > _options.IdleStop)
+        worker.FailedChecks = 0;
+
+        if (NobodyLeft(health) && DateTimeOffset.UtcNow - worker.LastUsed > _options.IdleStop)
         {
             await StopAsync(worker.Key).ConfigureAwait(false);
         }
     }
 
-    private sealed record Health(int Tabs, int Circuits);
+    /// <summary>One line of a worker's output: an engine death it reports (W-3, W-4), or a log line.</summary>
+    internal void OnWorkerOutput(string key, WorkerProcess? worker, ILogger log, string line)
+    {
+        if (CrashLedger.ParseDeathLine(line) is not { } death)
+        {
+            log.LogInformation("{Line}", line);
+            return;
+        }
+
+        // An engine of this person's stopped. A file's second stop refuses it for the rest of the sign-in.
+        var refused = _ledger.EngineDied(key, new DateTimeOffset(death.At, TimeSpan.Zero), death.Print);
+        log.LogWarning("Engine stopped ({Reason}){Refused}", death.Reason, refused ? "; the file is refused for this sign-in" : string.Empty);
+        if (refused && worker is { } w)
+        {
+            _ = PushRefusedAsync(w);
+        }
+    }
+
+    /// <summary>W-4: tells a worker the person's refused fingerprints (after a file's second stop, which may have
+    /// happened in an earlier worker of theirs).</summary>
+    internal async Task PushRefusedAsync(WorkerProcess worker)
+    {
+        var body = JsonContent.Create(new { refused = _ledger.Refused(worker.Key) });
+        var (reached, _) = await ControlAsync<object>(worker, HttpMethod.Post, "/ledger", body, CancellationToken.None, read: false).ConfigureAwait(false);
+        if (!reached)
+        {
+            _log.LogWarning("Worker {Key}: couldn't pass on a refused file; its next worker is seeded with it", worker.Key[..8]);
+        }
+    }
+
+    internal sealed record Health(int Tabs, int Circuits, int Sessions, int Connected, int Refused = 0, int Stops = 0);
+
+    /// <summary>A worker's health (tests, W-3 and W-4: its ledger's counts too).</summary>
+    internal async Task<Health?> HealthOfAsync(WorkerProcess worker)
+        => (await ControlAsync<Health>(worker, HttpMethod.Get, "/health", null, CancellationToken.None).ConfigureAwait(false)).Result;
+
+    /// <summary>
+    /// Whether a worker serves nobody any more: no browser attached and no signed-in session's documents.
+    /// D-174: a worker that still holds a session's documents stays, even with no connection (the person may
+    /// reload or come back); the session clock ends the session, and then the worker goes. WT-25: a circuit
+    /// whose browser has gone (closed or killed without a clean goodbye) is kept by the framework for minutes,
+    /// but with its session ended nobody can pick it up again, so it does not keep the worker.
+    /// </summary>
+    internal static bool NobodyLeft(Health health) => health is { Connected: 0, Sessions: 0 };
 
     // ── ITabControl: tabs live in the worker ──────────────────────────────────────────
 
@@ -497,58 +655,70 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
     {
         if (sub is null)
         {
-            // A sid alone: ask every worker (a person's sid is in one of them).
-            var total = 0;
-            foreach (var w in Running)
-            {
-                total += await EndInAsync(w, null, sid).ConfigureAwait(false);
-            }
-
-            return total;
+            // A sid alone: ask every worker (a person's sid is in one of them), all at once, so one that
+            // doesn't answer holds up nobody else.
+            var counts = await Task.WhenAll(Running.Select(w => EndInAsync(w, null, sid))).ConfigureAwait(false);
+            return counts.Sum();
         }
 
+        _lost.TryRemove(UserKey.FromSub(sub), out _);   // signed out: nothing to tell at the next sign-in
         return Find(sub) is { } worker ? await EndInAsync(worker, sub, sid).ConfigureAwait(false) : 0;
     }
 
     public async Task NoticeAsync(string sub, string? sid, ExpiryNotice? notice)
     {
-        if (Find(sub) is not { } worker)
+        if (Find(sub) is { } worker)
         {
-            return;
-        }
-
-        try
-        {
-            using var req = new HttpRequestMessage(HttpMethod.Post, WorkerHost.ControlPrefix + "/notice")
-            {
-                Content = JsonContent.Create(new WorkerHost.NoticeRequest(sub, sid, notice?.EndsAt, notice?.Reason ?? ExpiryReason.Idle)),
-            };
-            worker.Sign(req, null);
-            using var resp = await worker.Client.SendAsync(req).ConfigureAwait(false);
-        }
-        catch (HttpRequestException ex)
-        {
-            _log.LogDebug("Couldn't reach worker {Key}: {Message}", worker.Key[..8], ex.Message);
+            await ControlAsync<object>(worker, HttpMethod.Post, "/notice",
+                JsonContent.Create(new WorkerHost.NoticeRequest(sub, sid, notice?.EndsAt, notice?.Reason ?? ExpiryReason.Idle)), CancellationToken.None, read: false).ConfigureAwait(false);
         }
     }
 
     private async Task<int> EndInAsync(WorkerProcess worker, string? sub, string? sid)
     {
+        var (_, result) = await ControlAsync<EndResult>(worker, HttpMethod.Post, "/end", JsonContent.Create(new WorkerHost.EndRequest(sub, sid)), CancellationToken.None).ConfigureAwait(false);
+        return result?.Ended ?? 0;
+    }
+
+    /// <summary>
+    /// One of the gateway's own calls to a worker, with a time limit (WT-24). It never throws and never waits
+    /// longer than <see cref="WorkerOptions.ControlTimeout"/>: a worker that is stopping at that moment, has
+    /// stopped, or is stuck counts as "not reached", which is logged. The callers are timer passes that serve
+    /// everyone (session expiry, supervision), so one worker must not be able to hold or end them.
+    /// </summary>
+    private async Task<(bool Reached, T? Result)> ControlAsync<T>(WorkerProcess worker, HttpMethod method, string path, HttpContent? content, CancellationToken ct, bool read = true)
+        where T : class
+    {
+        using var req = new HttpRequestMessage(method, WorkerHost.ControlPrefix + path) { Content = content };
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(_options.ControlTimeout);
         try
         {
-            using var req = new HttpRequestMessage(HttpMethod.Post, WorkerHost.ControlPrefix + "/end")
-            {
-                Content = JsonContent.Create(new WorkerHost.EndRequest(sub, sid)),
-            };
             worker.Sign(req, null);
-            using var resp = await worker.Client.SendAsync(req).ConfigureAwait(false);
-            var result = await resp.Content.ReadFromJsonAsync<EndResult>().ConfigureAwait(false);
-            return result?.Ended ?? 0;
+            using var resp = await worker.Client.SendAsync(req, limit.Token).ConfigureAwait(false);
+            if (!resp.IsSuccessStatusCode)
+            {
+                _log.LogWarning("Worker {Key} answered {Status} to {Call}", worker.Key[..8], (int)resp.StatusCode, path);
+                return (false, null);
+            }
+
+            return (true, read ? await resp.Content.ReadFromJsonAsync<T>(limit.Token).ConfigureAwait(false) : null);
         }
-        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            _log.LogDebug("Couldn't reach worker {Key}: {Message}", worker.Key[..8], ex.Message);
-            return 0;
+            return (false, null); // the gateway itself is stopping
+        }
+        catch (OperationCanceledException) when (limit.IsCancellationRequested)
+        {
+            _log.LogWarning("Worker {Key} didn't answer {Call} within {Seconds} s; given up", worker.Key[..8], path, _options.ControlTimeout.TotalSeconds);
+            return (false, null);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or ObjectDisposedException or IOException or System.Text.Json.JsonException)
+        {
+            // The worker stopped while the call was on its way (its connection is closed under the call), or
+            // had stopped already. Its sessions went with it.
+            _log.LogInformation("Worker {Key} wasn't reached for {Call} ({Why}); it is stopping or has stopped", worker.Key[..8], path, ex.GetType().Name);
+            return (false, null);
         }
     }
 
@@ -562,22 +732,8 @@ public sealed class WorkerPool : ITabControl, IAsyncDisposable
         await Task.WhenAll(Running.Select(w => AnnounceToAsync(w, notice))).ConfigureAwait(false);
     }
 
-    private async Task AnnounceToAsync(WorkerProcess worker, MaintenanceNotice? notice)
-    {
-        try
-        {
-            using var req = new HttpRequestMessage(HttpMethod.Post, WorkerHost.ControlPrefix + "/maintenance")
-            {
-                Content = JsonContent.Create(new WorkerHost.MaintenanceRequest(notice?.At, notice?.Message)),
-            };
-            worker.Sign(req, null);
-            using var resp = await worker.Client.SendAsync(req).ConfigureAwait(false);
-        }
-        catch (HttpRequestException ex)
-        {
-            _log.LogDebug("Couldn't reach worker {Key}: {Message}", worker.Key[..8], ex.Message);
-        }
-    }
+    private Task AnnounceToAsync(WorkerProcess worker, MaintenanceNotice? notice)
+        => ControlAsync<object>(worker, HttpMethod.Post, "/maintenance", JsonContent.Create(new WorkerHost.MaintenanceRequest(notice?.At, notice?.Message)), CancellationToken.None, read: false);
 
     private WorkerProcess? Find(string sub)
         => _workers.TryGetValue(UserKey.FromSub(sub), out var lazy) && lazy.IsValueCreated && lazy.Value.IsCompletedSuccessfully && !lazy.Value.Result.HasExited
@@ -639,20 +795,8 @@ public sealed class WorkerSupervisor : BackgroundService
         return base.StartAsync(cancellationToken);
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        using var timer = new PeriodicTimer(_options.CheckInterval);
-        try
-        {
-            while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
-            {
-                await _pool.SuperviseAsync(stoppingToken).ConfigureAwait(false);
-            }
-        }
-        catch (OperationCanceledException)
-        {
-        }
-    }
+    protected override Task ExecuteAsync(CancellationToken stoppingToken)
+        => TimedPasses.RunAsync("Worker supervision", _options.CheckInterval, TimeProvider.System, () => _pool.SuperviseAsync(stoppingToken), _log, stoppingToken);
 
     public override async Task StopAsync(CancellationToken cancellationToken)
     {

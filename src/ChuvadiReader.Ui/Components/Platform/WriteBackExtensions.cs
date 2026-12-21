@@ -26,4 +26,12 @@ public static class WriteBackExtensions
             throw new IOException(result.Message ?? "The file was written here but couldn't be delivered.");
         }
     }
+
+    /// <summary>
+    /// P-11: call before a save writes into the opened file (after <c>TabSave.Prepare(tab, intoSource: true)</c>, before
+    /// anything is written). Throws <c>SourceChangedException</c> when the host finds the file behind the tab replaced,
+    /// moved or deleted (Android, AT-34); returns at once where the path is the real file.
+    /// </summary>
+    public static Task CheckSourceOrThrowAsync(this IFileWriteBack writeBack, string? path, CancellationToken ct = default)
+        => !writeBack.IsNeeded || string.IsNullOrWhiteSpace(path) ? Task.CompletedTask : writeBack.CheckSourceAsync(path, ct);
 }

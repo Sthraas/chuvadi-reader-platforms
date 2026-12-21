@@ -45,13 +45,16 @@ public sealed class PreferencesService
     public const string PageStepperKey = "page-stepper";
     public const string SplashKey = "splash";
     public const string TamilGreetingKey = "greeting.tamil";
+    public const string NamingKey = "saving.name-new-files";
 
     /// <summary>The interface sizes offered in Settings (percent).</summary>
     public static readonly IReadOnlyList<int> UiScales = new[] { 100, 125, 150 };
 
     private readonly IAppStorage _storage;
 
-    public PreferencesService(IAppStorage storage) => _storage = storage;
+    /// <param name="appearance">W-10: where the host keeps appearance settings, if apart from the rest (the portal).</param>
+    public PreferencesService(IAppStorage storage, ChuvadiReader.Platform.IAppearanceStorage? appearance = null) =>
+        _storage = AppearanceSettings.Route(storage, appearance);
 
     /// <summary>Interface size in percent: 100, 125 or 150.</summary>
     public int UiScale { get; private set; } = 100;
@@ -72,6 +75,9 @@ public sealed class PreferencesService
     /// <summary>Show "வணக்கம்." after the Home greeting.</summary>
     public bool ShowTamilGreeting { get; private set; } = true;
 
+    /// <summary>PS13 (D-236): how new files are named ("-marked", each tool's word, or "(copy)").</summary>
+    public ChuvadiReader.Core.Documents.NewFileNaming Naming { get; private set; }
+
     /// <summary>True once <see cref="HydrateAsync"/> has completed at least once.</summary>
     public bool IsHydrated { get; private set; }
 
@@ -88,6 +94,12 @@ public sealed class PreferencesService
             : PageStepperStyle.Buttons;
         SplashOnLaunch = IsOn(await _storage.GetAsync(SplashKey, ct).ConfigureAwait(false), fallback: false);
         ShowTamilGreeting = IsOn(await _storage.GetAsync(TamilGreetingKey, ct).ConfigureAwait(false), fallback: true);
+        Naming = (await _storage.GetAsync(NamingKey, ct).ConfigureAwait(false))?.ToLowerInvariant() switch
+        {
+            "copy" => ChuvadiReader.Core.Documents.NewFileNaming.Copy,
+            "ask" => ChuvadiReader.Core.Documents.NewFileNaming.Ask,
+            _ => ChuvadiReader.Core.Documents.NewFileNaming.ToolWord,
+        };
         IsHydrated = true;
         Changed?.Invoke();
     }
@@ -97,6 +109,19 @@ public sealed class PreferencesService
         var value = UiScales.Contains(percent) ? percent : 100;
         UiScale = value;
         await _storage.SetAsync(UiScaleKey, value.ToString(System.Globalization.CultureInfo.InvariantCulture), ct).ConfigureAwait(false);
+        Changed?.Invoke();
+    }
+
+    /// <summary>PS13: sets "Name new files".</summary>
+    public async Task SetNamingAsync(ChuvadiReader.Core.Documents.NewFileNaming naming, CancellationToken ct = default)
+    {
+        Naming = naming;
+        await _storage.SetAsync(NamingKey, naming switch
+        {
+            ChuvadiReader.Core.Documents.NewFileNaming.Copy => "copy",
+            ChuvadiReader.Core.Documents.NewFileNaming.Ask => "ask",
+            _ => "tool",
+        }, ct).ConfigureAwait(false);
         Changed?.Invoke();
     }
 

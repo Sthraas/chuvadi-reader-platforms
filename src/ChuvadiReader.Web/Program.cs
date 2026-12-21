@@ -44,17 +44,29 @@ public static class Program
                 "Portal:PublicOrigin must be the portal's https address outside Development.")
             .Validate(o => o.UploadChunkBytes is >= 64 * 1024 and <= 16 * 1024 * 1024, "Portal:UploadChunkBytes must be 64 KB–16 MB.")
             .Validate(o => o.IdleTimeout > o.ExpiryWarning && o.ExpiryWarning > TimeSpan.Zero, "Portal:IdleTimeout must be longer than Portal:ExpiryWarning.")
+            .Validate(o => o.Workers.GroupLimitMB == 0 || o.Workers.GroupLimitMB > o.Workers.MemoryLimitMB,
+                "Portal:Workers:GroupLimitMB must be above Portal:Workers:MemoryLimitMB (the heap cap is met first), or 0.")
             .Validate(o => o.Mode != PortalMode.Worker || !string.IsNullOrEmpty(o.WorkerSocket) && !string.IsNullOrEmpty(o.WorkerOwner),
                 "A worker is started by the gateway only.")
+            // D-198 (the library security advisory): in Single mode sign-in, uploads and every parsing library
+            // share one process for everyone, so a file that ends the process ends the portal for everybody.
+            // In Gateway mode it ends one person's worker and nothing else. Single stays for development and tests.
+            .Validate(o => devSignIn || o.Mode != PortalMode.Single, SingleModeRefusal)
             .ValidateOnStart();
-        builder.Services.AddOptions<SangamOptions>().Bind(builder.Configuration.GetSection(SangamOptions.Section));
+        // WT-15: discovery, keys, the token call (with the client secret) and back-channel logouts never go
+        // over plain http, except against a local Sangam in Development and the test suite.
+        builder.Services.AddOptions<SangamOptions>().Bind(builder.Configuration.GetSection(SangamOptions.Section))
+            .Validate(o => devSignIn || string.IsNullOrWhiteSpace(o.Authority)
+                    || Uri.TryCreate(o.Authority, UriKind.Absolute, out var a) && a.Scheme == Uri.UriSchemeHttps,
+                "Sangam:Authority must be an https address outside Development.")
+            .ValidateOnStart();
         builder.Services.AddSingleton(TimeProvider.System);
 
         // Links of the portal chrome (D-35): the account menu in the Reader, and the sign-in page.
         builder.Services.AddSingleton(sp =>
         {
             var o = sp.GetRequiredService<IOptions<PortalOptions>>().Value;
-            return new ChuvadiReader.Ui.Components.Platform.Portal.PortalLinks(o.DesktopAppUrl, NullIfEmpty(o.AccountSettingsUrl), NullIfEmpty(o.TermsUrl));
+            return new ChuvadiReader.Ui.Components.Platform.Portal.PortalLinks(o.DesktopAppUrl, NullIfEmpty(o.AccountSettingsUrl), NullIfEmpty(o.TermsUrl), NullIfEmpty(o.PrivacyUrl));
         });
 
         // D-28: outside Development, working copies must be in RAM and never paged to disk in the clear.
@@ -98,6 +110,7 @@ public static class Program
             // Reached only through the gateway's socket; the gateway did TLS, sign-in and security headers.
             app.UseGatewayForwarding();
             app.UseAuthentication();
+            app.UsePageImageGuard();
             app.UseAuthorization();
             app.UseAntiforgery();
             app.MapStaticAssets().AllowAnonymous();
@@ -125,7 +138,9 @@ public static class Program
             app.UseWebSockets();
         }
 
+        app.UseCircuitOriginCheck();
         app.UseAuthentication();
+        app.UsePageImageGuard();
         app.UseActivityTracking();
         app.UseAuthorization();
         if (mode == PortalMode.Single)
@@ -151,6 +166,10 @@ public static class Program
         if (sangam.IsConfigured)
         {
             app.MapSangamSignIn();
+        }
+        else if (devSignIn)
+        {
+            app.MapDevelopmentSignOut(); // "Sign out" works without Sangam too: it ends the person's session
         }
 
         app.MapSignedOutPage(withSangam: sangam.IsConfigured);
@@ -226,6 +245,7 @@ public static class Program
         {
             // Sangam sign-in: our own OpenID Connect client (Auth/), the framework's cookie for the portal session.
             builder.Services.AddSingleton<SangamMetadata>();
+            builder.Services.AddSingleton<SangamProbe>();
             builder.Services.AddSingleton<JwtVerifier>();
             builder.Services.AddSingleton<ClientAuthentication>();
             builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -279,13 +299,15 @@ public static class Program
         if (gateway)
         {
             // Each person's Reader runs in their own worker process (D-24).
+            builder.Services.AddSingleton<CgroupTree>();   // W-1
+            builder.Services.AddSingleton<CrashLedger>();  // W-3, W-4
             builder.Services.AddSingleton<WorkerPool>();
             builder.Services.AddSingleton<ITabControl>(sp => sp.GetRequiredService<WorkerPool>());
             builder.Services.AddHostedService<WorkerSupervisor>();
             return;
         }
 
-        builder.Services.AddSingleton<OpenTabs>();
+        builder.Services.AddSingleton(sp => new OpenTabs(sp.GetService<SessionStates>()));
         builder.Services.AddSingleton<ITabControl>(sp => sp.GetRequiredService<OpenTabs>());
         AddReaderHost(builder);
     }
@@ -307,10 +329,11 @@ public static class Program
         });
         builder.Services.AddSingleton(WorkerHost.ReadSecret());
         builder.Services.AddHostedService<GatewayLifeline>();
+        builder.Services.AddHostedService<WorkerLedgerBridge>();   // W-3, W-4: seeded from the gateway, deaths reported to it
         builder.Services.AddAuthentication(GatewayIdentityHandler.SchemeName)
             .AddScheme<AuthenticationSchemeOptions, GatewayIdentityHandler>(GatewayIdentityHandler.SchemeName, null);
         builder.Services.AddAuthorization(o => o.FallbackPolicy = o.DefaultPolicy);
-        builder.Services.AddSingleton<OpenTabs>();
+        builder.Services.AddSingleton(sp => new OpenTabs(sp.GetService<SessionStates>()));
         builder.Services.AddSingleton<ITabControl>(sp => sp.GetRequiredService<OpenTabs>());
         AddReaderHost(builder);
     }
@@ -335,8 +358,10 @@ public static class Program
         builder.Services.AddHostedService<PortalHousekeeping>();
 
         // ── per-session (per circuit) services ──────────────────────────────────────────
+        builder.Services.AddSingleton<SessionStates>(); // D-174: files and tabs belong to the signed-in session
         builder.Services.AddScoped<SessionSpace>();
         builder.Services.AddScoped<BrowserBridge>();
+        builder.Services.AddScoped<LeaveGuard>(); // D-181: the browser's "Leave site?" while marks are unsaved
         builder.Services.AddScoped<OutboxDelivery>();
         builder.Services.AddScoped<CircuitHandler, SessionLifetime>();
         AddReader(builder.Services);
@@ -347,6 +372,12 @@ public static class Program
     /// (<see cref="AppStateLifetime.PerConnection"/>), then the portal's own implementation of every
     /// platform seam (a later registration wins). Scoped throughout: a process serves many people.
     /// </summary>
+    /// <summary>Why the portal won't start in Single mode outside Development (D-198).</summary>
+    internal const string SingleModeRefusal =
+        "Portal:Mode must be Gateway outside Development. In Single mode everyone's documents are opened in one process, "
+        + "so one bad file would stop the portal for everybody; in Gateway mode each person has their own worker process. "
+        + "Set Portal__Mode=Gateway (see docs/web/DEPLOYMENT-RUNBOOK.md).";
+
     internal static void AddReader(IServiceCollection s)
     {
         s.AddChuvadiReader(AppStateLifetime.PerConnection);
@@ -357,9 +388,27 @@ public static class Program
         s.AddScoped<WebAccount>();
         s.AddScoped<IAccount>(sp => sp.GetRequiredService<WebAccount>());
         s.AddScoped<IAppPaths, SessionAppPaths>();
+        s.AddScoped<ISessionSources, PortalSessionSources>(); // WT-34, D-230: a session file opens only this session's uploads, by name
+        s.AddScoped<IAppearanceStorage, PortalAppearanceStorage>(); // W-10 (D-247): appearance kept in the person's browser
+        s.AddScoped<IAppLifecycle, PortalLifecycle>(); // WT-38 (D-249): the browser's Back goes to the Ui first
+        // W-13 (D-247 (a)): files are read, and file tools run, in engine processes: 768 MB heap under a 1 GB cap (which
+        // the engine sets on itself on Linux), the viewing engine started with the person's first document, so a person
+        // who opens nothing holds none. A file that crashes or exhausts the reader ends its engine, not the worker.
+        // W-1 (D-252): each engine goes into its own memory group beside its worker, right after it starts.
+        s.AddSingleton<CgroupTree>();
+        s.AddSingleton<IParseEngineHost>(sp =>
+        {
+            var groups = sp.GetRequiredService<CgroupTree>();
+            return new ChuvadiReader.Hosting.Engine.ProcessParseEngineHost
+            {
+                Profile = EngineProfile.Portal,
+                AfterStart = engine => groups.PlaceEngine(engine, EngineProfile.Portal.Limits.HardLimitBytes),
+            };
+        });
         s.AddScoped<IAppStorage, SessionAppStorage>();
         s.AddScoped<IFilePicker, WebFilePicker>();
         s.AddScoped<IDroppedFiles, WebDroppedFiles>(); // D-89 A: files dropped on the portal window
+        s.AddScoped<IPageImageOwner, PortalPageImageOwner>(); // D-158: page images belong to this person and sign-in
         s.AddScoped<IFileWriteBack, WebFileWriteBack>();
         s.AddScoped<IPrintService, WebPrintService>();
         s.AddScoped<WebClipboard>();

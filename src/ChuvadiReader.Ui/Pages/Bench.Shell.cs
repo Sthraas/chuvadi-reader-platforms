@@ -47,7 +47,7 @@ public partial class Bench
             _shellHooked = true;
             Shell.SetMode(DocMode.Arrange, Tabs.Active?.Id);
             Shell.ClearCounter();
-            Shell.SetDocumentMenu(null);
+            Shell.SetDocumentMenu(TouchDesks ? ArrangeDocumentMenu() : null);
         }
 
         var pages = BenchSvc.Desks.Sum(d => d.Pages.Count);
@@ -56,6 +56,29 @@ public partial class Bench
         var sel = BenchSvc.SelectedCount;
         Shell.SetActivity($"Arrange · {desks} desk{(desks == 1 ? "" : "s")} · {pages} page{(pages == 1 ? "" : "s")}{(sel > 0 ? $" · {sel} selected" : "")}");
         Shell.RegisterCommands(this, ArrangeCommands().ToList());
+    }
+
+    // Tablet and phone (Portal & Android 12f): Arrange keeps the top bar's Document ▾ for the active tab.
+    // The items are the Reader's own, as it last published them; each one goes back to Read and runs
+    // there (Shell.PendingTool "doc:<id>"), so no Reader action is duplicated here.
+    private IReadOnlyList<ShellCommand>? ArrangeDocumentMenu()
+    {
+        if (Tabs.Active is null || Shell.DocumentMenu.Count == 0)
+        {
+            return null;
+        }
+
+        return Shell.DocumentMenu
+            .Select(c => c.Id.StartsWith("sep", StringComparison.Ordinal) ? c : c with
+            {
+                Run = () =>
+                {
+                    Shell.PendingTool = "doc:" + c.Id;
+                    Nav.NavigateTo("/reader");
+                    return Task.CompletedTask;
+                },
+            })
+            .ToList();
     }
 
     private void ShellRelease()
@@ -94,11 +117,17 @@ public partial class Bench
     {
         Func<Task> T(Action a) => () => { a(); StateHasChanged(); return Task.CompletedTask; };
         var empty = BenchSvc.IsEmpty ? "The bench is empty" : null;
-        yield return new("a.fetch", "Fetch a file onto the shelf", "Arrange", "folder", null, FetchFile);
+        yield return new("a.fetch", ChuvadiReader.Ui.Components.Platform.PlatformText.FetchOrUpload(Platform, "Fetch a file onto the shelf", "Upload a file onto the shelf"), "Arrange", "folder", null, FetchFile);
         yield return new("a.desk", "Add desk", "Arrange", "plus", null, T(AddDesk), BenchSvc.CanAddDesk ? null : "30-desk limit reached");
         yield return new("a.blank", "Add a blank page", "Arrange", "page-add", null, T(AddBlankToFocused), FocusDeskId is null ? "No desk yet" : null);
         yield return new("a.shelf", _shelfHidden ? "Show the shelf" : "Hide the shelf", "Arrange", "shelf", null, T(() => _shelfHidden = !_shelfHidden));
         yield return new("a.session", "Save or open a bench session", "Arrange", "save", null, T(ToggleSessionMenu));
+        if (ChuvadiReader.Platform.ShellLayouts.Shell(Platform) == ChuvadiReader.Platform.ShellLayout.Phone)
+        {
+            // D-227: the phone has no rail for the Session… menu, so its ⋮ opens a saved session directly
+            // (the phone's Sign out card can save one, D-206). Desktop and tablet keep the rail's menu only.
+            yield return new("a.opensession", "Open session…", "Arrange", "folder", null, OpenSession, _busy ? "Arrange is busy" : null, "bench session load");
+        }
         yield return new("a.reset", "Reset bench", "Arrange", "close", null, T(ConfirmReset));
         yield return new("a.extract", "Move selected pages to a new desk", "Arrange", "page-extract", null, T(ExtractSelected), BenchSvc.SelectedCount == 0 ? "Select pages first" : null);
         yield return new("a.compare", "Compare the two selected pages", "Arrange", "compare", null, OpenCompare, BenchSvc.SelectedCount == 2 ? null : "Select exactly two pages");

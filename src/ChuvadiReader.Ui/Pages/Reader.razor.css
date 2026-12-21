@@ -144,6 +144,8 @@
 
 .rload-icon { color: var(--chvd-binding); animation: rpulse 1.1s ease-in-out infinite; }
 @keyframes rpulse { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
+.rempty-acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+details.rempty-sub summary { cursor: pointer; }
 .rempty-btn {
     font-size: 13px;
     color: var(--chvd-ink);
@@ -178,6 +180,11 @@
     gap: 0;
     padding-bottom: 18px;
     scroll-snap-align: start;
+    /* AT-24: a page box is never squeezed below its page. Page at a time gives each box min-height 100%, which
+       replaces the automatic "at least the content" minimum, so where a page fitted to the width is taller than
+       the view (a phone with the keyboard up, a phone on its side) the boxes shrank to the view's height and each
+       page ran over the next: Find's highlight at a page's foot was drawn on the next page, and the view went there. */
+    flex-shrink: 0;
 }
 
 /* page layouts driven by classes on .rdesk */
@@ -857,3 +864,33 @@
 .mdrawer .bm-foot { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-top: var(--chvd-stroke) solid var(--chvd-border-soft); }
 .sig-preview { min-height: 56px; display: flex; align-items: center; justify-content: center; background: var(--chvd-page); border: var(--chvd-stroke) solid var(--chvd-border-soft); border-radius: 8px; color: #111; overflow: hidden; }
 .rfind { top: 12px; left: 50%; right: auto; transform: translateX(-50%); }
+
+/* F-3 (D-195): the Find bar steps aside to the bottom while the current match would be under it and the view
+   cannot scroll clear (page at a time, or the very top of a file). reader.js sets and clears the class. */
+.rfind.aside { top: auto; bottom: 14px; }
+
+/* D-228: the visible signature box while it is placed (before signing). The layer takes pointer moves only during a
+   drag, so the page underneath still scrolls and selects as usual. */
+.sb-layer { pointer-events: none; cursor: default; z-index: 6; container-type: inline-size; }
+.sb-layer.dragging { pointer-events: auto; cursor: grabbing; }
+.sb-box {
+    position: absolute; pointer-events: auto; cursor: grab; touch-action: none;
+    display: flex; align-items: center; gap: 4%; box-sizing: border-box; padding: 0.6% 1.2%;
+    border: 1px solid #000; background: rgba(255, 255, 255, 0.25);
+    outline: 2px dashed var(--chvd-marigold); outline-offset: 2px;
+    /* about the library's own size: 9 pt text on an A4-wide page (100cqw is the page's width) */
+    color: #000; font: 400 calc(100cqw * 9 / 595) / 1.2 Helvetica, Arial, sans-serif;
+    overflow: hidden; user-select: none;
+}
+.sb-box.covers { outline-color: var(--chvd-warn); }
+.sb-box.pic .sb-pic { flex: 0 0 30%; max-width: 30%; max-height: 100%; object-fit: contain; }
+.sb-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-resize {
+    position: absolute; right: -5px; bottom: -5px; width: 12px; height: 12px; cursor: nwse-resize;
+    background: var(--chvd-marigold); border: 1px solid var(--chvd-ink); border-radius: 2px;
+}
+.sb-warn { color: var(--chvd-warn); }
+.fc-link {
+    align-self: flex-start; background: none; border: 0; padding: 2px 0; cursor: pointer;
+    color: var(--chvd-ink); text-decoration: underline; text-underline-offset: 2px; font-size: 11.5px;
+}

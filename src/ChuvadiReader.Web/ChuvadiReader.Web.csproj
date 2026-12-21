@@ -15,11 +15,39 @@
 
   <ItemGroup>
     <!-- The shared host kit (Foundation): Core's services + platform contracts, registered per connection. -->
+    <!-- D-129 (O-3): several files from one save go to the browser as one .zip, written by Arun's own library. -->
+    <PackageReference Include="Chuvadi.Zip" Version="1.0.0" />
     <ProjectReference Include="..\ChuvadiReader.Hosting\ChuvadiReader.Hosting.csproj" />
     <ProjectReference Include="..\ChuvadiReader.Platform\ChuvadiReader.Platform.csproj" />
     <ProjectReference Include="..\ChuvadiReader.Ui\ChuvadiReader.Ui.csproj" />
     <ProjectReference Include="..\ChuvadiReader.Core\ChuvadiReader.Core.csproj" />
+    <!-- W-13 (D-247 (a)): the engine program beside the portal (same .NET, same library files), as the app hosts ship it. -->
+    <ProjectReference Include="..\ChuvadiReader.Engine\ChuvadiReader.Engine.csproj" />
   </ItemGroup>
+
+  <!--
+    WT-11: the published package holds only what runs on the Linux server. No IIS web.config, no
+    development settings, no symbols, no API docs. Builds and tests keep their symbols, so stack
+    traces in tests still carry line numbers.
+  -->
+  <PropertyGroup>
+    <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
+    <IsWebConfigTransformDisabled>true</IsWebConfigTransformDisabled>
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+    <PublishDocumentationFile>false</PublishDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
+  <!-- Project references bring their own .pdb and .xml as related files; leave them out of the package. -->
+  <Target Name="LeaveSymbolsAndDocsOutOfPublish" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="('%(Extension)' == '.pdb' or '%(Extension)' == '.xml') and !$([System.String]::Copy('%(RelativePath)').StartsWith('wwwroot'))" />
+    </ItemGroup>
+  </Target>
 
   <ItemGroup>
     <InternalsVisibleTo Include="ChuvadiReader.Web.Tests" />

@@ -148,11 +148,19 @@ public static class WorkerHost
 
     public sealed record MaintenanceRequest(DateTimeOffset? At, string? Message);
 
+    /// <summary>W-4: the person's refused fingerprints, from the gateway.</summary>
+    public sealed record LedgerRequest(string[]? Refused);
+
     /// <summary>The gateway's control calls. Only the gateway can authenticate here.</summary>
     public static IEndpointRouteBuilder MapWorkerControl(this IEndpointRouteBuilder app)
     {
         var g = app.MapGroup(ControlPrefix).RequireAuthorization().DisableAntiforgery();
-        g.MapGet("/health", (OpenTabs tabs, CircuitCounter circuits) => Results.Json(new { tabs = tabs.Count, circuits = circuits.Count, maintenance = tabs.Maintenance?.At }));
+        g.MapGet("/health", (OpenTabs tabs, CircuitCounter circuits, Files.SessionStates sessions, ChuvadiReader.Hosting.Engine.EngineLedger ledger)
+            => Results.Json(new
+            {
+                tabs = tabs.Count, circuits = circuits.Count, connected = circuits.Connected, sessions = sessions.Count, maintenance = tabs.Maintenance?.At,
+                refused = ledger.Refused.Count, stops = ledger.RecentDeaths.Count,   // W-3, W-4: counts only
+            }));
         g.MapPost("/end", async (EndRequest r, OpenTabs tabs) => Results.Json(new { ended = await tabs.EndAsync(r.Sub, r.Sid).ConfigureAwait(false) }));
         g.MapPost("/notice", async (NoticeRequest r, OpenTabs tabs) =>
         {
@@ -164,20 +172,39 @@ public static class WorkerHost
             await tabs.AnnounceAsync(r.At is { } at ? new MaintenanceNotice(at, r.Message) : null).ConfigureAwait(false);
             return Results.NoContent();
         });
+        g.MapPost("/ledger", (LedgerRequest r, ChuvadiReader.Hosting.Engine.EngineLedger ledger) =>
+        {
+            ledger.Seed([], (r.Refused ?? []).Where(CrashLedger.IsFingerprint));
+            return Results.NoContent();
+        });
         return app;
     }
 }
 
-/// <summary>Circuits alive in this process (connected or waiting to reconnect). Singleton.</summary>
+/// <summary>
+/// Circuits in this process. Singleton. <see cref="Count"/> is every circuit alive (connected, or kept for a
+/// browser that may reconnect); <see cref="Connected"/> is the ones a browser is attached to right now.
+/// WT-25: the gateway stops a worker by <see cref="Connected"/>, not <see cref="Count"/>. A circuit whose
+/// browser is gone is kept by the framework for minutes; while its session lives the session keeps the worker
+/// (D-174), and once the session has ended that circuit can never be picked up again (the cookie is revoked),
+/// so it must not keep the person's worker and folder alive.
+/// </summary>
 public sealed class CircuitCounter
 {
     private int _count;
+    private int _connected;
 
     public int Count => Volatile.Read(ref _count);
+
+    public int Connected => Volatile.Read(ref _connected);
 
     public void Opened() => Interlocked.Increment(ref _count);
 
     public void Closed() => Interlocked.Decrement(ref _count);
+
+    public void Up() => Interlocked.Increment(ref _connected);
+
+    public void Down() => Interlocked.Decrement(ref _connected);
 }
 
 /// <summary>A worker ends when its gateway does: the gateway holds our standard input, so end of input

@@ -25,9 +25,21 @@ public sealed record DocProperties(
 /// from a PDF for the properties panel.</summary>
 public sealed class DocumentPropertiesService
 {
+    private readonly ChuvadiReader.Core.Engine.IViewEngine? _engine;
+
+    /// <param name="engine">Step 3 (D-202): the properties are read in the engine where the host has one.</param>
+    public DocumentPropertiesService(ChuvadiReader.Core.Engine.IViewEngine? engine = null) => _engine = engine;
+
     public async Task<DocProperties> ReadAsync(string path, CancellationToken ct = default)
     {
-        using var doc = await PdfDocument.OpenAsync(path, ct).ConfigureAwait(false);
+        if (_engine is { } engine
+            && await Task.Run(() => ChuvadiReader.Core.Engine.EngineReads.Ask(engine, ChuvadiReader.Core.Engine.EngineReads.Properties, new ChuvadiReader.Core.Engine.PathArgs(path),
+                ChuvadiReader.Core.Engine.ReadJson.Default.PathArgs, ChuvadiReader.Core.Engine.ReadJson.Default.DocProperties, [path], ct), ct).ConfigureAwait(false) is { } remote)
+        {
+            return remote;
+        }
+
+        using var doc = await PdfFiles.OpenAsync(path, ct).ConfigureAwait(false);
         var fi = new FileInfo(path);
 
         var size = "—";
@@ -35,16 +47,19 @@ public sealed class DocumentPropertiesService
         {
             PdfPage? first = null;
             var seen = new HashSet<string>();
+            // D-160: the size of the page as shown (its CropBox within its MediaBox), as viewers report it.
             foreach (var p in doc.Pages)
             {
                 first ??= p;
-                seen.Add($"{Math.Round(p.Width)}x{Math.Round(p.Height)}");
+                var shown = ShownBox.Of(p).ShownSize(ShownBox.TurnOf(p));   // B-32: turned as shown
+                seen.Add($"{Math.Round(shown.W)}x{Math.Round(shown.H)}");
             }
 
             if (first is not null)
             {
-                var wmm = first.Width * 25.4 / 72.0;
-                var hmm = first.Height * 25.4 / 72.0;
+                var size1 = ShownBox.Of(first).ShownSize(ShownBox.TurnOf(first));
+                var wmm = size1.W * 25.4 / 72.0;
+                var hmm = size1.H * 25.4 / 72.0;
                 size = $"{wmm:0} × {hmm:0} mm{PaperName(wmm, hmm)}";
                 if (seen.Count > 1)
                 {
