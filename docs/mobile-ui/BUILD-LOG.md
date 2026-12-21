@@ -1184,3 +1184,16 @@ Evidence:
 - `rails34.py`: a button under D-150's pinned Save now counts when the rail, scrolled to its end, shows it clear (it still
   fails if it stays covered). Landscape Mark no longer shows the known flag: 1280×800 and 800×1280 pass in all three
   modes.
+
+## 21 Dec, 19:18 check-in: Android test round 31 / 31b (Reader main 263d085, Mobile UI f0d0a80 with 12d8515)
+- **Closed:** AT-52 (View card chips ≥ 44 px, SV-37g on both tablets), AT-49 for the emulators (Find box and command bar keep lower
+  case, H-38's attributes present, Enter from the command bar finds 1 / 1), AT-37, AT-53. Round 31's build is fit for Arun's device
+  run, with AT-54 listed as known.
+- **AT-54 (first letter doubled, now phone-36 too), Android test's lean = my 12d8515:** checked, and not the cause. It was first seen in
+  R30e before 12d8515, and the hold ends at the box's focus, before F-03's first key (preview event logs at 412×915 and 1280×800:
+  keys go straight to the box, none cancelled). Lean: the Find boxes' `@bind:event="oninput"` write-back while Android's input
+  method is still composing the first letter (Foundation's). Note with the readings that would settle it:
+  `for-android-test/AT-54.md`; pointer in FOR-FOUNDATION.
+- mobile.js: a tap on Find while a text box already has the focus starts no hold (closes the one path where a hold could wait for
+  a focus that never comes). Re-checked: findprefill 5 / 5 at 1280×800 and 800×1280; "layer" after a tap on the rail, the phone Find
+  row and the command bar; MobileUi tests unaffected (JS only).

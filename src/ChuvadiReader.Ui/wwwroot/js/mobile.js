@@ -299,6 +299,10 @@ function onOpensTyping(e) {
     if (!t) return;
     try {
         if (typeof shell.expectTyping !== 'function') return;
+        // A text box that already has the focus (Find tapped again while open) takes the keys itself: no hold, so
+        // nothing waits for a focus that won't come (AT-54 check, 21 Dec).
+        const a = document.activeElement;
+        if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && !a.classList.contains('mk-caret-hold')) return;
         const findMs = shell.FindTypeAheadMs || 3000;
         if (t.closest(OPENS_FIND)) shell.expectTyping(findMs);
         else if (t.closest('.tb-cmd')) shell.expectTyping();

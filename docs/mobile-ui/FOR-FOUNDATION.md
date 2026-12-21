@@ -3,6 +3,13 @@
 **Android's `compose.sh` does not apply these patches** (since 9 Nov). A hook reaches Android builds only when
 Foundation lands it. (Earlier rounds here said otherwise; that was wrong.)
 
+## Note for Foundation (21 Dec): AT-54, first letter doubled in a just-opened Find box (Android)
+Not caused by my tap hold (first seen in R30e before it existed; the hold has ended before typing starts in F-03). My lean: the
+Find boxes' `@bind:event="oninput"` write-back while an Android input method is still composing the first letter. Details and
+the readings that would settle it: `docs/mobile-ui/for-android-test/AT-54.md`. Possible directions if it's confirmed (yours to
+weigh): don't write the box's value back while `isComposing`, or have the box send its value without Blazor re-setting it
+(an uncontrolled input that only reports). Nothing to land from me.
+
 ## Notes for Foundation (14 Dec, patch 47 trial), nothing to land
 - **H-38 landed in patch 47 (piece 5) exactly as sent.** It moves to `proposal/landed/` when patch 47 is merged here.
 - **Flaky test:** `DeepWorkTests.Several_documents_can_draw_at_once_up_to_the_limit` (changed by patch 47 piece 2) failed once
