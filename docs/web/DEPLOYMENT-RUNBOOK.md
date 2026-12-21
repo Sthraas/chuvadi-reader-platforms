@@ -27,6 +27,8 @@ browser ──https──▶ nftables 443→8443, 80→8080 ──▶ gateway (P
 
 RAM needed ≈ 1.5 GB (OS) + 0.2 GB (gateway) + people × (0.2 GB + the files they have open). Files count twice: the copy in tmpfs, plus the document the Reader holds in memory.
 
+With the engine (patches 44, 45; measured 14 Dec, W-15): a worker is about 0.2 GB with PDFs and workbooks open, plus about 7.5 KB a paragraph for each Word file open (40,000 paragraphs ≈ 0.5 GB); each person's engine is about 50 MB with PDFs and up to about 0.8 GB with a 100,000-row workbook. The caps one person can reach, where memory groups are on (W-1): the worker's heap cap (`MemoryLimitMB`) under its group cap (`GroupLimitMB`, default heap cap + 256 MB), a viewing engine at 1 GB and a tool engine during a job at 1 GB. These are ceilings, not what people use; the table assumes most people are nowhere near them at once, and the kernel ends only the one process that reaches its cap.
+
 | VM | `Portal:Workers:MaxWorkers` | tmpfs `size=` | `Portal:Workers:MemoryLimitMB` |
 |---|---|---|---|
 | 8 GB, 4 vCPU | 20 | 2G | 1024 |
@@ -37,6 +39,7 @@ Beyond `MaxWorkers`, a newcomer sees "The portal is busy". Raise the VM before r
 
 ## 3. Server preparation (once)
 1. **OS**: Ubuntu 24.04 LTS on the E2E VM. Enable unattended security updates.
+   **.NET**: the ASP.NET Core 10 runtime at **10.0.16 or later** (GHSA-rqwp-67g9-2w53, a denial of service in validation, is fixed there; patch 44 builds with Components.Web 10.0.16). Check with `dotnet --list-runtimes`.
 2. **No unencrypted swap**: `swapoff -a` and remove swap lines from `/etc/fstab`. Or use an encrypted swap (`/etc/crypttab`: `cryptswap /dev/<part> /dev/urandom swap,cipher=aes-xts-plain64,size=256`) or zram.
 3. **LUKS volume** (an attached E2E block volume):
    ```
@@ -97,12 +100,14 @@ The program folder is owned by root and read-only to the service.
 ASPNETCORE_ENVIRONMENT=Production
 ASPNETCORE_URLS=http://+:8080;https://+:8443
 ASPNETCORE_HTTPS_PORT=443
+# Required: the portal refuses to start in Single mode outside Development (D-198).
 Portal__Mode=Gateway
 Portal__PublicOrigin=https://<domain>
 Portal__DataRoot=/srv/chuvadi/data
 Portal__Workers__SocketFolder=/run/chuvadi-portal
 Portal__Workers__MaxWorkers=<40>
 Portal__Workers__MemoryLimitMB=<1536>
+# Portal__Workers__GroupLimitMB=<1792>   # W-15: the kernel's cap on a worker; empty = MemoryLimitMB + 256
 Portal__AccountSettingsUrl=<Sangam self-service address>
 Portal__MaintenanceNoticeFile=/var/lib/chuvadi/maintenance
 Portal__DesktopAppUrl=<download page>
@@ -113,6 +118,9 @@ Portal__Tls__Acme__Domains__0=<domain>
 Portal__Tls__Acme__ContactEmails__0=<address>
 Portal__Tls__Acme__AgreeToTermsOfService=<true, once Arun agrees>
 Portal__Tls__Acme__AccountFolder=/var/lib/chuvadi/acme
+# D-205 (5), the private Arun-only deploy: only these Sangam ids may sign in; anyone else is turned away at the callback,
+# before any session or worker ("This portal isn't open to your account yet."). Remove for Phase 2 go-live.
+# Sangam__AllowedSubjects__0=<Arun's Sangam id (sub)>
 # Staging first; production after step 8 passes:
 # Portal__Tls__Acme__DirectoryUrl=https://acme-v02.api.letsencrypt.org/directory
 Sangam__Authority=<https://sangam issuer/>
@@ -151,7 +159,14 @@ ProtectHome=yes
 ReadWritePaths=/srv/chuvadi/data /var/lib/chuvadi
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
-ProtectControlGroups=yes
+# W-1 (D-202, D-252): the service owns its part of the cgroup v2 tree, and the gateway puts itself, each worker and
+# each engine in their own memory groups. On Ubuntu 24.04's systemd (255) ProtectControlGroups is yes or no only, and
+# yes makes /sys/fs/cgroup read-only to the service, so it must be no; the service runs as the unprivileged chuvadi
+# user, and outside its own delegated part the cgroup files belong to root, so it can change nothing else.
+Delegate=memory pids
+ProtectControlGroups=no
+# One process ended for memory (an engine, a worker) never stops the service; MemoryMax stays the last line for all.
+OOMPolicy=continue
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 RestrictNamespaces=yes
 LockPersonality=yes
@@ -161,7 +176,7 @@ TasksMax=4096
 [Install]
 WantedBy=multi-user.target
 ```
-`systemctl daemon-reload && systemctl enable --now chuvadi-portal`. When the service stops, each worker sees its standard input close and stops. `KillMode=control-group` catches any worker that doesn't.
+`systemctl daemon-reload && systemctl enable --now chuvadi-portal`. Check W-1: `journalctl -u chuvadi-portal | grep 'Memory groups'` says "on, under …"; after a person opens a document, `systemd-cgls -u chuvadi-portal` shows `gateway`, `workers/<key8>/worker` and `workers/<key8>/engine-<pid>`, and `cat /sys/fs/cgroup/system.slice/chuvadi-portal.service/workers/*/engine-*/memory.max` is 1073741824. When the service stops, each worker sees its standard input close and stops. `KillMode=control-group` catches any worker that doesn't.
 
 ## 8. Checks after install (in this order)
 1. `systemctl status chuvadi-portal`: running, with no start-up refusal. A D-28 refusal names the problem.
