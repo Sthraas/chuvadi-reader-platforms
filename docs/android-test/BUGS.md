@@ -1171,6 +1171,15 @@ goes to the engine process per page. Round 30c times it (count shown, in seconds
 **R30c (fba6e6c):** the count showed after **2.14 s** (tablet-35) and **3.06 s** (tablet-36), 12 pages, one match. Phones: within 2 s.
 
 ## AT-54 · S3 · Mobile UI / Foundation (Find box type-ahead) · **open, now on a phone too** (R30e tablet-36; R31 phone-36, 1 of 3 emulators whose function suite ran) — the first letter typed into a just-opened Find box arrives twice
+**R31c (run 50824093343, phone-36 + tablet-36, platform/android 7f629f8 / Mobile UI d51ec3f), Mobile UI's readings:** no doubling
+this time in 12 good attempts (F-03 on both, F-03r 3 + 5). In every attempt my keys reach the box as `keydown "Unidentified"` →
+`beforeinput insertText "z"` → `input insertText "z"`, one per letter, **`isComposing` false and no composition events at all**
+(the emulator's `input text` path). So the composition-recommit cause can't show up through my typing as it is now; a doubling seen
+through this path would have to come from somewhere else. The other 4 F-03r attempts were my step: opening Find again toggled it
+shut, so the keys went to the page (`keydown` on BODY); fixed (Find must be open and focused before typing).
+Mobile UI's lean (composition during Blazor's `oninput` write-back) is about the on-screen keyboard: the real-device checklist's
+step 5 types into a just-opened Find box with it, which is the reading that counts. Still open; I keep F-03r in every round.
+**Earlier lean withdrawn:** Mobile UI showed AT-54 predates 12d8515 (docs/mobile-ui/for-android-test/AT-54.md), so it isn't the key hold.
 **R31 (run 50777924861, platform/android 9383869: patch 47 with M-36, Mobile UI f0d0a80 with 12d8515):** phone API 36, `command("Find")`,
 1.5 s later type `zephyrine` one key every 0.25 s: the box holds **"zzephyrine"**, 0/0, page stays on 2. phone-35 and tablet-36: "zephyrine", 1/1.
 So patch 47's M-36 didn't cure it, and it now shows on the phone shell. **My lean on the cause:** Mobile UI's 12d8515 ("a tap on Find or the command

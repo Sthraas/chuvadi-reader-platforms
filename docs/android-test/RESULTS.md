@@ -883,3 +883,6 @@ All PASS: drift 10/10, function 24/24, saves 8 + 1 recorded on both tablets. No 
 - **AT-54 not seen on the tablets** this time ("zephyrine", 1/1 on both): still open from phone-36 in R31.
 - DR-6 cold restart PASS on both; the launcher dialog didn't come back. SV-29, SV-30 (Merge, pickers) PASS on tablet-35.
 - **Round 31's build is fit for Arun's device run:** https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/50777924861 › Artifacts › android-packages, with AT-54 (first letter typed twice in a just-opened Find box, sometimes) listed as known.
+
+## Round 31c (run 50824093343): phone-36, tablet-36 — function, AT-54 readings
+F-03 PASS on both with the input events recorded (one insertText per letter, no composition); no doubling in 12 good attempts. F-03r's other 4 attempts didn't open Find (my step, fixed). Details in BUGS.md › AT-54.
