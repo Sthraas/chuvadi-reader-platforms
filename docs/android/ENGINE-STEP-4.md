@@ -22,7 +22,8 @@ fba6e6c); AT-14 (C) measured (run 112: the engine is ready before the Ui). AT-51
 step navigated before Blazor was up; the restored tab is always there, and the engine costs a cold start nothing
 (Home rendered 7.3 s vs 6.9 s median without it on phone 36, 9.5 vs 9.7 s on tablet 36). AT-53 (Find's count slow on tablets) is not the engine: the same 12-page Find is as fast or
 faster with it (run 119). Cold start with a restored tab, runs 118 and 119 (10 each way): phone 7.9 s with the engine
-against 7.2 s without, tablet 9.6 s against 9.9 s, all within the emulators' 6–15 s spread. Left: Android Test's round on this build,
+against 7.2 s without, tablet 9.6 s against 9.9 s, all within the emulators' 6–15 s spread. Android Test's engine round (R31/R31b on 9383869, main 263d085): no app or engine crash or ANR on
+all four; AT-53 closed by patch 47. Left:
 Foundation taking P-14 (applied in the composition meanwhile), and D-221's real-phone measurements.
 
 ## Proofs

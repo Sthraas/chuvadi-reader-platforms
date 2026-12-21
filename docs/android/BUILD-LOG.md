@@ -1594,3 +1594,16 @@ page had no keyboard focus** (active element BODY), so Ctrl F did nothing and th
 that would be Ctrl F doing nothing the first time after an Open with. The timing step now taps beside the page first,
 as a keyboard user would, and prints what had focus before; the focus difference is noted for Mobile UI/Foundation
 (focus after a cold Open with) once the next run confirms it.
+
+**Run 125** ([50794528777](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/50794528777), full): green
+on all four (55/55, 57/57, WebView gate 4/4 ×2). **The focus question is settled: not the engine.** After a cold Open
+with, the page has no keyboard focus (BODY) every time, with the engine and without it; a tap beside the page gives it
+(`DIV.rdesk`). Runs 123–124's with/without difference was timing luck. With the tap, the first search works both ways
+(4.9 / 5.3 s with the engine, 4.6 / 4.3 s without). Whether the page should take focus after an Open with is a small
+keyboard-user question for Mobile UI/Foundation, not Android's; noted, not raised as a bug.
+
+**Android Test round 31 / 31b** (5e86d6f, on the engine build 9383869 = 0e9e783 app, main 263d085): **the engine round
+is in, with no app or engine crash or ANR on any of the four**; drift 10/10, function 24/24 and saves on both tablets;
+AT-52, AT-53 and AT-37 closed; AT-49 closed for the emulators. Open: AT-54 (Find type-ahead doubling the first letter),
+Mobile UI/Foundation's. Their note: round 31's build is fit for the real-device run.
+Mobile UI 333956f changes only its own test script and log: no re-pin needed.
