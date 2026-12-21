@@ -94,36 +94,42 @@ The sign-off follows if everything passes on all three runners.
   - only=p42 50857432399: **15-Intel 4/4 pass** (M-36 6/6, NEW-4 with the typing landing, P36, right-click). **Both Apple Silicon legs (macOS 26 and 15) not acquired** (GitHub).
   - only=shared 50891909171 (dispatched 01:58 IST 22 Dec, quieter hour): **all three legs ran. macOS 26: 10 cases, 9 pass + M-27 as info, the same as macOS 15 and 15-Intel and the c622892b baseline** (stall, P25, T4.0d, M-08/09/10, M-14, P26 all pass). macOS 15 and 15-Intel 10/10 again (Intel P26 pass: tally 13 pass / 3 fail). No crash reports. Windows startup red = known. Next: m30, then p42.
   - only=m30 50903644078 (~03:00 IST): **macOS 26 bisect 12/12**, no crash reports. **15-Intel 11/12 — v7 (drag in an earlier launch) missed the first click again**: second v7 miss on d8447986, the same M-30 pattern (open item per D-255). The macOS 15 leg got no runner (no steps, ended after 15 min); not needed, macOS 15 m30 was already 12/12 in 50845186471. Next: p42 (macOS 26 and 15 still missing).
-  - **Still missing on d8447986, all Apple Silicon:** macOS 26 for shared, m30, p42; macOS 15 for p42. GitHub has not acquired an Apple Silicon runner for our last four runs (from 22:15 IST on), while the Mac chat's runs did get them earlier in the evening. Plan (lean, asked at the coordinator): try again at a quieter hour (~02:00 IST) — shared, then m30, then p42.
+  - only=p42 50915296780 (~04:02 IST): **4/4 on all three** (M-36 6/6, NEW-4, P36, right-click), no crash reports. **Every case has now run on all three runners on d8447986 → SIGN-OFF below.**
 - **21 Dec 15:38 IST: RESUME** (coordinator, Arun's instruction). Mac build 49364038235 on d8447986 finished **green** (download link for the sign-off). Sign-off series restarts from only=p47.
 - **00:38 IST, Arun via the coordinator: STOP.** Only the M-30 event-log run already in progress (49364050922) finishes; no new runs or work until told to resume. Check-ins every 60 min, look only. The sign-off series on d8447986 resumes from p47 when told.
 
-## SIGN-OFF (DRAFT — waits on rails 49281682209, m30 49287389959 and Arun's answers on M-30, M-34, M-36) — platform/mac c622892b (14 Dec 2026, patches 44 + 45 = Reader main 172d177)
+## SIGN-OFF — platform/mac d8447986 (22 Dec 2026, patches 44–47 = Reader main 263d085, D-255)
 
-**Verdict (draft): ready, with three known items listed below**, on the three GitHub runners I can reach (macOS 26 Apple Silicon, macOS 15 Apple Silicon, macOS 15 Intel). Built on `xcode-27` (macOS 27 SDK) with the normal NuGet audit, minimum macOS 14 (Mac Catalyst 17.0), Mono heap cap 1536 MB baked in (D-249). Nothing here ran on a real Mac, on macOS 14, on a Retina display or with a trackpad; those are Arun's checks below. **Intel: verified on GitHub's macOS 15 Intel VM only, not on real Intel hardware (D-248).**
+**Verdict: ready, with two open items listed below (D-255)**, on the three GitHub runners I can reach (macOS 26 Apple Silicon, macOS 15 Apple Silicon, macOS 15 Intel). Built on `xcode-27` (macOS 27 SDK) with the normal NuGet audit, minimum macOS 14 (Mac Catalyst 17.0), Mono heap cap 1536 MB baked in (D-249). Nothing here ran on a real Mac, on macOS 14, on a Retina display or with a trackpad; those are Arun's checks below. **Intel: verified on GitHub's macOS 15 Intel VM only, not on real Intel hardware (D-248)** — this applies to M-25, M-29 and M-30.
 
-Runs on c622892b, no test patches: **49226361196** (p45: ten files, M-34, P26), **49238110754** (shared), **49247895352** (full), **49276291612** (p42 + M-36), **49270689812** (M-36), rails 49281682209 and m30 49287389959 (to fill in). Diagnostics with the rail event log: 49232918547, 49253385084.
+Target: `d84479868f6741e95fdafaf414b1a37d2e04ad55`. Later platform/mac commits (up to 03ffdbef) are docs and the Mac chat's patch 48 trials only, with no change under src, ci or .github.
 
-| Area | Result on c622892b |
+Runs on d8447986, no test patches: p47 **50777668448**, **50798564342**; p45 **50788075780**; shared **50809244793**, **50832739052**, **50891909171**; all **50820596920**; m30 **50845186471**, **50903644078**; p42 **50857432399**, **50915296780**. Diagnostic: M-30 event log with patch 47, **49364050922**. Some legs got no GitHub runner on the first try (21 Dec evening); every case has now run on all three.
+
+| Area | Result on d8447986 |
 |---|---|
-| Build, universal bundle, ad-hoc signature, minimum macOS 14, third-party audit, NuGet audit on (M-32 fixed) | ✅ (Mac build 49225979258) |
-| Ten files at once: the tab on screen is drawn (D-252, patch 45 piece 12) | ✅ 6/6 rounds on all three |
-| VoiceOver-style press on a collapsed rail button (M-34, patch 45 piece 1) | ✅ 3/3 on all three |
-| Rail items act on the first click (M-30, patch 44) | ✅ rails 250/250 on all three (49281682209); bisect 12/12 on all three in every run today; Intel P26 8 of 9 |
-| Shared suite (⌘O states, tab keys, Immersive, Details, marks kept, ask before closing, Finder opens, stall) | ✅ macOS 26 and 15; 15-Intel ✅ apart from one P26 miss (M-30, below) |
+| Build, universal bundle, ad-hoc signature, minimum macOS 14, third-party audit, NuGet audit on (M-32 fixed) | ✅ (Mac build 49364038235) |
+| Ten files at once: all ten tabs, the tab on screen drawn (D-252) | ✅ 6/6 rounds on all three, in each p45/p47 run |
+| VoiceOver-style press on a collapsed rail button (M-34, patch 45) | ✅ 3/3 on all three |
+| Typing straight after ⌘F lands in the Find field (M-36, patch 47) | ✅ 6/6 on all three, in every p47 and p42 run (Intel included) |
+| Rail items act on the first click (M-30) | ✅ rails 250/250 on all three; bisect 12/12 on macOS 26 and 15; Intel 11/12 twice (v7, see open items) |
+| Shared suite (⌘O states, tab keys, Immersive, Details, marks kept, ask before closing, Finder opens, stall, P26) | ✅ all three (M-27 is a measurement, recorded as info, as on every earlier build); one Intel P26 miss in p47 (M-30) |
 | Full suite (17 cases on 15 and 15-Intel, 32 on 26) | ✅ apart from the two known harness items |
-| p42: ⌘O/⌘P from the Find field, P36, right-click | ✅ on all three (Intel: see M-36) |
-| M-33 (Apple text-input crash) | not seen again in any run since 49183539292 |
+| p42: ⌘O/⌘P from the Find field, P36, right-click | ✅ 4/4 on all three |
+| M-33 (Apple text-input crash) | not seen in any run on d8447986 |
 
-**Known items (each per Arun's answer):**
-- **M-30, Intel VM only, intermittent:** one P26 run in nine today missed both clicks on a View rail item. Bisect 12/12 every run.
-- **M-34, macOS 26 only, VoiceOver:** the collapsed-rail press now works; in one path the press's stand-in pointer keeps the rail open and the next real drag is lost (cause and fix suggestion in BUGS.md).
-- **M-36, Intel VM only, every time:** letters typed straight after ⌘F are lost or come in the wrong order in the Find field (`page` → `ge`). macOS 26 and 15: never.
-- **M-33:** known Apple issue (D-249); seen once, not since.
-- **Not app bugs:** T4.6 and T4.9 on macOS 26 (harness); Windows startup and the Chromium reference job (global.json pin); WebKit crash reports from the M-18 and M-34 accessibility probes are the known Apple path, and the app recovers.
+**Open items (D-255):**
+- **M-30, Intel VM only, intermittent:** a rail click after a mouse drag in the app's previous launch sometimes only opens the rail. Intel P26 since patch 44: 13 pass, 3 fail; bisect v7 missed in both m30 runs on d8447986 (acted on the second click). macOS 26 and 15: never. Verified on GitHub's macOS 15 Intel VM only, not on real Intel hardware.
+- **M-34 remainder, macOS 26 only, VoiceOver:** after an Accessibility press on a rail tool, WebKit keeps its stand-in mouse pointer pressed, so the next real drag on the page is lost. Collapsed-rail presses are fixed. Cause and ideas in BUGS.md; the WebKit part goes to Apple (FB-1 family).
+
+**Known, not app bugs:**
+- **M-33:** known Apple issue (D-249); seen once on an earlier build, not since.
+- T4.6 and T4.9 on macOS 26 (harness); Windows startup and the Chromium reference job (global.json pin); WebKit crash reports from the M-18 and M-34 accessibility probes are the known Apple path, and the app recovers.
+
+**Fixed and closed in this sign-off:** M-31 (same bug as M-30), M-32 (NuGet audit), M-36 (patch 47). The Mac's own right-click menu stays (D-248).
 
 ### For Arun: getting the app
-1. Open the Mac workflow run for this build: https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/49225979258 → Artifacts → **Chuvadi-mac-universal-unsigned** (about 50 MB, kept until 14 Mar 2027). It built c622892b itself.
+1. Open the Mac workflow run for this build: https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/49364038235 → Artifacts → **Chuvadi-mac-universal-unsigned** (about 50 MB, kept until 14 Mar 2027). It built d8447986 itself.
 2. Unzip until you see `Chuvadi.app` (GitHub wraps it in a second zip) and drag it into **Applications**.
 3. Double-click it. macOS will refuse the first time. Open **System Settings → Privacy & Security**, find the line about Chuvadi, click **Open Anyway**, then **Open**. (Terminal alternative: `xattr -dr com.apple.quarantine /Applications/Chuvadi.app`.) Only the first launch needs this.
 4. Note the Mac model, chip and macOS version (it needs macOS 14 Sonoma or later).
