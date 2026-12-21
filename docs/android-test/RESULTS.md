@@ -876,3 +876,10 @@ before the engine step (table in BUGS.md › AT-14). Warm ready n = 0 is my prob
 - **Press (SV-33d), AT-31 (SV-38), Back (F-12), pinch (SV-12a), upgrade (R-08) PASS everywhere they ran.** The pinch passed on the first try on both phones.
 - **No app or engine crash or ANR.** tablet-36's one FATAL is my test tool's UiAutomation ("Bad file descriptor").
 - **tablet-35:** a "Pixel Launcher isn't responding" dialog covered the app at 10:33 UTC. My drift and function scripts found no WebView and stopped (Python errors, my fault), and later the file picker didn't show for SV-29 and SV-30. WebView lookups now answer Wait and bring the app back (lib.webview_bounds_robust). Round 31b re-runs tablet-35 (and the command bar on tablet-36).
+
+## Round 31b (run 50796252119): tablet-35, tablet-36 — platform/android 9383869 — drift, function, SV-29/SV-30
+All PASS: drift 10/10, function 24/24, saves 8 + 1 recorded on both tablets. No crash.
+- **AT-37 closed** (DR-7x5 5 of 5, now on all four). **AT-53 closed** (count 1.01 s and 0.65 s). **AT-49 closed for the emulators:** Find box and command bar keep lower case; the command bar opened on a tap this time and has `autocapitalize="off"` / `autocorrect="off"`; Enter there finds the word.
+- **AT-54 not seen on the tablets** this time ("zephyrine", 1/1 on both): still open from phone-36 in R31.
+- DR-6 cold restart PASS on both; the launcher dialog didn't come back. SV-29, SV-30 (Merge, pickers) PASS on tablet-35.
+- **Round 31's build is fit for Arun's device run:** https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/50777924861 › Artifacts › android-packages, with AT-54 (first letter typed twice in a just-opened Find box, sometimes) listed as known.

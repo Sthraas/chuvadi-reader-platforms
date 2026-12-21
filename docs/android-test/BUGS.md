@@ -134,7 +134,7 @@ Here nothing covers them; they are simply off the screen. Screenshot: `screensho
 
 **My lean: (b)** for touch shells, with (a) as the quick fix if (b) can't make the next patch. Foundation / Mobile UI.
 
-## AT-49 · S4 · keyboard on the test image + command bar · **Find box fixed on tablet-36 (R31: F-03 'zephyrine', F-03b 'burstwordtest', DR-9 PASS on all that ran); command bar not yet reached by my check; tablet-35 in R31b**
+## AT-49 · S4 · Foundation / Mobile UI (Find box, command bar) · **fixed (patch 47 + H-38), verified on the emulators, closed for the emulators** R31b: Find box keeps 'zephyrine' and 'burstwordtest' on both tablets; the command bar `.cmd-in` now has `autocapitalize="off"`, `autocorrect="off"`, keeps 'zephyrine' and Enter finds it (1/1). The real-tablet check (checklist T1) stays in Arun's device run
 **R30e readings for Mobile UI (run 49288546448, platform/android fba6e6c), the two they asked for:**
 1. **inputType** of the tablet Find box (`.rfind-box`, reached through the rail's Find, focused and empty), `dumpsys input_method`:
    `inputType=0xa1 imeOptions=0x12000002` on tablet-36 = TYPE_CLASS_TEXT | TYPE_TEXT_VARIATION_WEB_EDIT_TEXT. **No 0x4000
@@ -977,7 +977,7 @@ Recommendation: (a). It needs the Ui's BackRequested to close Find, so it's Foun
 **But my test may have caused it:** SV-23 (B-38) had just given this same file its permissions password, and patch 36 keeps that password with the file's working copy ("NewFileLock: the permissions password goes with a working copy only when the source's was given"). So R21/R21b don't show whether Split asks on a file nobody has unlocked. **Unconfirmed until R21c**, which uses a fresh copy and a restarted app.
 **Mark (B-38) on the same file asks correctly** (PASS, phone and tablet), so the file and its permissions are read right.
 
-## AT-37 · S3 · Foundation (Find on the tablet) · **fixed (patch 45), verified on phone-36, phone-35, tablet-36** (R30c, R31: DR-7x5 5 of 5); tablet-35's drift suite didn't run in R31 (launcher dialog, my script): last look in R31b, then closed
+## AT-37 · S3 · Foundation (Find on the tablet) · **fixed (patch 45), verified, closed** R31 + R31b: DR-7x5 5 of 5 on all four emulators
 **R30b (run 49254358147) capture, for Mobile UI:** in the rounds that "missed", the desk's scroll position was the same before Enter,
 1 s after and 3 s after (e.g. 4688, 4688, 4688: page 5), and the keyboard was down at Enter. The Find box had lost focus after my swipes,
 so my clear-and-type went nowhere and Enter didn't run a Find: that is my test, not the app. Round 30's 5 of 5 may have been the same
@@ -1162,7 +1162,7 @@ but the Reader screen comes up empty after a restart, where every earlier round 
 easy to miss or to hit the neighbour.
 **Fix:** on touch (coarse pointer), give `.fc-chip` at least 44 px height (or 44 px tap area), as AT-48 did.
 
-## AT-53 · S3 · Foundation (Find's search) · **fixed (patch 47, Reader main 263d085), verified on tablet-36 and phone-35** R31: count shown 1.05 s and 1.06 s after Enter (was 2.1–3.1 s on the tablets). tablet-35's function suite didn't run (launcher dialog, my script): confirm in R31b
+## AT-53 · S3 · Foundation (Find's search) · **fixed (patch 47), verified, closed** R31 + R31b: count shown 0.65–1.06 s after Enter on tablet-35, tablet-36 and phone-35 (was 2.1–3.1 s)
 **Seen:** tablet, `doc-12p.pdf` (12 pages), Find `zephyrine`, Enter: 2 s later the count still shows "…"; by 7 s it shows "1/1" with the
 match highlighted. Phones show it within 2 s; tablets did too in round 29 and earlier.
 **Why it matters:** 12 small pages should search at once; on longer files the wait grows, and "…" with no highlight reads as "not found".
