@@ -1497,6 +1497,7 @@ adb("push", os.path.join(OUT, FIND_PDF), f"/sdcard/Download/{FIND_PDF}")
 
 def find_seconds():
     """Opens the 12-page file, Ctrl F, types "test", Enter; seconds from Enter until the count shows a number."""
+    adb("logcat", "-c")
     am_as_shell("start", "-a", "android.intent.action.VIEW", "-d", str(media_uri(FIND_PDF)), "-t", "application/pdf", "-p", PKG,
                 "--grant-read-uri-permission")
     wait_for(lambda s: s.get("tab") == FIND_PDF and s.get("pages") == 12 and drawn_now(), 60, f"{FIND_PDF} drawn")
@@ -1511,7 +1512,17 @@ def find_seconds():
     t0 = time.time()
     adb("shell", "input", "keyevent", "KEYCODE_ENTER")
     st = wait_for(lambda s: re.search(r"\b12\b", s.get("findCount") or ""), 40, "the find count")
-    return round(time.time() - t0, 2) if re.search(r"\b12\b", st.get("findCount") or "") else None
+    if re.search(r"\b12\b", st.get("findCount") or ""):
+        return round(time.time() - t0, 2)
+    # Run 122: with the engine, the first search after a cold start never showed its count (twice of twice); without
+    # the engine it did. What was on screen and in the log, for the diagnosis.
+    n = len([f for f in os.listdir(OUT) if f.startswith("p17-find-miss")]) + 1
+    shot(f"p17-find-miss-{n}")
+    log = [ln for ln in adb("logcat", "-d", "-v", "time").splitlines()
+           if re.search(r"Chuvadi|chromium.*(rror|ncaught)|AndroidRuntime|i\.reader:engine", ln)][-25:]
+    print(f"AT-53 miss {n}: find {json.dumps(st.get('find'))} count {st.get('findCount')!r} tab {st.get('tab')!r} "
+          f"route {st.get('route')}\n  " + "\n  ".join(log))
+    return None
 
 
 find_with, find_without = [], []

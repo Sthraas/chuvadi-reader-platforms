@@ -1569,3 +1569,12 @@ Reader main still 263d085; no Foundation PR open. Android Test still d04b460 (th
 - **Mobile UI d51ec3f** (patch 47 merged in, H-38 landed; touch 686/0) merges cleanly with 063d684: taken.
 - The AT-53 timing (diagnosis only) now runs a warm-up search first and times the next three: the first search of each
   set never showed its count in runs 119 and 120.
+
+**Run 122** ([50777898182](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/50777898182), full, head
+f7ce07d, main 263d085 + Mobile UI d51ec3f): **green on all four** (55/55, 57/57, WebView gate 4/4 ×2, gestures 11/11,
+13/13). Two things in the AT-53 timings to look into:
+- On patch 47 the engine is now a little slower than in-app for Find (5.0–5.4 s against 4.3–4.7 s; on patch 45 it was a
+  little faster).
+- **With the engine, the first search after a cold start never showed its count** (warm-up, both API 36 devices); without
+  the engine it showed in 4.2–4.5 s. A person searching right after opening a file could wait for nothing. The next run
+  keeps a screenshot, the Find box state and the log for every miss.
