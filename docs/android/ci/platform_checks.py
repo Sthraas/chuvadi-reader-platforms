@@ -1518,13 +1518,19 @@ find_with, find_without = [], []
 for label, store in (("with", find_with), ("without", find_without)):
     if label == "without":
         adb("shell", f"run-as {PKG} touch files/no-engine")
-    for _ in range(3):
+    for n in range(4):
         adb("shell", "am", "force-stop", PKG)
         time.sleep(1)
         launch()
         wait_for(lambda s: bool(re.search(r"Good (morning|afternoon|evening)", s.get("text") or "")) or
                  (s.get("route") or "").startswith("/reader"), 40, "the app")
-        store.append(find_seconds())
+        took = find_seconds()
+        if n == 0:
+            # Runs 119 and 120: the first search of each set never showed its count (the file had only just been
+            # opened, the first time). It is a warm-up, reported apart, not timed with the rest.
+            print(f"AT-53 warm-up ({label} the engine): {took}")
+            continue
+        store.append(took)
 adb("shell", f"run-as {PKG} rm -f files/no-engine")
 print(f"AT-53 Find count on 12 pages, s (Enter to count): with the engine {find_with}, without {find_without}")
 

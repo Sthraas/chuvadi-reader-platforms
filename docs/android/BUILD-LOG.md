@@ -1561,3 +1561,11 @@ with the engine, 4.2–4.6 s without); to look at when work resumes.
 
 **Paused, 15 Dec 00:45 IST** (coordinator, Arun's instruction to save usage): no new work or runs; hourly check-ins only
 look, until told to resume.
+
+## Resumed, 21 Dec 15:45 IST (coordinator 15:38, Arun's instruction)
+
+Nothing was left half-done at the pause: working tree clean, head 9383869, last runs (120, 121) complete and green.
+Reader main still 263d085; no Foundation PR open. Android Test still d04b460 (their engine round on 0e9e783 not posted).
+- **Mobile UI d51ec3f** (patch 47 merged in, H-38 landed; touch 686/0) merges cleanly with 063d684: taken.
+- The AT-53 timing (diagnosis only) now runs a warm-up search first and times the next three: the first search of each
+  set never showed its count in runs 119 and 120.

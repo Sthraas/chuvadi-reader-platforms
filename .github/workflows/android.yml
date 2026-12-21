@@ -32,8 +32,8 @@ on:
 env:
   # platform/foundation-pr47 063d684: patches 46 and 47 (PRs #40, #41; D-253, D-255), the same code as Reader main 263d085.
   FOUNDATION_REF: 063d68442d48dd0f43d0a972ee2d834671d13f60
-  # platform/mobile-ui f0d0a80; merges cleanly with patch 47.
-  MOBILEUI_REF: f0d0a80232c4accee0f5fbb2a8442833b523ef65
+  # platform/mobile-ui d51ec3f (patch 47 merged in); merges cleanly with patch 47.
+  MOBILEUI_REF: d51ec3fb1299301d7fd52c04bd7e4baca3ef4487
   DOTNET_NOLOGO: '1'
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
 
