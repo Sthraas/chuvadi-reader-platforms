@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # TESTING ONLY. N-8 (b), D-254, by touch on the tablet: when Find opens with words already in its box, they are
 # selected, so the first key typed replaces them (none of the old words left, the first key not lost).
-#   findprefill.py <url> <W> <H> <pdf>     (tablet sizes; Find is the rail's Find button)
+#   findprefill.py <url> <W> <H> <pdf> [--wt40]   (tablet sizes; Find is the rail's Find button; --wt40 from patch 48)
 import asyncio, sys, urllib.request, urllib.parse
 from playwright.async_api import async_playwright
 url, W, H, pdf = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
@@ -54,7 +54,13 @@ async def main():
         await pg.evaluate("() => getSelection().removeAllRanges()")
         await open_find(pg)
         st = await pg.evaluate("() => { const e=[...document.querySelectorAll('.rfind-box')].pop(); return {v:e.value, a:e.selectionStart, b:e.selectionEnd}; }")
-        print("INFO nothing selected, Find reopens with:", st)
+        if "--wt40" in sys.argv:   # WT-40 (a), patch 48: the last search's words come highlighted too
+            check(st["v"] != "" and st["a"] == 0 and st["b"] == len(st["v"]), "nothing selected: Find reopens with the last words highlighted (WT-40 (a))", str(st))
+            await pg.keyboard.type("rot", delay=120); await pg.wait_for_timeout(400)
+            v = await pg.locator(".rfind-box").last.input_value()
+            check(v == "rot", "typing replaces the last words", repr(v))
+        else:
+            print("INFO nothing selected, Find reopens with:", st)
         await br.close()
     sys.exit(1 if fails else 0)
 asyncio.run(main())

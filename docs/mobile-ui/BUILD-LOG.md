@@ -1197,3 +1197,16 @@ Evidence:
 - mobile.js: a tap on Find while a text box already has the focus starts no hold (closes the one path where a hold could wait for
   a focus that never comes). Re-checked: findprefill 5 / 5 at 1280×800 and 800×1280; "layer" after a tap on the rail, the phone Find
   row and the command bar; MobileUi tests unaffected (JS only).
+
+## 21 Dec, 21:25 check-in: patch 48 tried (foundation-pr48 c12b865, not yet merged); AT-54 readings
+- **AT-54, round 31c (phone-36 + tablet-36):** no doubling in 12 attempts. Every key reaches the box as `keydown Unidentified` →
+  `beforeinput/input insertText`, one per letter, with `isComposing` false and no composition events (the emulator's `input text`
+  path). So the emulators can't show the composition case I leaned towards, and the on-screen keyboard in Arun's device run
+  (checklist step 5) is the reading that counts. Android test withdrew the key-hold lean.
+- **Patch 48 trial** (/home/claude/p48 = 4266759 + foundation-pr48, clean, none of my files): piece 1 fixes the DeepWorkTests 2-core
+  flake I reported; piece 3 is WT-40 (a), taken on the lean for Arun to confirm: Find opened again comes with the last search's words
+  highlighted. CI: 0 warnings; ChuvadiReader.Tests 547 / 10 skipped; TrimProbe 63 / 63; Hosting 224, WebUi 61, MobileUi 16 — 848 pass.
+- **By touch (tablet, rail's Find):** `findprefill.py --wt40` passes 7 of 7 at 1280×800 and 800×1280. Selected word highlighted and
+  replaced; typing straight after the tap comes out in order; **reopened with nothing selected, the last words "layer" come
+  highlighted (0–5) and typing replaces them**. Phone Find row and command bar: "layer" after a tap.
+- Full suite waits for the real merge.
