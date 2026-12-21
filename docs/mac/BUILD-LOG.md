@@ -941,3 +941,5 @@ out.
   - 00:30 IST 22 Dec. The macos-26 re-run of 50843778932 was again not acquired (GitHub arm64 capacity; Mac Test sees
     the same). Not re-run again now; one more try at a quieter hour. Patch 48's macOS 26 result is covered meanwhile by
     the engine-on run 50843801113, which passed on macos-26.
+  - 03:31 IST 22 Dec. The quiet-hour retry got a macos-26 runner: 0 failed. **Patch 48 is green on all four runners,
+    alone and with the engine on by default.** Ready to take in the hour it merges.
