@@ -1500,9 +1500,12 @@ def find_seconds():
     adb("logcat", "-c")
     am_as_shell("start", "-a", "android.intent.action.VIEW", "-d", str(media_uri(FIND_PDF)), "-t", "application/pdf", "-p", PKG,
                 "--grant-read-uri-permission")
-    wait_for(lambda s: s.get("tab") == FIND_PDF and s.get("pages") == 12 and drawn_now(), 60, f"{FIND_PDF} drawn")
+    opened = wait_for(lambda s: s.get("tab") == FIND_PDF and s.get("pages") == 12 and drawn_now(), 60, f"{FIND_PDF} drawn")
+    if not (opened.get("tab") == FIND_PDF and opened.get("pages") == 12):
+        print(f"AT-53: {FIND_PDF} not drawn within 60 s: route {opened.get('route')} tab {opened.get('tab')!r} pages {opened.get('pages')}")
     time.sleep(2)
-    key("KEYCODE_ESCAPE")
+    # No Escape first (run 123): on Android Escape is Back, and with nothing open in the Reader, Back goes Home (D-234),
+    # which left the first search of each set on Home with no Find box.
     key("KEYCODE_CTRL_LEFT", "KEYCODE_F")
     wait_for(lambda s: s.get("find") is not None, 6, "Ctrl F to open find")
     dismiss_ime_dialogs()

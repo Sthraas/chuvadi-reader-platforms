@@ -1578,3 +1578,10 @@ f7ce07d, main 263d085 + Mobile UI d51ec3f): **green on all four** (55/55, 57/57,
 - **With the engine, the first search after a cold start never showed its count** (warm-up, both API 36 devices); without
   the engine it showed in 4.2–4.5 s. A person searching right after opening a file could wait for nothing. The next run
   keeps a screenshot, the Find box state and the log for every miss.
+
+**Run 123** ([50783465876](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/50783465876), full): the
+first-search miss is **my test, not the app**: the screenshot shows Home, with the 12-page file already in "Pick up
+where you left off" and in Recent (so it did open). My timing step pressed Escape before Ctrl F; on Android Escape is
+Back, and with nothing open in the Reader, Back goes Home (D-234, as designed). Later searches had the Find box still
+open, so Escape only closed it. Escape removed; a file not drawn within 60 s is now reported. Find times this run: 5.1 s
+with the engine, 4.5–4.6 s without (phone 36).
