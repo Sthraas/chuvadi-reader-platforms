@@ -1254,3 +1254,12 @@ recovery UI steps 12/12.) Full UI pass and CI follow.
 - **Full UI pass on patches 46 and 47 (`9e998b0b`'s build): 132/132.** 36c: app 457 → 551 → 550 MB (93 MB kept, line
   100), no relief pass; the engine 84 → 544 → 84 MB. Passes, but the relief still doesn't run for this drawing, so
   36c stays near its line; to look at again when work resumes (not started: Arun's 00:38 IST pause).
+
+## 2026-12-21 — Resumed after the 15–21 Dec pause
+
+- **CI on `9e998b0b` (14 Dec): 2 of 4 jobs green (arm64 on 24.04 and 26.04).** 24.04 x64: the package install
+  timed out at 15 min (Ubuntu mirror, before anything was built). 26.04 x64: step 23 read the password field as
+  `'Chuvadi-Linux-'`, the last key missing, 0.4 s after typing; the same step lost a key here once on 14 Dec.
+- **Fix (test tool only): `type_into` waits up to 3 s for the typed text to arrive** instead of reading once after
+  0.4 s. It does not re-type, so a key that is really lost still fails. Steps 23, 30, 31 and 31b (every step that types)
+  9/9 three times on `uib-57`. The push re-runs all four CI jobs.

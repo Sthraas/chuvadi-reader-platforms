@@ -106,10 +106,17 @@ def type_into(selector, text, index=0):
     app.click_real(selector, index)
     app.key("ctrl+a")
     app.type(text)
-    time.sleep(0.4)
-    got = app.js(f"return document.querySelectorAll({json.dumps(selector)})[{index}].value")
+    # xdotool returns once the keys are sent; on a busy runner the last one can still be on its way
+    # through GTK and WebKit (CI 26.04 x64, 14 Dec: 'Chuvadi-Linux-' read 0.4 s after typing). Wait for
+    # it rather than re-typing: a key that never arrives still fails here.
+    deadline = time.time() + 3.0
+    while True:
+        time.sleep(0.2)
+        got = app.js(f"return document.querySelectorAll({json.dumps(selector)})[{index}].value")
+        if got == text or time.time() > deadline:
+            break
     if got != text:
-        raise AssertionError(f"typed {text!r} into {selector}, field has {got!r}")
+        raise AssertionError(f"typed {text!r} into {selector}, field has {got!r} after 3 s")
 
 
 # UITEST_ONLY="34e,34f": run only steps whose names start with one of these (re-checking a fix quickly);
