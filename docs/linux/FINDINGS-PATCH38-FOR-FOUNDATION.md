@@ -1,9 +1,8 @@
 # Patch 38 on Linux: findings for Foundation (3 Dec)
 
 > **Status, 21 Dec:** 1 (36a), 2 (36b), 5 (36c relief), 3 and 6 (flaky tests) taken in patch 43; 7 (Windows tests)
-> fixed in patch 44; 4 (B-43 on Windows) with Foundation; 8's option A taken in patch 47 and A2 in patch 48 piece 4,
-> **but 8 is still open: with piece 4 the relief still doesn't run for 36c's drawing (measured 21 Dec 18:00, last
-> section).**
+> fixed in patch 44; 4 (B-43 on Windows) with Foundation; **8 fixed by patch 48's amended piece 4 (`571395d0`, option
+> B2), confirmed on Linux 21 Dec 20:00 (last section); closes when patch 48 merges.**
 
 Linux chat, `platform/linux` with Reader main `6ca4c94` merged. The Linux-only bug (the engine killed when its
 starting pool thread retired) is fixed in the Linux host (`LinuxParseEngineHost`, build log §70). These four are
@@ -171,3 +170,10 @@ above a light file. **Proof that the relief then fixes 36c** (scratch: relief as
 **Lean: B2** (deterministic, wide margin; the relief costs one ~74 ms collection, spaced 30 s apart). For a test: a session
 whose count is 16-64 MB asks for relief at close; a light one (under 16 MB, little growth) doesn't. Shared code,
 `ChuvadiReader.Hosting/Engine/EnginePdfReader.cs`, for Foundation.
+
+### 8, with piece 4 amended (B2, `571395d0`): fixed on Linux (21 Dec 20:00)
+
+Fresh scratch dry run of `platform/foundation` `571395d0` (patch 48 pieces 1-4, piece 4 as B2), never pushed: build clean;
+Reader 547 passed / 10 skipped, host kit 224, Web Ui 61, Mobile Ui 16, Linux 119. UI steps 32, 36b, 36c twice, 7/7 each:
+36c now gets **1 relief pass** and the app ends below where it started: 313 → 394 → **301 MB** and 300 → 391 → **277 MB**
+30 s after closing (before: ~90 MB kept, 0 passes). The engine as before (57-63 → 529 → 69-70 MB).

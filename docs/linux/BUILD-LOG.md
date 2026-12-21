@@ -1276,3 +1276,7 @@ recovery UI steps 12/12.) Full UI pass and CI follow.
   Ui 61, Mobile Ui 16, Linux 119; UI 32, 36b, 36c pass. Piece 4 (finding 8 A2) still leaves 36c without a relief: at the
   close the count is 30 MB and `GetTotalMemory` growth 40-47 MB, both under 64. With the relief let in at 32 MB (scratch)
   36c gives everything back (297 → 394 → 295 MB). Finding 8 updated: lean B2, a 16 MB line on the engine close's count.
+- **Patch 48 with piece 4 amended (B2, `571395d0`) dry run, scratch, not pushed:** build clean; Reader 547/10 skipped,
+  host kit 224, Web Ui 61, Mobile Ui 16, Linux 119; UI 32, 36b, 36c twice, 7/7 each. **36c fixed:** 1 relief pass, app
+  313 → 394 → 301 MB and 300 → 391 → 277 MB 30 s after closing (was ~90 MB kept, no relief). Finding 8 closes when
+  patch 48 merges.
