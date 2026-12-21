@@ -5,7 +5,8 @@ keyboard) and Windows, three browsers:
  (2) then "rate" -> the box reads "rate";
  (3) words selected, Ctrl F and "rate" straight away (M-36's held keys) -> "rate";
  (4) words selected, Ctrl F, Enter -> the box still holds them (Enter looks for them, it doesn't clear them);
- (5) nothing selected, Ctrl F, "rate" -> "rate" (unchanged).
+ (5) nothing selected, Ctrl F, "rate" -> "rate" (unchanged);
+ (6, with FIND_REOPEN=1, patch 48 piece 3 / WT-40 (a)) search "page", Escape, Ctrl F again -> "page" highlighted; "rate" replaces it.
 On the Word file a person can't select text today (app.css keeps only the PDF page selectable: N-9), so it is a note
 until that changes; where a browser lets the test select there anyway, the same steps are checked. (3) and (5) on the Word file are reported apart: M-36's held keys cover the PDF's Find only (a gap noted for the Foundation).
 Run the preview first (test/serve.sh). Usage: python find_selection.py <tag>"""
@@ -29,6 +30,8 @@ SELECT = """() => { const root = document.querySelector('.rdesk, .rview, main') 
    const r = el.getBoundingClientRect(); const m = /[A-Za-z]{4,}/.exec(n.nodeValue);
    if (r.width && r.height && m) { const g = document.createRange(); g.setStart(n, m.index); g.setEnd(n, m.index + m[0].length);
      const s = getSelection(); s.removeAllRanges(); s.addRange(g); return s.toString(); } } return null; }"""
+
+REOPEN = os.environ.get('FIND_REOPEN') == '1'   # WT-40 (a): only on builds that have patch 48 piece 3
 
 async def opened(b, port, kw, path):
     ctx = await b.new_context(**kw); p = await ctx.new_page(); errs = []
@@ -72,6 +75,17 @@ async def run(tag):
                     # M-36 holds keys typed straight after Ctrl F only while a PDF is open (shell.js: '.rdesk'); on the
                     # Word, Excel, Markdown and text viewers they can reach the page first. Reported apart, not N-8's.
                     m36 = {k: r.pop(k) for k in ('heldKeysReplace', 'noSelectionUnchanged')} if kind != 'pdf' else {}
+                    if REOPEN:   # WT-40 (a), patch 48 piece 3: Find opened again highlights the last search's words
+                        ctx, p, e = await opened(b, port, kw, path); errs += e
+                        await p.mouse.click(5, 450); await p.evaluate('() => getSelection().removeAllRanges()')
+                        await p.keyboard.press('Control+f'); await p.wait_for_timeout(800); await p.keyboard.type('page'); await p.keyboard.press('Enter')
+                        await p.wait_for_timeout(1000); await p.keyboard.press('Escape'); await p.wait_for_timeout(800)
+                        await p.mouse.click(5, 450); await p.keyboard.press('Control+f'); await p.wait_for_timeout(1500)
+                        bx2 = await p.evaluate(BOX) or {}
+                        r['reopenHighlighted'] = bx2.get('value') == 'page' and bx2.get('start') == 0 and bx2.get('end') == 4 and bool(bx2.get('focused'))
+                        await p.keyboard.type('rate'); await p.wait_for_timeout(600)
+                        r['reopenTypingReplaces'] = (await p.evaluate(BOX) or {}).get('value') == 'rate'
+                        await ctx.close()
                     ok = all(r.values()) and not errs; bad += 0 if ok else 1
                     print(tag, bn, prof, kind, 'OK' if ok else 'FAIL', r, ('M-36 (viewers): ' + str(m36)) if m36 else '', repr(sel), 'errors', errs); sys.stdout.flush()
             await b.close()
