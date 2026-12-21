@@ -1017,6 +1017,21 @@ public static class ReaderMemory
             MemoryRelief.Request();
         }
     }
+
+    /// <summary>An engine document's pages count this much, or more, of what they brought into the app: a heavy close.
+    /// Lower than <see cref="MemoryRelief.HeavyBytes"/> because the count is only part of what the trip leaves on the
+    /// heap (Linux finding 8: 36c's drawing counts 30 MB every run and left 80 MB behind; a light file counts 0).</summary>
+    public const long EngineHeavyBytes = 16L * 1024 * 1024;
+
+    /// <summary>Linux finding 8, option B2: an engine document's close asks for the relief when its pages counted at
+    /// least <see cref="EngineHeavyBytes"/>, or the heap grew past the usual line while it was open.</summary>
+    public static void AfterEngineClose(long receivedBytes, long heapGrowthBytes)
+    {
+        if (receivedBytes >= EngineHeavyBytes || heapGrowthBytes >= MemoryRelief.HeavyDrawingBytes)
+        {
+            MemoryRelief.Request();
+        }
+    }
 }
 
 /// <summary>
