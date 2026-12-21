@@ -116,6 +116,7 @@ Measured on `3f9b039a` (W-1), Release publish, figures are each process's peak r
 Recommendation: (a) now, with (c) asked of the Foundation for after release; revisit the cap (W-6) when (c) lands. (d) only if the server sizing for 40 people can't carry (a).
 
 Decided: built as (a), Web's lean, on the coordinator's 15 Dec 00:17 message to build W-6 (overnight rule: Arun confirms or corrects). (c) stays an ask of the Foundation for after release. BUILD-LOG step 62.
+Confirmed by Arun 22 Dec (D-258): (a) as built, a 1,792 MB kernel cap per worker, the heap cap staying 1,536 MB.
 
 ### W-16 WT-41: the "short break" page gives the time in UTC (opened 21 Dec; Web Test's DECISIONS item 7)
 | Option | Pros | Cons |
