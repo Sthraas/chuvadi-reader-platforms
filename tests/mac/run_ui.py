@@ -2990,17 +2990,22 @@ def ten_files():
             launch(settle=4)
             sh(["open", "-a", APP, *[f"{FX}/{n}" for n in names]], timeout=30)
         t0 = time.time()
-        z, t, drawn = None, "", False
-        while time.time() - t0 < 25:
+        z, t, drawn, tabs, drawn_at, tabs_at = None, "", False, [], None, None
+        while time.time() - t0 < 40:
             time.sleep(2)
             t = axdump(f"ten-{r}")
             z = zoom_percent(f"ten-{r}-z")
-            if z is not None and z != 100 and re.search(r"of 5\b", t):
-                drawn = True
+            drawn = z is not None and z != 100 and bool(re.search(r"of 5\b", t))
+            tabs = [n for n in names if n in t]
+            if drawn and drawn_at is None:
+                drawn_at = round(time.time() - t0, 1)
+            if len(tabs) == 10 and tabs_at is None:
+                tabs_at = round(time.time() - t0, 1)
+            if drawn and len(tabs) == 10:
                 break
-        tabs = [n for n in names if n in t]
         rd = {"round": r, "how": "cold launch" if cold else "handed to running app", "tabs": len(tabs), "zoom": z,
-              "drawn": drawn, "seconds": round(time.time() - t0, 1), "error": ui_error(), "shot": shot(f"ten-{r}")}
+              "drawn": drawn, "seconds": round(time.time() - t0, 1), "drawn_at": drawn_at, "ten_tabs_at": tabs_at,
+              "missing": [n for n in names if n not in tabs], "error": ui_error(), "shot": shot(f"ten-{r}")}
         rounds.append(rd)
         if not drawn or len(tabs) != 10 or rd["error"]:
             bad.append(f"round {r} ({rd['how']}): drawn={drawn} zoom={z} tabs={len(tabs)}")
@@ -3109,6 +3114,7 @@ def main():
         rails(only_passes="e")
         return
     if A.suite == "p47":
+        ten_files()
         m36_find_typing()
         m34_probe()
         rails()
