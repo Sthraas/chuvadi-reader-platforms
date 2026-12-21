@@ -1,7 +1,8 @@
 # Patch 38 on Linux: findings for Foundation (3 Dec)
 
-> **Status, 14 Dec:** 1 (36a), 2 (36b), 5 (36c relief), 3 and 6 (flaky tests) taken in patch 43; 7 (Windows tests)
-> fixed in patch 44; 4 (B-43 on Windows) with Foundation; **8 (36c still on its line) open with Foundation.**
+> **Status, 21 Dec:** 1 (36a), 2 (36b), 5 (36c relief), 3 and 6 (flaky tests) taken in patch 43; 7 (Windows tests)
+> fixed in patch 44; 4 (B-43 on Windows) with Foundation; 8's option A taken in patch 47, **but 8 is still open: the
+> relief still doesn't run for 36c's drawing (measured 21 Dec, below).**
 
 Linux chat, `platform/linux` with Reader main `6ca4c94` merged. The Linux-only bug (the engine killed when its
 starting pool thread retired) is fixed in the Linux host (`LinuxParseEngineHost`, build log §70). These four are
@@ -109,3 +110,34 @@ hold about 100 MB in the app, and no relief runs.
 | C. Widen 36c's line to 150 MB | No product change | Hides ~100 MB kept after every heavy drawing on Linux |
 
 **Lean: A.** Not Linux code; for Foundation. 36c passes on most runs meanwhile.
+
+### 8, after patch 47 (21 Dec): option A is in, the relief still doesn't run
+
+Measured on `9e998b0b`'s UI-test build (patches 46 and 47), steps 36b then 36c, twice, with the relief count and the
+app's memory read at the close, at 30 s and at 70 s (past the 65 s follow-up), then one test-only aggressive collection:
+
+| | Run 1 | Run 2 |
+|---|---|---|
+| App before / with 5 sheets drawn | 297 / 388 MB | 298 / 385 MB |
+| App 30 s / 70 s after closing | 385 / 387 MB | 386 / 386 MB |
+| Relief passes at close / 30 s / 70 s | 0 / 0 / 0 | 0 / 0 / 0 |
+| .NET heap at 70 s → after one aggressive collection | — | 80 MB → 14 MB |
+| App after that collection | — | 323 MB (25 MB above before) |
+| Engine before / with / 30 s after | 55 / 517 / 68 MB | 55 / 523 / 68 MB |
+
+So the drawing's pages leave **80 MB of .NET heap** after the tab closes. A relief pass would give back about 63 MB
+(the app would keep ~25 MB instead of ~87 MB), but none is asked for: patch 47's count (`EnginePdfReader.TakeImages`,
+SVG characters × 2 plus image bytes) still comes to under `MemoryRelief.HeavyBytes` (64 MB) for this drawing. The heap
+holds more than the count, likely the copies made on the way to the page (`svg.Replace` per image) and the Ui's
+transport buffers, which are what the relief's second pass is there for. 36c passes (87 MB kept, line 100), but sits
+close to the line on CI runners, as it did on 14 Dec.
+
+| Option | For | Against |
+|---|---|---|
+| A2. At an engine session's close, ask for relief when the .NET heap has grown by ≥ 64 MB since the document opened (`GC.GetGCMemoryInfo().HeapSizeBytes`, read at open and at close) | Measures what is actually held, whatever path the copies took; no counting to keep in step; cheap (no collection) | Growth from other tabs counts too: at worst one extra relief, still spaced by `MinGap` |
+| B. Lower the engine session's line to 32 MB of counted bytes | One constant | A second number; the next heavier path undercounts again |
+| C. Leave it: 87 MB is under the line | No change | ~87 MB kept after every heavy drawing on Linux; 36c stays near its line on CI |
+
+**Lean: A2.** Shared code (`ChuvadiReader.Hosting/Engine/EnginePdfReader.cs`), so for Foundation. A test for it: a
+session whose pages grow the heap past the line but whose counted bytes stay under it still asks for relief at close.
+Linux side, 21 Dec: 36c now reads the relief count after its 30 s wait, not when its wait loop ends.

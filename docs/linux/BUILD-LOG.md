@@ -1263,3 +1263,9 @@ recovery UI steps 12/12.) Full UI pass and CI follow.
 - **Fix (test tool only): `type_into` waits up to 3 s for the typed text to arrive** instead of reading once after
   0.4 s. It does not re-type, so a key that is really lost still fails. Steps 23, 30, 31 and 31b (every step that types)
   9/9 three times on `uib-57`. The push re-runs all four CI jobs.
+- **36c, measured after patch 47: the relief still never runs.** Count 0 at the close, at 30 s and at 70 s; 80 MB of
+  .NET heap held after closing, and one aggressive collection would bring the app from 386 to 323 MB (25 MB above
+  before, instead of ~87). Patch 47's count stays under 64 MB for this drawing. Finding 8 updated for Foundation
+  (`FINDINGS-PATCH38-FOR-FOUNDATION.md`, options A2/B/C, lean A2: relief on heap growth). Our side: 36c reads the
+  relief count after its 30 s wait (it read it when the wait loop ended, which could be before any relief could run);
+  36b + 36c 6/6.

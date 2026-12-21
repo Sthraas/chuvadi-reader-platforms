@@ -1186,8 +1186,10 @@ def cad_drawing():
             trail.append(f"{int(time.time() - t_close)}s:{after[0]}")
     # Twentieth and twenty-first patches: each relief pass waits for the finalizer thread, and drawn sheets are
     # served by address instead of as ~77 MB strings; the Linux host trims glibc after each pass.
-    relief = (app.send("gc-count") or {}).get("reliefPasses", "?")
     time.sleep(max(0.0, 30 - (time.time() - t_close)))   # D-202: recorded, not yet a threshold (Foundation's call)
+    # Read after the wait: a relief can come up to ~30 s after the close (MinGap after 36b's), so a count read when the
+    # loop above ends early (under the line at once) said 0 before the relief could have run.
+    relief = (app.send("gc-count") or {}).get("reliefPasses", "?")
     eng = (f"; the engine (D-202): {eng_before} MB before, {eng_with} MB with 5 sheets, {engine_mb()} MB "
            f"{time.time() - t_close:.0f} s after closing") if eng_with else ""
     if after[0] > baseline[0] + 100:
