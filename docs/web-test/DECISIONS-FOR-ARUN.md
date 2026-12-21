@@ -61,3 +61,10 @@ Today, reopening Find shows the last search with the cursor at its end, so typin
 - **(b) Open with an empty box.** Pro: simplest. Con: loses "Enter to search again"; differs from browsers.
 - **(c) Leave it.** Pro: no change. Con: the trap N-8 removed stays for repeat searches.
 - **My lean: (a).**
+
+## 7. WT-41: the "short break" page shows the time in UTC — 21 Dec
+W-3's page says "It will be ready in 18 seconds (at 11:57:44 UTC); this page tries again by itself."
+- **(a) Drop the clock time and keep "in 18 seconds"** (the page refreshes itself). Pro: always right, simplest. Con: none really.
+- **(b) Show the person's local time** (a small script on the page). Pro: keeps the time. Con: a script on an error page, for little gain.
+- **(c) Leave it.** Con: reads wrong outside UTC.
+- **My lean: (a).**
