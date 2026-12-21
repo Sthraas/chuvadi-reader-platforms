@@ -116,3 +116,23 @@ Measured on `3f9b039a` (W-1), Release publish, figures are each process's peak r
 Recommendation: (a) now, with (c) asked of the Foundation for after release; revisit the cap (W-6) when (c) lands. (d) only if the server sizing for 40 people can't carry (a).
 
 Decided: built as (a), Web's lean, on the coordinator's 15 Dec 00:17 message to build W-6 (overnight rule: Arun confirms or corrects). (c) stays an ask of the Foundation for after release. BUILD-LOG step 62.
+
+### W-16 WT-41: the "short break" page gives the time in UTC (opened 21 Dec; Web Test's DECISIONS item 7)
+| Option | Pros | Cons |
+|---|---|---|
+| (a) Drop the clock time; keep "It will be ready in N seconds; this page tries again by itself." | Always right; the page refreshes itself, so the time adds nothing | None |
+| (b) The person's local time, from a small script on the page | Keeps the time | A script on an error page, for little gain |
+| (c) Leave it | Nothing to do | Reads 5½ hours off in Pune |
+
+Recommendation: (a), as Web Test leans. Prepared locally (one line and its test), pushed once decided.
+
+### W-17 W-4 can't link some engine deaths to their file (opened 21 Dec; for the Foundation)
+Web Test (21 Dec, `w34_probe.py`) ended an engine twice while it read B-42's deep file: both deaths were logged, neither counted against the file, and a renamed copy opened. The kit links a death to a file only when the engine request names the file's path (`EngineConnection.SendAsync(..., path)`). Two calls don't: `EngineViews.Read` (RunReader: the path is known, `request.Passwords.Keys`, but not passed) and `EngineJobRunner.RunJob` (only the file's bytes reach it). Shared code, so it is the Foundation's to change.
+
+| Option | Pros | Cons |
+|---|---|---|
+| (a) Foundation: pass the path in `EngineViews.Read`, and let the ledger take a fingerprint from bytes for `RunJob` (`EngineLedger.Fingerprint(ReadOnlySpan<byte>)`, same SHA-256) | W-4 then covers every way a file reaches an engine; the portal needs no change (it reports whatever fingerprint the kit gives) | A small shared patch; hashing a job's bytes once per job (cheap next to the job) |
+| (b) Only the `Read` path | Smallest change | A file that only kills a tool engine (a job) is never refused: it can be retried forever, with W-3's waits as the only brake |
+| (c) Leave it | Nothing to do | W-4 holds only for files opened for viewing |
+
+Recommendation: (a), after release unless the Foundation has room before; W-3's waits already bound the cost of a hostile file meanwhile.
