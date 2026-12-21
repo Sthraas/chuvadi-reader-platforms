@@ -2146,4 +2146,12 @@ reaches Linux I re-test 36c with `t_patch47.py c36` (`C36_FILE` = the A1 CAD sta
 and the app back near its starting memory.
 - 20:52 IST: b611e97e is docs only too (Linux's dry run of patch 48 with B2, 571395d0: 36c's relief runs, app back
   near its start). Sign-off still carried at 155777c8; my own 36c re-test waits for patch 48 on `platform/linux`.
+- 22:33 IST: Linux unmoved (b611e97e). Patch 48's PR text is on main (9afdc8a4): for Linux it brings WT-40, deep work
+  taking a free thread (Foundation's DeepWorkTests; not visible from the UI), and finding 8 (B2). New
+  `tools/t_patch48.py wt40`, "before" on 6b8f4463's build:
+  - PDF: searched "ROT" (1/4), Escape, Ctrl F again → box "ROT" with the caret at the end (selStart 3, selEnd 3), not
+    highlighted; typing "zz" gives "ROTzz".
+  - Word viewer: searched "docx" (1 found), Escape, Ctrl F again → the box is empty.
+  Expected after patch 48: the box comes back with the words selected (0, len) in both; typing replaces them; Enter
+  searches again.
 
