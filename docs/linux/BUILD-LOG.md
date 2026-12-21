@@ -1269,3 +1269,6 @@ recovery UI steps 12/12.) Full UI pass and CI follow.
   (`FINDINGS-PATCH38-FOR-FOUNDATION.md`, options A2/B/C, lean A2: relief on heap growth). Our side: 36c reads the
   relief count after its 30 s wait (it read it when the wait loop ended, which could be before any relief could run);
   36b + 36c 6/6.
+- **CI green on `155777c8`, all four jobs** (26.04 ARM64 after one re-run: its package install timed out at 15 min, the
+  second Ubuntu mirror stall in three runs after 24.04 x64 on 14 Dec; nothing built or tested had failed). Linux Test
+  moved its sign-off to `155777c8`.
