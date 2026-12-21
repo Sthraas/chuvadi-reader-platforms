@@ -53,6 +53,23 @@ public class DeepWorkTests
     }
 
     [Fact]
+    public async Task Work_that_comes_while_a_thread_is_taking_its_own_gets_a_thread_too()
+    {
+        // Mobile UI's 2-core flake, made certain: the second piece arrives while the first thread has taken its work
+        // but still counts as free. It must not wait for the first piece to end.
+        var pool = new DeepWorkPool(2);
+        using var secondIn = new ManualResetEventSlim();
+        var once = 0;
+        pool.AfterTakeForTests = () => { if (Interlocked.Exchange(ref once, 1) == 0) secondIn.Wait(TimeSpan.FromSeconds(10)); };
+        using var gate = new Barrier(2);
+        var a = pool.RunAsync(() => gate.SignalAndWait(TimeSpan.FromSeconds(5)));
+        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref once) == 1, TimeSpan.FromSeconds(10)));
+        var b = pool.RunAsync(() => gate.SignalAndWait(TimeSpan.FromSeconds(5)));
+        secondIn.Set();
+        Assert.True(await a & await b, "the second piece waited for the first");
+    }
+
+    [Fact]
     public async Task A_page_is_drawn_on_a_deep_work_thread()
     {
         var reader = new ChuvadiPdfReader();
