@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # TESTING ONLY. M-34 on the tablet: every rail button's own box ≥ 44 px, a tap at its centre lands on it, it holds only its icon
-# (its box no wider than the rail), and buttons don't move when the rail opens. rails34.py <url> <W> <H> <pdf>   (tablet sizes; the preview opens <pdf>)
+# (its box no wider than the rail), and buttons don't move when the rail opens. A button under D-150's pinned Save
+# counts when the rail scrolled to its end shows it clear. rails34.py <url> <W> <H> <pdf>   (tablet sizes; the preview opens <pdf>)
 import asyncio, sys, urllib.request, urllib.parse
 from playwright.async_api import async_playwright
 url, W, H, pdf = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
@@ -23,6 +24,15 @@ async def main():
             r = await pg.evaluate(JS)
             vis = [x for x in r if x["onScreen"]]
             bad = [x for x in vis if not (x["w"] >= 44 and x["h"] >= 44 and x["hit"] and x["inRail"])]
+            if bad and all(x["w"] >= 44 and x["h"] >= 44 and x["inRail"] for x in bad):
+                # D-150: a rail taller than the screen keeps its Save pinned at the foot and the list scrolls under it.
+                # Scroll the rail to its end and tap-test those again: they must be reachable, not uncovered at rest.
+                await pg.evaluate("() => document.querySelectorAll('.srail, .srail-tools').forEach(s => s.scrollTop = s.scrollHeight)")
+                await pg.wait_for_timeout(500)
+                again = {x["t"]: x for x in await pg.evaluate(JS)}
+                bad = [x for x in bad if not again.get(x["t"], {}).get("hit")]
+                await pg.evaluate("() => document.querySelectorAll('.srail, .srail-tools').forEach(s => s.scrollTop = 0)")
+                await pg.wait_for_timeout(300)
             ok = len(vis) > 0 and not bad; fails += not ok
             print(("PASS " if ok else "FAIL ") + f"{name}: {len(vis)} rail buttons on screen, each ≥ 44 px, inside its rail, a centre tap lands on it", bad[:4])
             rail = pg.locator(".srail").first

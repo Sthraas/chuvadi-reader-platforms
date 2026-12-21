@@ -1177,3 +1177,10 @@ Evidence:
 - Full touch suite on fresh hosts (no hooks outstanding), all four sizes: 84 runs, **686 checks pass, 0 fail**.
 - **Stopped here on Arun's instruction (15 Dec 00:38 IST, to save usage):** no new work or runs until told to resume.
   Check-ins are look-only, every 60 minutes.
+
+## 21 Dec, 15:45: resumed (coordinator, Arun's instruction)
+- Nothing left half-done from the 15 Dec stop: branch clean and pushed at d51ec3fb, tools and .NET intact. Reader main 263d085
+  (patch 47), no Foundation PR open. Android test's round 31 (on 263d085) has just started: no results yet.
+- `rails34.py`: a button under D-150's pinned Save now counts when the rail, scrolled to its end, shows it clear (it still
+  fails if it stays covered). Landscape Mark no longer shows the known flag: 1280×800 and 800×1280 pass in all three
+  modes.
