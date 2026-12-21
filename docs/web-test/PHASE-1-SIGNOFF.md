@@ -1,5 +1,7 @@
 # Web — what remains for a Phase 1 sign-off (Web Test chat)
 
+> **21 Dec 2026 — SIGNED OFF on `platform/web` 0e7da2be (patch 47, Reader main 263d085).** N-8, M-36 (also with the CPU slowed 6x) and AT-53 pass in three browsers; clean build; full regression clean in four engines (resumed after the 15–21 Dec pause on the same build). Open: WT-40 (Low, older than patch 47; decision item 6). W-3/W-4 are next on Web's list.
+
 > **14 Dec 2026 (night) — SIGNED OFF on `platform/web` 3025f37a (patch 46, D-253).** WT-36 closed in full: appearance and the greeting name kept in the browser, footer "Appearance is saved in this browser" (10/10 × 3 browsers). Clean build; targeted regression clean (full queue clean on 3f9b039a, the head before). No open WT bugs.
 
 > **14 Dec 2026 (evening) — SIGNED OFF on `platform/web` 3f9b039a (W-1, memory groups).** Clean build; full regression clean in Chromium, Firefox, WebKit and WebKit 17.4. W-1's groups can't engage in this cgroup v1 sandbox: its fallback (logged, nothing placed, heap caps only) works as claimed; the groups themselves are for the real host (W-5, Phase 2). No open WT bugs. Next: patch 46 (D-253) on Web's next head.
