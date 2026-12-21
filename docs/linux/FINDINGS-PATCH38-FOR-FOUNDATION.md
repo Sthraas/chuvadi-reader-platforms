@@ -1,8 +1,9 @@
 # Patch 38 on Linux: findings for Foundation (3 Dec)
 
 > **Status, 21 Dec:** 1 (36a), 2 (36b), 5 (36c relief), 3 and 6 (flaky tests) taken in patch 43; 7 (Windows tests)
-> fixed in patch 44; 4 (B-43 on Windows) with Foundation; 8's option A taken in patch 47, **but 8 is still open: the
-> relief still doesn't run for 36c's drawing (measured 21 Dec, below).**
+> fixed in patch 44; 4 (B-43 on Windows) with Foundation; 8's option A taken in patch 47 and A2 in patch 48 piece 4,
+> **but 8 is still open: with piece 4 the relief still doesn't run for 36c's drawing (measured 21 Dec 18:00, last
+> section).**
 
 Linux chat, `platform/linux` with Reader main `6ca4c94` merged. The Linux-only bug (the engine killed when its
 starting pool thread retired) is fixed in the Linux host (`LinuxParseEngineHost`, build log §70). These four are
@@ -141,3 +142,32 @@ close to the line on CI runners, as it did on 14 Dec.
 **Lean: A2.** Shared code (`ChuvadiReader.Hosting/Engine/EnginePdfReader.cs`), so for Foundation. A test for it: a
 session whose pages grow the heap past the line but whose counted bytes stay under it still asks for relief at close.
 Linux side, 21 Dec: 36c now reads the relief count after its 30 s wait, not when its wait loop ends.
+
+### 8, with patch 48 piece 4 (21 Dec 18:00): still no relief; a lower line for engine closes does it
+
+Dry run of `platform/foundation` `92c0c56f` (patch 48 pieces 1-4) on Linux, scratch worktree, never pushed: build clean,
+Reader 547 passed / 10 skipped, host kit 222, Web Ui 61, Mobile Ui 16, Linux 119; UI steps 32, 36b, 36c pass. But 36c's
+relief still doesn't run (0 passes, app 299 → 391 → 391 MB). A temporary trace at the engine session's close (scratch
+only) shows why, 36c's drawing, five runs:
+
+| At close | Values | Against 64 MB |
+|---|---|---|
+| Patch 47's count (`_received`) | 30 MB every run | under |
+| Piece 4's growth (`GC.GetTotalMemory(false)` now − at open) | 40, 42, 42, 45, 47 MB | under |
+| Heap size growth (`GetGCMemoryInfo().HeapSizeBytes`, 6 MB at open) | 57, 74, 75, 79 MB | either side |
+| five-pages.pdf (light) for comparison | count 0, growth 3 MB | — |
+
+Background collections free much of the drawing's text while it is open, so `GetTotalMemory` sees less than the heap
+keeps; heap size moves with collection timing. No measure sits safely over 64 MB for this drawing, but every one is far
+above a light file. **Proof that the relief then fixes 36c** (scratch: relief asked for at ≥ 32 MB of piece 4's growth):
+1 relief pass, the app 297 → 394 → **295 MB** and 305 → 386 → **296 MB** 30 s after closing: nothing kept.
+
+| Option | For | Against |
+|---|---|---|
+| B2. Engine close asks for relief when its count (`_received`) is ≥ 16 MB (keep piece 4's growth as a second trigger) | The count is exact and the same every run (30 MB here, 0 for light files): no dependence on collection timing; ~2× margin | A second line to keep beside `HeavyBytes` |
+| A3. Engine close: piece 4's growth against a 32 MB line | Keeps piece 4's single measure | Measured 40–47 MB: ~25% margin, moving with collection timing |
+| C. Leave it | No change | ~90 MB kept after each heavy drawing on Linux; 36c near its line on CI |
+
+**Lean: B2** (deterministic, wide margin; the relief costs one ~74 ms collection, spaced 30 s apart). For a test: a session
+whose count is 16-64 MB asks for relief at close; a light one (under 16 MB, little growth) doesn't. Shared code,
+`ChuvadiReader.Hosting/Engine/EnginePdfReader.cs`, for Foundation.

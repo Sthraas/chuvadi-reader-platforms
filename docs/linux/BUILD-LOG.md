@@ -1272,3 +1272,7 @@ recovery UI steps 12/12.) Full UI pass and CI follow.
 - **CI green on `155777c8`, all four jobs** (26.04 ARM64 after one re-run: its package install timed out at 15 min, the
   second Ubuntu mirror stall in three runs after 24.04 x64 on 14 Dec; nothing built or tested had failed). Linux Test
   moved its sign-off to `155777c8`.
+- **Patch 48 pieces 1-4 dry run (`92c0c56f`, scratch, not pushed):** build clean; Reader 547/10 skipped, host kit 222, Web
+  Ui 61, Mobile Ui 16, Linux 119; UI 32, 36b, 36c pass. Piece 4 (finding 8 A2) still leaves 36c without a relief: at the
+  close the count is 30 MB and `GetTotalMemory` growth 40-47 MB, both under 64. With the relief let in at 32 MB (scratch)
+  36c gives everything back (297 → 394 → 295 MB). Finding 8 updated: lean B2, a 16 MB line on the engine close's count.
