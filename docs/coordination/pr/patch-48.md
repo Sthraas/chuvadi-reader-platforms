@@ -9,7 +9,7 @@ Building on platform/foundation, based on Reader main 263d085 (patch 47 merged, 
 
 3. **Find opened again comes with the last search's words highlighted** (build log 153; WT-40, Web Test's lean (a), taken overnight for Arun to confirm). `FindAgainHighlightsTests`.
 
-4. **An engine document's close weighs the heap's growth too** (build log 154; Linux finding 8 after patch 47, option A2). 36c's drawing counted under 64 MB while 80 MB of heap stayed; the close now also asks for relief when the heap grew 64 MB or more while it was open. `EngineMemoryTests.A_close_after_the_heap_grew_past_the_line_asks_for_relief_even_when_the_count_is_small`.
+4. **An engine document's close asks for memory relief from 16 MB counted, or 64 MB of heap growth** (build log 154–155; Linux finding 8 after patch 47, options A2 then B2). 36c's drawing counted 30 MB and grew the heap 40–47 MB, under the usual 64 MB line both ways, while 80 MB stayed behind; a light file counts 0. `EngineMemoryTests` (the 16 MB rule fails with the old one; a light file asks for nothing; the heap-growth case).
 
 Paused 15 Dec 00:38, resumed 21 Dec 15:38.
 
