@@ -49,7 +49,11 @@ with sync_playwright() as p:
         n=newest()
         if n and n!=before and os.path.getmtime(n)>=t0-1: sv=n; break
         pg.wait_for_timeout(500)
-    st=pg.inner_text("body"); line=[l for l in st.split("\n") if "Combined" in l][:1]
+    line=[]
+    for _ in range(20):  # the status line can lag the file under load (Firefox, in the queue): watch for it up to 5 s
+        line=[l for l in pg.inner_text("body").split("\n") if "Combined" in l][:1]
+        if line: break
+        pg.wait_for_timeout(250)
     check("picking a lock combines the desks", sv is not None and line, (line, sv))
     if sv:
         req=subprocess.run(["qpdf","--requires-password",sv]).returncode==0
