@@ -2137,3 +2137,11 @@ Resumed after the 15 Dec pause (D-257). Linux's 6b8f4463 (patches 46 and 47 from
   ones still fine).
 - Still open: B-31 (library), B-48 (Foundation, lean A), 36c (Foundation, finding 8), laptop items 5 and 7 with Arun.
 
+## Linux Test — 21 Dec 19:10 IST: 5c62bfaa (docs only), sign-off carried
+
+f3d404d0 and 5c62bfaa change only `docs/linux/` (CI green on 155777c8; Linux's dry run of patch 48 pieces 1–4 and
+finding 8: with piece 4 the relief still doesn't run for 36c's drawing, lean B2). No app source changed and no CI ran
+(`[skip ci]`), so the sign-off and Arun's package stay at 155777c8, run 50780533959, SHA-256 `f42fb69b…`. When patch 48
+reaches Linux I re-test 36c with `t_patch47.py c36` (`C36_FILE` = the A1 CAD stand-in), expecting relief passes > 0
+and the app back near its starting memory.
+
