@@ -937,3 +937,4 @@ out.
   - 22:47 IST. Run 50843801113 (patch 48 + engine on by default): **0 failed on all four runners**, Core 556/10
     skipped, Mac 23; the engine-on check passes everywhere; Intel's sheet-timing test passed. Run 50843778932 (48
     alone): macos-15 and xcode-27 0 failed; macos-26 not run (GitHub runner capacity again), to re-run when Intel ends.
+  - 23:28 IST. Run 50843778932 (48 alone): macos-15-intel 0 failed (Core 556/10). macos-26 re-run started.
