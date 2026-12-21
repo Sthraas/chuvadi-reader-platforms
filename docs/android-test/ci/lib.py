@@ -85,6 +85,21 @@ def dismiss_system_dialogs():
         time.sleep(1)
 
 
+def webview_bounds_robust(tries=4):
+    """The app's WebView bounds on screen. R31 tablet-35: a "Pixel Launcher isn't responding" dialog covered the app, the
+    dump had no WebView and drift and function stopped. Answer Wait, bring the app back, look again."""
+    for i in range(tries):
+        xml = ui_dump()
+        m = re.search(r'class="android.webkit.WebView"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
+        if m:
+            return tuple(map(int, m.groups()))
+        if "isn't responding" in xml:
+            dismiss_system_dialogs()
+        sh(f"am start -n {component()} >/dev/null 2>&1")
+        time.sleep(2 + 2 * i)
+    return None
+
+
 def ui_dump():
     sh("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1")
     return sh("cat /sdcard/ui.xml")

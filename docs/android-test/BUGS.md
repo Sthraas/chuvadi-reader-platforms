@@ -134,7 +134,7 @@ Here nothing covers them; they are simply off the screen. Screenshot: `screensho
 
 **My lean: (b)** for touch shells, with (a) as the quick fix if (b) can't make the next patch. Foundation / Mobile UI.
 
-## AT-49 · S4 (from S3) · keyboard on the test image (to confirm on a real tablet) + Foundation/Mobile UI H-38 for the command bar · **open** — the page doesn't ask for capitals (inputType 0xa1); the emulator's keyboard capitalises injected keys
+## AT-49 · S4 · keyboard on the test image + command bar · **Find box fixed on tablet-36 (R31: F-03 'zephyrine', F-03b 'burstwordtest', DR-9 PASS on all that ran); command bar not yet reached by my check; tablet-35 in R31b**
 **R30e readings for Mobile UI (run 49288546448, platform/android fba6e6c), the two they asked for:**
 1. **inputType** of the tablet Find box (`.rfind-box`, reached through the rail's Find, focused and empty), `dumpsys input_method`:
    `inputType=0xa1 imeOptions=0x12000002` on tablet-36 = TYPE_CLASS_TEXT | TYPE_TEXT_VARIATION_WEB_EDIT_TEXT. **No 0x4000
@@ -977,7 +977,7 @@ Recommendation: (a). It needs the Ui's BackRequested to close Find, so it's Foun
 **But my test may have caused it:** SV-23 (B-38) had just given this same file its permissions password, and patch 36 keeps that password with the file's working copy ("NewFileLock: the permissions password goes with a working copy only when the source's was given"). So R21/R21b don't show whether Split asks on a file nobody has unlocked. **Unconfirmed until R21c**, which uses a fresh copy and a restarted app.
 **Mark (B-38) on the same file asks correctly** (PASS, phone and tablet), so the file and its permissions are read right.
 
-## AT-37 · S3 · Foundation (Find on the tablet) · **fixed (patch 45), verified on the tablets** R30c (run 49265627729, platform/android fba6e6c): with the box tapped first, 10 of 10 Finds on page 3 with the match on screen, 3 of them from page 4–5 (desk 2508 → 1672). One more look in the next full round, then closed
+## AT-37 · S3 · Foundation (Find on the tablet) · **fixed (patch 45), verified on phone-36, phone-35, tablet-36** (R30c, R31: DR-7x5 5 of 5); tablet-35's drift suite didn't run in R31 (launcher dialog, my script): last look in R31b, then closed
 **R30b (run 49254358147) capture, for Mobile UI:** in the rounds that "missed", the desk's scroll position was the same before Enter,
 1 s after and 3 s after (e.g. 4688, 4688, 4688: page 5), and the keyboard was down at Enter. The Find box had lost focus after my swipes,
 so my clear-and-type went nowhere and Enter didn't run a Find: that is my test, not the app. Round 30's 5 of 5 may have been the same
@@ -1154,7 +1154,7 @@ but the Reader screen comes up empty after a restart, where every earlier round 
 **Ask (Android):** why the restored tab isn't shown when the Reader opens after a cold start, only on tablets so far, since engine step 4
 (dde8f71). My lean: the restore waits on the engine's first document and the Reader renders before it's ready, then doesn't re-render.
 
-## AT-52 · S3 · Foundation (View card, shell) · **open** (R30b, R30c, both tablets; one tap on a chip does act at once, SV-37f) — the View card's zoom chips are 22 px tall
+## AT-52 · S3 · Foundation / Mobile UI (View card) · **fixed (Mobile UI f0d0a80 / patch 47), verified, closed** R31 (run 50777924861): SV-37g PASS on both tablets, zoom chips ≥ 44 px
 **Seen:** tablet upright, Tools rail › View: the card opens on one tap, but its zoom chips (50%, 75%, 100%, 125%, 150%, 200%, 400%) and
 "Reset" are **22 px** tall (SV-37e record; screenshot `saves/27-sv37-port-view-card.png` in round 30). The rest of the card's buttons
 (Width, Page, Single…) look full height.
@@ -1162,7 +1162,7 @@ but the Reader screen comes up empty after a restart, where every earlier round 
 easy to miss or to hit the neighbour.
 **Fix:** on touch (coarse pointer), give `.fc-chip` at least 44 px height (or 44 px tap area), as AT-48 did.
 
-## AT-53 · S3 · Foundation (Find's search) · **open** (R30, R30b, R30c, both tablets) — not the engine: Android's run 119 (6cfe041) times Enter-to-count at 4.3–4.9 s with or without the engine, on phone and tablet alike; back to Foundation (the search itself)
+## AT-53 · S3 · Foundation (Find's search) · **fixed (patch 47, Reader main 263d085), verified on tablet-36 and phone-35** R31: count shown 1.05 s and 1.06 s after Enter (was 2.1–3.1 s on the tablets). tablet-35's function suite didn't run (launcher dialog, my script): confirm in R31b
 **Seen:** tablet, `doc-12p.pdf` (12 pages), Find `zephyrine`, Enter: 2 s later the count still shows "…"; by 7 s it shows "1/1" with the
 match highlighted. Phones show it within 2 s; tablets did too in round 29 and earlier.
 **Why it matters:** 12 small pages should search at once; on longer files the wait grows, and "…" with no highlight reads as "not found".
@@ -1170,7 +1170,13 @@ match highlighted. Phones show it within 2 s; tablets did too in round 29 and ea
 goes to the engine process per page. Round 30c times it (count shown, in seconds).
 **R30c (fba6e6c):** the count showed after **2.14 s** (tablet-35) and **3.06 s** (tablet-36), 12 pages, one match. Phones: within 2 s.
 
-## AT-54 · S3 · Foundation (Find box type-ahead, WT-33 / M-36) · **open** (R30e, tablet-36, 1 of 2 tablets) — the first letter typed into a just-opened Find box arrives twice
+## AT-54 · S3 · Mobile UI / Foundation (Find box type-ahead) · **open, now on a phone too** (R30e tablet-36; R31 phone-36, 1 of 3 emulators whose function suite ran) — the first letter typed into a just-opened Find box arrives twice
+**R31 (run 50777924861, platform/android 9383869: patch 47 with M-36, Mobile UI f0d0a80 with 12d8515):** phone API 36, `command("Find")`,
+1.5 s later type `zephyrine` one key every 0.25 s: the box holds **"zzephyrine"**, 0/0, page stays on 2. phone-35 and tablet-36: "zephyrine", 1/1.
+So patch 47's M-36 didn't cure it, and it now shows on the phone shell. **My lean on the cause:** Mobile UI's 12d8515 ("a tap on Find or the command
+bar holds keys typed before the box has the focus") is in this build: if the first key is both held for replay and also reaches the box once
+it has focus, it arrives twice. Only the first letter doubles, which fits. **Ask (Mobile UI, with Foundation):** check the replay against a key
+that the box also received.
 **Seen:** tablet API 36, Reader on `doc-12p.pdf`, tap the rail's **Find**; 1.5 s later type `zephyrine` one key every 0.25 s. The Find box
 holds **"zzephyrine"**, the count reads 0/0 and the page stays on 2 (F-03, run 49288546448). tablet-35, same steps: "zephyrine", 1/1, page 3.
 **Likely related:** Foundation's patch 47 piece 9 (6e162f7, M-36): "the Find box's focus never replaces letters typed while it reads the

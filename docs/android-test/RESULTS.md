@@ -859,3 +859,20 @@ before the engine step (table in BUGS.md › AT-14). Warm ready n = 0 is my prob
 - **SV-37g:** still 22 px, as expected: Mobile UI's fix (1f7a9621) isn't in Android's pin yet.
 - **My faults:** F-03c didn't open the command bar (tap at its centre opened nothing), and its Back then took the Reader Home, so F-12 ran on Home. Fixed (open by label; Back only when something is open; F-12 starts on the Reader).
 - **phone-35:** the stock-WebView gate met "Pixel Launcher isn't responding" (the launcher, not the app; app alive, no crash) and SV-12's picker didn't open the file, so SV-12a didn't run. Environment, one run; SV-12a waits for the next round.
+
+## Round 31 (run 50777924861): platform/android 9383869 (app as 0e9e783) — Reader main 263d085 (patches 46–47, pin pr47 063d684), Mobile UI f0d0a80; all four
+| Emulator | upgrade | window | design | drift | function | saves (1st) | saves (2nd) | at13 |
+|---|---|---|---|---|---|---|---|---|
+| phone-36 | 7/7 | 5/5 | 42/42 | 10/10 | 20, 1 FAIL (AT-54) | 57/57 | 75/75 | 1/1 |
+| tablet-36 | 7/7 | 5/5 | 30/30 | 10/10 | 23, 1 FAIL (F-03c, my check) | 70/70 | 75/75 | 1/1 |
+| phone-35 (donor WebView) | 7/7 | 5/5 | 42/42 | 10/10 | 21 + 2 n/a | 57/57 | 75/75 | 1/1 |
+| tablet-35 (donor WebView) | 7/7 | 5/5 | 30/30 | stopped (my script) | stopped (my script) | 66, 2 FAIL (picker, emulator) | 75/75 | 1/1 |
+
+- **AT-52 closed:** View card chips ≥ 44 px on both tablets (SV-37g).
+- **AT-53 fixed:** Find's count after 1.05 s (tablet-36) and 1.06 s (phone-35), was 2.1–3.1 s on the tablets.
+- **AT-49:** tablet-36's Find box keeps "zephyrine" and "burstwordtest" now (F-03, F-03b); DR-9 PASS on all three where drift ran. The command bar check (F-03c) still didn't get the bar open: my step; it now records the button, takes a screenshot and tries Ctrl K.
+- **AT-37:** DR-7x5 5 of 5 on phone-36, phone-35, tablet-36.
+- **AT-54 still there, now on phone-36:** "zzephyrine" (details and lean in BUGS.md).
+- **Press (SV-33d), AT-31 (SV-38), Back (F-12), pinch (SV-12a), upgrade (R-08) PASS everywhere they ran.** The pinch passed on the first try on both phones.
+- **No app or engine crash or ANR.** tablet-36's one FATAL is my test tool's UiAutomation ("Bad file descriptor").
+- **tablet-35:** a "Pixel Launcher isn't responding" dialog covered the app at 10:33 UTC. My drift and function scripts found no WebView and stopped (Python errors, my fault), and later the file picker didn't show for SV-29 and SV-30. WebView lookups now answer Wait and bring the app back (lib.webview_bounds_robust). Round 31b re-runs tablet-35 (and the command bar on tablet-36).

@@ -35,9 +35,8 @@ def touch(*args):
 
 
 def webview_bounds():
-    xml = ui_dump()
-    m = re.search(r'class="android.webkit.WebView"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
-    return tuple(map(int, m.groups())) if m else None
+    from lib import webview_bounds_robust
+    return webview_bounds_robust()
 
 
 FIND = r"""((labels, sel) => {
@@ -511,10 +510,20 @@ if not is_phone():
     if not cdp.js("location.pathname.startsWith('/reader')"):
         cdp.js("Blazor.navigateTo('/reader')")
         time.sleep(2)
+    tb = cdp.js("[...document.querySelectorAll('.tb-cmd')].map(b => { const r = b.getBoundingClientRect(); const s = getComputedStyle(b);"
+                " return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height), s.display, s.visibility, b.title]; })")
     cb = tap("Find or do anything", sel=".tb-cmd")
     if cb:
         cdp.wait("!!document.querySelector('.cmd-in')", 5)
         time.sleep(0.5)
+    if not cdp.js("!!document.querySelector('.cmd-in')"):
+        # R30e, R31 tablet-36: no command bar after the tap. Record why, then try Ctrl K as a person with a keyboard would.
+        shot("cmdbar-not-open")
+        sh("input keycombination KEYCODE_CTRL_LEFT KEYCODE_K")
+        cdp.wait("!!document.querySelector('.cmd-in')", 4)
+        time.sleep(0.5)
+    opened_by = "tap" if cb and cdp.js("!!document.querySelector('.cmd-in')") else ("Ctrl K" if cdp.js("!!document.querySelector('.cmd-in')") else None)
+    if opened_by:
         ime_cmd = ime_reading()
         for ch in "zephyrine":
             sh(f"input text {ch}")
@@ -524,12 +533,12 @@ if not is_phone():
         time.sleep(7)
         after = cdp.js("({count: (document.querySelector('.rfind-count')?.textContent || '').trim(), box: (document.querySelector('.rfind-box') || {}).value || null, hits: document.querySelectorAll('.rfind-hl').length})")
         R.check("F-03c (AT-49) the command bar keeps 'zephyrine' as typed", bool(cmd_box and cmd_box[0] == "zephyrine"),
-                {"cmd_box": cmd_box, "ime_at_empty_box": ime_cmd, "after_enter_7s": after})
+                {"opened_by": opened_by, "cmd_box": cmd_box, "tb_cmd_buttons": tb, "tap_hit": cb, "ime_at_empty_box": ime_cmd, "after_enter_7s": after})
         if cdp.js("!!document.querySelector('.cmd-in, .rfind-box')"):
             sh("input keyevent KEYCODE_BACK")     # only when something is open: a bare Back on the Reader goes Home
         esc()
     else:
-        R.check("F-03c (AT-49) the command bar keeps 'zephyrine' as typed", False, {"command_bar_button": None})
+        R.check("F-03c (AT-49) the command bar opens from the top bar (tap) or Ctrl K", False, {"tb_cmd_buttons": tb, "tap_hit": cb})
 
 # F-12 Back closes a sheet/card first, then walks out
 def _open_something():

@@ -71,9 +71,8 @@ R.check("DR-1 cold Open with: page box says 1, page 1 is on screen, and it stays
 import re, subprocess
 phone = cdp.js("document.documentElement.getAttribute('data-shell')") == "phone"
 def wv():
-    from lib import ui_dump
-    m = re.search(r'class="android.webkit.WebView"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', ui_dump())
-    return tuple(map(int, m.groups()))
+    from lib import webview_bounds_robust
+    return webview_bounds_robust()
 b = wv(); dpr = cdp.js("devicePixelRatio")
 for _ in range(4):
     if phone:
