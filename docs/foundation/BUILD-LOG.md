@@ -1821,3 +1821,18 @@ Checked each against the code as it is now:
 - **The change:** `RunNext` calls `Grow` again right after counting itself busy, so whichever comes last, the arriving work or the thread's count, sees the true state. At most `MaxThreads` threads, as before. Each piece of work still runs in its own frame (MemoryAfterCloseTests).
 - **Proof:** new `DeepWorkTests.Work_that_comes_while_a_thread_is_taking_its_own_gets_a_thread_too` holds a thread in that gap (an internal test hook) while the second piece arrives. Without the re-check it fails (the second piece waits the full 10 s); with it, it passes. Core 547 of 557 (10 skipped as before), Hosting 220, WebUi 61, Mobile 16; full runs clean twice; 0 warnings.
 - **Also reported today, both timing on loaded runners and left for patch 48:** Windows `EngineClientTests.A_request_past_its_time…` (4 s line; Web UI) and the Intel VM's `MemoryAfterCloseTests.A_sheet_that_left_the_view_while_drawing…` (20.9 s against 8.2 s for a sheet; Mac, re-run pending).
+
+### 151. Took Reader main 263d085: patch 47 merged (PR #41, D-255, 00:13 IST 15 Dec) (15 Dec)
+- **The merge:** a plain merge. Main's code is patch 47 (platform-foundation-47 063d6844) file for file, so only the build log and the two files of held piece 13 (section 150: `DeepWork.cs`, `DeepWorkTests.cs`) conflicted; they resolved to this branch, which is patch 47 plus piece 13.
+- **Patch 48 (coordinator, 00:14):** based on 263d085: piece 13 (deep work), M-34's macOS 26 remainder, and M-30 once Mac Test's event log with patch 47 says more. Arun is asleep: the overnight rule applies (questions in this chat with options and a lean; carry on with the lean).
+
+### 152. Patch 48, piece 2: two tests judge against what they measure under the same load (Mac's Intel VM, Web UI's Windows run) (15 Dec)
+- **Taken overnight on the lean I gave (b): these go in patch 48, not 47.**
+- **`MemoryAfterCloseTests.A_sheet_that_left_the_view_while_drawing_stops_and_the_next_page_starts`:**
+  - **Failure (Mac, macOS 15 Intel, run 49303609279; passed on its re-run):** sheet 2 was ready 20.9 s after sheet 1 left, against 8.2 s for a sheet drawn earlier. That's slower than not stopping at all would be, so the VM was starved; the line compared times taken under different loads.
+  - **Now:** the test records when sheet 2 actually starts drawing (the render hook) and compares that wait with sheet 2's own drawing time, both under the same load. Stopped, the wait is near 0; not stopped, it is about three quarters of a sheet. The line is 0.4.
+  - **Proof it still catches the fault:** with the renderer made to ignore the cancel (a proof-only edit, not kept), sheet 2 started 3,193 ms in and took 3,846 ms, and the test failed. With the code as it is: 3 of 3.
+- **`EngineClientTests.A_request_past_its_time_ends_the_engine_and_the_next_one_works`:**
+  - **Failure (Web UI, a Windows run on a docs-only commit):** missed its 4 s line once.
+  - **Now:** 15 s. The spin is 60 s, so anything well under it still proves that the 800 ms limit ended the request; ending the engine can take seconds on a busy Windows runner.
+- **Proof:** Platforms solution 0 warnings; Core 547 of 557 (10 skipped), Hosting 220, WebUi 61, Mobile 16.
