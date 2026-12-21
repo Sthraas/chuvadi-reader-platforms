@@ -930,3 +930,7 @@ out.
     sheet-timing test passed. d8447986 is the head for Mac Test's sign-off.
 - **15 Dec 00:38 – 21 Dec 15:38 IST: paused** (usage pause, then full stop, by Arun's instruction). Nothing ran.
   Resumed 21 Dec: Reader main still 263d085; nothing changed on any branch.
+- **21 Dec, 21:46 IST — patch 48 tried early (not merged).** `platform/foundation-pr48` c12b865b is on pr47: deep-work
+  scheduling (piece 1), two load-fair tests incl. `MemoryAfterCloseTests` (piece 2), Find re-open highlight (piece 3),
+  an engine document's close weighed by heap growth (piece 4). Its diff over pr47 is `docs/mac/trial-patch-48.patch`,
+  tried alone and with `engine-on-by-default.patch`.

@@ -1,0 +1,303 @@
+diff --git a/src/ChuvadiReader.Core/Reader/ChuvadiPdfReader.cs b/src/ChuvadiReader.Core/Reader/ChuvadiPdfReader.cs
+index 337283e0..8a3b441d 100644
+--- a/src/ChuvadiReader.Core/Reader/ChuvadiPdfReader.cs
++++ b/src/ChuvadiReader.Core/Reader/ChuvadiPdfReader.cs
+@@ -1017,6 +1017,21 @@ public static class ReaderMemory
+             MemoryRelief.Request();
+         }
+     }
++
++    /// <summary>An engine document's pages count this much, or more, of what they brought into the app: a heavy close.
++    /// Lower than <see cref="MemoryRelief.HeavyBytes"/> because the count is only part of what the trip leaves on the
++    /// heap (Linux finding 8: 36c's drawing counts 30 MB every run and left 80 MB behind; a light file counts 0).</summary>
++    public const long EngineHeavyBytes = 16L * 1024 * 1024;
++
++    /// <summary>Linux finding 8, option B2: an engine document's close asks for the relief when its pages counted at
++    /// least <see cref="EngineHeavyBytes"/>, or the heap grew past the usual line while it was open.</summary>
++    public static void AfterEngineClose(long receivedBytes, long heapGrowthBytes)
++    {
++        if (receivedBytes >= EngineHeavyBytes || heapGrowthBytes >= MemoryRelief.HeavyDrawingBytes)
++        {
++            MemoryRelief.Request();
++        }
++    }
+ }
+ 
+ /// <summary>
+diff --git a/src/ChuvadiReader.Core/Reader/DeepWork.cs b/src/ChuvadiReader.Core/Reader/DeepWork.cs
+index cdc936d0..379d7273 100644
+--- a/src/ChuvadiReader.Core/Reader/DeepWork.cs
++++ b/src/ChuvadiReader.Core/Reader/DeepWork.cs
+@@ -87,7 +87,14 @@ public sealed class DeepWorkPool(int maxThreads)
+     private void RunNext()
+     {
+         var next = _queue.Take();
++        AfterTakeForTests?.Invoke();
+         Interlocked.Decrement(ref _idle);
++        // Work that came while this thread had taken its own but was still counted free saw no need for a thread
++        // (Mobile UI, a 2-core box: two documents then drew one after the other). Look again now it is busy.
++        Grow();
+         next();
+     }
++
++    /// <summary>For tests: runs between a thread taking work and counting itself busy (the race above).</summary>
++    internal Action? AfterTakeForTests { get; set; }
+ }
+diff --git a/src/ChuvadiReader.Hosting/Engine/EnginePdfReader.cs b/src/ChuvadiReader.Hosting/Engine/EnginePdfReader.cs
+index c2f6c91e..b4aa809d 100644
+--- a/src/ChuvadiReader.Hosting/Engine/EnginePdfReader.cs
++++ b/src/ChuvadiReader.Hosting/Engine/EnginePdfReader.cs
+@@ -88,8 +88,13 @@ public sealed class EngineSession : IPdfSession
+         _request = request;
+         _images = images;
+         _owner = owner;
++        _heapAtOpen = GC.GetTotalMemory(forceFullCollection: false);
+     }
+ 
++    /// <summary>Linux finding 8, option A2: the .NET heap when this document opened, so its close can see how much the
++    /// heap grew while it was open (the copies on the way to the page and the Ui's buffers are more than the count).</summary>
++    private readonly long _heapAtOpen;
++
+     public PdfDocumentVm Document { get; private set; } = new() { FileName = string.Empty, PageCount = 0 };
+ 
+     public IReadOnlyList<PdfLayerInfo> Layers { get; private set; } = [];
+@@ -316,7 +321,12 @@ public sealed class EngineSession : IPdfSession
+         // Linux 36c: the engine gives its own memory back; the app keeps what the pages brought over the wire (their
+         // text and pictures, now garbage) until something collects. A heavy close asks for the same relief as the
+         // app's own reader, so the app's heap is collected and the host's trim runs after it.
+-        ChuvadiReader.Core.Reader.ReaderMemory.AfterClose(Interlocked.Read(ref _received), 0);
++        // Linux finding 8 after patch 47 (21 Dec): 36c's drawing counted 30 MB and grew the heap 40-47 MB, under the
++        // usual 64 MB line both ways, while 80 MB stayed behind. Option B2: an engine close is heavy from 16 MB counted
++        // (exact, the same every run; a light file counts 0), and the heap's growth since the open (A2) stays as a
++        // second way in. Growth from other tabs counts too; at worst one extra relief, spaced by MemoryRelief.MinGap.
++        var grown = Math.Max(0, GC.GetTotalMemory(forceFullCollection: false) - _heapAtOpen);
++        ChuvadiReader.Core.Reader.ReaderMemory.AfterEngineClose(Interlocked.Read(ref _received), grown);
+     }
+ 
+     /// <summary>36c: bytes this document's pages and thumbnails hold in the app: their drawings as .NET text (two bytes a
+diff --git a/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs b/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs
+index 4b97b27b..08023fd2 100644
+--- a/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs
++++ b/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs
+@@ -1510,6 +1510,7 @@ public partial class Reader
+             _selectViewerFind = true;
+         }
+ 
++        if (!string.IsNullOrEmpty(_viewerFindInput)) _selectViewerFind = true;   // WT-40 (a): the last search's words too
+         _viewerFindOpen = true;
+         _focusViewerFind = true;
+     }
+diff --git a/src/ChuvadiReader.Ui/Pages/Reader.razor b/src/ChuvadiReader.Ui/Pages/Reader.razor
+index 8d69a10b..ca03931d 100644
+--- a/src/ChuvadiReader.Ui/Pages/Reader.razor
++++ b/src/ChuvadiReader.Ui/Pages/Reader.razor
+@@ -2435,8 +2435,9 @@
+         await Task.Yield();
+         try
+         {
+-            // D-254 (N-8 (b)): words filled from the selection are highlighted, so typing replaces them.
+-            if (sel is not null && _js is not null) await _js.InvokeVoidAsync("focusSelect", _findBoxRef);
++            // D-254 (N-8 (b)): words filled from the selection are highlighted, so typing replaces them. WT-40 (a), taken
++            // overnight on the lean for Arun to confirm: so are the last search's words when Find opens again.
++            if ((sel is not null || !string.IsNullOrEmpty(_findQuery)) && _js is not null) await _js.InvokeVoidAsync("focusSelect", _findBoxRef);
+             else await _findBoxRef.FocusAsync();
+         }
+         catch { }
+diff --git a/tests/ChuvadiReader.Hosting.Tests/ChuvadiReader.Hosting.Tests.csproj b/tests/ChuvadiReader.Hosting.Tests/ChuvadiReader.Hosting.Tests.csproj
+index 0a00dd1e..a4e1dce5 100644
+--- a/tests/ChuvadiReader.Hosting.Tests/ChuvadiReader.Hosting.Tests.csproj
++++ b/tests/ChuvadiReader.Hosting.Tests/ChuvadiReader.Hosting.Tests.csproj
+@@ -22,6 +22,7 @@
+     <None Include="..\..\src\ChuvadiReader.Windows\Platform\WpfFilePicker.cs" Link="WpfFilePicker.cs.txt" CopyToOutputDirectory="PreserveNewest" />
+     <!-- The Ui's markup, read as text by the path-label drift test (AT-07). -->
+     <None Include="..\..\src\ChuvadiReader.Ui\**\*.razor" Exclude="..\..\src\ChuvadiReader.Ui\bin\**;..\..\src\ChuvadiReader.Ui\obj\**" LinkBase="UiSources" CopyToOutputDirectory="PreserveNewest" />
++    <None Include="..\..\src\ChuvadiReader.Ui\Pages\Reader.Shell.cs" Link="UiSources\Pages\Reader.Shell.cs" CopyToOutputDirectory="PreserveNewest" />
+     <None Include="..\..\src\ChuvadiReader.Ui\wwwroot\js\reader.js" LinkBase="UiSources\wwwroot\js" CopyToOutputDirectory="PreserveNewest" />
+     <None Include="..\..\src\ChuvadiReader.Ui\wwwroot\js\redact.js" LinkBase="UiSources\wwwroot\js" CopyToOutputDirectory="PreserveNewest" />
+   </ItemGroup>
+diff --git a/tests/ChuvadiReader.Hosting.Tests/EngineClientTests.cs b/tests/ChuvadiReader.Hosting.Tests/EngineClientTests.cs
+index 3cbd1b98..4c19b28e 100644
+--- a/tests/ChuvadiReader.Hosting.Tests/EngineClientTests.cs
++++ b/tests/ChuvadiReader.Hosting.Tests/EngineClientTests.cs
+@@ -152,7 +152,9 @@ public class EngineClientTests
+         var stopped = await Assert.ThrowsAsync<EngineStoppedException>(() =>
+             engine.SendAsync(EngineWire.TestSpin, Json(new TestRequest(60_000)), TimeSpan.FromMilliseconds(800), "slow.pdf"));
+         Assert.Equal("time", stopped.Reason);
+-        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(4), $"{clock.Elapsed.TotalMilliseconds:0} ms");
++        // Patch 48 (Web UI saw 4 s missed once on a busy Windows runner): the spin is 60 s, so anything well under it
++        // proves the 800 ms limit ended the request; ending the engine itself can take seconds on a loaded runner.
++        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(15), $"{clock.Elapsed.TotalMilliseconds:0} ms");
+ 
+         using var session = await reader.OpenAsync(Pdf("After"), "a.pdf");
+         Assert.Equal(1, session.Document.PageCount);
+diff --git a/tests/ChuvadiReader.Hosting.Tests/EngineMemoryTests.cs b/tests/ChuvadiReader.Hosting.Tests/EngineMemoryTests.cs
+index 47df6c60..bfb27427 100644
+--- a/tests/ChuvadiReader.Hosting.Tests/EngineMemoryTests.cs
++++ b/tests/ChuvadiReader.Hosting.Tests/EngineMemoryTests.cs
+@@ -205,6 +205,76 @@ public sealed class EngineMemoryTests
+         Assert.NotEmpty(await tab.RenderPageSvgAsync(0));   // the tab still draws afterwards ({clock.Elapsed})
+     }
+ 
++    [Theory]
++    [InlineData(true)]
++    [InlineData(false)]
++    public async Task An_engine_close_counting_16_MB_or_more_asks_for_relief_and_a_light_one_does_not(bool heavy)
++    {
++        // Linux finding 8, option B2: 36c's drawing counts 30 MB every run, under the usual 64 MB line, and left 80 MB
++        // behind; a light file counts 0. An engine close is heavy from 16 MB counted.
++        MemoryRelief.Settle = TimeSpan.Zero;
++        MemoryRelief.FollowUp = TimeSpan.Zero;
++        await (MemoryRelief.Last ?? Task.CompletedTask).WaitAsync(TimeSpan.FromSeconds(30));
++        MemoryRelief.ResetForTests();
++        MemoryRelief.MinGap = TimeSpan.Zero;
++        var relieved = 0;
++        void Count() => Interlocked.Increment(ref relieved);
++        MemoryReliefNotice.Relieved += Count;
++        try
++        {
++            var file = heavy ? Pdf(1, _ => (1500, 1400, Noise(2400, 2240))) : Pdf(5, _ => (595, 842, null));   // the heavy test's sheet, drawn once: ~16 MB over the wire
++            using var reader = new EnginePdfReader(Host(), new PageImages(), new Owner());
++            var session = (EngineSession)await reader.OpenAsync(file, heavy ? "sheet.pdf" : "five-pages.pdf");
++            for (var p = 0; p < session.Document.PageCount; p++) await session.RenderPageSvgAsync(p);
++            var counted = session.HeldBytes;
++            if (heavy) Assert.InRange(counted, ReaderMemory.EngineHeavyBytes, 64L * 1024 * 1024 - 1);
++            else Assert.True(counted < ReaderMemory.EngineHeavyBytes, $"{counted} counted for a light file");
++            var before = MemoryRelief.Last;
++            session.Dispose();
++            await (MemoryRelief.Last ?? Task.CompletedTask).WaitAsync(TimeSpan.FromSeconds(30));
++            if (heavy) Assert.True(Volatile.Read(ref relieved) > 0, $"no relief after {counted} counted");
++            else Assert.Same(before, MemoryRelief.Last);   // no relief asked for
++        }
++        finally
++        {
++            MemoryReliefNotice.Relieved -= Count;
++            MemoryRelief.ResetForTests();
++        }
++    }
++
++    [Fact]
++    public async Task A_close_after_the_heap_grew_past_the_line_asks_for_relief_even_when_the_count_is_small()
++    {
++        // Linux finding 8 after patch 47 (option A2): 36c's drawing counted under 64 MB while 80 MB of heap stayed
++        // behind. A document whose pages count little but whose time open grew the heap past the line still asks.
++        MemoryRelief.Settle = TimeSpan.Zero;
++        MemoryRelief.FollowUp = TimeSpan.Zero;
++        await (MemoryRelief.Last ?? Task.CompletedTask).WaitAsync(TimeSpan.FromSeconds(30));
++        MemoryRelief.ResetForTests();
++        MemoryRelief.MinGap = TimeSpan.Zero;
++        var relieved = 0;
++        void Count() => Interlocked.Increment(ref relieved);
++        MemoryReliefNotice.Relieved += Count;
++        try
++        {
++            using var reader = new EnginePdfReader(Host(), new PageImages(), new Owner());
++            var session = (EngineSession)await reader.OpenAsync(Pdf(1, _ => (595, 842, null)), "light.pdf");
++            await session.RenderPageSvgAsync(0);
++            var kept = new byte[96 * 1024 * 1024];   // stands in for the copies on the way to the page
++            kept[^1] = 1;
++            Assert.True(session.HeldBytes < 64L * 1024 * 1024, $"{session.HeldBytes} counted");
++            session.Dispose();
++            GC.KeepAlive(kept);
++            await (MemoryRelief.Last ?? Task.CompletedTask).WaitAsync(TimeSpan.FromSeconds(30));
++            Assert.True(Volatile.Read(ref relieved) > 0, "no relief after the heap grew 96 MB");
++        }
++        finally
++        {
++            MemoryReliefNotice.Relieved -= Count;
++            MemoryRelief.ResetForTests();
++        }
++    }
++
+     [Fact]
+     public async Task A_closed_engine_document_is_measured_as_the_app_holds_it()
+     {
+diff --git a/tests/ChuvadiReader.Hosting.Tests/FindBoxTypingTests.cs b/tests/ChuvadiReader.Hosting.Tests/FindBoxTypingTests.cs
+index 27d5f675..4811790f 100644
+--- a/tests/ChuvadiReader.Hosting.Tests/FindBoxTypingTests.cs
++++ b/tests/ChuvadiReader.Hosting.Tests/FindBoxTypingTests.cs
+@@ -81,11 +81,26 @@ public class FindFromSelectionHighlightsTests
+         var reader = Ui("Pages/Reader.razor");
+         var open = reader[reader.IndexOf("public async Task OpenFind()", StringComparison.Ordinal)..];
+         open = open[..open.IndexOf("private void ToggleWholeWord()", StringComparison.Ordinal)];
+-        Assert.Contains("if (sel is not null && _js is not null) await _js.InvokeVoidAsync(\"focusSelect\", _findBoxRef);", open);
++        Assert.Contains("if ((sel is not null || !string.IsNullOrEmpty(_findQuery)) && _js is not null) await _js.InvokeVoidAsync(\"focusSelect\", _findBoxRef);", open);   // WT-40 widened it
+         Assert.Contains("_js.InvokeVoidAsync(\"focusSelect\", _viewerFindBoxRef)", reader);   // Word, Excel, Markdown, text
+     }
+ }
+ 
++/// <summary>WT-40 (a): Find opened again after a search comes with the last search's words highlighted, so typing replaces
++/// them and Enter searches again, in the PDF's Find and in the viewers'.</summary>
++public class FindAgainHighlightsTests
++{
++    [Fact]
++    public void The_last_search_comes_back_highlighted()
++    {
++        var root = Path.Combine(AppContext.BaseDirectory, "UiSources", "Pages");
++        var reader = File.ReadAllText(Path.Combine(root, "Reader.razor")).ReplaceLineEndings("\n");
++        Assert.Contains("if ((sel is not null || !string.IsNullOrEmpty(_findQuery)) && _js is not null) await _js.InvokeVoidAsync(\"focusSelect\", _findBoxRef);", reader);
++        var shell = File.ReadAllText(Path.Combine(root, "Reader.Shell.cs")).ReplaceLineEndings("\n");
++        Assert.Contains("if (!string.IsNullOrEmpty(_viewerFindInput)) _selectViewerFind = true;", shell);
++    }
++}
++
+ /// <summary>AT-43: Split says why a chosen file wasn't taken while no file is in (its status line was only drawn
+ /// once a file was in, so the WT-32 sentence never showed).</summary>
+ public class SplitStatusTests
+diff --git a/tests/ChuvadiReader.Tests/DeepWorkTests.cs b/tests/ChuvadiReader.Tests/DeepWorkTests.cs
+index 001123d4..f32f4931 100644
+--- a/tests/ChuvadiReader.Tests/DeepWorkTests.cs
++++ b/tests/ChuvadiReader.Tests/DeepWorkTests.cs
+@@ -52,6 +52,23 @@ public class DeepWorkTests
+         Assert.Equal([0, 2, 4, 6, 8], results);
+     }
+ 
++    [Fact]
++    public async Task Work_that_comes_while_a_thread_is_taking_its_own_gets_a_thread_too()
++    {
++        // Mobile UI's 2-core flake, made certain: the second piece arrives while the first thread has taken its work
++        // but still counts as free. It must not wait for the first piece to end.
++        var pool = new DeepWorkPool(2);
++        using var secondIn = new ManualResetEventSlim();
++        var once = 0;
++        pool.AfterTakeForTests = () => { if (Interlocked.Exchange(ref once, 1) == 0) secondIn.Wait(TimeSpan.FromSeconds(10)); };
++        using var gate = new Barrier(2);
++        var a = pool.RunAsync(() => gate.SignalAndWait(TimeSpan.FromSeconds(5)));
++        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref once) == 1, TimeSpan.FromSeconds(10)));
++        var b = pool.RunAsync(() => gate.SignalAndWait(TimeSpan.FromSeconds(5)));
++        secondIn.Set();
++        Assert.True(await a & await b, "the second piece waited for the first");
++    }
++
+     [Fact]
+     public async Task A_page_is_drawn_on_a_deep_work_thread()
+     {
+diff --git a/tests/ChuvadiReader.Tests/MemoryAfterCloseTests.cs b/tests/ChuvadiReader.Tests/MemoryAfterCloseTests.cs
+index f1fde9cc..f4b8bf46 100644
+--- a/tests/ChuvadiReader.Tests/MemoryAfterCloseTests.cs
++++ b/tests/ChuvadiReader.Tests/MemoryAfterCloseTests.cs
+@@ -348,15 +348,23 @@ public sealed class MemoryAfterCloseTests
+         Assert.True(started.Wait(TimeSpan.FromSeconds(10)));
+         await Task.Delay(whole.Elapsed / 4);   // a quarter of the way into sheet 1
+         var stop = Stopwatch.StartNew();
++        var secondStarted = TimeSpan.Zero;
++        session.BeforeRenderForTests = page => { if (page == 1 && secondStarted == TimeSpan.Zero) secondStarted = stop.Elapsed; };
+         left.Cancel();
+         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first.WaitAsync(TimeSpan.FromSeconds(30)));
+-        session.BeforeRenderForTests = null;
+         var next = await session.RenderPageSvgAsync(1).WaitAsync(TimeSpan.FromSeconds(60));
+         stop.Stop();
++        session.BeforeRenderForTests = null;
+ 
+         Assert.Contains("<svg", next);
+         Assert.False(session.TryGetRenderedSvg(0, out _));   // the stopped sheet isn't kept
+-        Assert.True(stop.Elapsed < whole.Elapsed * 1.4, $"sheet 2 was ready {stop.ElapsedMilliseconds} ms after sheet 1 left; one whole sheet takes {whole.ElapsedMilliseconds} ms");
++        // Patch 48 (Mac's Intel VM, 20.9 s against 8.2 s for a sheet): judged against sheet 2's own drawing time, both
++        // measured under the same load, not against a sheet drawn earlier. Stopped, sheet 2 starts almost at once; not
++        // stopped, it would wait for the rest of sheet 1 (about three quarters of a sheet) before starting.
++        var drawing = stop.Elapsed - secondStarted;
++        Assert.True(secondStarted > TimeSpan.Zero, "sheet 2 never started");
++        Assert.True(secondStarted < drawing * 0.4,
++            $"sheet 2 started {secondStarted.TotalMilliseconds:0} ms after sheet 1 left and took {drawing.TotalMilliseconds:0} ms to draw (a whole sheet, measured before: {whole.ElapsedMilliseconds} ms)");
+     }
+ 
+     [Fact]
