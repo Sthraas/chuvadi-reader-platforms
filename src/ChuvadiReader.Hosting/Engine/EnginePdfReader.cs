@@ -88,7 +88,12 @@ public sealed class EngineSession : IPdfSession
         _request = request;
         _images = images;
         _owner = owner;
+        _heapAtOpen = GC.GetTotalMemory(forceFullCollection: false);
     }
+
+    /// <summary>Linux finding 8, option A2: the .NET heap when this document opened, so its close can see how much the
+    /// heap grew while it was open (the copies on the way to the page and the Ui's buffers are more than the count).</summary>
+    private readonly long _heapAtOpen;
 
     public PdfDocumentVm Document { get; private set; } = new() { FileName = string.Empty, PageCount = 0 };
 
@@ -316,7 +321,11 @@ public sealed class EngineSession : IPdfSession
         // Linux 36c: the engine gives its own memory back; the app keeps what the pages brought over the wire (their
         // text and pictures, now garbage) until something collects. A heavy close asks for the same relief as the
         // app's own reader, so the app's heap is collected and the host's trim runs after it.
-        ChuvadiReader.Core.Reader.ReaderMemory.AfterClose(Interlocked.Read(ref _received), 0);
+        // Linux finding 8 after patch 47 (21 Dec, option A2): the count alone stayed under the line for 36c's drawing
+        // while 80 MB of heap stayed behind, so the heap's growth since the open is weighed as well. Growth from other
+        // tabs counts too; at worst one extra relief, spaced by MemoryRelief.MinGap.
+        var grown = Math.Max(0, GC.GetTotalMemory(forceFullCollection: false) - _heapAtOpen);
+        ChuvadiReader.Core.Reader.ReaderMemory.AfterClose(Interlocked.Read(ref _received), grown);
     }
 
     /// <summary>36c: bytes this document's pages and thumbnails hold in the app: their drawings as .NET text (two bytes a
