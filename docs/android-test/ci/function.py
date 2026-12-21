@@ -264,7 +264,13 @@ else:
     else:
         command("Find")
 time.sleep(1.5)
+INPUT_LOG = ("(() => { window.__inlog = []; if (window.__inlogOn) return true; window.__inlogOn = true;"
+             " for (const t of ['beforeinput', 'input', 'compositionstart', 'compositionupdate', 'compositionend', 'keydown']) {"
+             "  document.addEventListener(t, e => { const el = e.target; if (window.__inlog.length < 80) window.__inlog.push("
+             "   [t, e.inputType || e.key || '', e.data == null ? null : e.data, !!e.isComposing, el && el.className ? String(el.className).slice(0, 14) : (el && el.tagName),"
+             "    el && 'value' in el ? el.value : null, Math.round(performance.now())]); }, true); } return true; })()")
 ime_find = ime_reading()          # Find box focused and empty: does the editor's inputType carry CAP_SENTENCES (0x4000)?
+cdp.js(INPUT_LOG)                 # AT-54, Mobile UI's ask: every input event's inputType, data and isComposing
 for ch in "zephyrine":  # one key at a time, as a person types
     sh(f"input text {ch}")
     time.sleep(0.25)
@@ -287,6 +293,7 @@ if fst.get("count") in ("…", "...", ""):
     fst["count_after_7s"] = cdp.js("(document.querySelector('.rfind-count')?.textContent || '').trim()")
 fst["count_shown_after_s"] = count_secs
 fst["ime_at_empty_box"] = ime_find
+fst["input_events"] = cdp.js("window.__inlog || []")[:40]
 shot("find")
 R.check("F-03 Find 'zephyrine' finds 1 match and goes to page 3", "1" in (fst.get("count") or "") and "3" in (fst.get("counter") or ""), fst)
 sh("input keyevent KEYCODE_BACK")
@@ -501,6 +508,46 @@ R.check("F-03b fast typing: the Find box keeps every character, like a plain fie
         {"find_box": find_val, "plain_field": ctl_val})
 sh("input keyevent KEYCODE_BACK")
 esc()
+
+# F-03r (AT-54) six more times: close Find, open it again the same way as F-03, wait 1.5 s, type "zephyrine"; record the box and,
+# whenever it doesn't hold exactly "zephyrine", the input events of that attempt (Mobile UI, AT-54.md).
+def open_find_like_f03():
+    if is_phone():
+        command("Find")
+    else:
+        rf = cdp.js("(() => { const b = [...document.querySelectorAll('.rb[aria-label=\"Find\"], .lb-btn[title^=\"Find (Ctrl F\"]')].find(x => x.getBoundingClientRect().width > 0);"
+                    " if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+        if rf:
+            tap_css(rf[0], rf[1])
+        else:
+            command("Find")
+reps = []
+for k in range(6):
+    if not cdp.js("location.pathname.startsWith('/reader')"):
+        cdp.js("Blazor.navigateTo('/reader')")
+        time.sleep(2)
+    open_find_like_f03()
+    time.sleep(1.5)
+    cdp.js("(() => { const b = [...document.querySelectorAll('.rfind-box')].find(e => e.offsetParent); if (b && b.value) { b.select(); } })()")
+    if cdp.js("(() => { const b = [...document.querySelectorAll('.rfind-box')].find(e => e.offsetParent); return !!(b && b.value); })()"):
+        sh("input keyevent KEYCODE_DEL")
+    cdp.js("window.__inlog = []")
+    cdp.js(INPUT_LOG)
+    for ch in "zephyrine":
+        sh(f"input text {ch}")
+        time.sleep(0.25)
+    v = cdp.js("(() => { const b = [...document.querySelectorAll('.rfind-box')].find(e => e.offsetParent); return b ? b.value : null; })()")
+    rep = {"try": k + 1, "box": v}
+    if v != "zephyrine":
+        rep["input_events"] = cdp.js("window.__inlog || []")[:40]
+        shot(f"f03r-{k + 1}")
+    reps.append(rep)
+    if cdp.js("!!document.querySelector('.rfind-box, .ph-find')"):
+        sh("input keyevent KEYCODE_BACK")
+    esc()
+    time.sleep(0.8)
+bad = [r for r in reps if r["box"] != "zephyrine"]
+R.check("F-03r (AT-54) a just-opened Find box keeps 'zephyrine' as typed, 6 of 6", not bad, {"tries": reps})
 
 # F-03c (tablet) the command bar, "Find or do anything" (Mobile UI's suggestion 2 in AT-49-R30.md): what it keeps of the
 # typed word, the editor's inputType, and whether Enter there finds the word.
