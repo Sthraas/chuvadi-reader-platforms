@@ -1504,8 +1504,18 @@ def find_seconds():
     if not (opened.get("tab") == FIND_PDF and opened.get("pages") == 12):
         print(f"AT-53: {FIND_PDF} not drawn within 60 s: route {opened.get('route')} tab {opened.get('tab')!r} pages {opened.get('pages')}")
     time.sleep(2)
-    # No Escape first (run 123): on Android Escape is Back, and with nothing open in the Reader, Back goes Home (D-234),
-    # which left the first search of each set on Home with no Find box.
+    # No Escape first (run 123): on Android Escape is Back, and with nothing open in the Reader, Back goes Home (D-234).
+    # Run 124: right after a cold Open with, with the engine, the page had no keyboard focus (active element BODY), so Ctrl F
+    # went nowhere and the typed letters acted as shortcuts. A tap beside the page first, as section 4 does and a
+    # keyboard user would; what was focused before is printed for the record.
+    before = safe_state().get("active")
+    d = (safe_state().get("desk") or {})
+    if d:
+        ox, oy = webview_origin()
+        dpr = safe_state().get("dpr") or 1
+        touch("tap", round(ox + (d["x"] + 6) * dpr), round(oy + (d["y"] + d["h"] / 2) * dpr))
+        time.sleep(1)
+    print(f"AT-53: focus before the tap {before!r}, after {safe_state().get('active')!r}")
     key("KEYCODE_CTRL_LEFT", "KEYCODE_F")
     wait_for(lambda s: s.get("find") is not None, 6, "Ctrl F to open find")
     dismiss_ime_dialogs()

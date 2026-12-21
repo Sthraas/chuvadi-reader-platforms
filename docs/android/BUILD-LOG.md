@@ -1585,3 +1585,12 @@ where you left off" and in Recent (so it did open). My timing step pressed Escap
 Back, and with nothing open in the Reader, Back goes Home (D-234, as designed). Later searches had the Find box still
 open, so Escape only closed it. Escape removed; a file not drawn within 60 s is now reported. Find times this run: 5.1 s
 with the engine, 4.5–4.6 s without (phone 36).
+
+**Run 124** ([50788719706](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/50788719706), full): green
+on all four (55/55, 57/57, WebView gate 4/4 ×2, gestures 11/11, 13/13). Find, 12 pages: 4.7–5.4 s with the engine,
+4.3–4.6 s without. The first search after a cold Open with still missed with the engine: the file was drawn, but **the
+page had no keyboard focus** (active element BODY), so Ctrl F did nothing and the typed letters then acted as shortcuts
+(ending on Home). Without the engine the same step had focus. For a person with a hardware keyboard (Chromebook, DeX)
+that would be Ctrl F doing nothing the first time after an Open with. The timing step now taps beside the page first,
+as a keyboard user would, and prints what had focus before; the focus difference is noted for Mobile UI/Foundation
+(focus after a cold Open with) once the next run confirms it.
