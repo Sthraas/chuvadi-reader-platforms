@@ -925,3 +925,8 @@ out.
 - **15 Dec, 00:15 IST — patches 46 and 47 taken in (D-255).** Reader main 263d085 (PR #41) = `platform/foundation-pr47`
   063d6844 (same tree). platform/mac rebased onto it; `trial-patch-47.patch` deleted; `engine-on-by-default.patch`
   still applies (its go comes after Mac Test's sign-off). CI on all four runners: next entry.
+  - Run 49364038235 (d8447986, patches 46 + 47 as pushed): **0 failed on all four runners** (macos-26, macos-15,
+    xcode-27, macos-15-intel), and `publish` handed out `Chuvadi-mac-universal-unsigned`. The intermittent Intel
+    sheet-timing test passed. d8447986 is the head for Mac Test's sign-off.
+- **15 Dec 00:38 – 21 Dec 15:38 IST: paused** (usage pause, then full stop, by Arun's instruction). Nothing ran.
+  Resumed 21 Dec: Reader main still 263d085; nothing changed on any branch.
