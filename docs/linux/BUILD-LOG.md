@@ -1292,3 +1292,8 @@ recovery UI steps 12/12.) Full UI pass and CI follow.
   shared ubuntu-latest job failed once: `SingleInstanceTests.A_stalled_launch_doesnt_stop_the_running_copy_listening`,
   `SocketException: Cannot assign requested address` connecting to the test's instance socket (shared test, unchanged
   since patch 43; first failure seen). Re-run green; 15/15 here. Watching it; a finding for Foundation if it comes back.
+- **Linux Test moved its sign-off to `3a72b96f` (patch 48):** 36c and WT-40 fixed; new B-49 (S4, shared Ui: the
+  viewers' Find forgets its words when closed), taken by Foundation as patch 49 piece 1.
+- **Patch 49 piece 1 dry run (`platform/foundation` `22cea88f`, scratch, not pushed):** build clean; Reader 547/10
+  skipped, host kit 226, Web Ui 61, Mobile Ui 16, Linux 119; UI steps 28 (Word), 29 (Excel), 32 (shortcuts, Find)
+  pass. Nothing Linux-specific in it (one line in `Reader.Shell.cs`, viewer CSS).
