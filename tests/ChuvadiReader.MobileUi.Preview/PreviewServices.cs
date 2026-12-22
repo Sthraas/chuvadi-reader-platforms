@@ -47,7 +47,17 @@ public sealed class PreviewPlatform(FormFactor formFactor, bool web = false, boo
 
     public FormFactor FormFactor => formFactor;
 
-    public event Action? FormFactorChanged { add { } remove { } }
+    /// <inheritdoc />
+    public event Action? FormFactorChanged;
+
+    /// <summary>Stands in for the Android host when the window crosses 600 dp (split screen, a foldable, rotation):
+    /// the form factor changes and the Ui is told, so the shell switches phone ↔ tablet (AT-55 check).</summary>
+    public void SetFormFactor(FormFactor to)
+    {
+        if (to == formFactor) return;
+        formFactor = to;
+        FormFactorChanged?.Invoke();
+    }
 
     public InputKinds Input => formFactor switch
     {

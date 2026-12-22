@@ -1230,3 +1230,16 @@ Evidence:
   straight after the tap in order, and WT-40 (a), confirmed in D-258: Find reopened with nothing selected brings "layer" highlighted
   (0–5), and typing replaces it.
 - Full touch suite on fresh hosts (no hooks outstanding), all four sizes: 84 runs, **686 checks pass, 0 fail**.
+
+## 22 Dec, 17:08 check-in: AT-55 (page lost on the phone ↔ tablet shell switch): reproduced, cause found, H-39 to Foundation
+- Android test R32b/R32c: AT-55 put to Mobile UI / Foundation, S2. When the window crosses 600 dp and the shell switches, the document
+  sometimes goes back to another page; same process; 3 of 10 switches on the emulators.
+- **Reproduced in the preview** with a new test hook, `POST /__preview/formfactor?to=phone|tablet` (PreviewPlatform raises
+  `FormFactorChanged`, as the Android host does), and a new `tools/mobile-ui/shellswitch.py`: **8 of 10 switches lost page 5** (drifting 6, 7,
+  8 and twice to 1).
+- **Cause:** MainLayout puts the page body inside PhoneShell on the phone and in the other branch on the tablet, so the switch rebuilds the
+  Reader, which restores the tab's **pixel offset**, taken under the old layout (and re-recorded while the window resized). A temporary log
+  at the restore showed the tab's page right (5) and the offset landing on 6 and 7 at the new width.
+- **H-39 (hooks-23, Reader.razor + reader.js, Foundation's files):** restore the offset as before, and if it lands on another page than the
+  tab's, go to the tab's page. With it: **0 of 10** (window first) and **0 of 6** (shell first). Same-layout Home and back still restores the
+  exact offset (2456 → 2456). Pros, cons and the bigger alternative (one place for the page body in MainLayout) in FOR-FOUNDATION.

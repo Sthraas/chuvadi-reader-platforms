@@ -1,7 +1,29 @@
-# Mobile app UI → Foundation: hooks and hand-off (updated 14 Dec, 15:40)
+# Mobile app UI → Foundation: hooks and hand-off (updated 22 Dec)
 
 **Android's `compose.sh` does not apply these patches** (since 9 Nov). A hook reaches Android builds only when
 Foundation lands it. (Earlier rounds here said otherwise; that was wrong.)
+
+## Outstanding for Foundation: H-39 (`proposal/mobile-ui-hooks-23.patch`, 22 Dec): the shell switch keeps the page (AT-55, S2)
+(`Ui/Pages/Reader.razor` 3 lines, `Ui/wwwroot/js/reader.js` +20 lines: `proposal/H39-shell-switch-keeps-page.patch`). Applies on
+Reader main a14b137.
+- **What Android test saw (R32–R32c):** when the window crosses 600 dp (split screen, a foldable, rotating a small tablet) and the shell
+  switches phone ↔ tablet, the document sometimes goes to another page, page 1 included. Same process; never on a same-shell resize.
+- **Why:** MainLayout renders the page body inside `PhoneShell` on the phone and in the other branch on tablet and desktop, so a
+  shell switch rebuilds the Reader. The new Reader puts the tab back with `setScrollTop(tab.ScrollTop)`, a **pixel offset of the old
+  layout**. Logged in the preview at each restore: the tab's page was right (5), but the offset had already been re-recorded while the
+  window resized under the old layout, and at the new layout's page width it landed on 6, then 7.
+- **The change:** the restore calls a new `restoreScroll(desk, top, page)`. It sets the offset exactly as before; if the page at the top
+  of the desk is then not the tab's page, it scrolls to the tab's page (its top, instantly) and records the anchor. Same layout, same page:
+  nothing changes.
+- **For:** the smallest change that fixes it; the pixel-exact return (Home and back on the same layout) is untouched; no Core change.
+  **Against:** after a shell switch the reading position comes back at the top of the page, not the exact line (a page + fraction
+  restore would keep the line, but needs the tab to carry the fraction, a Core field). The other way, keeping the Reader alive across
+  the switch by giving the page body one place in MainLayout, would keep everything (zoom, open cards, Find), but it changes MainLayout's
+  and PhoneShell's structure and needs a full re-check of the phone layout: more than this bug needs now.
+- **Checked in the preview** (new test hook `/__preview/formfactor?to=phone|tablet`, which stands in for the Android host's
+  `FormFactorChanged`; new `tools/mobile-ui/shellswitch.py`): an 8-page PDF on page 5, 10 switches with the window resized first and 6 with
+  the shell first. **Without H-39: 8 of 10 lost the page** (5 → 6 → 1 → 7 → … → 8 → 1). **With H-39: 0 of 10 and 0 of 6** (page 5 at
+  1 s, 4 s and 10 s every time). Same layout, Home and back: scrollTop 2456 → 2456 (unchanged).
 
 ## Note for Foundation (21 Dec): AT-54, first letter doubled in a just-opened Find box (Android)
 Not caused by my tap hold (first seen in R30e before it existed; the hold has ended before typing starts in F-03). My lean: the

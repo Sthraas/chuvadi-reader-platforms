@@ -136,6 +136,13 @@ app.MapPost("/__preview/open", async (string path) =>
     return Results.Ok(new { tab.Id });
 });
 
+// POST /__preview/formfactor?to=phone|tablet: the window crossed 600 dp, as the Android host reports it (AT-55).
+app.MapPost("/__preview/formfactor", (string to) =>
+{
+    platform.SetFormFactor(to == "phone" ? FormFactor.Phone : FormFactor.Tablet);
+    return Results.Ok(new { platform.FormFactor });
+});
+
 // POST /__preview/arrange?path=…: puts every page of a PDF on a desk in Arrange, as dragging the file there does (D-194).
 // GET /__preview/unsaved: what a host reads, and how many times it was told the answer changed.
 var unsavedTold = 0;
