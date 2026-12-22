@@ -1297,3 +1297,7 @@ recovery UI steps 12/12.) Full UI pass and CI follow.
 - **Patch 49 piece 1 dry run (`platform/foundation` `22cea88f`, scratch, not pushed):** build clean; Reader 547/10
   skipped, host kit 226, Web Ui 61, Mobile Ui 16, Linux 119; UI steps 28 (Word), 29 (Excel), 32 (shortcuts, Find)
   pass. Nothing Linux-specific in it (one line in `Reader.Shell.cs`, viewer CSS).
+- **Patch 49 pieces 1-2 dry run (`8231b053`, scratch, not pushed):** piece 2 (AT-55, reading place across a phone/tablet
+  switch) touches the shared `reader.js`, `Reader.razor` and `TabsService`. Build clean; Reader 547/10 skipped, host kit
+  226, Web Ui 61, Mobile Ui 16, Linux 119; UI 32, 36a (paging a big PDF), 36b pass. Foundation's CI failures on both
+  pieces are macOS runners never starting, not a test.
