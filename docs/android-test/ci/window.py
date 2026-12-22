@@ -89,6 +89,8 @@ for name, w, h in sizes:
     st["dp_width"] = DP(w)
     st["alive"] = bool(pid())
     st["pid"] = pid()            # AT-55: was the app restarted at this step?
+    time.sleep(6)                # AT-55 (R32c): page 1 at 4 s, back on 5 later? Read it again at 10 s.
+    st["page_at_10s"] = state().get("page")
     st["system_dialog"] = "isn't responding" in sh("uiautomator dump /sdcard/w.xml >/dev/null 2>&1; cat /sdcard/w.xml")
     steps.append(st)
     shot("size-" + name.split()[0])
@@ -101,7 +103,7 @@ moved = [s for s in steps if s.get("page") and s0.get("page") and abs(s["page"] 
 over = [s for s in steps if (s.get("overflow") or 0) > 0]
 dead = [s for s in steps if not s["alive"] or not s.get("rendered")]
 R.check("D-07a window narrower/wider: layout switches phone <-> tablet at 600 dp", not wrong_shell and not dead, {"start": s0, "steps": steps})
-R.check("D-07b window size changes keep the document open on the same page (±1)", not moved and not dead, {"start_page": s0.get("page"), "start_pid": START_PID, "pages": [(s["step"], s.get("page"), s.get("tab"), s.get("pid"), s.get("system_dialog")) for s in steps]})
+R.check("D-07b window size changes keep the document open on the same page (±1)", not moved and not dead, {"start_page": s0.get("page"), "start_pid": START_PID, "pages": [(s["step"], s.get("page"), s.get("page_at_10s"), s.get("tab"), s.get("pid"), s.get("system_dialog")) for s in steps]})
 R.check("D-07c no sideways overflow at any size", not over, [(s["step"], s.get("overflow")) for s in steps])
 
 # 2. A real freeform window, resized live (developer option; recorded if the image doesn't allow it).

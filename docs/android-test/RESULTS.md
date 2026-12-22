@@ -906,3 +906,6 @@ F-03 PASS on both with the input events recorded (one insertText per letter, no 
 - **AT-55 confirmed as the app (S2):** phone-36, page 5 → a wider window (tablet shell) → page 1, same process (pid 4317), no system dialog. With R32's tablet-35 (third → phone shell → page 1), the page is lost whenever the shell switches. **Correction:** D-07b had started on page 1 in every earlier round (my step didn't move the page), so those passes didn't test this; fixed, with a setup check.
 - **tablet-35:** function 25/25, window 5/5 (but started on page 1 again: the new setup check covers it), stock gate PASS; no launcher dialog this time.
 - **F-12 phone-36 PASS** on the second tap: the first ⋮ tap again opened nothing (screenshot `function/14-f12-more-not-open.png`: the Reader, no sheet); the direct tap on ⋮ did. Watching whether a first tap after Find is lost (2 of 3 phone runs).
+
+## Round 32c (run 51034173945): window suite on all four, real page-5 start — platform/android cedc50d
+Setup on page 5 on all four (the new check). D-07b: phone-36 FAIL (wide → page 1, back to 5 at full; same process); phone-35, tablet-35, tablet-36 PASS (4–6 throughout). AT-55 is intermittent: 3 of 10 shell switches so far, none on same-shell resizes. The check now reads the page again 10 s after each resize.
