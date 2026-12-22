@@ -25,5 +25,6 @@
     <None Include="..\..\src\ChuvadiReader.Ui\Pages\Reader.Shell.cs" Link="UiSources\Pages\Reader.Shell.cs" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\ChuvadiReader.Ui\wwwroot\js\reader.js" LinkBase="UiSources\wwwroot\js" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\ChuvadiReader.Ui\wwwroot\js\redact.js" LinkBase="UiSources\wwwroot\js" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\ChuvadiReader.Ui\wwwroot\css\app.css" LinkBase="UiSources\wwwroot\css" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
