@@ -1252,3 +1252,7 @@ Evidence:
   merges. `shellswitch.py` now tries theirs first and falls back to mine until then.
 - Platforms CI on 2b64bbcc: every job that ran passed. Both macOS jobs failed with "The job was not acquired by Runner of type hosted even
   after multiple attempts" (GitHub capacity, not code). Re-ran the failed jobs.
+- 22 Dec, 23:26: **platforms CI on 452cb8ab green** (run 51068245784, all 10 jobs) on the third attempt. The macOS jobs had waited twice
+  for a runner ("not acquired … after multiple attempts"; GitHub: "Due to capacity constraints, jobs targeting macOS arm64 runners may
+  experience longer queue times"). It hit platform/foundation and mac-test too. Retried only the failed jobs; no code change. Docs-only
+  pushes run nothing (paths-ignore), so this log line doesn't queue another run.
