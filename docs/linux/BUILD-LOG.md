@@ -1288,3 +1288,7 @@ recovery UI steps 12/12.) Full UI pass and CI follow.
   host kit 224, Web Ui 61, Mobile Ui 16, Linux 119.
 - **Full UI pass (`uib-58`): 132/132.** 36c: app 345 → 482 → 286 MB 30 s after closing, relief passes 3; the engine
   84 → 544 → 85 MB. **Finding 8 closed** (B2, 16 MB line on the engine close's count).
+- **CI green on `a867c2be`:** Linux workflow on all four (24.04 + 26.04, x64 + ARM64) first time. The platforms workflow's
+  shared ubuntu-latest job failed once: `SingleInstanceTests.A_stalled_launch_doesnt_stop_the_running_copy_listening`,
+  `SocketException: Cannot assign requested address` connecting to the test's instance socket (shared test, unchanged
+  since patch 43; first failure seen). Re-run green; 15/15 here. Watching it; a finding for Foundation if it comes back.
