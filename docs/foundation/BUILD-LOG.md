@@ -1893,3 +1893,12 @@ Checked each against the code as it is now:
   - **Dispose order** (`tools/PixelProof/at55-dispose-order.mjs`): with the new desk set up first and the old desk's dispose late, the new desk still reports its place, the old desk reads -1, and a desk's own dispose still tears it down. Before: 2 of 3 fail (the new desk went silent, and the old desk read 0). After: 3 of 3.
   - **Suite:** both solutions build with 0 warnings. Tests pass twice: Hosting 226, Core 547 of 557 (10 skipped), WebUi 61, Mobile 16.
 - **Shared Ui and Linux:** this changes `reader.js` and `Reader.razor`, which every host uses. On desktop the only behaviour change is that coming back to the Reader (Home and back) restores by page instead of by pixel, which lands in the same place.
+
+### 160. Mobile UI's H-39 (AT-55) answered by piece 2; its check passes on piece 2 (22 Dec)
+- **Mobile UI's H-39** (platform/mobile-ui 2b64bbcc, `proposal/mobile-ui-hooks-23.patch`) proposed the smaller fix for AT-55: restore the pixel offset, and if that lands on another page, go to the top of the tab's page. Piece 2 (8231b053, pushed before H-39 reached me) already covers this. It goes further in three ways:
+  - It keeps the exact line, not only the page (the page plus fraction H-39 named as its "against").
+  - It covers the late-dispose race that silenced the new desk.
+  - It covers the detached read that gave page 1.
+- **Mobile UI's own `shellswitch.py` on piece 2:** the only edit was the preview endpoint name, to `form-factor?ff=`. It ran on an 8-page PDF, page 5, in Chromium. Window first: 0 of 10 switches lost the page. Shell first: 0 of 6 lost it. The page read 5 at 1 s, 4 s and 10 s every time.
+- **Preview clash to settle:** both chats added the same test hook to `tests/ChuvadiReader.MobileUi.Preview`, under different names: piece 2's `POST /__preview/form-factor?ff=` and Mobile UI's `POST /__preview/formfactor?to=`. When Mobile UI takes patch 49, it keeps piece 2's hook and points `shellswitch.py` at `form-factor?ff=`.
+- **Web UI** (3cb7b4d8) checked piece 2 on the portal: 6 of 6 OK in Chromium, Firefox and WebKit, and 6 of 6 fail without it.
