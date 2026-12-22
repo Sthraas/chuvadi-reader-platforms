@@ -886,3 +886,18 @@ All PASS: drift 10/10, function 24/24, saves 8 + 1 recorded on both tablets. No 
 
 ## Round 31c (run 50824093343): phone-36, tablet-36 — function, AT-54 readings
 F-03 PASS on both with the input events recorded (one insertText per letter, no composition); no doubling in 12 good attempts. F-03r's other 4 attempts didn't open Find (my step, fixed). Details in BUGS.md › AT-54.
+
+## Round 32 (run 51003702862): platform/android cedc50d — Reader main a14b137 (patch 48, pin pr48 c12b865), Mobile UI da1c03e; all four
+| Emulator | upgrade | window | design | drift | function | saves (1st) | saves (2nd) | at13 |
+|---|---|---|---|---|---|---|---|---|
+| phone-36 | 7/7 | 5/5 | 42/42 | 10/10 | 21, 1 FAIL (F-12, my step) | 57/57 | 75/75 | 1/1 |
+| tablet-36 | 7/7 | 5/5 | 30/30 | 10/10 | 25/25 | 70/70 | 75/75 | 1/1 |
+| phone-35 (donor WebView) | 7/7 | 5/5 | 42/42 | 10/10 | 21, 1 FAIL (F-12, my step) | 57/57 | 75/75 | 1/1 |
+| tablet-35 (donor WebView) | 7/7 | 4, 1 FAIL (AT-55) | 30/30 | 10/10 | 20, 3 FAIL (launcher dialog) | 70/70 | 75/75 | 1/1 |
+
+- **AT-54 not seen:** 0 doublings in 28 tries across all four (F-03, F-03r 6 of 6 each). Watching; Arun's real keyboard decides.
+- **AT-37, AT-49 (Find box and command bar), AT-52, AT-53** still good: DR-7x5 5 of 5 everywhere, lower case kept, count after 0.61–1.12 s, View chips ≥ 44 px.
+- **Upgrade** over round 31's build 7/7 on all four. **No app or engine crash**; tablet-35's one FATAL is my test tool's UiAutomation.
+- **F-12 on both phones: my step.** Back went Home because nothing was open: the ⋮ tap didn't open the sheet this time. It now takes a screenshot and taps the ⋮ itself if nothing opened.
+- **tablet-35:** "Pixel Launcher isn't responding" again: F-01a's picker didn't open and F-02/F-03 followed from that (environment). **AT-55 (new, watching):** during that dialog a resize to a third showed page 1 instead of 5. Round 32b re-runs window and function on tablet-35.
+- **Round 32's build is fit for Arun's device run** (https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/51003702862 › Artifacts › android-packages), with AT-54 and AT-55 listed as watching.

@@ -1170,7 +1170,7 @@ match highlighted. Phones show it within 2 s; tablets did too in round 29 and ea
 goes to the engine process per page. Round 30c times it (count shown, in seconds).
 **R30c (fba6e6c):** the count showed after **2.14 s** (tablet-35) and **3.06 s** (tablet-36), 12 pages, one match. Phones: within 2 s.
 
-## AT-54 · S3 · Mobile UI / Foundation (Find box type-ahead) · **open, now on a phone too** (R30e tablet-36; R31 phone-36, 1 of 3 emulators whose function suite ran) — the first letter typed into a just-opened Find box arrives twice
+## AT-54 · S3 · Mobile UI / Foundation (Find box type-ahead) · **not seen since R31: watching** (R32, patch 48: 0 doublings in 28 tries on all four, F-03 + F-03r 6 of 6 each) — real-keyboard check stays in Arun's device run (checklist step 5); closes if that's clean
 **R31c (run 50824093343, phone-36 + tablet-36, platform/android 7f629f8 / Mobile UI d51ec3f), Mobile UI's readings:** no doubling
 this time in 12 good attempts (F-03 on both, F-03r 3 + 5). In every attempt my keys reach the box as `keydown "Unidentified"` →
 `beforeinput insertText "z"` → `input insertText "z"`, one per letter, **`isComposing` false and no composition events at all**
@@ -1191,3 +1191,10 @@ holds **"zzephyrine"**, the count reads 0/0 and the page stays on 2 (F-03, run 4
 **Likely related:** Foundation's patch 47 piece 9 (6e162f7, M-36): "the Find box's focus never replaces letters typed while it reads the
 selection" and the WT-33 type-ahead that holds keys while the box opens: a held key put in and also delivered would double.
 **Ask (Foundation):** whether piece 9 covers it; I'll re-run F-03 on the build that carries patch 47.
+
+## AT-55 · S3 (until known) · to find: Android host / Foundation, or the emulator · **watching** (R32, tablet-35, 1 of 4) — a window resize to a third lost the page
+**Seen:** round 32 (run 51003702862, platform/android cedc50d, patch 48), tablet API 35, window suite D-07b: `win-doc.pdf` open on page 5; resize
+to half: page 5; resize to a third: **page 1 of 12**; back to full: page 1. Screenshot `window/size-third.png` (tablet-35): the Reader on page 1,
+one tab, with a "Pixel Launcher isn't responding" dialog over it. The same check passed on the other three and in every earlier round.
+**Not known:** whether the app was restarted under the launcher's stall (that would bring the session back on page 1) or the resize itself
+reset the page. **Next:** round 32b re-runs the window suite on tablet-35 and records the app's process id before and after each resize.

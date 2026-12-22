@@ -599,6 +599,14 @@ if not is_phone():
 def _open_something():
     if is_phone():
         tap("More", sel=".ph-ib")
+        time.sleep(1.2)
+        if not cdp.js("!!document.querySelector('.ph-sheet, .sheet, [role=dialog], .fcard')"):
+            # R32 phones: after the tap nothing was open (Back then rightly went Home). Screenshot, then tap the ⋮ itself.
+            shot("f12-more-not-open")
+            m = cdp.js("(() => { const b = [...document.querySelectorAll('.ph-ib[aria-label=\"More\"]')].find(x => x.getBoundingClientRect().width > 0);"
+                       " if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+            if m:
+                tap_css(m[0], m[1])
     else:
         # R30c tablet-35: command("Print") opened nothing, so Back (rightly) went Home. Use the View card (one tap on
         # the Tools rail's View button, SV-37e), and the print card as a second try.
