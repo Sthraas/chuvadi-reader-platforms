@@ -1,6 +1,6 @@
 # Patch 38 on Linux: findings for Foundation (3 Dec)
 
-> **Status, 22 Dec:** 1 (36a), 2 (36b), 5 (36c relief), 3 and 6 (flaky tests) taken in patch 43; 7 (Windows tests)
+> **Status, 23 Dec:** 9 (patch 49 crash-test flake) open with Foundation. Earlier: 1 (36a), 2 (36b), 5 (36c relief), 3 and 6 (flaky tests) taken in patch 43; 7 (Windows tests)
 > fixed in patch 44; 4 (B-43 on Windows) with Foundation; **8 closed: fixed by patch 48 (Reader main `a14b137`, D-259,
 > option B2); on Linux 22 Dec the full UI pass's 36c runs its relief and keeps nothing (last section).**
 
@@ -182,3 +182,33 @@ Reader 547 passed / 10 skipped, host kit 224, Web Ui 61, Mobile Ui 16, Linux 119
 
 `platform/linux` `a867c2be` (Reader main `a14b137` merged), full UI pass 132/132: 36c app 345 → 482 → **286 MB** 30 s
 after closing, relief passes 3 (all of the run's heavy closes); the engine 84 → 544 → 85 MB.
+
+## 9. Patch 49 (piece 3?): the engine crash test fails now and then when the whole host-kit suite runs (23 Dec)
+
+Dry run of `platform/foundation` `c6ef6b71` (patch 49 pieces 1-3, PR text `f672256a`) on Linux x64, scratch, never
+pushed. Build clean; Reader, Web Ui, Mobile Ui and Linux tests pass. In the host kit,
+`EngineClientTests.A_crash_ends_only_the_engine_is_noticed_at_once_and_open_files_come_back` fails now and then:
+
+```
+EngineStoppedException : The reader stopped while reading it.
+  at EngineConnection.SendAsync(...) EngineConnection.cs:line 139
+```
+
+| Run | Patch 49 (`c6ef6b71`) | Patch 48 head (`668df24a`) |
+|---|---|---|
+| Whole host-kit suite (incl. once inside the whole solution's tests) | **3 failed of 20** | 0 failed of 12 |
+| `EngineClientTests` alone | 0 of 12 | 0 of 12 |
+
+The patch 48 runs alternated with the patch 49 runs on the same machine, so both saw the same load. It never fails on
+its own, only alongside the other test classes; Foundation's ubuntu CI job passed on `c6ef6b71`. Piece 3 is the only
+engine change in patch 49 (reads now pass their file, jobs fingerprint their bytes, `EngineLedger`/`EngineConnection`/
+`EngineViews`/`EngineJobRunner`). **Not proven new:** at ~15 %, 12 clean runs on patch 48 happen by chance about 1 time
+in 7. Which line of the test throws I couldn't catch with a full trace (6 more runs all passed).
+
+| Option | For | Against |
+|---|---|---|
+| A. Foundation looks before patch 49 merges: run the host kit in a loop (or under load) on `c6ef6b71`, and check whether piece 3's file-passing on reads can turn the post-crash reopen of `b.pdf` into a second stop | Catches it before it reaches every platform's CI | Some delay to patch 49 |
+| B. Merge and watch CI | No delay | A ~15 % flake on every platform's shared test job if it's real |
+| C. Linux runs a longer comparison first (30 full runs each) | Settles new-or-old | ~1.5 h of runner time |
+
+**Lean: A.** Linux can do C on request.

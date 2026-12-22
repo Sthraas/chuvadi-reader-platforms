@@ -1301,3 +1301,10 @@ recovery UI steps 12/12.) Full UI pass and CI follow.
   switch) touches the shared `reader.js`, `Reader.razor` and `TabsService`. Build clean; Reader 547/10 skipped, host kit
   226, Web Ui 61, Mobile Ui 16, Linux 119; UI 32, 36a (paging a big PDF), 36b pass. Foundation's CI failures on both
   pieces are macOS runners never starting, not a test.
+
+## 2026-12-23 — Patch 49 complete (pieces 1-3) dry run
+
+- **`c6ef6b71` (piece 3: W-17, D-260, engine ledger), scratch, not pushed:** build clean; Reader 547/10 skipped, Web Ui
+  61, Mobile Ui 16, Linux 119; host kit 237 but `EngineClientTests.A_crash_ends_only_the_engine_…` failed 3 of 20 whole
+  suite runs (0 of 12 on our patch 48 head, alternated; 0 of 12 alone on either). Finding 9 for Foundation, lean A
+  (look before merging). UI steps not run on piece 3 yet.
