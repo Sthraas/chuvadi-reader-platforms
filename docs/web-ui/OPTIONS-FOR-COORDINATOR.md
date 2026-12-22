@@ -489,3 +489,4 @@ D-247 keeps appearance settings only (theme, size, name). The footer sits under 
 - **(b) Make the viewers' document text selectable** (the page content only, not the app around it — one CSS rule next to `.rpage`'s). Pros: copy works as people expect; RD39 and N-8 work in the viewers too. Cons: a shared-UI change to prove on every host, including touch (a long press selects words on phones and tablets, as it does on PDF pages).
 - **(c) Selectable on desktop and portal desktop only.** Pros: no long-press selection on touch. Cons: two behaviours to keep; touch users can't copy.
 - **Lean (b).** If Arun agrees, I write the exact CSS diff for the Foundation with proofs on all profiles.
+**22 Dec 12:42: Arun chose (b) (D-259), and the viewers' Find keeps its words. Diff with proofs: `proposal/web-ui-d259-viewer-text-and-find-words.patch` (HOOKS-FOR-APPROVAL.md). Excel keeps its own way (D-161).**

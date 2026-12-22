@@ -1,0 +1,91 @@
+diff --git a/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs b/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs
+index 08023fd2..62e60f45 100644
+--- a/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs
++++ b/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs
+@@ -1535,7 +1535,7 @@ public partial class Reader
+     {
+         _viewerFindOpen = false;
+         _viewerFind = null;
+-        _viewerFindInput = string.Empty;
++        // D-259: the box keeps its words, as the PDF's Find does; opened again they come back highlighted (WT-40 (a)).
+         _viewerFindCount = 0;
+     }
+ 
+diff --git a/src/ChuvadiReader.Ui/wwwroot/css/app.css b/src/ChuvadiReader.Ui/wwwroot/css/app.css
+index df896dd6..22ef2b13 100644
+--- a/src/ChuvadiReader.Ui/wwwroot/css/app.css
++++ b/src/ChuvadiReader.Ui/wwwroot/css/app.css
+@@ -107,6 +107,18 @@ button { font-family: inherit; }
+     -webkit-user-select: text;
+ }
+ 
++/* N-9 (b), D-259: the words of a Word, Markdown or text file are selectable too, so a sentence can be copied and
++   selected words fill Find (RD39) — the document's own text only, not the viewer around it (line numbers stay
++   out). Excel keeps its own way (D-161): click a cell and its stored value in the value bar is selectable. */
++.dv-sheet,
++.dv-sheet *,
++.mdv-page,
++.mdv-page *,
++.sl-t {
++    user-select: text;
++    -webkit-user-select: text;
++}
++
+ .tb-spacer { flex: 1; }
+ .tb-controls { display: flex; align-items: center; gap: 8px; }
+ 
+diff --git a/tests/ChuvadiReader.Hosting.Tests/ChuvadiReader.Hosting.Tests.csproj b/tests/ChuvadiReader.Hosting.Tests/ChuvadiReader.Hosting.Tests.csproj
+index a4e1dce5..87794344 100644
+--- a/tests/ChuvadiReader.Hosting.Tests/ChuvadiReader.Hosting.Tests.csproj
++++ b/tests/ChuvadiReader.Hosting.Tests/ChuvadiReader.Hosting.Tests.csproj
+@@ -25,5 +25,6 @@
+     <None Include="..\..\src\ChuvadiReader.Ui\Pages\Reader.Shell.cs" Link="UiSources\Pages\Reader.Shell.cs" CopyToOutputDirectory="PreserveNewest" />
+     <None Include="..\..\src\ChuvadiReader.Ui\wwwroot\js\reader.js" LinkBase="UiSources\wwwroot\js" CopyToOutputDirectory="PreserveNewest" />
+     <None Include="..\..\src\ChuvadiReader.Ui\wwwroot\js\redact.js" LinkBase="UiSources\wwwroot\js" CopyToOutputDirectory="PreserveNewest" />
++    <None Include="..\..\src\ChuvadiReader.Ui\wwwroot\css\app.css" LinkBase="UiSources\wwwroot\css" CopyToOutputDirectory="PreserveNewest" />
+   </ItemGroup>
+ </Project>
+diff --git a/tests/ChuvadiReader.Hosting.Tests/FindBoxTypingTests.cs b/tests/ChuvadiReader.Hosting.Tests/FindBoxTypingTests.cs
+index 4811790f..e4500284 100644
+--- a/tests/ChuvadiReader.Hosting.Tests/FindBoxTypingTests.cs
++++ b/tests/ChuvadiReader.Hosting.Tests/FindBoxTypingTests.cs
+@@ -101,6 +101,39 @@ public class FindAgainHighlightsTests
+     }
+ }
+ 
++/// <summary>D-259: the viewers' Find (Word, Excel, Markdown, text) keeps its words when it is closed, as the PDF's does,
++/// so WT-40 (a) brings them back highlighted; closing still takes the highlights and the count away.</summary>
++public class ViewerFindKeepsItsWordsTests
++{
++    [Fact]
++    public void Closing_the_viewers_find_keeps_the_words_and_clears_the_search()
++    {
++        var shell = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "UiSources", "Pages", "Reader.Shell.cs")).ReplaceLineEndings("\n");
++        var close = shell[shell.IndexOf("private void CloseViewerFind()", StringComparison.Ordinal)..];
++        close = close[..close.IndexOf("\n    }", StringComparison.Ordinal)];
++        Assert.DoesNotContain("_viewerFindInput = ", close);
++        Assert.Contains("_viewerFind = null;", close);
++        Assert.Contains("_viewerFindCount = 0;", close);
++    }
++}
++
++/// <summary>N-9 (b), D-259: the words of a Word, Markdown or text file can be selected (copy, and Find filled from the
++/// selection); the app around them still can't, and a text file's line numbers stay out.</summary>
++public class ViewerTextSelectableTests
++{
++    [Fact]
++    public void Only_the_documents_own_text_is_selectable()
++    {
++        var css = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "UiSources", "wwwroot", "css", "app.css")).ReplaceLineEndings("\n");
++        Assert.Contains(".shell {\n    user-select: none;", css);
++        var rule = css[css.IndexOf(".dv-sheet,\n", StringComparison.Ordinal)..];
++        rule = rule[..(rule.IndexOf('}') + 1)];
++        foreach (var sel in new[] { ".dv-sheet,", ".dv-sheet *,", ".mdv-page,", ".mdv-page *,", ".sl-t {" }) Assert.Contains(sel, rule);
++        Assert.Contains("user-select: text;", rule);
++        Assert.DoesNotContain(".sl-n", rule);
++    }
++}
++
+ /// <summary>AT-43: Split says why a chosen file wasn't taken while no file is in (its status line was only drawn
+ /// once a file was in, so the WT-32 sentence never showed).</summary>
+ public class SplitStatusTests
