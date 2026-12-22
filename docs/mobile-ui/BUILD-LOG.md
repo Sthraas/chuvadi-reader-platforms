@@ -1256,3 +1256,14 @@ Evidence:
   for a runner ("not acquired … after multiple attempts"; GitHub: "Due to capacity constraints, jobs targeting macOS arm64 runners may
   experience longer queue times"). It hit platform/foundation and mac-test too. Retried only the failed jobs; no code change. Docs-only
   pushes run nothing (paths-ignore), so this log line doesn't queue another run.
+
+## 23 Dec, 03:28 check-in: patch 49 tried (foundation-pr49 8891b78, PR text up, not yet merged)
+- Trial merge on 6e0c94f (/home/claude/p49): one conflict, the preview test hook both chats added. Taken as agreed (build log 160):
+  `tests/ChuvadiReader.MobileUi.Preview` = foundation-pr49's exactly (`POST /__preview/form-factor?ff=`). Mine (`formfactor?to=`) is gone (405).
+- CI as the workflows run it: 0 warnings; ChuvadiReader.Tests 547 / 10 skipped; TrimProbe 63 / 63; Hosting **237**, WebUi 61, MobileUi 16
+  (861 pass); the preview builds clean.
+- **AT-55 by `shellswitch.py` through piece 2's hook:** **0 of 10** (window first) and **0 of 6** (shell first) switches lost page 5.
+- `findprefill.py --wt40`: 7 / 7 at 1280×800 and 800×1280. checks / boxes / cards at all four sizes: all pass. One phone fail
+  ("Find shows the match… counter None") came from my own setup, not patch 49. Both hosts shared one scratch folder (`preview49`), so the
+  tablet's shell-switch runs had changed the open document. On a fresh phone host it passes 3 / 3 at 412×915 and at 915×412.
+- Full touch suite waits for the real merge.
