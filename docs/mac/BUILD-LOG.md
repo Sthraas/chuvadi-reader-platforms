@@ -959,3 +959,7 @@ out.
     pass). macos-15-intel still running.
   - macos-15-intel also 0 failed. **cbdfa614 (patch 48 + engine on by default) is green on all four runners**, and
     `publish` handed out `Chuvadi-mac-universal-unsigned`. It is the head for Mac Test's re-test with the engine on.
+- **23 Dec, 03:15 IST — patch 49 tried early (not merged).** `platform/foundation-pr49` 8891b783 is on pr48: viewer
+  text selectable and Find keeps its words (piece 1), the reading place on a phone/tablet switch (piece 2), and W-17:
+  a file whose reads stop the engine is refused afterwards (piece 3, `EngineLedger`). Its diff over pr48 is
+  `docs/mac/trial-patch-49.patch`, tried on the runner with the engine on (the default now).

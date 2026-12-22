@@ -1,0 +1,589 @@
+diff --git a/src/ChuvadiReader.Core/Reader/TabsService.cs b/src/ChuvadiReader.Core/Reader/TabsService.cs
+index a8451136..d791d099 100644
+--- a/src/ChuvadiReader.Core/Reader/TabsService.cs
++++ b/src/ChuvadiReader.Core/Reader/TabsService.cs
+@@ -122,6 +122,15 @@ public sealed class ReaderTab
+ 
+     public double ScrollTop { get; set; }
+ 
++    /// <summary>AT-55: the page at the top of the view (zero-based), or -1 before the view has reported one. With
++    /// <see cref="PlaceFraction"/> it is the reading place in the document's own terms, so a view laid out
++    /// differently (the phone and tablet shells, which a fold or split screen switches between) comes back to the
++    /// same place where a pixel offset would not. In memory only.</summary>
++    public int PlacePage { get; set; } = -1;
++
++    /// <summary>How far down <see cref="PlacePage"/> the view's top edge is, 0 to 1.</summary>
++    public double PlaceFraction { get; set; }
++
+     // Per-tab view-state (in-session memory; resets to defaults on restart).
+     public ReaderFitMode FitMode { get; set; } = ReaderFitMode.Free;
+ 
+diff --git a/src/ChuvadiReader.Hosting/Engine/EngineConnection.cs b/src/ChuvadiReader.Hosting/Engine/EngineConnection.cs
+index eaa560af..207c0e5e 100644
+--- a/src/ChuvadiReader.Hosting/Engine/EngineConnection.cs
++++ b/src/ChuvadiReader.Hosting/Engine/EngineConnection.cs
+@@ -86,7 +86,11 @@ public sealed class EngineConnection : IDisposable
+     /// <param name="fileName">The file's name, for the bar.</param>
+     /// <param name="ct">Stops waiting for a turn; a request already sent is answered and its answer dropped.</param>
+     /// <param name="path">The file the request reads, so a file that stops the engine is known (no loops).</param>
+-    public async Task<byte[]> SendAsync(byte op, byte[] payload, TimeSpan limit, string? fileName, CancellationToken ct = default, string? path = null)
++    /// <param name="print">W-17 (D-260): for a request that carries its file's bytes rather than a path (a writing job),
++    /// their SHA-256 (<see cref="EngineLedger.Fingerprint(ReadOnlySpan{byte})"/>), worked out only when needed: before
++    /// the request when something is refused, and after a death. Ignored when <paramref name="path"/> is given.</param>
++    public async Task<byte[]> SendAsync(byte op, byte[] payload, TimeSpan limit, string? fileName, CancellationToken ct = default, string? path = null,
++        Func<string>? print = null)
+     {
+         await _gate.WaitAsync(ct).ConfigureAwait(false);
+         try
+@@ -96,6 +100,9 @@ public sealed class EngineConnection : IDisposable
+             // Portal contract item 2: a file refused for this person (stopped engines twice, here or in a worker before
+             // this one) never reaches an engine; it says what a second stop says.
+             if (path is not null && _ledger.IsRefused(path)) throw new EngineStoppedException("stopped", fileName, Math.Max(2, _ledger.StopsOf(path)));
++            string? printed = null;
++            if (path is null && print is not null && _ledger.AnyRefused && _ledger.IsRefusedPrint(printed = print()))
++                throw new EngineStoppedException("stopped", fileName, Math.Max(2, _ledger.StopsOfPrint(printed)));
+             var process = await EnsureStartedAsync(ct).ConfigureAwait(false);
+             ct.ThrowIfCancellationRequested();
+             Requests++;
+@@ -125,7 +132,8 @@ public sealed class EngineConnection : IDisposable
+                 : "time";
+             Stops++;
+             EndProcess();
+-            var times = _ledger.NoteDeath(reason, _limits.Purpose, fileName, path);   // portal contract item 1: the event follows
++            if (path is null && print is not null) printed ??= print();   // W-17: the job's bytes, counted and refused like a file
++            var times = _ledger.NoteDeath(reason, _limits.Purpose, fileName, path, path is null ? printed : null);   // portal contract item 1: the event follows
+ 
+             StartInBackground(TimeSpan.Zero);   // the replacement, ready for the next file (it waits for this turn to end)
+             throw new EngineStoppedException(reason, fileName, times);
+diff --git a/src/ChuvadiReader.Hosting/Engine/EngineJobRunner.cs b/src/ChuvadiReader.Hosting/Engine/EngineJobRunner.cs
+index 15239b78..8b144378 100644
+--- a/src/ChuvadiReader.Hosting/Engine/EngineJobRunner.cs
++++ b/src/ChuvadiReader.Hosting/Engine/EngineJobRunner.cs
+@@ -23,6 +23,12 @@ public sealed class EngineJobRunner(IParseEngineHost host, EngineLedger? ledger
+         using var engine = new EngineConnection(host, host.Profile.Limits with { Purpose = "tool" }, ledger);   // deaths and back-off shared with the viewing engine   // the platform contract's name for a writing job's engine
+         var payload = EngineJobs.Pack(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(request, JobJson.Default.JobRequest), data.Span);
+         Jobs++;   // refused or failed jobs ran there too
+-        return engine.SendAsync(EngineWire.RunJob, payload, JobLimit, fileName, cancellationToken).GetAwaiter().GetResult();
++        // W-17 (D-260): a job's file is known, so one that stops job engines is counted and refused as a viewed one is.
++        // A job that carries its file is known by its bytes' fingerprint (the same value its file on disk gives); one that
++        // reads a file named in its request ("Path") by that path. A job over several files (Compose) names none.
++        var bytes = data;
++        Func<string>? print = data.IsEmpty ? null : () => EngineLedger.Fingerprint(bytes.Span);
++        var path = data.IsEmpty ? EngineViews.PathIn(request.Args) : null;
++        return engine.SendAsync(EngineWire.RunJob, payload, JobLimit, fileName, cancellationToken, path, print).GetAwaiter().GetResult();
+     }
+ }
+diff --git a/src/ChuvadiReader.Hosting/Engine/EngineLedger.cs b/src/ChuvadiReader.Hosting/Engine/EngineLedger.cs
+index e488520d..4b3c7a68 100644
+--- a/src/ChuvadiReader.Hosting/Engine/EngineLedger.cs
++++ b/src/ChuvadiReader.Hosting/Engine/EngineLedger.cs
+@@ -7,10 +7,11 @@ namespace ChuvadiReader.Hosting.Engine;
+ /// <param name="Reason">"time", "memory" or "stopped", as the bar says it.</param>
+ /// <param name="Purpose">"view" for the viewing engine, "tool" for a writing job's.</param>
+ /// <param name="FileName">The name of the file it was reading, for the person; null when none.</param>
+-/// <param name="FilePath">The file's path, when the request named it (viewing requests do; writing jobs don't yet).</param>
++/// <param name="FilePath">The file's path, when the request named it: viewing requests and reads do (W-17), and writing
++/// jobs that read a file named in their request. A job that carried its file's bytes has none, only a fingerprint.</param>
+ /// <param name="Times">How many times this file has stopped an engine in this process.</param>
+-/// <param name="Fingerprint">SHA-256 of the whole file, lower-case hex (Web's notes, item 6); null without a path or
+-/// when the file can't be read.</param>
++/// <param name="Fingerprint">SHA-256 of the whole file, lower-case hex (Web's notes, item 6): of the file at the path, or
++/// of the bytes a writing job carried (W-17, D-260); null when there is neither or the file can't be read.</param>
+ public sealed record EngineDeath(DateTime At, string Reason, string Purpose, string? FileName, string? FilePath, int Times, string? Fingerprint);
+ 
+ /// <summary>
+@@ -56,7 +57,7 @@ public sealed class EngineLedger
+     }
+ 
+     /// <summary>Portal contract item 2: at worker start, what the gateway kept. Deaths older than a minute are dropped;
+-    /// fingerprints are SHA-256 of the whole file, as <see cref="Fingerprint"/> gives them.</summary>
++    /// fingerprints are SHA-256 of the whole file, as <see cref="Fingerprint(string)"/> gives them.</summary>
+     public void Seed(IEnumerable<DateTime> recentDeaths, IEnumerable<string> refusedFingerprints)
+     {
+         ArgumentNullException.ThrowIfNull(recentDeaths);
+@@ -75,6 +76,32 @@ public sealed class EngineLedger
+         lock (_gate) return _stopsByFile.GetValueOrDefault(path);
+     }
+ 
++    /// <summary>W-17 (D-260): how many times the bytes with fingerprint <paramref name="print"/> (a writing job that
++    /// carried its file) have stopped an engine in this process.</summary>
++    public int StopsOfPrint(string print)
++    {
++        lock (_gate) return _stopsByFile.GetValueOrDefault(PrintKey(print));
++    }
++
++    /// <summary>W-17 (D-260): true when the fingerprint <paramref name="print"/> is refused.</summary>
++    public bool IsRefusedPrint(string print)
++    {
++        lock (_gate) return _refused.Contains(print);
++    }
++
++    /// <summary>True when anything is refused (a job's bytes are fingerprinted before it starts only then).</summary>
++    internal bool AnyRefused
++    {
++        get { lock (_gate) return _refused.Count > 0; }
++    }
++
++    /// <summary>SHA-256 of <paramref name="bytes"/>, lower-case hex: the same value <see cref="Fingerprint(string)"/>
++    /// gives for a file holding them.</summary>
++    public static string Fingerprint(ReadOnlySpan<byte> bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
++
++    // A job's bytes are counted under their fingerprint; no path starts this way.
++    private static string PrintKey(string print) => "sha256:" + print;
++
+     /// <summary>True when <paramref name="path"/> is a refused file (its fingerprint is on the list). Reads the file only
+     /// when something is refused, and once per version of it.</summary>
+     public bool IsRefused(string path)
+@@ -111,21 +138,23 @@ public sealed class EngineLedger
+         lock (_gate) _restStage++;
+     }
+ 
+-    /// <summary>An engine died while reading <paramref name="path"/> (null when the request named none). Returns how many
+-    /// times that file has now stopped an engine; the event follows on its own.</summary>
+-    internal int NoteDeath(string reason, string purpose, string? fileName, string? path)
++    /// <summary>An engine died while reading <paramref name="path"/> (null when the request named none), or, for a
++    /// writing job that carried its file's bytes, the bytes with fingerprint <paramref name="print"/> (W-17). Returns how
++    /// many times that file has now stopped an engine; the event follows on its own.</summary>
++    internal int NoteDeath(string reason, string purpose, string? fileName, string? path, string? print = null)
+     {
+         var at = DateTime.UtcNow;
+         var times = 1;
++        var key = path ?? (print is null ? null : PrintKey(print));
+         lock (_gate)
+         {
+             _deaths.Enqueue(at);
+-            if (path is not null) _stopsByFile[path] = times = _stopsByFile.GetValueOrDefault(path) + 1;
++            if (key is not null) _stopsByFile[key] = times = _stopsByFile.GetValueOrDefault(key) + 1;
+         }
+ 
+         _ = Task.Run(() =>
+         {
+-            var print = path is null ? null : PrintOf(path);
++            print ??= path is null ? null : PrintOf(path);
+             if (print is not null && times >= 2)
+             {
+                 lock (_gate) _refused.Add(print);   // D-202: stopped twice, refused for the rest of this process
+diff --git a/src/ChuvadiReader.Hosting/Engine/EngineViews.cs b/src/ChuvadiReader.Hosting/Engine/EngineViews.cs
+index 3fb0cf2b..49448a83 100644
+--- a/src/ChuvadiReader.Hosting/Engine/EngineViews.cs
++++ b/src/ChuvadiReader.Hosting/Engine/EngineViews.cs
+@@ -101,9 +101,28 @@ public sealed class EngineViews(IPdfReader reader) : IViewEngine
+     public byte[]? Read(ReadRequest request, CancellationToken cancellationToken = default)
+     {
+         if (Engine is not { } engine) return null;
+-        var path = request.Passwords.Keys.FirstOrDefault();
++        // W-17 (D-260): the read's file goes with it, so a file that stops the engine here is counted and refused too.
++        var path = PathIn(request.Args) ?? request.Passwords.Keys.FirstOrDefault();
+         return engine.SendAsync(EngineWire.RunReader, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(request, ReadJson.Default.ReadRequest),
+-            EngineLimits.Open, path is null ? null : Path.GetFileName(path), cancellationToken).GetAwaiter().GetResult();
++            EngineLimits.Open, path is null ? null : Path.GetFileName(path), cancellationToken, path).GetAwaiter().GetResult();
++    }
++
++    /// <summary>W-17: the file a read's or job's arguments name (their top-level "path", as the wire's camel case writes
++    /// it; "Path" too), or null.</summary>
++    internal static string? PathIn(string? args)
++    {
++        if (string.IsNullOrEmpty(args)) return null;
++        try
++        {
++            using var doc = System.Text.Json.JsonDocument.Parse(args);
++            return doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object
++                && (doc.RootElement.TryGetProperty("path", out var p) || doc.RootElement.TryGetProperty("Path", out p)) && p.ValueKind == System.Text.Json.JsonValueKind.String
++                && p.GetString() is { Length: > 0 } s ? s : null;
++        }
++        catch (System.Text.Json.JsonException)
++        {
++            return null;
++        }
+     }
+ 
+     private T? Ask<T>(byte op, byte[] request, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type, string? fileName, string? path, CancellationToken cancellationToken)
+diff --git a/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs b/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs
+index 08023fd2..62e60f45 100644
+--- a/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs
++++ b/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs
+@@ -1535,7 +1535,7 @@ public partial class Reader
+     {
+         _viewerFindOpen = false;
+         _viewerFind = null;
+-        _viewerFindInput = string.Empty;
++        // D-259: the box keeps its words, as the PDF's Find does; opened again they come back highlighted (WT-40 (a)).
+         _viewerFindCount = 0;
+     }
+ 
+diff --git a/src/ChuvadiReader.Ui/Pages/Reader.razor b/src/ChuvadiReader.Ui/Pages/Reader.razor
+index ca03931d..ca9f4393 100644
+--- a/src/ChuvadiReader.Ui/Pages/Reader.razor
++++ b/src/ChuvadiReader.Ui/Pages/Reader.razor
+@@ -1701,6 +1701,9 @@
+     private bool _renderToRelease;
+     private int _shownPageCount;
+     private bool _restoreScroll;
++    // AT-55: this Reader is new (the shell switched, or back from Home); its first restore goes to the tab's reading
++    // place by page, since the old desk's pixel offset belongs to another layout.
++    private bool _restoreByPlace = true;
+     private int? _pendingJumpPage;
+     private DocProperties? _props;
+     private bool _showProps;
+@@ -4139,9 +4142,14 @@
+             else if (_restoreScroll)
+             {
+                 _restoreScroll = false;
+-                try { await _js.InvokeVoidAsync("setScrollTop", _desk, tab.ScrollTop); }
++                try
++                {
++                    if (!(_restoreByPlace && tab.PlacePage >= 0 && await _js.InvokeAsync<bool>("restorePlace", _desk, tab.PlacePage, tab.PlaceFraction)))
++                        await _js.InvokeVoidAsync("setScrollTop", _desk, tab.ScrollTop);
++                }
+                 catch { }
+             }
++            _restoreByPlace = false;
+ 
+             if (_pendingJumpPage is { } jump)
+             {
+@@ -4198,13 +4206,14 @@
+     }
+ 
+     [JSInvokable]
+-    public void OnScroll(double top)
++    public void OnScroll(double top, int placePage, double placeFraction)
+     {
+         // Keep the active tab's scroll position fresh in memory as the user scrolls, so
+         // returning from the dashboard restores it even if teardown-time interop fails.
+         if (Tabs.Active is { } tab)
+         {
+             tab.ScrollTop = top;
++            if (placePage >= 0) { tab.PlacePage = placePage; tab.PlaceFraction = placeFraction; }   // AT-55
+         }
+     }
+ 
+@@ -4895,6 +4904,7 @@
+         try
+         {
+             var top = await _js.InvokeAsync<double>("getScrollTop", _desk);
++            if (top < 0) return;   // AT-55: the desk has left the page; the last scroll report is the place
+             Tabs.UpdateViewState(tab.Id, tab.CurrentPage, tab.Scale, top);
+         }
+         catch
+@@ -4926,7 +4936,7 @@
+         {
+             if (_js is not null)
+             {
+-                await _js.InvokeVoidAsync("dispose");
++                await _js.InvokeVoidAsync("dispose", _desk);   // AT-55: only if the module is still this desk's
+                 await _js.DisposeAsync();
+             }
+         }
+diff --git a/src/ChuvadiReader.Ui/wwwroot/css/app.css b/src/ChuvadiReader.Ui/wwwroot/css/app.css
+index df896dd6..22ef2b13 100644
+--- a/src/ChuvadiReader.Ui/wwwroot/css/app.css
++++ b/src/ChuvadiReader.Ui/wwwroot/css/app.css
+@@ -107,6 +107,18 @@ button { font-family: inherit; }
+     -webkit-user-select: text;
+ }
+ 
++/* N-9 (b), D-259: the words of a Word, Markdown or text file are selectable too, so a sentence can be copied and
++   selected words fill Find (RD39) — the document's own text only, not the viewer around it (line numbers stay
++   out). Excel keeps its own way (D-161): click a cell and its stored value in the value bar is selectable. */
++.dv-sheet,
++.dv-sheet *,
++.mdv-page,
++.mdv-page *,
++.sl-t {
++    user-select: text;
++    -webkit-user-select: text;
++}
++
+ .tb-spacer { flex: 1; }
+ .tb-controls { display: flex; align-items: center; gap: 8px; }
+ 
+diff --git a/src/ChuvadiReader.Ui/wwwroot/js/reader.js b/src/ChuvadiReader.Ui/wwwroot/js/reader.js
+index 4da5857e..01c13bba 100644
+--- a/src/ChuvadiReader.Ui/wwwroot/js/reader.js
++++ b/src/ChuvadiReader.Ui/wwwroot/js/reader.js
+@@ -314,10 +314,12 @@ export function init(deskEl, dotnetRef, newDocument) {
+         if (scrollTimer) return;
+         scrollTimer = setTimeout(() => {
+             scrollTimer = 0;
+-            invoke('OnScroll', scrollTarget ? scrollTarget.scrollTop : 0);
++            const top = scrollTarget ? scrollTarget.scrollTop : 0;
+             // A zoomed-in page is taller than the view, so scrolling within it crosses no visibility
+             // threshold; re-check the page here too.
+             if (performance.now() >= suppressUntil) { recordAnchor(); reportVisiblePage(); }
++            // AT-55: the place as a page and the way down it too, which a differently laid-out desk can come back to.
++            invoke3('OnScroll', top, anchor ? anchor.page : -1, anchor ? anchor.frac : 0);
+         }, 200);
+     };
+     deskEl.addEventListener('scroll', scrollHandler, { passive: true });
+@@ -1186,9 +1188,27 @@ async function landOnMatch(deskEl, index, top, left) {
+ }
+ 
+ export function getScrollTop(deskEl) {
++    // AT-55: a desk already taken out of the page (its Reader closing as the shell switches) reads 0; -1 says so.
++    if (deskEl && !deskEl.isConnected) return -1;
+     return deskEl ? deskEl.scrollTop : 0;
+ }
+ 
++// AT-55: back to a reading place given as a page (zero-based) and the way down it, as the scroll report records it.
++// Unlike scrollToPage (a jump, which leaves a little room above its target) the view's top edge goes exactly there,
++// so switching back and forth doesn't creep.
++export function restorePlace(deskEl, index, frac) {
++    const el = deskEl && deskEl.querySelector('[data-page="' + index + '"]');
++    if (!el) return false;
++    const snaps = /^(y|both|block)/.test(getComputedStyle(deskEl).scrollSnapType || '');
++    const f = !snaps && typeof frac === 'number' && frac > 0 ? Math.min(frac, 1) : 0;
++    const r = el.getBoundingClientRect(), d = deskEl.getBoundingClientRect();
++    suppressUntil = performance.now() + 400;
++    deskEl.scrollTop += (r.top - d.top) + f * r.height;
++    anchor = { page: index, frac: f };
++    anchorStale = false;
++    return true;
++}
++
+ export function setScrollTop(deskEl, top) {
+     if (!deskEl) return;
+     // Suppress the spy briefly so restoring position doesn't fire spurious page updates.
+@@ -1206,7 +1226,11 @@ export function selectedText() {
+     } catch (e) { return ''; }
+ }
+ 
+-export function dispose() {
++export function dispose(deskEl) {
++    // AT-55: a closing Reader whose desk this module no longer serves leaves it alone. When the shell switches
++    // (phone <-> tablet) the new Reader's desk can be set up before the old Reader's dispose arrives; tearing down
++    // then would take the new desk's scroll report, page drawing and gestures with it.
++    if (deskEl && scrollTarget && scrollTarget !== deskEl && scrollTarget.isConnected) return;
+     disableImageDrops();
+     teardownObservers();
+     if (scrollTarget && scrollHandler) scrollTarget.removeEventListener('scroll', scrollHandler);
+@@ -1310,6 +1334,10 @@ function invoke2(method, a, b) {
+     try { dotnet.invokeMethodAsync(method, a, b); } catch (e) { }
+ }
+ 
++function invoke3(method, a, b, c) {
++    try { dotnet.invokeMethodAsync(method, a, b, c); } catch (e) { }
++}
++
+ function teardownObservers() {
+     if (healTimer) { clearInterval(healTimer); healTimer = 0; }
+     if (lazy) { lazy.disconnect(); lazy = null; }
+diff --git a/tests/ChuvadiReader.Hosting.Tests/ChuvadiReader.Hosting.Tests.csproj b/tests/ChuvadiReader.Hosting.Tests/ChuvadiReader.Hosting.Tests.csproj
+index a4e1dce5..87794344 100644
+--- a/tests/ChuvadiReader.Hosting.Tests/ChuvadiReader.Hosting.Tests.csproj
++++ b/tests/ChuvadiReader.Hosting.Tests/ChuvadiReader.Hosting.Tests.csproj
+@@ -25,5 +25,6 @@
+     <None Include="..\..\src\ChuvadiReader.Ui\Pages\Reader.Shell.cs" Link="UiSources\Pages\Reader.Shell.cs" CopyToOutputDirectory="PreserveNewest" />
+     <None Include="..\..\src\ChuvadiReader.Ui\wwwroot\js\reader.js" LinkBase="UiSources\wwwroot\js" CopyToOutputDirectory="PreserveNewest" />
+     <None Include="..\..\src\ChuvadiReader.Ui\wwwroot\js\redact.js" LinkBase="UiSources\wwwroot\js" CopyToOutputDirectory="PreserveNewest" />
++    <None Include="..\..\src\ChuvadiReader.Ui\wwwroot\css\app.css" LinkBase="UiSources\wwwroot\css" CopyToOutputDirectory="PreserveNewest" />
+   </ItemGroup>
+ </Project>
+diff --git a/tests/ChuvadiReader.Hosting.Tests/EngineLedgerTests.cs b/tests/ChuvadiReader.Hosting.Tests/EngineLedgerTests.cs
+index abb9692a..cb67f1a2 100644
+--- a/tests/ChuvadiReader.Hosting.Tests/EngineLedgerTests.cs
++++ b/tests/ChuvadiReader.Hosting.Tests/EngineLedgerTests.cs
+@@ -132,6 +132,111 @@ public sealed class EngineLedgerTests : IDisposable
+         Assert.True(done());
+     }
+ 
++    // W-17 (D-260): the deaths of a read's engine and a writing job's engine are tied to their file too.
++
++    private static JobRequest Job(string name, string args) => new(name, args, JobState.Capture());
++
++    [Fact]
++    public async Task A_job_that_carries_its_file_is_known_by_its_bytes_and_refused_after_two_stops()
++    {
++        var bytes = "%PDF-hostile job"u8.ToArray();
++        var onDisk = Path.Combine(_dir, "same.pdf");
++        System.IO.File.WriteAllBytes(onDisk, bytes);
++        var ledger = new EngineLedger();
++        var deaths = new List<EngineDeath>();
++        ledger.Died += d => { lock (deaths) deaths.Add(d); };
++        var host = new DyingHost("");
++        var jobs = new EngineJobRunner(host, ledger);
++
++        var first = Assert.Throws<EngineStoppedException>(() => jobs.RunJob(Job("Mark", "{}"), bytes, "bad.pdf", default));
++        var second = Assert.Throws<EngineStoppedException>(() => jobs.RunJob(Job("Mark", "{}"), bytes, "bad.pdf", default));
++        await WaitFor(() => { lock (deaths) return deaths.Count == 2; });
++
++        Assert.Equal((1, 2), (first.Times, second.Times));
++        var death = deaths.Single(d => d.Times == 2);
++        Assert.Equal(("tool", "bad.pdf", (string?)null), (death.Purpose, death.FileName, death.FilePath));
++        Assert.Equal(EngineLedger.Fingerprint(onDisk), death.Fingerprint);   // the same value as the file on disk
++        await WaitFor(() => ledger.Refused.Contains(death.Fingerprint!));
++
++        // Refused now: a third try never reaches an engine, and the viewing side refuses the file with those bytes too.
++        var starts = host.Starts;
++        var third = Assert.Throws<EngineStoppedException>(() => jobs.RunJob(Job("Mark", "{}"), bytes, "bad.pdf", default));
++        Assert.Equal(("stopped", 2), (third.Reason, third.Times));
++        Assert.Equal(starts, host.Starts);
++        Assert.True(ledger.IsRefused(onDisk));
++        Assert.Equal(2, ledger.StopsOfPrint(death.Fingerprint!));
++    }
++
++    [Fact]
++    public void A_job_whose_bytes_were_refused_by_a_previous_worker_never_reaches_an_engine()
++    {
++        var bytes = "%PDF-refused elsewhere"u8.ToArray();
++        var ledger = new EngineLedger();
++        ledger.Seed([], [EngineLedger.Fingerprint(bytes)]);
++        var host = new DyingHost("");
++        var jobs = new EngineJobRunner(host, ledger);
++
++        var stop = Assert.Throws<EngineStoppedException>(() => jobs.RunJob(Job("Mark", "{}"), bytes, "bad.pdf", default));
++
++        Assert.Equal("stopped", stop.Reason);
++        Assert.Equal(0, host.Starts);
++    }
++
++    [Fact]
++    public async Task A_job_that_reads_the_file_its_request_names_is_known_by_that_path()
++    {
++        var bad = File("named.pdf", "%PDF-hostile named");
++        var ledger = new EngineLedger();
++        var deaths = new List<EngineDeath>();
++        ledger.Died += d => { lock (deaths) deaths.Add(d); };
++        var jobs = new EngineJobRunner(new DyingHost(""), ledger);
++        var args = System.Text.Json.JsonSerializer.Serialize(new PressArgs(bad, _dir, null, 0, default), JobJson.Default.PressArgs);   // as the wire writes it
++
++        Assert.Throws<EngineStoppedException>(() => jobs.RunJob(Job("Press", args), default, "named.pdf", default));
++        Assert.Throws<EngineStoppedException>(() => jobs.RunJob(Job("Press", args), default, "named.pdf", default));
++        await WaitFor(() => { lock (deaths) return deaths.Count == 2; });
++
++        Assert.Equal(2, ledger.StopsOf(bad));
++        Assert.All(deaths, d => Assert.Equal(bad, d.FilePath));
++        Assert.Equal(EngineLedger.Fingerprint(bad), deaths.Single(d => d.Times == 2).Fingerprint);
++        await WaitFor(() => ledger.IsRefused(bad));
++    }
++
++    [Fact]
++    public async Task A_read_is_known_by_the_file_it_reads_password_or_not()
++    {
++        var bad = File("read.pdf", "%PDF-hostile read");
++        var ledger = new EngineLedger();
++        var told = new TaskCompletionSource<EngineDeath>(TaskCreationOptions.RunContinuationsAsynchronously);
++        ledger.Died += d => { if (d.FilePath is not null) told.TrySetResult(d); };
++        using var reader = new EnginePdfReader(new DyingHost(""), new ChuvadiReader.Core.Reader.PageImages(), new Owner(), ledger);
++        var views = new EngineViews(reader);
++        var args = System.Text.Json.JsonSerializer.Serialize(new PathArgs(bad), ReadJson.Default.PathArgs);
++
++        var ex = Record.Exception(() => views.Read(new ReadRequest("PageCount", args, []), default));
++        Assert.True(ex is EngineStoppedException, ex?.ToString());
++        var death = await told.Task.WaitAsync(TimeSpan.FromSeconds(10));
++
++        Assert.Equal(("read.pdf", bad, 1), (death.FileName, death.FilePath, death.Times));
++        Assert.Equal(EngineLedger.Fingerprint(bad), death.Fingerprint);
++        Assert.Equal(1, ledger.StopsOf(bad));
++    }
++
++    [Theory]
++    [InlineData("{\"path\":\"/a/b.pdf\",\"folder\":\"/a\"}", "/a/b.pdf")]
++    [InlineData("{\"Path\":\"/a/b.pdf\"}", "/a/b.pdf")]
++    [InlineData("{\"Pages\":[]}", null)]
++    [InlineData("{\"Path\":\"\"}", null)]
++    [InlineData("[1,2]", null)]
++    [InlineData("not json", null)]
++    [InlineData("", null)]
++    public void A_requests_file_is_its_top_level_path(string args, string? expected) => Assert.Equal(expected, EngineViews.PathIn(args));
++
++    private sealed class Owner : IPageImageOwner
++    {
++        public string Current => "test";
++    }
++
+     /// <summary>Every engine it starts answers nothing and dies at once, saying <c>lastWords</c> ("" for a silent crash).</summary>
+     private sealed class DyingHost(string lastWords) : IParseEngineHost
+     {
+diff --git a/tests/ChuvadiReader.Hosting.Tests/FindBoxTypingTests.cs b/tests/ChuvadiReader.Hosting.Tests/FindBoxTypingTests.cs
+index 4811790f..e4500284 100644
+--- a/tests/ChuvadiReader.Hosting.Tests/FindBoxTypingTests.cs
++++ b/tests/ChuvadiReader.Hosting.Tests/FindBoxTypingTests.cs
+@@ -101,6 +101,39 @@ public class FindAgainHighlightsTests
+     }
+ }
+ 
++/// <summary>D-259: the viewers' Find (Word, Excel, Markdown, text) keeps its words when it is closed, as the PDF's does,
++/// so WT-40 (a) brings them back highlighted; closing still takes the highlights and the count away.</summary>
++public class ViewerFindKeepsItsWordsTests
++{
++    [Fact]
++    public void Closing_the_viewers_find_keeps_the_words_and_clears_the_search()
++    {
++        var shell = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "UiSources", "Pages", "Reader.Shell.cs")).ReplaceLineEndings("\n");
++        var close = shell[shell.IndexOf("private void CloseViewerFind()", StringComparison.Ordinal)..];
++        close = close[..close.IndexOf("\n    }", StringComparison.Ordinal)];
++        Assert.DoesNotContain("_viewerFindInput = ", close);
++        Assert.Contains("_viewerFind = null;", close);
++        Assert.Contains("_viewerFindCount = 0;", close);
++    }
++}
++
++/// <summary>N-9 (b), D-259: the words of a Word, Markdown or text file can be selected (copy, and Find filled from the
++/// selection); the app around them still can't, and a text file's line numbers stay out.</summary>
++public class ViewerTextSelectableTests
++{
++    [Fact]
++    public void Only_the_documents_own_text_is_selectable()
++    {
++        var css = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "UiSources", "wwwroot", "css", "app.css")).ReplaceLineEndings("\n");
++        Assert.Contains(".shell {\n    user-select: none;", css);
++        var rule = css[css.IndexOf(".dv-sheet,\n", StringComparison.Ordinal)..];
++        rule = rule[..(rule.IndexOf('}') + 1)];
++        foreach (var sel in new[] { ".dv-sheet,", ".dv-sheet *,", ".mdv-page,", ".mdv-page *,", ".sl-t {" }) Assert.Contains(sel, rule);
++        Assert.Contains("user-select: text;", rule);
++        Assert.DoesNotContain(".sl-n", rule);
++    }
++}
++
+ /// <summary>AT-43: Split says why a chosen file wasn't taken while no file is in (its status line was only drawn
+ /// once a file was in, so the WT-32 sentence never showed).</summary>
+ public class SplitStatusTests
+diff --git a/tests/ChuvadiReader.MobileUi.Preview/PreviewServices.cs b/tests/ChuvadiReader.MobileUi.Preview/PreviewServices.cs
+index f5168c8e..e3c570a8 100644
+--- a/tests/ChuvadiReader.MobileUi.Preview/PreviewServices.cs
++++ b/tests/ChuvadiReader.MobileUi.Preview/PreviewServices.cs
+@@ -13,6 +13,8 @@ namespace ChuvadiReader.MobileUi.Preview;
+ /// (<paramref name="web"/>: server-side, no folders, account menu — for checking portal wording).</summary>
+ public sealed class PreviewPlatform(FormFactor formFactor, bool web = false, bool linux = false) : IPlatformInfo
+ {
++    private FormFactor formFactor = formFactor;
++
+     private WindowButtonLayout? _layout = linux ? GtkLayout("appmenu:minimize,maximize,close") : null;
+ 
+     public PlatformKind Kind => web ? PlatformKind.Web
+@@ -47,7 +49,16 @@ public sealed class PreviewPlatform(FormFactor formFactor, bool web = false, boo
+ 
+     public FormFactor FormFactor => formFactor;
+ 
+-    public event Action? FormFactorChanged { add { } remove { } }
++    /// <inheritdoc />
++    public event Action? FormFactorChanged;
++
++    /// <summary>AT-55: stands in for Android's fold or split-screen past 600 dp, which switches the phone and tablet
++    /// shells in the same process (POST /__preview/form-factor).</summary>
++    public void SetFormFactor(FormFactor value)
++    {
++        formFactor = value;
++        FormFactorChanged?.Invoke();
++    }
+ 
+     public InputKinds Input => formFactor switch
+     {
+diff --git a/tests/ChuvadiReader.MobileUi.Preview/Program.cs b/tests/ChuvadiReader.MobileUi.Preview/Program.cs
+index 79af403e..4f8e728f 100644
+--- a/tests/ChuvadiReader.MobileUi.Preview/Program.cs
++++ b/tests/ChuvadiReader.MobileUi.Preview/Program.cs
+@@ -125,6 +125,13 @@ foreach (var extra in (Environment.GetEnvironmentVariable("CHVD_OPEN") ?? "").Sp
+     first = await tabs.OpenAsync(extra, Path.GetFileName(extra), DocumentFormatExtensions.FromPath(extra));
+ }
+ 
++// POST /__preview/form-factor?ff=phone|tablet: the window crosses 600 dp in the same process (AT-55).
++app.MapPost("/__preview/form-factor", (string ff) =>
++{
++    platform.SetFormFactor(ff == "tablet" ? FormFactor.Tablet : FormFactor.Phone);
++    return Results.Ok(new { ff });
++});
++
+ // POST /__preview/back: the Android Back gesture, as the host raises it (D-234, AT-44).
+ app.MapPost("/__preview/back", () => Results.Ok(new { took = lifecycle.Back(), backs = lifecycle.BackCount, homes = lifecycle.HomeCount }));
+ 
