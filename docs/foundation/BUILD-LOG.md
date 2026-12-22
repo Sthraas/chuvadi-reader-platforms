@@ -1902,3 +1902,30 @@ Checked each against the code as it is now:
 - **Mobile UI's own `shellswitch.py` on piece 2:** the only edit was the preview endpoint name, to `form-factor?ff=`. It ran on an 8-page PDF, page 5, in Chromium. Window first: 0 of 10 switches lost the page. Shell first: 0 of 6 lost it. The page read 5 at 1 s, 4 s and 10 s every time.
 - **Preview clash to settle:** both chats added the same test hook to `tests/ChuvadiReader.MobileUi.Preview`, under different names: piece 2's `POST /__preview/form-factor?ff=` and Mobile UI's `POST /__preview/formfactor?to=`. When Mobile UI takes patch 49, it keeps piece 2's hook and points `shellswitch.py` at `form-factor?ff=`.
 - **Web UI** (3cb7b4d8) checked piece 2 on the portal: 6 of 6 OK in Chromium, Firefox and WebKit, and 6 of 6 fail without it.
+
+### 161. Patch 49, piece 3: W-17 (D-260), the engine deaths of reads and writing jobs are tied to their file (22 Dec)
+- **The decision (D-260, Arun took (a)):**
+  - `EngineViews.Read` passes the file's path.
+  - `EngineJobRunner.RunJob` fingerprints the job's bytes.
+  
+  With both, a file that stops those engines is counted and refused too. The options note is `docs/coordination/proposals/W-17-engine-deaths-with-the-file.md`.
+- **The change (Hosting only; no Core interface or caller changed):**
+  - **Reads:** `EngineViews.Read` sends the read's file with it. That is the top-level `path` of its arguments, which every read has (`PathArgs`, `SignatureArgs`, `SearchFileArgs`, `LockFactsArgs`), or the password key as before. The test caught that the wire writes `path` in camel case.
+  - **Jobs that carry their file** (Mark, Outline, Stamp): known by the SHA-256 of those bytes. That is the same value the file on disk gives, so a refusal holds across viewing and jobs both ways.
+    - The fingerprint is worked out only when needed: before the job when something is refused, and after a death.
+    - New: `EngineLedger.Fingerprint(ReadOnlySpan<byte>)`, `StopsOfPrint`, `IsRefusedPrint`.
+    - New: `EngineConnection.SendAsync(..., print)`.
+    - `NoteDeath` counts such bytes under their fingerprint. `EngineDeath.FilePath` is then null and `Fingerprint` is set.
+  - **Jobs that read the file their request names** (Press and the like, through `path`): known by that path, as a viewed file is.
+  - **Compose** (several files) names no single file and stays unlinked.
+  - **One limit:** stops are counted per path or per fingerprint, so one stop while viewing plus one in a job with the same bytes doesn't reach "twice" by itself. Once refused either way, the file is refused everywhere.
+- **Tests (`EngineLedgerTests`, 6 new tests, 11 cases counting the theory's rows):**
+  - a job carrying bytes: stopped twice → refused, fingerprint equal to the file's, the third try starts no engine, and the viewing side refuses the same file;
+  - bytes seeded as refused by an earlier worker never start an engine;
+  - a job naming its file: counted and refused by path;
+  - a read with no password: tied to its file and fingerprint;
+  - `PathIn` on six argument shapes.
+  
+  Without the wiring in `RunJob` and `Read`, 4 of the new tests fail; with it, 18 of 18, run three times.
+- **Proof:** both solutions build with 0 warnings. Tests pass twice: Hosting 237, Core 547 of 557 (10 skipped), WebUi 61, Mobile 16.
+- **For Web:** a job's death now reaches `Died` with a fingerprint (and a path when its request named one), so the gateway can keep job refusals as it keeps viewing ones.

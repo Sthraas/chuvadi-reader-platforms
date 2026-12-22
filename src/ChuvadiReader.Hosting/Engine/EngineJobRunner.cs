@@ -23,6 +23,12 @@ public sealed class EngineJobRunner(IParseEngineHost host, EngineLedger? ledger 
         using var engine = new EngineConnection(host, host.Profile.Limits with { Purpose = "tool" }, ledger);   // deaths and back-off shared with the viewing engine   // the platform contract's name for a writing job's engine
         var payload = EngineJobs.Pack(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(request, JobJson.Default.JobRequest), data.Span);
         Jobs++;   // refused or failed jobs ran there too
-        return engine.SendAsync(EngineWire.RunJob, payload, JobLimit, fileName, cancellationToken).GetAwaiter().GetResult();
+        // W-17 (D-260): a job's file is known, so one that stops job engines is counted and refused as a viewed one is.
+        // A job that carries its file is known by its bytes' fingerprint (the same value its file on disk gives); one that
+        // reads a file named in its request ("Path") by that path. A job over several files (Compose) names none.
+        var bytes = data;
+        Func<string>? print = data.IsEmpty ? null : () => EngineLedger.Fingerprint(bytes.Span);
+        var path = data.IsEmpty ? EngineViews.PathIn(request.Args) : null;
+        return engine.SendAsync(EngineWire.RunJob, payload, JobLimit, fileName, cancellationToken, path, print).GetAwaiter().GetResult();
     }
 }
