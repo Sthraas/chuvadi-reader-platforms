@@ -901,3 +901,8 @@ F-03 PASS on both with the input events recorded (one insertText per letter, no 
 - **F-12 on both phones: my step.** Back went Home because nothing was open: the ⋮ tap didn't open the sheet this time. It now takes a screenshot and taps the ⋮ itself if nothing opened.
 - **tablet-35:** "Pixel Launcher isn't responding" again: F-01a's picker didn't open and F-02/F-03 followed from that (environment). **AT-55 (new, watching):** during that dialog a resize to a third showed page 1 instead of 5. Round 32b re-runs window and function on tablet-35.
 - **Round 32's build is fit for Arun's device run** (https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/51003702862 › Artifacts › android-packages), with AT-54 and AT-55 listed as watching.
+
+## Round 32b (run 51023931822): tablet-35 + phone-36 — window, function — platform/android cedc50d
+- **AT-55 confirmed as the app (S2):** phone-36, page 5 → a wider window (tablet shell) → page 1, same process (pid 4317), no system dialog. With R32's tablet-35 (third → phone shell → page 1), the page is lost whenever the shell switches. **Correction:** D-07b had started on page 1 in every earlier round (my step didn't move the page), so those passes didn't test this; fixed, with a setup check.
+- **tablet-35:** function 25/25, window 5/5 (but started on page 1 again: the new setup check covers it), stock gate PASS; no launcher dialog this time.
+- **F-12 phone-36 PASS** on the second tap: the first ⋮ tap again opened nothing (screenshot `function/14-f12-more-not-open.png`: the Reader, no sheet); the direct tap on ⋮ did. Watching whether a first tap after Find is lost (2 of 3 phone runs).

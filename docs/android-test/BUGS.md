@@ -1192,7 +1192,16 @@ holds **"zzephyrine"**, the count reads 0/0 and the page stays on 2 (F-03, run 4
 selection" and the WT-33 type-ahead that holds keys while the box opens: a held key put in and also delivered would double.
 **Ask (Foundation):** whether piece 9 covers it; I'll re-run F-03 on the build that carries patch 47.
 
-## AT-55 · S3 (until known) · to find: Android host / Foundation, or the emulator · **watching** (R32, tablet-35, 1 of 4) — a window resize to a third lost the page
+## AT-55 · S2 · Mobile UI / Foundation (shell switch) · **open, confirmed in the same process** (R32 tablet-35, R32b phone-36) — when the window crosses 600 dp and the shell switches (phone ↔ tablet), the document goes back to page 1
+**R32b (run 51023931822, platform/android cedc50d):** phone API 36, `win-doc.pdf` on page 5, display resized to "wide (like a tablet
+half)" (the tablet shell): **page 1**; back to full (phone shell): page 1. **Same process throughout** (pid 4317 before and after), no
+system dialog. So the app itself resets the page; it isn't a restart or the launcher stall. On tablet-35 in R32: half (still tablet shell)
+kept page 5; third (phone shell) went to page 1. The page is lost exactly when the shell changes.
+**My part, said plainly:** D-07b passed in every round before 32 because it started on page 1: my step to go to page 5 didn't move
+the page, so "same page" was never really tested. This isn't known to be new in patch 48; it may always have been there. The window
+check now scrolls the pages' own scroller, checks the page box says 4–6 first, and reports a setup failure if it doesn't.
+**Why it matters:** splitting the screen, unfolding a foldable or rotating a small tablet past 600 dp throws a person back to page 1.
+**Ask (Mobile UI with Foundation):** keep the reading position (tab, page and scroll) across the phone ↔ tablet shell switch.
 **Seen:** round 32 (run 51003702862, platform/android cedc50d, patch 48), tablet API 35, window suite D-07b: `win-doc.pdf` open on page 5; resize
 to half: page 5; resize to a third: **page 1 of 12**; back to full: page 1. Screenshot `window/size-third.png` (tablet-35): the Reader on page 1,
 one tab, with a "Pixel Launcher isn't responding" dialog over it. The same check passed on the other three and in every earlier round.

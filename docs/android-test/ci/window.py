@@ -60,9 +60,17 @@ open_with(uri, wait=True)
 cdp.wait("document.querySelectorAll('.rpage svg').length > 0", 40)
 time.sleep(2)
 # go to page 5 so "same page" means something
-cdp.js("(() => { const p = document.querySelectorAll('.rpage')[4]; if (p) p.scrollIntoView(); })()")
-time.sleep(2)
+# R32b: rounds before 32 started this check on page 1 (my scrollIntoView didn't move the page), so "same page" was
+# never really tested. Scroll the element that scrolls the pages, check the page box says 4-6, and say so if not.
+for _ in range(3):
+    cdp.js("(() => { const pg = document.querySelectorAll('.rpage')[4]; if (!pg) return; let e = pg.parentElement;"
+           " while (e && !(e.scrollHeight > e.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(e).overflowY))) e = e.parentElement;"
+           " if (e) e.scrollTop += pg.getBoundingClientRect().top - e.getBoundingClientRect().top + 4; else pg.scrollIntoView(); })()")
+    time.sleep(2)
+    if 4 <= (state().get("page") or 0) <= 6:
+        break
 s0 = state()
+R.check("D-07 setup: the document is on page 5 (±1) before the window changes", 4 <= (s0.get("page") or 0) <= 6, {"start_page": s0.get("page")})
 shot("start")
 
 # 1. Display size changes: the same configuration change a split-screen half or a third produces for the app.
