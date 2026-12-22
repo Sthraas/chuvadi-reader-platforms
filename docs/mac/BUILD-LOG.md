@@ -963,3 +963,5 @@ out.
   text selectable and Find keeps its words (piece 1), the reading place on a phone/tablet switch (piece 2), and W-17:
   a file whose reads stop the engine is refused afterwards (piece 3, `EngineLedger`). Its diff over pr48 is
   `docs/mac/trial-patch-49.patch`, tried on the runner with the engine on (the default now).
+  - Run 51177788444 did not run: the build job never got an arm64 runner ("not acquired … even after multiple
+    attempts"), so nothing was built or tested. One retry at about 05:30 IST, well before Mac Test's 08:00 retry.
