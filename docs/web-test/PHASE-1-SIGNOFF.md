@@ -1,5 +1,7 @@
 # Web — what remains for a Phase 1 sign-off (Web Test chat)
 
+> **23 Dec 2026 — SIGNED OFF on `platform/web` d56ea67f (WT-41, W-16 (a), D-260).** WT-41 fixed (break page: "ready in N seconds; this page tries again by itself", no clock time); clean build with NuGet audit on; full regression clean in four engines after by-hand re-runs. No open Web bugs. Caveats: W-4 end to end (Foundation's W-17 (a)), W-6 for the real host.
+
 > **22 Dec 2026 — SIGNED OFF on `platform/web` 2c8bd0d3 (patch 48, Reader main a14b137, D-259).** WT-40 fixed (Ctrl F after a search highlights the old words); clean build with NuGet audit on; full regression clean in four engines. Open: WT-41 (Low; with Arun as Web's W-16). Caveats as before: W-4 end to end (Foundation's W-17 options with Arun), W-6 for the real host.
 
 > **21 Dec 2026 (evening) — SIGNED OFF on `platform/web` 1d946b87 (W-3, W-4, W-6 on patch 47).** Clean build; W-3 passes end to end (short-break page, others unaffected, back by itself); full regression clean in four engines. **Caveats:** W-4 (a file that stopped the reader twice is refused) is covered by Web's unit tests but not yet shown end to end on the portal — my way of stopping the engine didn't carry the file's fingerprint; asked Web for a way. W-6 (the worker's kernel cap) needs cgroup v2: the real host (W-5). Open: WT-40, WT-41 (Low; decision items 6 and 7).
