@@ -37,7 +37,9 @@ with sync_playwright() as p:
     check("AT-53 the count shows promptly (under 2 s)", shown is not None and shown < 2, shown and round(shown, 2))
     pg.keyboard.press("Escape"); pg.wait_for_timeout(600); pg.mouse.click(700, 500); pg.wait_for_timeout(400)
     pg.keyboard.press("Control+f"); pg.wait_for_timeout(1500); st = pg.evaluate(STATE)
-    print(f"INFO [{BR}] Ctrl F again after a search: box {st} (whole old text selected = typing replaces it)", flush=True)
+    check("WT-40 Ctrl F again after a search: the old words come back highlighted", st and st["v"] == "Line 5:" and st["f"] and st["s"] == 0 and st["e"] == len(st["v"]), st)
+    pg.keyboard.type("page", delay=40); pg.wait_for_timeout(500); st2 = pg.evaluate(STATE)
+    check("WT-40 ... so typing replaces them", st2 and st2["v"] == "page", st2)
     pg.fill(BOX, ""); pg.keyboard.press("Escape"); pg.wait_for_timeout(600)
     # M-36
     def m36(label, cdp=None):
