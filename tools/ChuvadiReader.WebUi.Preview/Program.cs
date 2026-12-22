@@ -43,4 +43,11 @@ app.MapGet("/" + ChuvadiReader.Core.Reader.PageImages.PathPrefix + "{file}", (st
     http.Response.Headers.CacheControl = "private, no-store";
     return Results.Bytes(png, "image/png");
 });
+// AT-55: the window crosses the phone / tablet width and the shell switches in the same circuit, as on the real portal.
+app.MapPost("/_preview/form-factor", (string ff, IPlatformInfo platform) =>
+{
+    if (platform is not PreviewPlatformInfo preview) return Results.BadRequest("web preview only");
+    preview.SetFormFactor(ff switch { "phone" => FormFactor.Phone, "tablet" => FormFactor.Tablet, _ => FormFactor.Desktop });
+    return Results.Ok(new { ff });
+});
 app.Run();

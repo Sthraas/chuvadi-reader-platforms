@@ -106,9 +106,19 @@ internal sealed class FakeSangamAccount(IServiceProvider services) : IAccount
 internal sealed class PreviewPlatformInfo(PlatformKind kind, FormFactor formFactor, InputKinds input, ShellChrome chrome,
     PlatformCapabilities capabilities, IKeyLabels keys) : IPlatformInfo
 {
+    private FormFactor formFactor = formFactor;
     public PlatformKind Kind => kind;
     public FormFactor FormFactor => formFactor;
-    public event Action? FormFactorChanged { add { } remove { } }
+    public event Action? FormFactorChanged;
+
+    /// <summary>AT-55: stands in for the real Web host's switch when the browser window crosses the phone or tablet
+    /// width (WebPlatform.Update raises FormFactorChanged), so the shell rebuilds in the same circuit
+    /// (POST /_preview/form-factor?ff=phone|tablet|desktop).</summary>
+    public void SetFormFactor(FormFactor value)
+    {
+        formFactor = value;
+        FormFactorChanged?.Invoke();
+    }
     public InputKinds Input => input;
     public ShellChrome Chrome => chrome;
     public PlatformCapabilities Capabilities => capabilities;
