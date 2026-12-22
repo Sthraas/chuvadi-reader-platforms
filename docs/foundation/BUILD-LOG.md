@@ -1858,3 +1858,7 @@ Checked each against the code as it is now:
 ### 156. Patch 48 opened as PR #42 (D-258, 22 Dec 03:10 IST) (22 Dec)
 - **Arun opened patch 48 as Reader PR #42** (head c12b865b) and confirmed both calls taken on leans (D-258): WT-40 (a) stays (piece 3); M-34's macOS 26 remainder is a known VoiceOver limitation for this release, with no code. M-30 and AT-54 stay for a later patch once the readings say more.
 - Nothing is added to platform-foundation-48 now. When it is merged: a plain merge of Reader main into this branch, logged.
+
+### 157. Took Reader main a14b137: patch 48 merged (PR #42, D-259, 22 Dec 12:42 IST) (22 Dec)
+- **The merge:** a plain merge. Main's code is patch 48 (platform-foundation-48 c12b865b) file for file, so only the build log conflicted; it resolved to this branch.
+- **Open after 48:** M-30 (needs Mac Test's v7 on Intel with the rail event log); AT-54 (real-device reading). W-17 (Web: engine deaths linked to the file for `EngineViews.Read` and `EngineJobRunner.RunJob`, the gap flagged in section 143) is with Arun.
