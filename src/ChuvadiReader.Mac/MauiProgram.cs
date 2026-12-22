@@ -64,7 +64,7 @@ public static class MauiProgram
         services.AddSingleton<IShare, MacShare>();
         services.AddSingleton<IHostNotices, MacHostNotices>();
         services.AddSingleton<IPrintService, MacPrintService>();
-        // D-202 C1 (engine step 4): registered always, on only with CHVD_MAC_ENGINE=1 until the step is approved.
+        // D-202 C1 (engine step 4): the engine is on; CHVD_NO_ENGINE=1 reads in the app instead.
         services.AddSingleton<IParseEngineHost, MacParseEngineHost>();
 
         services.AddSingleton<MacWindowControls>();

@@ -21,8 +21,8 @@ on:
         description: 'Runners that test the built app (a JSON list).'
         required: false
         default: '["macos-26","macos-15","macos-15-intel","xcode-27"]'
-      mac_engine:
-        description: 'D-202 C1 trial: run every smoke phase with the Mac engine host on (CHVD_MAC_ENGINE=1). Off by default.'
+      mac_no_engine:
+        description: 'Comparison only: run every smoke phase reading in the app (CHVD_NO_ENGINE=1), as before engine step 4.'
         type: boolean
         required: false
         default: false
@@ -294,7 +294,7 @@ jobs:
       - name: Smoke run (files, menu bar, window, quit)
         if: ${{ !cancelled() }}
         run: |
-          if [ "${{ inputs.mac_engine }}" = "true" ]; then export CHVD_MAC_ENGINE=1; fi
+          if [ "${{ inputs.mac_no_engine }}" = "true" ]; then export CHVD_NO_ENGINE=1; fi
           .github/scripts/mac-smoke.sh "$APP" 2>&1 | tee smoke-checks.txt
           RC=${PIPESTATUS[0]}
           {

@@ -17,12 +17,12 @@
 # Every check runs; the script fails at the end if any failed. Log: smoke-files.log.
 set -u
 APP="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
-# D-202 C1: CHVD_MAC_ENGINE=1 in the runner's environment runs every phase with the Mac engine host on.
+# D-202 C1: the engine is on by default; CHVD_NO_ENGINE=1 in the runner's environment runs every phase reading in the app.
 ENGINE_ARGS=()
 # The app's own processes, not its engines (the same program started with --chvd-engine…, D-202). Quit checks still
 # count every process: an engine must end with the app.
 app_pids() { ps -axo pid=,args= | grep -F "$APP/Contents/MacOS/$EXE" | grep -v -e "--chvd-engine" -e "grep" | awk '{print $1}'; }
-if [ "${CHVD_MAC_ENGINE:-}" = "1" ]; then ENGINE_ARGS=(--env CHVD_MAC_ENGINE=1); echo "== engine host ON for every launch"; fi
+if [ "${CHVD_NO_ENGINE:-}" = "1" ]; then ENGINE_ARGS=(--env CHVD_NO_ENGINE=1); echo "== engine OFF for every launch (reading in the app)"; fi
 LOG="$PWD/smoke-files.log"
 BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")
 EXE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist")
@@ -217,6 +217,13 @@ native_watch() {
     sleep 0.3
   done
 }
+
+# Engine step 4: a plain launch reads its PDFs in the engine (on by default), unless the run asked for the app.
+if [ "${CHVD_NO_ENGINE:-}" = "1" ]; then
+  grep -q "engine-start .*purpose=view" "$LOG" && fail "engine started although CHVD_NO_ENGINE=1" || pass "engine off on request (CHVD_NO_ENGINE=1)"
+else
+  grep -q "engine-start .*purpose=view" "$LOG" && pass "engine on by default: the Open-panel launch read its PDFs in the engine" || fail "engine not started by a plain launch (on by default)"
+fi
 
 # --- M-18 / D-154: WebKit's content process ends → the same screen comes back, with a message and a log entry ----
 wcrep() { ls "$HOME/Library/Logs/DiagnosticReports" /Library/Logs/DiagnosticReports 2>/dev/null | grep -c "WebContent" || true; }
@@ -648,7 +655,7 @@ done; done
 
 # --- D-202 C1: the kit's crash proofs against the Mac engine host (on for this launch only) ---------------------
 LOG="$PWD/smoke-enginehost.log"; : > "$LOG"
-open -n --env CHUVADI_SMOKE=1 --env CHUVADI_SMOKE_ENGINEHOST=1 --env CHVD_MAC_ENGINE=1 --stdout "$LOG" --stderr "$LOG" -a "$APP"
+open -n --env CHUVADI_SMOKE=1 --env CHUVADI_SMOKE_ENGINEHOST=1 --stdout "$LOG" --stderr "$LOG" -a "$APP"
 wait_for 'CHUVADI enginehost done' 300 || fail "engine host proofs did not finish"
 echo "--- engine host proofs"; grep -E "CHUVADI (enginehost|engine-start|engine-over-limit)" "$LOG" | sed -E 's/^.*CHUVADI //' | cut -c1-200
 eh() { grep -qE "CHUVADI enginehost $1" "$LOG"; }

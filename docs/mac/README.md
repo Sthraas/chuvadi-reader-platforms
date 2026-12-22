@@ -102,4 +102,7 @@ Needed for a normal double-click install with no warning:
   (16 Nov): the Mac builds from the repo `global.json` as pushed on the `xcode-27` runner; minimum macOS 14.
 - D-202 (18 Nov): the parse engine on the Mac is the app's own program started again in engine mode (C1), started in
   the background (E1); Mac comes at engine step 4. Measurements: `docs/mac/D-198-helper-process-on-mac.md`.
+- D-249 (14 Dec): engine memory cap option (c), a 1536 MB Mono heap cap baked into the app plus the engine's watched
+  limit. D-259 (22 Dec): engine step 4 on the Mac, **the engine is on by default** with patch 48; `CHVD_NO_ENGINE=1`
+  reads in the app instead (the workflow's `mac_no_engine` input runs every smoke phase that way).
 - Open questions for Arun, with options and lean: `docs/mac/DECISIONS-FOR-ARUN.md`.

@@ -9,7 +9,7 @@ using ChuvadiReader.Platform;
 namespace ChuvadiReader.Mac.Platform;
 
 /// <summary>
-/// D-202 C1, engine step 4 on the Mac — **off unless <c>CHVD_MAC_ENGINE=1</c>** until the step is approved and Arun
+/// D-202 C1, engine step 4 on the Mac — **on by default** (step 4 approved after Mac Test's sign-off; was off unless CHVD_MAC_ENGINE=1) and Arun
 /// has chosen the memory cap (DECISIONS-FOR-ARUN item 1). The engine is this app's own program started again with
 /// <see cref="Switch"/>; <c>Program.Main</c> sends it to <see cref="RunEngine"/> before UIKit starts, so it has no
 /// window and no Dock icon. What the runners showed (docs/mac/D-198-helper-process-on-mac.md §0) decides the shape:
@@ -29,10 +29,9 @@ internal sealed class MacParseEngineHost : IParseEngineHost
     public const string Switch = "--chvd-engine";
     private static readonly object SpawnGate = new();
 
-    /// <summary>On only when asked (CHVD_MAC_ENGINE=1), and not when CHVD_NO_ENGINE=1 asks to read in the app.</summary>
+    /// <summary>On, unless the kit's CHVD_NO_ENGINE=1 asks to read in the app.</summary>
     public bool HasEngine =>
-        Environment.GetEnvironmentVariable("CHVD_MAC_ENGINE") == "1"
-        && Environment.GetEnvironmentVariable("CHVD_NO_ENGINE") != "1"
+        Environment.GetEnvironmentVariable("CHVD_NO_ENGINE") != "1"
         && Environment.ProcessPath is { } self && File.Exists(self);
 
     /// <summary>Extra environment for the engine (the crash proofs set CHVD_ENGINE_TESTS).</summary>

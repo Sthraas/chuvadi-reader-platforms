@@ -948,3 +948,9 @@ out.
   remainder (macOS 26 VoiceOver, WebKit keeps the stand-in pointer pressed; Apple). M-33 is listed as a known Apple
   issue (not seen on d8447986). M-31, M-32 and M-36 closed. Next on the Mac: engine on by default
   (`engine-on-by-default.patch`, green on all four with patches 47 and 48), waiting for the coordinator's go.
+- **22 Dec, 12:45 IST — patch 48 taken in, and the engine on by default (D-259, Arun's option (b)).** Reader main
+  a14b137 (PR #42) = `platform/foundation-pr48` c12b865b (same tree). platform/mac rebased onto it;
+  `engine-on-by-default.patch` applied and deleted, `trial-patch-48.patch` deleted. `MacParseEngineHost.HasEngine` is
+  on unless `CHVD_NO_ENGINE=1`; the workflow input is now `mac_no_engine`; the smoke checks that a plain launch reads
+  its PDFs in the engine. Both were green on all four runners as trials (runs 50843778932, 50843801113). CI as pushed:
+  next entry.
