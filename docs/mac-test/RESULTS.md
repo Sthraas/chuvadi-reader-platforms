@@ -106,6 +106,7 @@ Reader coordinator, 12:42 IST: patch 48 merged into Reader main as a14b137 (PR #
 - **Harness trial 50998357376** (d8447986 + Mac's trial patch 48 + engine-on patch, runner-only): **macOS 15 and 15-Intel all pass** — one engine (`--chvd-engine 3 6 view`, already up at Home), one app process, page drawn, no engine after Quit; WT-40 (a) 2/2 (`page` shown on reopen, typing gives `five`); ten files 6/6; M-36 6/6; M-34 3/3; rails 250/250 (engines did not upset the counts); P29; P26 (Intel P26 pass: tally 14 pass / 3 fail). macOS 26 leg not acquired. No crash reports.
 - Sign-off series on cbdfa614: p48, shared, all, m30, p42.
   - only=p48 51027541488: **macOS 26 and 15-Intel all pass** (engine: one engine `--chvd-engine 3 6 view`, one app process, page drawn, none after Quit; WT-40 (a) 2/2; ten files 6/6; M-36 6/6; M-34 3/3; rails 250/250; P29; P26). macOS 26 P26 control step: `0 shapes` = the known M-34 remainder, unchanged with the engine on. Intel P26 pass: tally 15 pass / 3 fail. No crash reports (engine included). macOS 15 leg not acquired → p48 again at the end.
+  - only=shared 51048673160: **macOS 15 and 15-Intel 10 cases, 9 pass + M-27 info = the d8447986 baseline** (P26 on Intel pass: tally 16 pass / 3 fail). No crash reports. macOS 26 leg not acquired → shared again at the end.
 
 ## SIGN-OFF — platform/mac d8447986 (22 Dec 2026, patches 44–47 = Reader main 263d085, D-255)
 
