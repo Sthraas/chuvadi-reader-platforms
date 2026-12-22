@@ -1691,3 +1691,165 @@ Checked each against the code as it is now:
 ### 133. Took Reader main 5b1efb8: patch 44 merged (PR #38, D-250) (14 Dec)
 - **The merge:** a plain merge, no rebase or force. Reader main's code equals this branch's patch 44 state (2f12320a) file for file, so every conflict resolved to this branch: the build log, and `ProcessParseEngineHost` where patch 45's `AfterStart` sits beside patch 44's profile. The merge changes no code here.
 - **Patch 45's PR branch** (platform-foundation-45) takes 5b1efb8 the same way, so it opens against main showing only patch 45.
+
+### 134. Patch 46, piece 1: the greeting name is kept with the appearance settings (D-251) (14 Dec)
+- **Decision (D-251, as D-247 said):** on the portal the greeting name lives in the person's browser with the appearance settings, not with the session.
+- **The change:**
+  - `AppearanceSettings.Keys` gains `name` (`UserProfileService.StorageKey`).
+  - `UserProfileService` routes its storage through `AppearanceSettings.Route` with the host's `IAppearanceStorage` (an optional parameter, as `ThemeService` and `PreferencesService` have).
+  - Desktop hosts are unchanged: their store isn't apart, so everything stays where it was.
+- **Proof:** `AppearanceStorageTests`: the key list now includes `name`, and a greeting name set on a host that keeps appearance apart goes to the browser store and not to the session's. Hosting 206 of 206; the profile tests 6 of 6.
+
+### 135. Patch 46, piece 2: the portal's Settings footer says what is kept, "Appearance is saved in this browser" (Web UI N-7 (b), D-250 (1)) (14 Dec)
+- **Why:** the footer shows under every Settings page, but on the portal only appearance (and, from piece 1, the greeting name) is kept in the browser. "Saved in this browser" read as if every setting were.
+- **The change (Web UI's exact diff, `docs/web-ui/proposal/web-ui-n7-settings-footer-appearance.patch`; Web UI owns the text):** `PlatformText.SettingsSaved` reads "Appearance is saved in this browser" on the portal; the desktop apps keep "Changes save automatically".
+- **Proof:** `PortalWordingTests` (Web UI's update), WebUi 61 of 61; Platforms solution 0 warnings.
+
+### 136. Took Reader main 172d177: patch 45 merged (PR #39, D-252) (14 Dec)
+- **The merge:** a plain merge. Reader main's code equals this branch's patch 45 state (5d759a11) file for file, so only the build log conflicted; it resolved to this branch. Patch 46's pieces 1 and 2 sit on top unchanged.
+
+### 137. Patch 47, piece 1: an engine document's close counts what it held in the app, as the app's own reader does (Linux finding 8, 36c) (14 Dec)
+- **The fault (Linux finding 8, CI x64 on patch 45):** 36c failed. The app kept 102 MB 91 s after closing the 5-sheet drawing, against its 100 MB line, with no memory relief pass.
+  - `EngineSession` asked for relief when the bytes it *received* reached 64 MB.
+  - The app keeps the drawing as .NET text (two bytes a character) plus its pictures, so a drawing received as somewhat under 64 MB held about 100 MB, and nothing was asked.
+- **The change (Linux's option A, its lean):** `EngineSession` counts each page and thumbnail as the app's own reader counts it, the drawing's characters × 2 plus its pictures' bytes. A heavy close asks for the same relief as before; light files stay well under the line.
+- **Proof:** new `EngineMemoryTests.A_closed_engine_document_is_measured_as_the_app_holds_it`. Under the old count (the bytes received, about one byte a character) it fails. Hosting 207 of 207. Linux's 36c on CI is the live check.
+
+### 138. Patch 47, piece 2: deep work makes a thread whenever more work waits than threads are free (CI, macOS) (14 Dec)
+- **The fault (CI run 49233528618, macos-latest, piece 1):** `DeepWorkTests.Several_documents_can_draw_at_once_up_to_the_limit` failed, "two pieces of work didn't run side by side".
+  - `DeepWork` made a new thread only when no thread was idle. A thread just made, or just back from work, counted as idle while the queue held more than it could take, so a second piece of work could wait behind a busy one with a thread to spare.
+  - The test also used the shared threads, which every other test's pages keep busy on a loaded runner.
+- **The change:** the threads move into `DeepWorkPool`. It makes a thread while more work waits than threads are free, up to the limit (2 to 4, as before); `DeepWork` keeps one shared pool and the same 16 MB stack. Each piece of work still runs in its own frame (MemoryAfterCloseTests).
+- **Proof:** the side-by-side test uses a pool of its own, and a new check runs five pieces through a one-thread pool. Core 546 of 556 (10 skipped as before), Hosting 207 of 207, WebUi 61, Mobile 16; Platforms solution 0 warnings.
+
+### 139. Patch 47, piece 3: a VoiceOver press's stand-in mouse pointer neither opens a rail nor keeps capture (M-34, macOS 26, the remaining path) (14 Dec)
+- **The fault (Mac Test, diagnostic run 49232918547, event log on c622892b):** this is the path patch 45's frame fix didn't cover.
+  - On macOS 26 an Accessibility press on Rectangle arrives as a touch on the icon (over, down), then a stand-in *mouse* pointer at 0,0 (id 1). Its `pointerover` opened the Tools rail (watchRails only ignored touch hovers) and it took pointer capture. The press's pointerless click then selected the tool.
+  - macOS 15 then sends a `pointerout` for the stand-in and the rail closes. macOS 26 never does, so the rail stays out and the next real mouse drag on the page (also pointer id 1) never arrives: nothing is drawn.
+- **The change (Mac Test's suggestion, shell.js `watchRails` only):** a stand-in is a mouse pointer at 0,0 with no movement that comes within 300 ms of a touch on the same rail.
+  - It doesn't open the rail.
+  - Any capture it takes is released.
+  - Once the press's pointerless click has acted (pointer id -1, no pointer type), the rail is put away.
+  - A real mouse is never taken for one: even at 0,0 it has no touch just before it. A keyboard press has no stand-in before it and leaves the rail as it was.
+- **Proof (Chromium):**
+  - New `tools/PixelProof/m34-stand-in-pointer.mjs` replays the macOS 26 log in order. It fails before this piece (the rail opens at the stand-in and stays open, nothing is released) and passes 5 of 5 after: macOS 26 press, a still mouse with no touch, a real mouse, a mouse moving in the corner, a keyboard press.
+  - The M-30 twin-click replays stay 9 of 9, and WT-33 stays 20 of 20.
+  - Platforms solution 0 warnings. Core 546 of 556 (10 skipped as before), WebUi 61, Mobile 16, Hosting 207 of 207. One full run had a single `SingleInstanceTests` stalled-launch timing miss under load; it passed on two full reruns and on its own, and nothing it touches changed.
+- **Live check:** Mac Test's P26 control step on macOS 26, both variants. Whether WebKit still holds the stand-in pointer down after the release is Apple's side (FB-1 family).
+
+### 140. Patch 47, piece 4: an engine's last words are its own (Android's P-14) (14 Dec)
+- **The fault (Android's engine proofs, run 113):** after an engine ended for memory, every later crash of a new engine read "memory" ("it needed too much memory") instead of "stopped". `EngineConnection.LastDyingLine` was kept from the engine before and decided the reason for the next stop. Every host has it (a desktop job-object or RLIMIT stop that writes "Out of memory", then a crash); Android saw it first.
+- **The change (Android's exact patch, `docs/android/proposal/P-14-dying-line-per-engine.patch` on platform/android fba6e6ce):** `LastDyingLine = null` when a new engine starts.
+- **Proof:** Android's `EngineReasonPerEngineTests` (a memory stop, then a crash; the second reads "stopped"). It fails without the line (Expected "stopped", Actual "memory") and passes with it. Hosting 208 of 208, Core 546 of 556 (10 skipped as before), WebUi 61, Mobile 16; Platforms solution 0 warnings. Android's composition can drop its copy once patch 47 lands.
+
+### 141. Patch 47, piece 5: the command bar's box takes a word as typed too (AT-49 reopened on tablets, Android Test R30) (14 Dec)
+- **The finding (Android Test round 30, run 49236843589):** phones pass AT-49 with patch 45's piece 6. On both tablets the box F-03 typed into had `spellcheck="false"` but no `autocapitalize` or `autocorrect`, and it showed "Zephyrine".
+- **Why it's this box:** Android Test's `command("Find")` on a tablet taps the smallest visible control whose label starts with "Find". Besides the side bar's "Find (Ctrl F)", that includes the top bar's "Find or do anything (Ctrl K)", which opens the command bar. The command bar's `cmd-in` is the only text box in the Ui with exactly `spellcheck="false"` and neither of the other two. Enter there runs "Find … in this document". A person reaches Find the same way, so the box should behave like the others whichever one the test hit.
+- **The change:** `CommandBar.razor`'s input gets `autocapitalize="off" autocorrect="off"`.
+- **Proof:** `FindBoxTypingTests` now covers `cmd-in`. Without the change it fails; with it, 3 of 3. Hosting 209 of 209, Core 546 of 556 (10 skipped as before), WebUi 61, Mobile 16; Platforms solution 0 warnings.
+- **Still to see (Android Test 30b, which records every visible input's class):** which box the tablets really typed into, and why the count stayed "…" after Enter. If it is the command bar, the Find opened from it is the path to look at.
+
+### 142. Patch 47, piece 6: P-14 without the race: the reason comes from the dying engine's own words (CI, ARM) (14 Dec)
+- **The fault (CI run 49256982895, ubuntu-24.04-arm, on piece 5):** `EngineClientTests.A_crash_ends_only_the_engine_is_noticed_at_once_and_open_files_come_back` found `LastDyingLine` empty. Piece 4 cleared it when an engine started, and after a crash the replacement starts at once in the background, so on a quick runner it cleared the line before anyone read it.
+- **The change:** `LastDyingLine` goes back to being what the last engine to die said (for the bar's detail and the logs). The reason is now decided from this engine's own dying task (its dying line, or "exited"), which no other engine can touch. P-14's fault stays fixed.
+- **Proof:** `EngineReasonPerEngineTests` (Android's), `EngineClientTests` and `EngineMemoryTests`, 18 of 18 three runs running. Hosting 209 of 209, Core 546 of 556 (10 skipped as before), WebUi 61, Mobile 16; Platforms solution 0 warnings.
+
+### 143. Patch 47, piece 7: portal contract items 1 and 2: the engine-death event, and seeding at worker start (Web's W-3 and W-4; coordinator 14 Dec 15:22) (14 Dec)
+- **What Web asked (`docs/web/PARSE-PROCESS-NOTES-FOR-FOUNDATION.md` section 4 on platform/web):**
+  - Item 1: an event when an engine dies, with the reason, the request and the file it was reading.
+  - Item 2: a way to seed the kit at worker start with its back-off state and the refused fingerprints, so a worker that replaces a dead one carries on rather than giving a hostile file fresh tries.
+- **The change: `EngineLedger` (Hosting/Engine), one per process.** It's registered `Shared` like `PageImages`, so it stays per process even under the portal's per-connection lifetime. The viewing engine (`EnginePdfReader`, and `EngineViews` through it) and every writing job's engine (`EngineJobRunner`) report to it.
+  - **`Died` (item 1):** an `EngineDeath` with when, the reason ("time", "memory", "stopped"), the purpose ("view" or "tool"), the file name, the path, how many times the file has stopped an engine here, and its fingerprint (SHA-256 of the whole file, lower-case hex, as Web's item 6 asked). It is raised off the request's path, after the fingerprint is worked out; a listener that throws is ignored.
+  - **`Seed(recentDeaths, refusedFingerprints)` (item 2):** deaths in the last minute count toward the back-off at once (`RecentDeaths` gives them back to hand on); a refused fingerprint (any case) stops its file before it reaches an engine, with the second-stop bar ("This file stops the reader each time…") and no engine started. A file that stops engines twice here joins the refused list too (D-202).
+  - The back-off and the stops per file move from each `EngineConnection` into the ledger. So the viewing engine and a job's engine count together, and a job's short-lived engine no longer starts its count at zero. `EngineConnection.RestBeforeStart` and `StopsOf` read the ledger, as before. A connection made without a ledger (tests) gets one of its own.
+- **One gap, flagged:** a writing job's request doesn't carry its source path (`IJobEngine.RunJob` takes the file name only), so a job's death has the name but no path or fingerprint. Closing it means the path in `RunJob` and every job's caller in Core; asked of Web whether W-4 needs it now.
+- **Proof:** new `EngineLedgerTests` (7):
+  - a death is told with reason, purpose, file, times and fingerprint;
+  - view and tool engines count on one ledger (the second stop reads 2, and the file is refused after);
+  - a refused file never reaches an engine (no start, no stop) while another file still does;
+  - a new worker carries on the back-off (3 recent deaths give the 5 s rest; one 5 minutes old doesn't count);
+  - a throwing listener doesn't reach the reader;
+  - one ledger per process under both lifetimes.
+  - `TypedRegistrationTests` lists the new per-process registration. Hosting 216 of 216 (engine tests three runs clean), Core 546 of 556 (10 skipped as before), WebUi 61, Mobile 16; Platforms solution 0 warnings.
+
+### 144. Patch 47, piece 8: a pointer capture taken at 0,0 on a rail is let go, whatever the pointer (M-30 on 15-Intel, with M-34) (14 Dec)
+- **The finding (Mac Test, diagnostic run 49253385084, rail event log on c622892b; coordinator's list item 3):** M-30 is back on 15-Intel, intermittently (P26 today 7 passes, 1 fail: run 49238110754). The diagnostic run didn't miss. Its log of a working press shows the VM's two pointers again: a mouse pointer id 1 arriving already pressed, and the **touch** pointer taking capture at x=0, y=0 on the rail button, then one click that passes the M-30 guard. Mac Test's suggestion: the miss and M-34's remaining case share a shape, a capture taken at 0,0 on a rail control with the next real clicks lost, so let go of any capture taken at 0,0.
+- **The change (shell.js `watchRails`, on top of piece 3):** `gotpointercapture` also lets go when the capture is taken at 0,0 with no movement on a rail, by any pointer type. Piece 3 only let go of a stand-in *mouse* just after a touch. A real finger or mouse taking capture where it actually is keeps it.
+- **Proof (Chromium):** `tools/PixelProof/m34-stand-in-pointer.mjs` gets two more cases, 7 of 7:
+  - the 15-Intel shape: the touch's capture at 0,0 is let go and the click still acts. It fails with piece 3 alone.
+  - a real touch's capture where it landed is kept.
+  - The M-30 replays stay 9 of 9 and WT-33 20 of 20.
+- **Live check:** Mac Test offered a runner-only trial before merge. P26 on 15-Intel over several runs, since the miss is about 1 in 5. This is a shared Ui change, so Mobile UI and Web UI should know: touch and real mouse captures are unchanged.
+
+- **14 Dec 16:12, piece 5 is Mobile UI's H-38:** Mobile UI sent the same one line as H-38 (`docs/mobile-ui/proposal/mobile-ui-hooks-22.patch` on platform/mobile-ui 1f7a9621), and the diff is identical. It confirms the tablet's `command("Find")` reaches the top bar's "Find or do anything (Ctrl K)" first. In its preview the command bar's Enter finds 1 of 1 on page 3, so a count that stays "…" on the device would be the command bar's Find on Android; Android Test's 30b decides. CI for pieces 7 and 8 (run 49267252105 on 645f0031): green on every leg, trimmed Release launches included.
+
+### 145. Patch 47, piece 9 (proposed, not on the coordinator's list yet): keys typed straight after Ctrl F wait for the Find box (M-36, 15-Intel) (14 Dec)
+- **The finding (Mac Test, NEW-4 in run 49264851389, platform/mac-test 64551dab):** on 15-Intel, ⌘F, a 1.5 s wait, then four key presses 80 ms apart left `ge` in the Find box, twice; macOS 15 kept `page`. The Find bar was already on screen, so the box takes the focus later than it shows, and the first keys went to the page, where they can also be one-key commands.
+- **The cause in the Ui:** `OpenFind` draws the bar, yields, then focuses the box from .NET (`_findBoxRef.FocusAsync()`); on a slow machine that round trip is long. Ctrl K and Ctrl B already hold keys typed in that moment (BUG-02, BUG-10, WT-33); Ctrl F didn't.
+- **The change (shell.js only):** on a document (`.rdesk` present), Ctrl F calls `expectTyping(FindTypeAheadMs)`, 3 s, because the VM took over 1.5 s. Keys typed before the box takes the focus are held and put in, in order, when it does; the hold ends at that focus, so typing after it is untouched. If no box takes the focus within 3 s, those keys are dropped rather than taken as one-key commands, as with Ctrl K.
+- **Proof (Chromium):** new `tools/PixelProof/m36-find-typeahead.mjs`, real shell.js, the box drawn at once and focused 30 ms to 2.4 s later, "page" typed at 80 ms from 0 to 2 s after Ctrl F. Before: 0 of 5 (e.g. "e" in the box and "pag" to the page, the Intel shape). After: 5 of 5, nothing to the page. Typing after the focus is unchanged. WT-33 20 of 20, M-30 9 of 9, the rail proof 7 of 7; Platforms solution 0 warnings, WebUi 61.
+- **Not on the coordinator's 15:22 list:** it's a proposal for patch 47. Mac Test's judged case (suite m36, all three runners) is the live check.
+- **14 Dec 17:01, Mac Test's judged case changes the picture (run 49270689812 on c622892b):** 15-Intel fails 6 of 6 and macOS 26 and 15 pass 6 of 6. The losses don't depend on the wait: `ge`, `ge` after 0.3 s; `e`, `ge` after 0.8 s; `eg`, `ge` after 1.5 s. Once the letters even came out of order. So a late focus (what piece 9 covers) is at most part of it: letters that reached the box seem to be replaced afterwards, and the reorder points at the box's value being set again while typing goes on. The Mac chat confirms it isn't the host (⌘F isn't a menu command there; the Ui opens the bar and focuses the box).
+- **Found while reading the box's handlers, added to piece 9:** `OnFindFocus` checks that nothing has been typed, then awaits the page's selection, then wrote it into the box without checking again, so letters typed during that wait could be replaced. It now checks again after the wait. Test `FindFocusKeepsTypingTests`; Hosting 217 of 217, Core 546 of 556 (10 skipped), WebUi 61, Mobile 16; 0 warnings.
+- **Asked of Mac Test, through the coordinator:** an event log of the Find box on 15-Intel. For each key: `document.activeElement` at keydown, the box's value at each `input` event, and the box's value sampled every 10 ms for 2 s. That shows whether the first letters never reach the box (focus, piece 9) or reach it and are overwritten (a render setting the value; the fix would then be in how the box binds). The trial can run on e215a064 or later.
+
+### 146. Took Reader main 52ad1de: patch 46 merged (PR #40, D-253, 18:11 IST) (14 Dec)
+- **The merge:** a plain merge. Main's code is patch 46 (platform-foundation-46 38ed5fa9), which this branch already held, so only the build log conflicted; it resolved to this branch. Patch 47's pieces 1–9 sit on top unchanged. Patch 47's PR branch is now based on 52ad1de.
+
+### 147. Patch 47, piece 10: an engine's dying words are recorded before it is ended (P-14, found on the PR branch's test run) (14 Dec)
+- **The fault:** on platform-foundation-47's first full test run, Android's `EngineReasonPerEngineTests` failed once (the memory stop read "stopped"). `WatchErrors` ended the engine, then recorded its dying line. Ending it closes its pipe, and the request can see that first. Since piece 6 the reason is read from that engine's own record, so a closed pipe arriving first meant no words to read. The old shared `LastDyingLine` was set before the kill, which is why it never showed.
+- **The change:** the line is recorded (`dying.TrySetResult`), then the engine is ended.
+- **Proof:** `EngineReasonPerEngineTests` and `EngineLedgerTests` 30 runs each way: 1 failure before, 0 after; then `EngineReasonPerEngineTests`, `EngineLedgerTests` and `EngineClientTests` 60 more runs, 0 failures.
+- **D-254 (Arun, 18:13): N-8 (b)**, highlight the words Ctrl F puts in the Find box so typing replaces them. Web UI sends the exact diff with proofs; it lands as the next piece of patch 47.
+
+### 148. Patch 47, piece 11: Find's count shows as soon as the search has its matches (AT-53, and AT-49's count that stayed "…"; coordinator's list item 4) (14 Dec)
+- **The finding (Android run 119, platform/android 6cfe0419):** Enter to Find's count on a 12-page file took 4.3–4.9 s on the emulators (harness polling included), the same with and without the engine. So it isn't the engine. My first guess, a fresh writing-job engine per search, was wrong; Android's numbers show it.
+- **Measured here:** the search itself (`RedactService.SearchAsync`, in the app, 12 A4 pages of text) takes 107 ms cold and 31–48 ms after. Not the search either.
+- **The cause:** `RunFindSearch` kept the count at "…" until `JumpToFindMatch` returned. `scrollToMatch` waits for the match's page to be drawn (up to 1.5–2 s) and then for the smooth scroll to land, which on the emulators is seconds. Android Test's F-03 looked at the count 2 s after Enter, so it saw "…" (AT-49's "the search never finishes").
+- **The change:** the count is shown (`_findSearching = false`, a render) the moment the matches are in, before the jump.
+- **Proof:** `FindCountShowsAtOnceTests` (the count is set and drawn before the jump; fails without the change). Hosting 218 of 218, Core 546 of 556 (10 skipped), WebUi 61, Mobile 16; 0 warnings. Live check: Android Test's F-03 count after 2 s, and Android's AT-53 timing.
+
+### 149. Patch 47, piece 12: Ctrl F's words from the selection are highlighted, so typing replaces them (N-8 (b), D-254; Web UI's diff) (14 Dec)
+- **The decision (Arun, D-254, 18:13):** when Ctrl F fills the Find box from the selection, the words are highlighted, so typing replaces them; Enter still searches the selection.
+- **The change (Web UI's exact diff, `docs/web-ui/proposal/web-ui-n8-find-highlights-selection.patch` on platform/web-ui c3d3f03f; Web UI owns it):** reader.js `focusSelect(el)` focuses and highlights in one step. The PDF's Find (`OpenFind`) and the viewers' Find (Word, Excel, Markdown, text) use it when the box was filled from the selection, and the plain focus otherwise. Keys held after Ctrl F (piece 9) go in once the box has the focus with its words highlighted, so they type over them too.
+- **Proof:** Web UI's `FindFromSelectionHighlightsTests` (2) and its browser check `find_selection.py` 9 of 9 on the portal (with type-ahead, command bar and rails unchanged, 843 checks). Here: Hosting 220 of 220, Core 546 of 556 (10 skipped), WebUi 61, Mobile 16; 0 warnings.
+- **Reported by Web UI with it:** piece 9's held keys cover the PDF's Find only. The viewers' Ctrl F isn't held, because shell.js asks for a document's `.rdesk`. N-9 (the viewers' text can't be selected, so their Find is never filled from a selection) is with Arun.
+
+### 150. Patch 47, piece 13 (held on platform/foundation; not on PR #41 until the coordinator says): deep work looks again once a thread has counted itself busy (Mobile UI's 2-core flake) (14 Dec)
+- **The finding (Mobile UI, platform/mobile-ui 12d85153, patch 47 trial):** `DeepWorkTests.Several_documents_can_draw_at_once_up_to_the_limit` failed once in three full runs on a 2-core box (5 of 5 alone).
+- **The cause, a race in piece 2's `DeepWorkPool`:** a thread takes its work, then counts itself busy. Work added in between sees that thread still counted free, so `Grow` makes no new thread, and the new work waits for the first piece to end. In the app that's a second document drawing after the first instead of beside it; under the test's barrier it fails.
+- **The change:** `RunNext` calls `Grow` again right after counting itself busy, so whichever comes last, the arriving work or the thread's count, sees the true state. At most `MaxThreads` threads, as before. Each piece of work still runs in its own frame (MemoryAfterCloseTests).
+- **Proof:** new `DeepWorkTests.Work_that_comes_while_a_thread_is_taking_its_own_gets_a_thread_too` holds a thread in that gap (an internal test hook) while the second piece arrives. Without the re-check it fails (the second piece waits the full 10 s); with it, it passes. Core 547 of 557 (10 skipped as before), Hosting 220, WebUi 61, Mobile 16; full runs clean twice; 0 warnings.
+- **Also reported today, both timing on loaded runners and left for patch 48:** Windows `EngineClientTests.A_request_past_its_time…` (4 s line; Web UI) and the Intel VM's `MemoryAfterCloseTests.A_sheet_that_left_the_view_while_drawing…` (20.9 s against 8.2 s for a sheet; Mac, re-run pending).
+
+### 151. Took Reader main 263d085: patch 47 merged (PR #41, D-255, 00:13 IST 15 Dec) (15 Dec)
+- **The merge:** a plain merge. Main's code is patch 47 (platform-foundation-47 063d6844) file for file, so only the build log and the two files of held piece 13 (section 150: `DeepWork.cs`, `DeepWorkTests.cs`) conflicted; they resolved to this branch, which is patch 47 plus piece 13.
+- **Patch 48 (coordinator, 00:14):** based on 263d085: piece 13 (deep work), M-34's macOS 26 remainder, and M-30 once Mac Test's event log with patch 47 says more. Arun is asleep: the overnight rule applies (questions in this chat with options and a lean; carry on with the lean).
+
+### 152. Patch 48, piece 2: two tests judge against what they measure under the same load (Mac's Intel VM, Web UI's Windows run) (15 Dec)
+- **Taken overnight on the lean I gave (b): these go in patch 48, not 47.**
+- **`MemoryAfterCloseTests.A_sheet_that_left_the_view_while_drawing_stops_and_the_next_page_starts`:**
+  - **Failure (Mac, macOS 15 Intel, run 49303609279; passed on its re-run):** sheet 2 was ready 20.9 s after sheet 1 left, against 8.2 s for a sheet drawn earlier. That's slower than not stopping at all would be, so the VM was starved; the line compared times taken under different loads.
+  - **Now:** the test records when sheet 2 actually starts drawing (the render hook) and compares that wait with sheet 2's own drawing time, both under the same load. Stopped, the wait is near 0; not stopped, it is about three quarters of a sheet. The line is 0.4.
+  - **Proof it still catches the fault:** with the renderer made to ignore the cancel (a proof-only edit, not kept), sheet 2 started 3,193 ms in and took 3,846 ms, and the test failed. With the code as it is: 3 of 3.
+- **`EngineClientTests.A_request_past_its_time_ends_the_engine_and_the_next_one_works`:**
+  - **Failure (Web UI, a Windows run on a docs-only commit):** missed its 4 s line once.
+  - **Now:** 15 s. The spin is 60 s, so anything well under it still proves that the 800 ms limit ended the request; ending the engine can take seconds on a busy Windows runner.
+- **Proof:** Platforms solution 0 warnings; Core 547 of 557 (10 skipped), Hosting 220, WebUi 61, Mobile 16.
+
+### 153. Patch 48, piece 3 (overnight, on Web Test's lean (a), for Arun to confirm): Find opened again comes with the last search's words highlighted (WT-40) (15 Dec)
+- **The finding (Web Test, platform/web-test c35a7cc9, DECISIONS-FOR-ARUN item 6):** Ctrl F after a search reopens Find with the old words and the cursor at their end, so typing adds to them ("Line 5:page"). N-8 (D-254) covered only words taken from a selection.
+- **The change (Web Test's (a)):** the PDF's Find highlights the box's words when it opens with a last search in it, as it does for a selection (`focusSelect`). The viewers' Find does the same when its box isn't empty. Typing replaces them; Enter searches again. To undo it, revert this piece's two Ui lines.
+- **Proof:** new `FindAgainHighlightsTests`. Web UI's `FindFromSelectionHighlightsTests` reads the widened line. Hosting 221 of 221, Core 547 of 557 (10 skipped), WebUi 61, Mobile 16; 0 warnings.
+- **15 Dec 00:38, coordinator (Arun's instruction, to save usage):** after this piece, Foundation stops. No new work or runs; check-ins every 60 minutes, looking only, until Arun or the coordinator says resume.
+
+### 154. Patch 48, piece 4: an engine document's close weighs the heap's growth too (Linux finding 8 after patch 47, option A2) (21 Dec)
+- **Resumed 21 Dec 15:38 IST** (coordinator, Arun's instruction). Nothing was left half-done at the stop: b36b6ecf was pushed and green.
+- **The finding (Linux, platform/linux 155777c8, `FINDINGS-PATCH38-FOR-FOUNDATION.md` section 8, measured on patches 46 and 47):** the relief still never ran for 36c's drawing (count 0 at the close, 30 s and 70 s), and 80 MB of .NET heap stayed after the tab closed (one aggressive collection: 80 → 14 MB). Patch 47's count (the drawing's characters × 2 plus its pictures) comes to under 64 MB for this drawing; the heap holds more (the copies on the way to the page, the Ui's buffers).
+- **The change (Linux's option A2, its lean):** an engine session notes the .NET heap at open (`GC.GetTotalMemory(false)`, no collection). At close it passes the growth since then as the second figure to `ReaderMemory.AfterClose`, which already has a 64 MB line for it. Growth from other tabs counts too; at worst one extra relief, spaced by `MemoryRelief.MinGap`.
+- **Proof:** new `EngineMemoryTests.A_close_after_the_heap_grew_past_the_line_asks_for_relief_even_when_the_count_is_small` (a light page, 96 MB held while open). It fails without the change and passes with it. Hosting 222 of 222, Core 547 of 557 (10 skipped), WebUi 61, Mobile 16; 0 warnings. Live check: Linux's 36c (relief count after its 30 s wait).
+
+### 155. Patch 48, piece 4 amended: an engine close is heavy from 16 MB counted (Linux finding 8, option B2) (21 Dec)
+- **Piece 4 alone wasn't enough (Linux, platform/linux 5c62bfaa, dry run of 92c0c56f):** 36c's relief still didn't run. Linux's trace at the close, five runs: the count (`_received`) was 30 MB every run; piece 4's growth (`GetTotalMemory`) was 40–47 MB; heap size was 57–79 MB. All are under or either side of 64 MB, because background collections free part of the drawing while it is open. A light file counts 0 with 3 MB growth. On scratch, a relief at those figures brought the app back to its starting size (297 → 394 → 295 MB).
+- **The change (Linux's lean B2):** `ReaderMemory.AfterEngineClose` (Core) asks for the relief when an engine document's pages counted at least `EngineHeavyBytes`, 16 MB (exact and the same every run; about 2× margin for 36c), or when the heap grew 64 MB or more while it was open (piece 4's measure, kept as a second way in). `EngineSession.Dispose` uses it. The app's own reader keeps `AfterClose` and its 64 MB lines.
+- **Proof:** new `EngineMemoryTests.An_engine_close_counting_16_MB_or_more_asks_for_relief_and_a_light_one_does_not` (theory). The heavy case (18.3 MB counted) fails with the old rule ("no relief after 18348351 counted") and passes with B2. The light case (five plain pages) asks for no relief. Hosting 224 of 224, Core 547 of 557 (10 skipped), WebUi 61, Mobile 16; 0 warnings. Live check: Linux's 36c.

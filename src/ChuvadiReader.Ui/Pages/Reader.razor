@@ -2433,7 +2433,14 @@
         _findOpen = true;
         StateHasChanged();
         await Task.Yield();
-        try { await _findBoxRef.FocusAsync(); } catch { }
+        try
+        {
+            // D-254 (N-8 (b)): words filled from the selection are highlighted, so typing replaces them. WT-40 (a), taken
+            // overnight on the lean for Arun to confirm: so are the last search's words when Find opens again.
+            if ((sel is not null || !string.IsNullOrEmpty(_findQuery)) && _js is not null) await _js.InvokeVoidAsync("focusSelect", _findBoxRef);
+            else await _findBoxRef.FocusAsync();
+        }
+        catch { }
         if (sel is not null) await RunFindSearch();
     }
 
@@ -2467,7 +2474,9 @@
         try
         {
             var sel = await _js.InvokeAsync<string?>("selectedText");
-            if (!string.IsNullOrWhiteSpace(sel))
+            // M-36: letters typed while the page's selection was being read are kept; the check above was made before
+            // the wait, so it is made again here.
+            if (!string.IsNullOrWhiteSpace(sel) && string.IsNullOrEmpty(_findQuery))
             {
                 _findQuery = sel!.Trim();
                 StateHasChanged();
@@ -2522,6 +2531,10 @@
             _findByPage = _findMatches.GroupBy(m => m.PageIndex).ToDictionary(g => g.Key, g => g.ToList());
             _lastFindQuery = _findQuery;
             _findIndex = _findMatches.Count > 0 ? 0 : -1;
+            // AT-53 (AT-49's count that stayed "…"): the count is known now; it shows before the jump, which waits
+            // for the match's page to be drawn and the scroll to land (seconds on a slow device).
+            _findSearching = false;
+            StateHasChanged();
             if (_findIndex == 0) await JumpToFindMatch();
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -4006,7 +4019,14 @@
         if (_focusViewerFind && _viewerFindOpen)
         {
             _focusViewerFind = false;
-            try { await _viewerFindBoxRef.FocusAsync(); } catch { }
+            var highlight = _selectViewerFind;   // D-254 (N-8 (b)): filled from the selection, so highlighted
+            _selectViewerFind = false;
+            try
+            {
+                if (highlight && _js is not null) await _js.InvokeVoidAsync("focusSelect", _viewerFindBoxRef);
+                else await _viewerFindBoxRef.FocusAsync();
+            }
+            catch { }
         }
 
         // Pinch and Ctrl + wheel on the Word, Excel, Markdown and text viewers (asked for until the script says it is

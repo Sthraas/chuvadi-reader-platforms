@@ -1494,6 +1494,13 @@ export function focusQuery(sel) {
     try { el.focus({ preventScroll: true }); el.select(); } catch { }
 }
 
+// D-254 (N-8 (b)): a Find box filled from the page's selection opens with those words highlighted, so typing replaces
+// them and Enter still looks for them. Focus and highlight in one step: keys typed straight after Ctrl F (held by the
+// shell's expectTyping until the box has the focus, M-36) then type over the words as well.
+export function focusSelect(el) {
+    try { el.focus(); el.select(); } catch { }
+}
+
 // B-39 (A): before a file dialog, a Mark text box being typed in lets go of the focus, so it doesn't come back to it.
 export function blurTyping() {
     const a = document.activeElement;

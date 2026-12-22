@@ -17,7 +17,12 @@ public sealed class EnginePdfReader : IPdfReader, IDisposable
     private readonly PageImages _images;
     private readonly IPageImageOwner _owner;
 
-    public EnginePdfReader(IParseEngineHost host, PageImages images, IPageImageOwner owner)
+    /// <param name="host">The host's engine, if it has one.</param>
+    /// <param name="images">Where page images are kept.</param>
+    /// <param name="owner">Whose page images they are.</param>
+    /// <param name="ledger">The process's record of engine deaths, shared with the writing jobs' engines (portal contract
+    /// items 1 and 2).</param>
+    public EnginePdfReader(IParseEngineHost host, PageImages images, IPageImageOwner owner, EngineLedger? ledger = null)
     {
         _images = images;
         _owner = owner;
@@ -25,7 +30,7 @@ public sealed class EnginePdfReader : IPdfReader, IDisposable
         if (host.HasEngine)
         {
             var profile = host.Profile;   // W-13: the host's limits and start time (the desktop's unless it says otherwise)
-            _engine = new EngineConnection(host, profile.Limits);
+            _engine = new EngineConnection(host, profile.Limits, ledger);
             if (profile.Starts == EngineStartsWhen.SoonAfterFirstScreen) _engine.WarmUpSoon();   // E1: about a second after the first screen, never in its way; E2 starts with the first document
         }
     }
@@ -83,7 +88,12 @@ public sealed class EngineSession : IPdfSession
         _request = request;
         _images = images;
         _owner = owner;
+        _heapAtOpen = GC.GetTotalMemory(forceFullCollection: false);
     }
+
+    /// <summary>Linux finding 8, option A2: the .NET heap when this document opened, so its close can see how much the
+    /// heap grew while it was open (the copies on the way to the page and the Ui's buffers are more than the count).</summary>
+    private readonly long _heapAtOpen;
 
     public PdfDocumentVm Document { get; private set; } = new() { FileName = string.Empty, PageCount = 0 };
 
@@ -179,8 +189,13 @@ public sealed class EngineSession : IPdfSession
     private (string Svg, string[] Tokens) TakeImages(byte[] payload)
     {
         var (head, images) = EngineWire.UnpackPage(payload);
-        Interlocked.Add(ref _received, payload.LongLength);   // 36c: what this document's pages brought into the app
         var svg = head.Svg;
+        // 36c, Linux finding 8: what this document's pages hold in the app, counted as the app's own reader counts it
+        // (the drawing as .NET text, two bytes a character, plus its pictures), not the bytes received: a drawing
+        // received as somewhat under 64 MB held about 100 MB here, and its close asked for no relief.
+        long held = (long)svg.Length * sizeof(char);
+        foreach (var image in images) held += image.Length;
+        Interlocked.Add(ref _received, held);
         var tokens = new string[head.Images.Length];
         for (var i = 0; i < head.Images.Length; i++)
         {
@@ -306,12 +321,20 @@ public sealed class EngineSession : IPdfSession
         // Linux 36c: the engine gives its own memory back; the app keeps what the pages brought over the wire (their
         // text and pictures, now garbage) until something collects. A heavy close asks for the same relief as the
         // app's own reader, so the app's heap is collected and the host's trim runs after it.
-        ChuvadiReader.Core.Reader.ReaderMemory.AfterClose(Interlocked.Read(ref _received), 0);
+        // Linux finding 8 after patch 47 (21 Dec): 36c's drawing counted 30 MB and grew the heap 40-47 MB, under the
+        // usual 64 MB line both ways, while 80 MB stayed behind. Option B2: an engine close is heavy from 16 MB counted
+        // (exact, the same every run; a light file counts 0), and the heap's growth since the open (A2) stays as a
+        // second way in. Growth from other tabs counts too; at worst one extra relief, spaced by MemoryRelief.MinGap.
+        var grown = Math.Max(0, GC.GetTotalMemory(forceFullCollection: false) - _heapAtOpen);
+        ChuvadiReader.Core.Reader.ReaderMemory.AfterEngineClose(Interlocked.Read(ref _received), grown);
     }
 
-    /// <summary>36c: bytes this document's pages and thumbnails brought into the app (its pictures arrive as their own
-    /// bytes, not as text inside the drawing, so this is about what the app held for them).</summary>
+    /// <summary>36c: bytes this document's pages and thumbnails hold in the app: their drawings as .NET text (two bytes a
+    /// character) and their pictures, the same measure as the app's own reader (Linux finding 8).</summary>
     private long _received;
+
+    /// <summary>For tests: what <see cref="_received"/> holds now.</summary>
+    internal long HeldBytes => Interlocked.Read(ref _received);
 
     private static IReadOnlyList<PdfLayerInfo> ToInfo(LayerDto[] layers) =>
         layers.Select(l => new PdfLayerInfo(l.Id, l.Name, l.IsVisibleByDefault, l.IsVisible, l.IsLocked, l.Intents, l.GroupCount)).ToList();
