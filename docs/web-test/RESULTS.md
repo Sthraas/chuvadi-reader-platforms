@@ -629,4 +629,5 @@ Run on 4 Dec; the container was replaced before the results were pushed, so the 
 - Clean build (NuGet audit on): 0 warnings, 0 errors; Reader 547 (+10 skipped), Hosting 224, WebUi 61, MobileUi 16, Web 293; `/tmp/pub35`; check-package PASS.
 - **WT-40 fixed:** `find_probe.py` × Chromium, Firefox, WebKit, all checks pass (Ctrl F after a search brings the old words back highlighted; typing replaces them; N-8, M-36 at full speed and with the CPU slowed 6x in Chromium, AT-53 still pass).
 - Branch `platform/web-test` shared files refreshed to this head (everything outside docs/web-test and tests/web-test).
-- Full regression running.
+- **Full regression (115 items, `/tmp/pub35`) clean** — the cleanest run yet: only arrange_signout 15/16 × 3 (Web's test expects `sample.pdf`) and WebKit verify_fixes 10/12 (print checks). `mark_position` 16/16 in all four engines, Firefox included (worst 0.9 px, 0.5 %); `reload_tabs` 11/11 × 3; d223 Firefox 7/7 with the fixed probe. CI on `platform/web-test` green after the refresh.
+- **Sign-off moved to 2c8bd0d3.**
