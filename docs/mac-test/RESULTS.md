@@ -109,6 +109,8 @@ Reader coordinator, 12:42 IST: patch 48 merged into Reader main as a14b137 (PR #
   - only=shared 51048673160: **macOS 15 and 15-Intel 10 cases, 9 pass + M-27 info = the d8447986 baseline** (P26 on Intel pass: tally 16 pass / 3 fail). No crash reports. macOS 26 leg not acquired → shared again at the end.
   - only=all 51060736114: **macOS 15 and 15-Intel 17 cases, 14 pass + 3 info (env, T4.12b, T2 startup) = the d8447986 baseline**; T2: no launch without a first frame, the page shown in every launch with a PDF (engine on). No crash reports. macOS 26 leg not acquired → all again at the end. T3.4 Chromium reference and Windows startup red = known.
   - only=m30 51073361802: **15-Intel bisect 12/12** (v7 acted on the first click this time). No crash reports. **Both Apple Silicon legs not acquired** → m30 again at the end.
+  - only=p42 51083395271 (20:03 IST): **nothing ran** — the build job (xcode-27, Apple Silicon) never got a runner, so all three test legs were skipped. GitHub arm64 capacity again this evening, as last night.
+  - **Still missing on cbdfa614:** p42 on all three; macOS 26 for shared, all, m30; macOS 15 for p48, m30. Plan (lean, asked at the coordinator): retry at ~02:00 IST, when runners came back last night — p42 first, then shared, all, m30, p48.
 
 ## SIGN-OFF — platform/mac d8447986 (22 Dec 2026, patches 44–47 = Reader main 263d085, D-255)
 
