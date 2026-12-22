@@ -957,3 +957,5 @@ out.
   - Run 50998177473 (cbdfa614, patch 48 + engine on by default, as pushed): 0 failed on macos-26, xcode-27 and
     macos-15 (Core 556/10 skipped, Mac 23; engine on by default, deep nesting, memory, single instance and quit all
     pass). macos-15-intel still running.
+  - macos-15-intel also 0 failed. **cbdfa614 (patch 48 + engine on by default) is green on all four runners**, and
+    `publish` handed out `Chuvadi-mac-universal-unsigned`. It is the head for Mac Test's re-test with the engine on.
