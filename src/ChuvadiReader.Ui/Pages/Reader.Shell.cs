@@ -1510,6 +1510,7 @@ public partial class Reader
             _selectViewerFind = true;
         }
 
+        if (!string.IsNullOrEmpty(_viewerFindInput)) _selectViewerFind = true;   // WT-40 (a): the last search's words too
         _viewerFindOpen = true;
         _focusViewerFind = true;
     }
