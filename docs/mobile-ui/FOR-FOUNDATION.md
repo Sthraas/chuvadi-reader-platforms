@@ -3,9 +3,11 @@
 **Android's `compose.sh` does not apply these patches** (since 9 Nov). A hook reaches Android builds only when
 Foundation lands it. (Earlier rounds here said otherwise; that was wrong.)
 
-## Outstanding for Foundation: H-39 (`proposal/mobile-ui-hooks-23.patch`, 22 Dec): the shell switch keeps the page (AT-55, S2)
-(`Ui/Pages/Reader.razor` 3 lines, `Ui/wwwroot/js/reader.js` +20 lines: `proposal/H39-shell-switch-keeps-page.patch`). Applies on
-Reader main a14b137.
+## Withdrawn: H-39 (22 Dec): superseded by patch 49 piece 2 (8231b053), which also keeps the exact line
+Nothing outstanding for Foundation. Piece 2 restores by page and fraction, and a late dispose leaves the new desk alone; my `shellswitch.py`
+passes on it (0 of 10 and 0 of 6, build log 160). The preview hook clash goes their way: I keep piece 2's `POST /__preview/form-factor?ff=`
+and drop my `formfactor?to=` when patch 49 merges (`shellswitch.py` already tries theirs first). H-39's diff, for the record:
+`proposal/superseded/H39-shell-switch-keeps-page.patch`. What I sent:
 - **What Android test saw (R32–R32c):** when the window crosses 600 dp (split screen, a foldable, rotating a small tablet) and the shell
   switches phone ↔ tablet, the document sometimes goes to another page, page 1 included. Same process; never on a same-shell resize.
 - **Why:** MainLayout renders the page body inside `PhoneShell` on the phone and in the other branch on tablet and desktop, so a

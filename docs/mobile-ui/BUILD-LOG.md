@@ -1243,3 +1243,12 @@ Evidence:
 - **H-39 (hooks-23, Reader.razor + reader.js, Foundation's files):** restore the offset as before, and if it lands on another page than the
   tab's, go to the tab's page. With it: **0 of 10** (window first) and **0 of 6** (shell first). Same-layout Home and back still restores the
   exact offset (2456 → 2456). Pros, cons and the bigger alternative (one place for the page body in MainLayout) in FOR-FOUNDATION.
+
+## 22 Dec, 18:51 check-in: H-39 superseded by patch 49 piece 2; CI rerun (macOS runners not acquired)
+- Foundation's patch 49 piece 2 (8231b053, not yet merged) already fixed AT-55: restore by page and fraction (it keeps the exact line, not only
+  the page), and a late dispose leaves the new desk alone. My `shellswitch.py` passes on it (0 / 10 window-first, 0 / 6 shell-first; build log
+  160). **H-39 withdrawn:** moved to `proposal/superseded/`, hooks-23 removed. No hooks outstanding.
+- Preview hook clash: we both added a form-factor switch. Theirs, `form-factor?ff=`, stays, and mine (`formfactor?to=`) goes when patch 49
+  merges. `shellswitch.py` now tries theirs first and falls back to mine until then.
+- Platforms CI on 2b64bbcc: every job that ran passed. Both macOS jobs failed with "The job was not acquired by Runner of type hosted even
+  after multiple attempts" (GitHub capacity, not code). Re-ran the failed jobs.
