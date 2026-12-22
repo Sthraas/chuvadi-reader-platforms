@@ -81,8 +81,23 @@ public class FindFromSelectionHighlightsTests
         var reader = Ui("Pages/Reader.razor");
         var open = reader[reader.IndexOf("public async Task OpenFind()", StringComparison.Ordinal)..];
         open = open[..open.IndexOf("private void ToggleWholeWord()", StringComparison.Ordinal)];
-        Assert.Contains("if (sel is not null && _js is not null) await _js.InvokeVoidAsync(\"focusSelect\", _findBoxRef);", open);
+        Assert.Contains("if ((sel is not null || !string.IsNullOrEmpty(_findQuery)) && _js is not null) await _js.InvokeVoidAsync(\"focusSelect\", _findBoxRef);", open);   // WT-40 widened it
         Assert.Contains("_js.InvokeVoidAsync(\"focusSelect\", _viewerFindBoxRef)", reader);   // Word, Excel, Markdown, text
+    }
+}
+
+/// <summary>WT-40 (a): Find opened again after a search comes with the last search's words highlighted, so typing replaces
+/// them and Enter searches again, in the PDF's Find and in the viewers'.</summary>
+public class FindAgainHighlightsTests
+{
+    [Fact]
+    public void The_last_search_comes_back_highlighted()
+    {
+        var root = Path.Combine(AppContext.BaseDirectory, "UiSources", "Pages");
+        var reader = File.ReadAllText(Path.Combine(root, "Reader.razor")).ReplaceLineEndings("\n");
+        Assert.Contains("if ((sel is not null || !string.IsNullOrEmpty(_findQuery)) && _js is not null) await _js.InvokeVoidAsync(\"focusSelect\", _findBoxRef);", reader);
+        var shell = File.ReadAllText(Path.Combine(root, "Reader.Shell.cs")).ReplaceLineEndings("\n");
+        Assert.Contains("if (!string.IsNullOrEmpty(_viewerFindInput)) _selectViewerFind = true;", shell);
     }
 }
 
