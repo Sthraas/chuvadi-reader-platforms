@@ -1220,3 +1220,13 @@ Evidence:
   platform-build.yml, so that file followed.)
 - Run 50907194412 on c4adaf8a: **all green**: shared on ubuntu-latest, ubuntu-24.04-arm, macos-latest and windows-latest;
   pack-check; the Windows app; trimmed launch on linux-x64, linux-arm64 and osx-arm64.
+
+## 22 Dec, 12:50: Foundation c12b865 (patch 48, PR #42, D-259; Reader main a14b137) merged — head bb5d24b5
+- Clean merge, same code as the 21 Dec trial; none of my files. `.github/` still identical to platform/foundation; global.json unchanged.
+- CI as the workflows run it: 0 warnings; ChuvadiReader.Tests 547 / 10 skipped; TrimProbe 63 / 63; Hosting 224, WebUi 61,
+  MobileUi 16 — 848 pass. **Platforms CI on GitHub, run 50999647725 on bb5d24b5: all green**, all 10 jobs: shared on ubuntu,
+  arm, macOS and Windows; pack-check; the Windows app; trimmed launch ×3.
+- **By touch:** `findprefill.py --wt40` passes 7 of 7 at 1280×800 and 800×1280. N-8 (a selected word highlighted and replaced), typing
+  straight after the tap in order, and WT-40 (a), confirmed in D-258: Find reopened with nothing selected brings "layer" highlighted
+  (0–5), and typing replaces it.
+- Full touch suite on fresh hosts (no hooks outstanding), all four sizes: 84 runs, **686 checks pass, 0 fail**.
