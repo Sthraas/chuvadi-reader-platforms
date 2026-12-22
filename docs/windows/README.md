@@ -19,6 +19,10 @@ dotnet run --project .\src\ChuvadiReader.Windows -c Release
 Run Chuvadi from a normal (not administrator) window: Windows blocks drag and drop from Explorer into a program
 started as administrator.
 
+The build puts Chuvadi and its engine (`ChuvadiReader.Engine.exe`) in
+`src\ChuvadiReader.Windows\bin\Release\net10.0-windows10.0.19041.0`. A `win-x64` folder under it, if there is one,
+is an old ReadyToRun publish (`dotnet publish -r win-x64`), not this build: don't test from it.
+
 ## Package (TEST-signed until the OV certificate, Phase 2)
 
 Needs the Windows SDK (SignTool and MakeAppx).
@@ -87,4 +91,5 @@ Start Chuvadi, then in a second PowerShell:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\WindowsProbe\webview2-memory.ps1
 ```
 
-Ctrl+C prints the peaks; the CSV beside the script is a reading from your PC and is not committed.
+Ctrl+C prints the peaks (in Windows PowerShell 5.1 it can stop before printing them; the lines on screen and the
+CSV have them). The CSV beside the script is a reading from your PC; git ignores it.

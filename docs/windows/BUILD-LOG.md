@@ -240,3 +240,66 @@ fix, a log line per launch) in patch 43; this is the Windows app's part.
 - `scripts/windows/test-fallback-copy.ps1`: freezes a first copy, launches again, checks the fallback copy draws,
   responds and has its own folder, that the folder goes when it closes, and that the first copy carries on.
 
+## 4 to 22 Dec — patches 43 to 48 taken; checks A to D on Arun's PC
+
+- **Patch 43** (Reader main 38c40fe, D-246; brings patches 39 to 42, D-241 to D-244), merged as 4ad6409f on 4 Dec.
+  On Arun's PC one engine test (EngineJobTests) failed on Windows; Foundation fixed it in patch 44 (NewFileLock's
+  merge now compares full paths). D-248: the next take waited for that fix.
+- **Patches 44 and 45** (Reader main 172d177, D-250, D-252: the NewFileLock fix for Windows; the 6 s limit on a
+  hand-over's blocking write, D-249), merged as bae3d632 on 14 Dec. The two D-228 conflicts
+  (`CertificateSignService.cs`, `SignatureBoxTests.cs`) took Foundation's version.
+- **Patches 46 to 48** (Reader main a14b137 = `platform/foundation-pr48` c12b865b; D-253, D-255, D-259), merged as
+  **6defe5e4** on 22 Dec: no conflicts, 30 files, none in the Windows host. Arun's PC: build succeeded; shared
+  tests **858: 848 passed, 10 skipped** (D-225 and the known library items), 0 failed; setup tests 10 of 10.
+  **Windows CI run 51120859345: success** (build and test 4 m 52 s; installers checked on the runner 3 m 54 s).
+
+Checks on 6defe5e4, Release build from the repo folder (`bin\Release\net10.0-windows10.0.19041.0`). Probe files: the
+library chats' made-up reproducers only.
+
+**A. Excel crash files in the app (engine step 2).**
+
+| File | Result |
+|---|---|
+| sec-s1 (20,000 nested shape groups) | Opens in the engine: A1 = 1, "1 picture or chart isn't shown". On Windows the engine's 16 MB reading threads hold the depth (on Linux it overflowed the engine). Chuvadi up. |
+| sec08 (nested brackets in a conditional format) | Opens normally; "Conditional colours return with the next update" (D-200). |
+| sec01 (6 million cells) | The bar: "This file stopped Chuvadi's reader", Details "It needed too much memory" (the engine's 1,536 MB limit). Chuvadi and the other tabs up. |
+
+- First run by mistake from an old `win-x64` ReadyToRun publish (2 Dec, before Excel went to the engine, no engine
+  beside it): sec-s1 ended the **app** (Windows' record: ChuvadiReader.Windows.exe, StackOverflowException in
+  Chuvadi.Sheets 2.0.4) with no message, and sec01 held about 2 GB in the app. On the next start Chuvadi held sec-s1
+  back ("Chuvadi closed while opening this file last time, so it isn't opened again by itself") with Open it anyway,
+  as designed. README now names the right folder.
+- **Arun's decision (22 Dec), for Foundation:** when the engine is missing on Windows or Linux, show a bar once
+  ("Chuvadi's protected reader is missing, so a damaged file could close Chuvadi. Reinstall to fix this.") and carry
+  on reading in the app (option B; A was quiet fallback, C was refusing). `CHVD_NO_ENGINE` stays a test switch.
+- For later: a 6-million-cell workbook now can't be viewed at all (the whole-workbook load needs more than the
+  engine's limit); for Foundation and the Sheets library.
+
+**B. Memory, BUG-25** (`webview2-memory.ps1`; F02, F01 and F06 into Arrange, shelf scrolled):
+
+| | 1 Dec, before D-226 | 22 Dec |
+|---|---|---|
+| Renderer at the peak | 2,440 MB (3,625 MB private) | **441 MB** |
+| WebView2 in all | about 2,900 MB | **1,054 MB** |
+| GPU | 150 to 351 MB | 151 to 407 MB |
+| Chuvadi | 528 to 644 MB | 290 to 360 MB; for a few seconds while thumbnails are made, up to **1,062 MB**, then back to about 590 MB |
+
+- Passes: the renderer is down about 80 %. For Foundation: the thumbnails are now drawn in the app, which jumps to
+  about 1 GB while it makes them and gives it back.
+
+**C. Crash to the next file** (`engine-proof probes`, `PAUSE_MS=2000`, F01-normal-20p.pdf after each crash file):
+
+| | 2 Dec | 22 Dec |
+|---|---|---|
+| Crash noticed (c08, c09, c23: "Stack overflow.") | 475 to 562 ms | **62 to 81 ms** |
+| Crash to the next file's first page | 2,372 to 2,700 ms | **148 to 152 ms** |
+| A warm engine, F01 page 1 | | 208 to 295 ms |
+
+- Passes: the replacement engine starts when the crash is noticed (Foundation's build log 73), so the next file opens faster
+  than a warm open. The tool stayed up each time.
+
+**D. The fallback copy, D-240** (`test-fallback-copy.ps1`): all 13 checks passed. The fallback copy showed its window
+7.4 s after the launch, responded and drew, had its own `s-...` folder, removed it on close; the frozen first copy
+carried on with its folder untouched.
+
+Housekeeping: `tools/WindowsProbe/.gitignore` keeps the memory readings (`webview2-memory-*.csv`) out of git.
