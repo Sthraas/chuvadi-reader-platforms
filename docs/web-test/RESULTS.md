@@ -624,3 +624,9 @@ Run on 4 Dec; the container was replaced before the results were pushed, so the 
 - Clean build (NuGet audit on): 0 warnings, 0 errors.
 - **WT-40 passes here:** `find_probe.py` (its WT-40 line is now a check) × Chromium, Firefox, WebKit — Ctrl F after a search brings the old words back highlighted, and typing replaces them; N-8, M-36, AT-53 still pass.
 - To confirm on Web's own patch 48 head, with the regression. WT-41 is with Arun as Web's W-16.
+
+## 22 Dec — platform/web 2c8bd0d3 (patch 48, Reader main a14b137, D-259)
+- Clean build (NuGet audit on): 0 warnings, 0 errors; Reader 547 (+10 skipped), Hosting 224, WebUi 61, MobileUi 16, Web 293; `/tmp/pub35`; check-package PASS.
+- **WT-40 fixed:** `find_probe.py` × Chromium, Firefox, WebKit, all checks pass (Ctrl F after a search brings the old words back highlighted; typing replaces them; N-8, M-36 at full speed and with the CPU slowed 6x in Chromium, AT-53 still pass).
+- Branch `platform/web-test` shared files refreshed to this head (everything outside docs/web-test and tests/web-test).
+- Full regression running.

@@ -2435,8 +2435,9 @@
         await Task.Yield();
         try
         {
-            // D-254 (N-8 (b)): words filled from the selection are highlighted, so typing replaces them.
-            if (sel is not null && _js is not null) await _js.InvokeVoidAsync("focusSelect", _findBoxRef);
+            // D-254 (N-8 (b)): words filled from the selection are highlighted, so typing replaces them. WT-40 (a), taken
+            // overnight on the lean for Arun to confirm: so are the last search's words when Find opens again.
+            if ((sel is not null || !string.IsNullOrEmpty(_findQuery)) && _js is not null) await _js.InvokeVoidAsync("focusSelect", _findBoxRef);
             else await _findBoxRef.FocusAsync();
         }
         catch { }
