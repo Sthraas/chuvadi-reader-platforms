@@ -1607,3 +1607,9 @@ is in, with no app or engine crash or ANR on any of the four**; drift 10/10, fun
 AT-52, AT-53 and AT-37 closed; AT-49 closed for the emulators. Open: AT-54 (Find type-ahead doubling the first letter),
 Mobile UI/Foundation's. Their note: round 31's build is fit for the real-device run.
 Mobile UI 333956f changes only its own test script and log: no re-pin needed.
+
+## Patch 48 merged (D-259, Reader main a14b137), 22 Dec 12:50 IST
+
+Reader main a14b137 (PR #42) equals `platform/foundation-pr48` c12b865: the new pin. Mobile UI da1c03e merges with it
+cleanly: taken. Patch 48 changes nothing in the host contracts (engine-close weighting in the kit, deep-work and test
+fixes, WT-40 (a)). No pending proposals. Full and engine suites dispatched.
