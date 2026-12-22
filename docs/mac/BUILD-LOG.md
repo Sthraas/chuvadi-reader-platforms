@@ -954,3 +954,6 @@ out.
   on unless `CHVD_NO_ENGINE=1`; the workflow input is now `mac_no_engine`; the smoke checks that a plain launch reads
   its PDFs in the engine. Both were green on all four runners as trials (runs 50843778932, 50843801113). CI as pushed:
   next entry.
+  - Run 50998177473 (cbdfa614, patch 48 + engine on by default, as pushed): 0 failed on macos-26, xcode-27 and
+    macos-15 (Core 556/10 skipped, Mac 23; engine on by default, deep nesting, memory, single instance and quit all
+    pass). macos-15-intel still running.
