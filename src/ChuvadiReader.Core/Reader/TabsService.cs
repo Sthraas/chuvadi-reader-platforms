@@ -122,6 +122,15 @@ public sealed class ReaderTab
 
     public double ScrollTop { get; set; }
 
+    /// <summary>AT-55: the page at the top of the view (zero-based), or -1 before the view has reported one. With
+    /// <see cref="PlaceFraction"/> it is the reading place in the document's own terms, so a view laid out
+    /// differently (the phone and tablet shells, which a fold or split screen switches between) comes back to the
+    /// same place where a pixel offset would not. In memory only.</summary>
+    public int PlacePage { get; set; } = -1;
+
+    /// <summary>How far down <see cref="PlacePage"/> the view's top edge is, 0 to 1.</summary>
+    public double PlaceFraction { get; set; }
+
     // Per-tab view-state (in-session memory; resets to defaults on restart).
     public ReaderFitMode FitMode { get; set; } = ReaderFitMode.Free;
 
