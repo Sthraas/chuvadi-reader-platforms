@@ -1613,3 +1613,9 @@ Mobile UI 333956f changes only its own test script and log: no re-pin needed.
 Reader main a14b137 (PR #42) equals `platform/foundation-pr48` c12b865: the new pin. Mobile UI da1c03e merges with it
 cleanly: taken. Patch 48 changes nothing in the host contracts (engine-close weighting in the kit, deep-work and test
 fixes, WT-40 (a)). No pending proposals. Full and engine suites dispatched.
+
+**Runs 126 and 127** (head cedc50d, Reader main a14b137 = patch 48 + Mobile UI da1c03e): **green on all four.**
+[Full](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/50998333659): phone API 36 55/55, tablet API 36
+57/57, API 35 WebView gate 4/4 on both, gestures 11/11 and 13/13, versionCode 126 on every device.
+[Engine proofs](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/50998360442): 18/18 on all four.
+**Head cedc50d is the build for Android Test.**
