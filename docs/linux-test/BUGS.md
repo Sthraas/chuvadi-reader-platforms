@@ -2187,4 +2187,7 @@ Linux merged Reader main a14b137 (patch 48, D-259) as a867c2be; 3a72b96f adds do
   `6702e78010f5abb8b077aef28151bf9303087d978e98db1cf25aa6778064a226` (kept until 22 Mar 2027). RESULTS.md's sign-off
   and Arun's check, and LAPTOP-ITEMS-5-7.md, point at it (earlier packages still fine).
 - Still open: B-31 (library), B-48 (Foundation, lean A), B-49 (Foundation, lean A), laptop items 5 and 7 with Arun.
+- 16:05 IST: a34fc37c and e7c60be7 are docs only (`[skip ci]`); sign-off carried at 3a72b96f, package unchanged.
+  Foundation took B-49 as patch 49 piece 1 (`platform/foundation` 22cea88f; Linux's dry run, not pushed). When it
+  reaches Linux: `t_patch48.py wt40` with the Word part expecting "docx" selected (0, 4) after Escape and Ctrl F.
 
