@@ -1,8 +1,8 @@
 # Patch 38 on Linux: findings for Foundation (3 Dec)
 
-> **Status, 21 Dec:** 1 (36a), 2 (36b), 5 (36c relief), 3 and 6 (flaky tests) taken in patch 43; 7 (Windows tests)
-> fixed in patch 44; 4 (B-43 on Windows) with Foundation; **8 fixed by patch 48's amended piece 4 (`571395d0`, option
-> B2), confirmed on Linux 21 Dec 20:00 (last section); closes when patch 48 merges.**
+> **Status, 22 Dec:** 1 (36a), 2 (36b), 5 (36c relief), 3 and 6 (flaky tests) taken in patch 43; 7 (Windows tests)
+> fixed in patch 44; 4 (B-43 on Windows) with Foundation; **8 closed: fixed by patch 48 (Reader main `a14b137`, D-259,
+> option B2); on Linux 22 Dec the full UI pass's 36c runs its relief and keeps nothing (last section).**
 
 Linux chat, `platform/linux` with Reader main `6ca4c94` merged. The Linux-only bug (the engine killed when its
 starting pool thread retired) is fixed in the Linux host (`LinuxParseEngineHost`, build log §70). These four are
@@ -177,3 +177,8 @@ Fresh scratch dry run of `platform/foundation` `571395d0` (patch 48 pieces 1-4, 
 Reader 547 passed / 10 skipped, host kit 224, Web Ui 61, Mobile Ui 16, Linux 119. UI steps 32, 36b, 36c twice, 7/7 each:
 36c now gets **1 relief pass** and the app ends below where it started: 313 → 394 → **301 MB** and 300 → 391 → **277 MB**
 30 s after closing (before: ~90 MB kept, 0 passes). The engine as before (57-63 → 529 → 69-70 MB).
+
+### 8 closed (22 Dec): patch 48 merged
+
+`platform/linux` `a867c2be` (Reader main `a14b137` merged), full UI pass 132/132: 36c app 345 → 482 → **286 MB** 30 s
+after closing, relief passes 3 (all of the run's heavy closes); the engine 84 → 544 → 85 MB.

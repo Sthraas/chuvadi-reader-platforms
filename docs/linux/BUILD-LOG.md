@@ -1280,3 +1280,11 @@ recovery UI steps 12/12.) Full UI pass and CI follow.
   host kit 224, Web Ui 61, Mobile Ui 16, Linux 119; UI 32, 36b, 36c twice, 7/7 each. **36c fixed:** 1 relief pass, app
   313 → 394 → 301 MB and 300 → 391 → 277 MB 30 s after closing (was ~90 MB kept, no relief). Finding 8 closes when
   patch 48 merges.
+
+## 2026-12-22 — Patch 48 (Reader main `a14b137`, D-259)
+
+- **Merged Reader main `a14b137` (PR #42, `platform-foundation-48` = `c12b865b`) as `a867c2be`;** its shared code is
+  the same as the `571395d0` dry run of 21 Dec. Build clean with warnings as errors; Reader 547 passed / 10 skipped,
+  host kit 224, Web Ui 61, Mobile Ui 16, Linux 119.
+- **Full UI pass (`uib-58`): 132/132.** 36c: app 345 → 482 → 286 MB 30 s after closing, relief passes 3; the engine
+  84 → 544 → 85 MB. **Finding 8 closed** (B2, 16 MB line on the engine close's count).
