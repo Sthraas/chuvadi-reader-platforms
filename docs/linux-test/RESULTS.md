@@ -848,6 +848,24 @@ are in BUGS.md.
     killed mid-job, instead of "The reader stopped while reading it."
   - **B-44 (S4)** is unchanged: the Word, Excel and text card has no Try again.
 
+## Sign-off — Linux 3a72b96f (22 Dec, patch 48, Reader main a14b137)
+
+a867c2be merged Reader main a14b137 (patch 48, D-258, D-259); 3a72b96f adds only docs. Checked on a `-p:UiTest=true`
+build of 3a72b96f (`/home/claude/uitest38`), outputs `/home/claude/mk/out/38-*.txt`.
+- **Full regression (77 parts, `tools/regress.sh 38`) against 6b8f4463's build (37):** the same, apart from timings and
+  order. The four differences are noise, as on 37: p38-synth's quick per-file reading (which file shows "Opening…" or
+  the damaged-page line moves between runs; the engine never restarts, the app stays alive), a window id, and
+  session-portal's occasional extra request-close.
+- **36c fixed (finding 8, B2):** the CI's own 36 steps run here (`UITEST_ONLY=36`): app 461 → 302 MB 30 s after
+  closing the CAD drawing, 3 relief passes (37: 548 → 555 MB, 0); the engine 528 → 71 MB. Opened on its own after a
+  small PDF (`t_patch47.py c36`, now drawing every sheet as the CI does) the drawing adds only ~30 MB to the app: under
+  both lines, so no relief, by design; ~45 MB stays.
+- **WT-40 fixed in the PDF's Find** (`tools/t_patch48.py wt40`): Ctrl F after a search reopens with the words selected
+  (0–3); typing replaces them. The Word viewer's Find opens empty after Escape, as before: B-49 (S4), options below.
+- **Patch 44 and recovery still hold:** B-44 (quiet reopen this run, CR21), E-1 (the bomb refused, 1.5 GiB limit), all
+  four `recover-*` parts.
+- **CI:** Linux run 50998909246 on a867c2be: 132/132 on all four (Ubuntu 24.04 and 26.04, x64 and ARM64).
+
 ## Sign-off — Linux 155777c8 (21 Dec, patches 46 and 47, Reader main 263d085)
 
 983affa2 merged Reader main 263d085 (patches 46 and 47, D-253, D-255) and 9e998b0b is Linux's side of them; 6b8f4463,
@@ -890,9 +908,9 @@ D-250); b32199e7 merged 172d177 (patch 45, D-252); c0c9f6ca adds only UI-test ho
   the new 26.04 images (restore, minimise, button layout, Alt F4), plus a save-as wait and a typed password: Linux's
   to triage. The checklist below uses 24.04 x64.
 
-## Arun's check — Linux 155777c8 (patches 39–47, Reader main 263d085, page recovery)
+## Arun's check — Linux 3a72b96f (patches 39–48, Reader main a14b137, page recovery)
 
-**Get the package.** GitHub → `Sthraas/chuvadi-reader-platforms` → Actions → run **Linux** on `155777c8` ([run 50780533959](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/50780533959); 24.04 x64 132/132 UI) → Artifacts → **linux-x64** (ARM machine: `linux-arm64`). Unzip it and use **`deb/chuvadi-reader_1.0.0~preview_amd64.deb`** — the self-contained one (38.7 MB, needs no .NET; artifacts kept until 21 Mar 2027). SHA-256 `f42fb69b1bdabf910dd94899174787b58b9d2c714e2326db0615ca966475f7c2`. (`deb-framework-dependent/` is the smaller variant that pulls in Microsoft's .NET runtime package.) Or with the CLI: `gh run download 50780533959 -R Sthraas/chuvadi-reader-platforms -n linux-x64`.
+**Get the package.** GitHub → `Sthraas/chuvadi-reader-platforms` → Actions → run **Linux** on `a867c2be` ([run 50998909246](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/50998909246); 24.04 x64 132/132 UI) → Artifacts → **linux-x64** (ARM machine: `linux-arm64`). Unzip it and use **`deb/chuvadi-reader_1.0.0~preview_amd64.deb`** — the self-contained one (38.7 MB, needs no .NET; artifacts kept until 22 Mar 2027). SHA-256 `6702e78010f5abb8b077aef28151bf9303087d978e98db1cf25aa6778064a226`. (`deb-framework-dependent/` is the smaller variant that pulls in Microsoft's .NET runtime package.) Or with the CLI: `gh run download 50998909246 -R Sthraas/chuvadi-reader-platforms -n linux-x64`.
 
 **Install** (Ubuntu 24.04 or 26.04, desktop):
 ```
@@ -928,7 +946,9 @@ It appears in the app grid as **Chuvadi Reader**; it also installs and loads its
       (B-48).
     - **New in patches 46–47:** Ctrl F with words selected on a page puts them in the Find box already selected, so
       typing replaces them; the command bar (Ctrl K) no longer capitalises or corrects what you type. Known: after
-      closing the CAD drawing (item 4) the app itself still keeps about 70–90 MB (36c, with Foundation).
+      closing the CAD drawing (item 4) the app now gives its memory back too (36c, patch 48).
+    - **New in patch 48:** Ctrl F after a search (in a PDF) comes back with the words highlighted, so typing replaces
+      them.
     - **New: if the window's display ever stops** (rare), Chuvadi shows "Chuvadi's window stopped working" with
       Reopen the window: your tabs and unsaved marks come back. Please note it if you ever see it.
     - For item 4, note the memory of both processes. Most of the drawing's memory now sits in the engine and is given

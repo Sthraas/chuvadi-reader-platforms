@@ -2155,3 +2155,36 @@ and the app back near its starting memory.
   Expected after patch 48: the box comes back with the words selected (0, len) in both; typing replaces them; Enter
   searches again.
 
+## Linux Test — 22 Dec: sign-off moved to 3a72b96f (patch 48); 36c and WT-40 fixed; B-49 new (S4)
+
+Linux merged Reader main a14b137 (patch 48, D-259) as a867c2be; 3a72b96f adds docs. Built as `/home/claude/uitest38`.
+
+- **36c fixed.** The CI's own 36 steps (`UITEST_ONLY=36 tools/linux/uitest.py`), here on both builds:
+  - 38: memory app 461 MB with 5 sheets → 302 MB 30 s after closing, relief passes 3; engine 528 → 71 MB.
+  - 37: 548 → 555 MB, relief passes 0; engine 531 → 71 MB.
+  - `t_patch47.py c36` now draws every sheet and waits for each, as the CI does, and reads 5–40 s after the close (a
+    relief can come ~30 s late, MinGap). Opened on its own after a small PDF, the drawing adds only ~30 MB to the app
+    (276 → 308 → 323 MB on 38; 278 → 306 → 320 on 37), under both of patch 48's lines, so no relief by design. Not a
+    bug: noted so a later reader of these numbers knows the difference from the CI's run.
+- **WT-40 fixed in the PDF's Find** (`t_patch48.py wt40`): Ctrl F after "ROT" (1/4) and Escape reopens with "ROT"
+  selected (0, 3); typing "zz" gives "zz" (37: caret at 3, "ROTzz").
+- **B-49 (new, S4, Foundation; shared Ui): the viewers' Find forgets the last search when it's closed.** Word tab:
+  search "docx" (1 found), Escape, Ctrl F → the box is empty (37 the same). `CloseViewerFind()` empties
+  `_viewerFindInput`, so patch 48's viewer line ("highlights its box when it isn't empty") never meets a filled box
+  after Escape. Nothing is appended, so WT-40's own problem can't happen there; the gap is that a PDF's Find remembers
+  and highlights the last search and a Word/Excel/text tab's doesn't.
+  - A: keep the last search when the viewer's Find closes (stop clearing `_viewerFindInput`; the existing WT-40 line
+    then highlights it). One line; Find behaves the same in every tab. Con: a reopened Find runs the old search again
+    only if Enter is pressed, so nothing else changes.
+  - B: leave it: viewers start Find fresh. No work; PDF and viewers differ.
+  - **Lean A** (it's what Arun confirmed for WT-40 (a), D-258: Find opened again comes with the last search).
+- **Full regression, `regress.sh 38` vs 37 (77 parts):** the same apart from noise: p38-synth's quick per-file read
+  (rerun: the files showing "Opening…" or the damaged-page line move between runs; engine never restarts, app alive),
+  recover-close's window id, session-portal's occasional request-close (seen on 37 too).
+- **Patch 44:** B-44 reopened quietly (CR21) with the PDF tab still working; E-1 limits 1.5 GiB, the bomb refused
+  (engine peak 709 MB, app alive). `recover-*` 4 of 4.
+- **CI:** run 50998909246 on a867c2be, 132/132 on all four. 24.04 x64 package 38,719,628 bytes, SHA-256
+  `6702e78010f5abb8b077aef28151bf9303087d978e98db1cf25aa6778064a226` (kept until 22 Mar 2027). RESULTS.md's sign-off
+  and Arun's check, and LAPTOP-ITEMS-5-7.md, point at it (earlier packages still fine).
+- Still open: B-31 (library), B-48 (Foundation, lean A), B-49 (Foundation, lean A), laptop items 5 and 7 with Arun.
+

@@ -1,7 +1,7 @@
 # Arun's laptop: items 5 (printing) and 7 (sign-out with unsaved work) — D-249
 
-(Package updated 21 Dec to 155777c8, patches 44–47; the steps are unchanged, and the earlier packages from runs
-47216230328 and 49239996503 are still fine if you've already started with one.)
+(Package updated 22 Dec to a867c2be, patches 44–48; the steps are unchanged, and the earlier packages from runs
+47216230328, 49239996503 and 50780533959 are still fine if you've already started with one.)
 
 About 15 minutes on your Ubuntu laptop (24.04 or 26.04, normal desktop session). Before item 7, save and close
 anything else you have open: Restart and Power Off are real if the desktop doesn't wait.
@@ -9,7 +9,7 @@ anything else you have open: Restart and Power Off are real if the desktop doesn
 ## Install (once)
 
 1. In the browser, signed in to GitHub, open
-   https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/50780533959 → at the bottom, **Artifacts** →
+   https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/50998909246 → at the bottom, **Artifacts** →
    **linux-x64**. It saves `linux-x64.zip` (about 73 MB) to `~/Downloads`.
 2. In a terminal:
 ```
@@ -17,7 +17,7 @@ cd ~/Downloads
 unzip -o linux-x64.zip -d linux-x64
 sha256sum linux-x64/deb/chuvadi-reader_1.0.0~preview_amd64.deb
 ```
-   The line must start with `f42fb69b1bdabf910dd94899174787b58b9d2c714e2326db0615ca966475f7c2`. If it doesn't, stop
+   The line must start with `6702e78010f5abb8b077aef28151bf9303087d978e98db1cf25aa6778064a226`. If it doesn't, stop
    and send me what it shows.
 ```
 sudo apt install ./linux-x64/deb/chuvadi-reader_1.0.0~preview_amd64.deb

@@ -49,12 +49,20 @@ elif PART == "c36":
     try:
         a.launch(); wait_engine(a, 20); open_tab(a, copy(PLAIN, "c-keep.pdf")); time.sleep(3); r0 = rss(a.proc.pid)
         open_tab(a, copy(os.environ.get("C36_FILE", BIG), "c-heavy.pdf"))
-        for i in range(40): scroll_desk(a, 2500); time.sleep(0.3)
+        # As the CI's 36c does (tools/linux/uitest.py): each sheet scrolled into view and waited for until it's drawn
+        # (5-7 s a sheet here); scrolling past them faster abandons most draws and counts too little to be heavy.
+        drawn = lambda k: a.js(f"var w=document.querySelector('.rpage-wrap[data-page=\"{k}\"]'); return !!(w && w.querySelector('svg, img, canvas'))")
+        a.wait(lambda: drawn(0), 40, "sheet 1"); time.sleep(2)
+        for k in range(1, 5):
+            a.js(f"document.querySelector('.rpage-wrap[data-page=\"{k}\"]').scrollIntoView({{block:'start'}}); return 1")
+            a.wait(lambda: drawn(k), 40, f"sheet {k + 1}")
+        P("sheets drawn:", [drawn(k) for k in range(5)])
         time.sleep(2); r1 = rss(a.proc.pid); e1 = max([rss(p) or 0 for p, c in children(a.proc.pid) if "ChuvadiReader.E" in c] or [0])
         a.js("var t=[...document.querySelectorAll('.rtab')].find(t=>t.textContent.includes('c-heavy.pdf')); t.querySelector('.rtab-x').click(); return 1")
         after = []
-        for s in (5, 10, 15):
-            time.sleep(5 if s > 5 else 5); after.append((s, rss(a.proc.pid)))
+        # A relief can come up to ~30 s after the close (MemoryRelief.MinGap): read at 5-40 s.
+        for s in (5, 10, 20, 30, 40):
+            time.sleep(s - (after[-1][0] if after else 0)); after.append((s, rss(a.proc.pid)))
         e2 = max([rss(p) or 0 for p, c in children(a.proc.pid) if "ChuvadiReader.E" in c] or [0])
         P(f"app RSS MB: before {r0}, heavy open and scrolled {r1}, after closing {after} | engine {e1} -> {e2}")
         try: P("  relief passes:", a.send("gc-count", timeout=10))
