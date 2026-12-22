@@ -61,6 +61,7 @@ Today, reopening Find shows the last search with the cursor at its end, so typin
 - **(b) Open with an empty box.** Pro: simplest. Con: loses "Enter to search again"; differs from browsers.
 - **(c) Leave it.** Pro: no change. Con: the trap N-8 removed stays for repeat searches.
 - **My lean: (a).**
+- **Settled 22 Dec 23:39 IST: (a), D-260** (as Web's W-16). Web is merging web-wt41; I re-test on Web's next head and close WT-41. W-17 (a) goes to the Foundation; W-4 end to end follows once that lands.
 
 ## 7. WT-41: the "short break" page shows the time in UTC — 21 Dec
 W-3's page says "It will be ready in 18 seconds (at 11:57:44 UTC); this page tries again by itself."
