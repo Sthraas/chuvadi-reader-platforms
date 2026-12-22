@@ -87,7 +87,14 @@ public sealed class DeepWorkPool(int maxThreads)
     private void RunNext()
     {
         var next = _queue.Take();
+        AfterTakeForTests?.Invoke();
         Interlocked.Decrement(ref _idle);
+        // Work that came while this thread had taken its own but was still counted free saw no need for a thread
+        // (Mobile UI, a 2-core box: two documents then drew one after the other). Look again now it is busy.
+        Grow();
         next();
     }
+
+    /// <summary>For tests: runs between a thread taking work and counting itself busy (the race above).</summary>
+    internal Action? AfterTakeForTests { get; set; }
 }
