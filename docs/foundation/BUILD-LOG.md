@@ -1870,3 +1870,26 @@ Checked each against the code as it is now:
   - `Reader.Shell.cs` `CloseViewerFind()`: no longer empties `_viewerFindInput`.
   - Tests `ViewerFindKeepsItsWordsTests` and `ViewerTextSelectableTests`, and `app.css` copied into the test's `UiSources`.
 - **Proof:** here, Hosting 226 of 226, Core 547 of 557 (10 skipped), WebUi 61, Mobile 16; 0 warnings. Web UI: `viewer_select.py` 27 of 27 (portal desktop and tablet and Windows, three browser engines); `find_selection.py` 18 of 18; sweep 0 of 63 screens changed. Shared Ui change: on touch, a long press now selects words in these viewers, as on PDF pages (Mobile UI to know).
+
+### 159. Patch 49, piece 2: AT-55, the reading place stays when the shell switches phone <-> tablet (22 Dec)
+- **The report (Android Test, platform/android-test f5f16b60, rounds 32b and 32c):** when the window crosses 600 dp (split screen, a fold, a small tablet rotating) and the shell switches between phone and tablet, the document sometimes goes back to page 1, or to another page, in the same process. It happened on 3 of 10 shell switches and never on a same-shell resize. Asked of Mobile UI with Foundation.
+- **Why (Foundation's code):** the phone and tablet shells hold the Reader in different places in MainLayout, so a shell switch closes one Reader and starts a new one. Three things went wrong:
+  1. The new Reader restored the old desk's pixel offset, but the two shells lay the pages out differently. In the preview, page 6 is at 4315 px on the tablet and 3895 px on the phone, so tablet → phone landed on page 7.
+  2. `reader.js` is one module shared by both Readers. When the old Reader's `dispose` arrived after the new Reader had set up its desk, it tore down the new desk's scroll report, page drawing and gestures.
+  3. The old Reader's last `getScrollTop` read a desk already out of the page, which reads 0, so the place became the top: page 1.
+- **The change:**
+  - Core `ReaderTab.PlacePage` and `PlaceFraction` hold the reading place in the document's own terms (the page at the view's top edge and how far down it). They are in memory only.
+  - `reader.js`: the scroll report also sends that place. A new `restorePlace` puts the view's top edge exactly there, with no lead, so switching back and forth doesn't creep.
+  - `getScrollTop` returns -1 for a desk out of the page.
+  - `dispose(desk)` leaves the module alone when it now serves another connected desk. Called with no desk (Bench), it tears down as before.
+  - `Reader.razor`: a new Reader's first restore goes to the tab's place by page; tab switches inside one Reader keep the pixel offset. Dispose skips a -1 read and passes its own desk to `dispose`.
+- **Proof:**
+  - **Shell switch** (`tools/PixelProof/at55-shell-switch.js`), driving the preview with a new test-only `POST /__preview/form-factor?ff=phone|tablet` (same process, as a fold does). The checks:
+    - the place stays on each of 10 switches;
+    - the new desk follows scrolling and draws the page that comes into view;
+    - Home and back keeps the place (HO16).
+    
+    Before: 5 of 21 fail (every tablet → phone switch). After: 21 of 21, and 22 of 22 with HO16, run twice.
+  - **Dispose order** (`tools/PixelProof/at55-dispose-order.mjs`): with the new desk set up first and the old desk's dispose late, the new desk still reports its place, the old desk reads -1, and a desk's own dispose still tears it down. Before: 2 of 3 fail (the new desk went silent, and the old desk read 0). After: 3 of 3.
+  - **Suite:** both solutions build with 0 warnings. Tests pass twice: Hosting 226, Core 547 of 557 (10 skipped), WebUi 61, Mobile 16.
+- **Shared Ui and Linux:** this changes `reader.js` and `Reader.razor`, which every host uses. On desktop the only behaviour change is that coming back to the Reader (Home and back) restores by page instead of by pixel, which lands in the same place.
