@@ -83,9 +83,24 @@ def case(cid):
     return wrap
 
 
-def pids():
+def _procs():
+    """(pid, args) of every ChuvadiReader.Mac process: the app and its engines (the same program with --chvd-engine…)."""
     _, out = sh(["pgrep", "-x", "ChuvadiReader.Mac"])
-    return [int(x) for x in out.split()] if out else []
+    res = []
+    for x in (out.split() if out else []):
+        _, a = sh(["ps", "-o", "args=", "-p", x])
+        res.append((int(x), a))
+    return res
+
+
+def pids():
+    """The app's own processes, not its engines (engine on by default from patch 48 / D-259): an engine starting or
+    ending must not read as a second app or as the app ending."""
+    return [p for p, a in _procs() if "--chvd-engine" not in a]
+
+
+def engine_pids():
+    return [p for p, a in _procs() if "--chvd-engine" in a]
 
 
 def quit_app(force=False):
@@ -96,9 +111,18 @@ def quit_app(force=False):
         if not pids():
             break
         time.sleep(0.1)
-    if pids():
+    for _ in range(50):   # engines must end with the app
+        if not engine_pids():
+            break
+        time.sleep(0.1)
+    if pids() or engine_pids():
+        if engine_pids() and not pids():
+            ENGINE_LEFT.append(engine_pids())
         sh(["pkill", "-9", "-x", "ChuvadiReader.Mac"])
         time.sleep(0.5)
+
+
+ENGINE_LEFT = []   # engines still running 5 s after their app ended (should never happen)
 
 
 def write_settings(values):
@@ -3086,6 +3110,69 @@ def m36_find_typing():
            f"failed: {bad}" if bad else "6 of 6: the whole word in the Find field after 0.3, 0.8 and 1.5 s", tries=tries)
 
 
+# ── Patch 48 (Reader main a14b137, D-259) + engine on by default: WT-40 (a) and the engine itself ───────────────
+@case("WT-40 (a) Find opened again shows the last words highlighted; typing replaces them")
+def wt40_find_reopen():
+    """Patch 48 piece 3: when Find opens again, the last search's words are highlighted (as words filled from a
+    selection are, D-254), so typing replaces them. ⌘F, 'page', Return, Escape, ⌘F, 'five' → the field holds 'five'."""
+    tries, bad = [], []
+    for k in range(2):
+        reset_state({"theme": "light"})
+        launch(settle=4)
+        open_doc(f"{FX}/five-pages.pdf", settle=4)
+        drive("key", "cmd+f"); time.sleep(1.0)
+        type_keys("page"); time.sleep(0.5)
+        drive("key", "return"); time.sleep(1.5)
+        drive("key", "escape"); time.sleep(1.0)
+        t = axdump(f"wt40-{k}-closed")
+        closed = not re.search(r'AXTextField value="page"', t)
+        drive("key", "cmd+f"); time.sleep(1.5)
+        t = axdump(f"wt40-{k}-reopened")
+        reopened = re.findall(r'AXTextField value="([^"]*)" @\d+,\d+ 2\d\dx', t)[:1]
+        type_keys("five"); time.sleep(1.0)
+        t = axdump(f"wt40-{k}-typed")
+        vals = re.findall(r'AXTextField value="([^"]*)" @\d+,\d+ 2\d\dx', t)[:1]
+        d = {"try": k, "closed_by_escape": closed, "field_on_reopen": reopened, "field_after_typing": vals,
+             "replaced": vals == ["five"]}
+        if not d["replaced"]:
+            d["shot"] = shot(f"wt40-{k}")
+            bad.append(f"try {k}: reopened {reopened}, after typing {vals}")
+        tries.append(d)
+        quit_app()
+    record("WT-40 (a) Find opened again shows the last words highlighted; typing replaces them",
+           "fail" if bad else "pass", f"failed: {bad}" if bad else "2 of 2: 'page' shown on reopen, typing gave 'five'",
+           tries=tries)
+
+
+@case("Engine on by default: PDFs read in the engine, engines end with the app")
+def engine_on():
+    """D-259 (Arun's (b)): from patch 48 the Mac reads PDFs in an engine process by default. A plain launch and a
+    PDF opened through the Open panel must start an engine (the same program with --chvd-engine), draw the page,
+    and leave no engine running after Quit."""
+    ev = {}
+    reset_state({"theme": "light"})
+    launch(settle=4)
+    ev["engines_at_home"] = len(engine_pids())
+    ok = open_doc(f"{FX}/five-pages.pdf", settle=5)[0]
+    t = axdump("engine-on-open")
+    z = zoom_percent("engine-on-z")
+    ev.update({"opened": ok, "zoom": z, "page": bool(re.search(r"of 5\b", t)), "app_procs": len(pids()),
+               "engines_with_pdf": len(engine_pids()),
+               "engine_args": [a[:200] for p, a in _procs() if "--chvd-engine" in a][:3]})
+    ev["shot"] = shot("engine-on-open")
+    left_before = len(ENGINE_LEFT)
+    quit_app()
+    time.sleep(2)
+    ev["engines_after_quit"] = len(engine_pids())
+    ev["engine_outlived_app"] = len(ENGINE_LEFT) > left_before
+    ok_all = (ok and ev["page"] and ev["app_procs"] == 1 and ev["engines_with_pdf"] >= 1
+              and ev["engines_after_quit"] == 0 and not ev["engine_outlived_app"])
+    record("Engine on by default: PDFs read in the engine, engines end with the app", "pass" if ok_all else "fail",
+           f"engines with the PDF open: {ev['engines_with_pdf']}, app processes: {ev['app_procs']}, page drawn: "
+           f"{ev['page']} (zoom {z}), engines after Quit: {ev['engines_after_quit']}, outlived app: "
+           f"{ev['engine_outlived_app']}", **ev)
+
+
 def main():
     if A.suite == "pw":
         t4_6()
@@ -3116,6 +3203,16 @@ def main():
     if A.suite == "p47":
         ten_files()
         m36_find_typing()
+        m34_probe()
+        rails()
+        p29()
+        p26()
+        return
+    if A.suite == "p48":
+        engine_on()
+        ten_files()
+        m36_find_typing()
+        wt40_find_reopen()
         m34_probe()
         rails()
         p29()
