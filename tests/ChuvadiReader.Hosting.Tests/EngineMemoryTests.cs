@@ -205,6 +205,76 @@ public sealed class EngineMemoryTests
         Assert.NotEmpty(await tab.RenderPageSvgAsync(0));   // the tab still draws afterwards ({clock.Elapsed})
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_engine_close_counting_16_MB_or_more_asks_for_relief_and_a_light_one_does_not(bool heavy)
+    {
+        // Linux finding 8, option B2: 36c's drawing counts 30 MB every run, under the usual 64 MB line, and left 80 MB
+        // behind; a light file counts 0. An engine close is heavy from 16 MB counted.
+        MemoryRelief.Settle = TimeSpan.Zero;
+        MemoryRelief.FollowUp = TimeSpan.Zero;
+        await (MemoryRelief.Last ?? Task.CompletedTask).WaitAsync(TimeSpan.FromSeconds(30));
+        MemoryRelief.ResetForTests();
+        MemoryRelief.MinGap = TimeSpan.Zero;
+        var relieved = 0;
+        void Count() => Interlocked.Increment(ref relieved);
+        MemoryReliefNotice.Relieved += Count;
+        try
+        {
+            var file = heavy ? Pdf(1, _ => (1500, 1400, Noise(2400, 2240))) : Pdf(5, _ => (595, 842, null));   // the heavy test's sheet, drawn once: ~16 MB over the wire
+            using var reader = new EnginePdfReader(Host(), new PageImages(), new Owner());
+            var session = (EngineSession)await reader.OpenAsync(file, heavy ? "sheet.pdf" : "five-pages.pdf");
+            for (var p = 0; p < session.Document.PageCount; p++) await session.RenderPageSvgAsync(p);
+            var counted = session.HeldBytes;
+            if (heavy) Assert.InRange(counted, ReaderMemory.EngineHeavyBytes, 64L * 1024 * 1024 - 1);
+            else Assert.True(counted < ReaderMemory.EngineHeavyBytes, $"{counted} counted for a light file");
+            var before = MemoryRelief.Last;
+            session.Dispose();
+            await (MemoryRelief.Last ?? Task.CompletedTask).WaitAsync(TimeSpan.FromSeconds(30));
+            if (heavy) Assert.True(Volatile.Read(ref relieved) > 0, $"no relief after {counted} counted");
+            else Assert.Same(before, MemoryRelief.Last);   // no relief asked for
+        }
+        finally
+        {
+            MemoryReliefNotice.Relieved -= Count;
+            MemoryRelief.ResetForTests();
+        }
+    }
+
+    [Fact]
+    public async Task A_close_after_the_heap_grew_past_the_line_asks_for_relief_even_when_the_count_is_small()
+    {
+        // Linux finding 8 after patch 47 (option A2): 36c's drawing counted under 64 MB while 80 MB of heap stayed
+        // behind. A document whose pages count little but whose time open grew the heap past the line still asks.
+        MemoryRelief.Settle = TimeSpan.Zero;
+        MemoryRelief.FollowUp = TimeSpan.Zero;
+        await (MemoryRelief.Last ?? Task.CompletedTask).WaitAsync(TimeSpan.FromSeconds(30));
+        MemoryRelief.ResetForTests();
+        MemoryRelief.MinGap = TimeSpan.Zero;
+        var relieved = 0;
+        void Count() => Interlocked.Increment(ref relieved);
+        MemoryReliefNotice.Relieved += Count;
+        try
+        {
+            using var reader = new EnginePdfReader(Host(), new PageImages(), new Owner());
+            var session = (EngineSession)await reader.OpenAsync(Pdf(1, _ => (595, 842, null)), "light.pdf");
+            await session.RenderPageSvgAsync(0);
+            var kept = new byte[96 * 1024 * 1024];   // stands in for the copies on the way to the page
+            kept[^1] = 1;
+            Assert.True(session.HeldBytes < 64L * 1024 * 1024, $"{session.HeldBytes} counted");
+            session.Dispose();
+            GC.KeepAlive(kept);
+            await (MemoryRelief.Last ?? Task.CompletedTask).WaitAsync(TimeSpan.FromSeconds(30));
+            Assert.True(Volatile.Read(ref relieved) > 0, "no relief after the heap grew 96 MB");
+        }
+        finally
+        {
+            MemoryReliefNotice.Relieved -= Count;
+            MemoryRelief.ResetForTests();
+        }
+    }
+
     [Fact]
     public async Task A_closed_engine_document_is_measured_as_the_app_holds_it()
     {
