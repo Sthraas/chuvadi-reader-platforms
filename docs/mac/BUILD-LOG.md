@@ -943,3 +943,8 @@ out.
     the engine-on run 50843801113, which passed on macos-26.
   - 03:31 IST 22 Dec. The quiet-hour retry got a macos-26 runner: 0 failed. **Patch 48 is green on all four runners,
     alone and with the engine on by default.** Ready to take in the hour it merges.
+- **22 Dec, 05:32 IST — Mac Test signed off platform/mac d8447986** (8301b396; patches 44–47 = Reader main 263d085,
+  D-255): "ready, with two open items" — M-30 (Intel VM only, intermittent rail click; Foundation) and the M-34
+  remainder (macOS 26 VoiceOver, WebKit keeps the stand-in pointer pressed; Apple). M-33 is listed as a known Apple
+  issue (not seen on d8447986). M-31, M-32 and M-36 closed. Next on the Mac: engine on by default
+  (`engine-on-by-default.patch`, green on all four with patches 47 and 48), waiting for the coordinator's go.
