@@ -111,6 +111,7 @@ Reader coordinator, 12:42 IST: patch 48 merged into Reader main as a14b137 (PR #
   - only=m30 51073361802: **15-Intel bisect 12/12** (v7 acted on the first click this time). No crash reports. **Both Apple Silicon legs not acquired** → m30 again at the end.
   - only=p42 51083395271 (20:03 IST): **nothing ran** — the build job (xcode-27, Apple Silicon) never got a runner, so all three test legs were skipped. GitHub arm64 capacity again this evening, as last night.
   - **Still missing on cbdfa614:** p42 on all three; macOS 26 for shared, all, m30; macOS 15 for p48, m30. Plan (lean, asked at the coordinator): retry at ~02:00 IST, when runners came back last night — p42 first, then shared, all, m30, p48.
+  - **Coordinator 23:38 IST: (a)** — retry at ~02:00 IST, one more try ~08:00 IST if nothing is acquired; no sign-off on the d8447986 Apple Silicon runs (cbdfa614 needs its own, the engine is on).
 
 ## SIGN-OFF — platform/mac d8447986 (22 Dec 2026, patches 44–47 = Reader main 263d085, D-255)
 
