@@ -86,7 +86,11 @@ public sealed class EngineConnection : IDisposable
     /// <param name="fileName">The file's name, for the bar.</param>
     /// <param name="ct">Stops waiting for a turn; a request already sent is answered and its answer dropped.</param>
     /// <param name="path">The file the request reads, so a file that stops the engine is known (no loops).</param>
-    public async Task<byte[]> SendAsync(byte op, byte[] payload, TimeSpan limit, string? fileName, CancellationToken ct = default, string? path = null)
+    /// <param name="print">W-17 (D-260): for a request that carries its file's bytes rather than a path (a writing job),
+    /// their SHA-256 (<see cref="EngineLedger.Fingerprint(ReadOnlySpan{byte})"/>), worked out only when needed: before
+    /// the request when something is refused, and after a death. Ignored when <paramref name="path"/> is given.</param>
+    public async Task<byte[]> SendAsync(byte op, byte[] payload, TimeSpan limit, string? fileName, CancellationToken ct = default, string? path = null,
+        Func<string>? print = null)
     {
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -96,6 +100,9 @@ public sealed class EngineConnection : IDisposable
             // Portal contract item 2: a file refused for this person (stopped engines twice, here or in a worker before
             // this one) never reaches an engine; it says what a second stop says.
             if (path is not null && _ledger.IsRefused(path)) throw new EngineStoppedException("stopped", fileName, Math.Max(2, _ledger.StopsOf(path)));
+            string? printed = null;
+            if (path is null && print is not null && _ledger.AnyRefused && _ledger.IsRefusedPrint(printed = print()))
+                throw new EngineStoppedException("stopped", fileName, Math.Max(2, _ledger.StopsOfPrint(printed)));
             var process = await EnsureStartedAsync(ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
             Requests++;
@@ -125,7 +132,8 @@ public sealed class EngineConnection : IDisposable
                 : "time";
             Stops++;
             EndProcess();
-            var times = _ledger.NoteDeath(reason, _limits.Purpose, fileName, path);   // portal contract item 1: the event follows
+            if (path is null && print is not null) printed ??= print();   // W-17: the job's bytes, counted and refused like a file
+            var times = _ledger.NoteDeath(reason, _limits.Purpose, fileName, path, path is null ? printed : null);   // portal contract item 1: the event follows
 
             StartInBackground(TimeSpan.Zero);   // the replacement, ready for the next file (it waits for this turn to end)
             throw new EngineStoppedException(reason, fileName, times);
