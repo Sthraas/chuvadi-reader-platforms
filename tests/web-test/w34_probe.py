@@ -53,6 +53,10 @@ with sync_playwright() as p:
     body = pa.inner_text("body"); pa.screenshot(path=f"{OUT}/w3-break.png")
     check("W-3 four deaths in a minute: Start again gives 'The reader is taking a short break' with how long",
           "taking a short break" in body, body[:200].replace("\n", " | "))
+    import re as _re
+    check("WT-41 (D-260): break page says 'ready in N seconds; this page tries again by itself' and shows no clock time",
+          bool(_re.search(r"ready in \d+ seconds; this page tries again by itself", body)) and "UTC" not in body
+          and not _re.search(r"\d{1,2}:\d{2}:\d{2}", body), body[:300].replace("\n", " | "))
     check("... answered 503 with Retry-After", resp.status == 503 and "retry-after" in {k.lower() for k in resp.headers}, (resp.status, resp.headers.get("retry-after")))
     print(f"INFO break page: {body[:220]!r}", flush=True)
     cb = b.new_context(viewport={"width": 1440, "height": 900}); sign_in_as(cb, B, "w3-b"); pb = cb.new_page()

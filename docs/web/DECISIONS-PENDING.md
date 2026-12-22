@@ -127,6 +127,8 @@ Confirmed by Arun 22 Dec (D-258): (a) as built, a 1,792 MB kernel cap per worker
 
 Recommendation: (a), as Web Test leans. Prepared locally (one line and its test), pushed once decided.
 
+Decided by Arun 22 Dec (D-260): (a). Built (WT-41's fix merged into platform/web).
+
 ### W-17 W-4 can't link some engine deaths to their file (opened 21 Dec; for the Foundation)
 Web Test (21 Dec, `w34_probe.py`) ended an engine twice while it read B-42's deep file: both deaths were logged, neither counted against the file, and a renamed copy opened. The kit links a death to a file only when the engine request names the file's path (`EngineConnection.SendAsync(..., path)`). Two calls don't: `EngineViews.Read` (RunReader: the path is known, `request.Passwords.Keys`, but not passed) and `EngineJobRunner.RunJob` (only the file's bytes reach it). Shared code, so it is the Foundation's to change.
 
@@ -137,3 +139,5 @@ Web Test (21 Dec, `w34_probe.py`) ended an engine twice while it read B-42's dee
 | (c) Leave it | Nothing to do | W-4 holds only for files opened for viewing |
 
 Recommendation: (a), after release unless the Foundation has room before; W-3's waits already bound the cost of a hostile file meanwhile.
+
+Decided by Arun 22 Dec (D-260): (a), the Foundation's to build (patch 49 piece 3 if they have room); the portal needs no change.

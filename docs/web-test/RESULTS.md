@@ -631,3 +631,11 @@ Run on 4 Dec; the container was replaced before the results were pushed, so the 
 - Branch `platform/web-test` shared files refreshed to this head (everything outside docs/web-test and tests/web-test).
 - **Full regression (115 items, `/tmp/pub35`) clean** — the cleanest run yet: only arrange_signout 15/16 × 3 (Web's test expects `sample.pdf`) and WebKit verify_fixes 10/12 (print checks). `mark_position` 16/16 in all four engines, Firefox included (worst 0.9 px, 0.5 %); `reload_tabs` 11/11 × 3; d223 Firefox 7/7 with the fixed probe. CI on `platform/web-test` green after the refresh.
 - **Sign-off moved to 2c8bd0d3.**
+
+## 23 Dec — platform/web d56ea67f (WT-41, W-16 (a), D-260)
+
+- One-line change in `GatewayRelay` (break page drops "(at HH:mm:ss UTC)") plus a Web test that it says no "UTC".
+- **Clean build with NuGet audit on:** 0 warnings, 0 errors. Tests: Reader 547 (+10 skipped), Hosting 224, WebUi 61, MobileUi 16, Web 293. Published `/tmp/pub36`; check-package PASS.
+- **WT-41 fixed:** `w34_probe.py` (new check) — four worker deaths in a minute → "The reader is taking a short break … It will be ready in 18 seconds; this page tries again by itself." No clock time, no "UTC"; 503 with Retry-After; another person unaffected; back by itself ~20 s after. W-4 end to end still not shown (as before; awaits the Foundation's W-17 (a)).
+- Branch shared files refreshed to d56ea67f.
+- Full regression running.

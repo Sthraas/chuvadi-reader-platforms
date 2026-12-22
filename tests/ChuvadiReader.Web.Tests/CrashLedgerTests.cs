@@ -176,7 +176,8 @@ public sealed class CrashLedgerTests : IDisposable
         Assert.Equal("20", http.Response.Headers["Refresh"].ToString());
         Assert.Equal("no-store", http.Response.Headers.CacheControl.ToString());
         Assert.Contains("The reader is taking a short break", text);
-        Assert.Contains("It will be ready in 20 seconds", text);
+        Assert.Contains("It will be ready in 20 seconds; this page tries again by itself.", text);
+        Assert.DoesNotContain("UTC", text);   // WT-41: the server doesn't know the person's time zone
         Assert.Contains("<a href=\"/library?x=1\">Try again</a>", text);
     }
 

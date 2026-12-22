@@ -567,3 +567,7 @@ Patch 43 (not on Reader main yet; build log 101 there) proves Linux Test's B-42,
 ### 63. Patch 48 (D-259) — 22 Dec
 - Took `platform/foundation-pr48` @ `c12b865b` (Reader main `a14b137`, PR #42): `git merge --no-ff -X theirs`; the shared code is Reader main's to the byte. No change in Web's own code for its pieces (two tests judged under the same load, WT-40's Find with the last search highlighted, an engine document's close weighing the heap's growth). WT-41's fix (`web-wt41`) is not in it: W-16 and W-17 are with Arun.
 - Whole solution 0 warnings; all tests pass (Reader 547 + 10 skipped, Hosting 224, WebUi 61, MobileUi 16, Web 293). The whole browser set green in all four engines; load, package check; `sangam_signin.py` 18/18 in Chrome, Firefox and WebKit.
+
+### 64. WT-41 (W-16 (a), D-260) — 22 Dec
+- The "short break" page (W-3) gives the seconds only ("It will be ready in N seconds; this page tries again by itself."), no longer a clock time in UTC: the server doesn't know the person's time zone, and the page refreshes itself. Test: `CrashLedgerTests.The_resting_page_says_for_how_long_and_comes_back_by_itself` (no "UTC" on the page).
+- W-17 (D-260 (a)) is the Foundation's (both engine calls to name the file); the portal needs no change.

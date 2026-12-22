@@ -354,7 +354,7 @@ public static class GatewayRelay
         }
 
         return http.Response.WriteAsync(Auth.SangamSignIn.Page("The reader is taking a short break",
-            System.Net.WebUtility.HtmlEncode($"Chuvadi's reader stopped several times in the last minute, so it waits before it starts again. It will be ready in {seconds} seconds (at {until.UtcDateTime:HH:mm:ss} UTC); this page tries again by itself. If a file keeps stopping it, try a different file."),
+            System.Net.WebUtility.HtmlEncode($"Chuvadi's reader stopped several times in the last minute, so it waits before it starts again. It will be ready in {seconds} seconds; this page tries again by itself. If a file keeps stopping it, try a different file."),
             System.Net.WebUtility.HtmlEncode(back), "Try again"));
     }
 
