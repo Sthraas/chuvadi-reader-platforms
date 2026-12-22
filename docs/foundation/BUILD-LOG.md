@@ -1862,3 +1862,11 @@ Checked each against the code as it is now:
 ### 157. Took Reader main a14b137: patch 48 merged (PR #42, D-259, 22 Dec 12:42 IST) (22 Dec)
 - **The merge:** a plain merge. Main's code is patch 48 (platform-foundation-48 c12b865b) file for file, so only the build log conflicted; it resolved to this branch.
 - **Open after 48:** M-30 (needs Mac Test's v7 on Intel with the rail event log); AT-54 (real-device reading). W-17 (Web: engine deaths linked to the file for `EngineViews.Read` and `EngineJobRunner.RunJob`, the gap flagged in section 143) is with Arun.
+
+### 158. Patch 49, piece 1: the viewers' words can be selected, and their Find keeps its words (D-259: N-9 (b) and Linux Test's B-49; Web UI's diff) (22 Dec)
+- **The decision (D-259, Arun took both leans):** N-9 (b), a Word, Markdown or text file's words can be selected, so a sentence can be copied and selected words fill Find (RD39, N-8). And the viewers' Find keeps its words when it closes, as the PDF's does, so WT-40 (a) brings them back highlighted. Linux Test's B-49 ("viewer Find forgets the last search", sign-off 2bdce728) is the second half.
+- **The change (Web UI's exact diff, `docs/web-ui/proposal/web-ui-d259-viewer-text-and-find-words.patch` on platform/web-ui e7534938, against 25fe4fed; Web UI owns it):**
+  - `app.css`: `user-select: text` for `.dv-sheet`, `.mdv-page` and `.sl-t` (not `.sl-n`, the line numbers). The app around them stays unselectable; Excel keeps its own way (D-161).
+  - `Reader.Shell.cs` `CloseViewerFind()`: no longer empties `_viewerFindInput`.
+  - Tests `ViewerFindKeepsItsWordsTests` and `ViewerTextSelectableTests`, and `app.css` copied into the test's `UiSources`.
+- **Proof:** here, Hosting 226 of 226, Core 547 of 557 (10 skipped), WebUi 61, Mobile 16; 0 warnings. Web UI: `viewer_select.py` 27 of 27 (portal desktop and tablet and Windows, three browser engines); `find_selection.py` 18 of 18; sweep 0 of 63 screens changed. Shared Ui change: on touch, a long press now selects words in these viewers, as on PDF pages (Mobile UI to know).
