@@ -98,6 +98,14 @@ The sign-off follows if everything passes on all three runners.
 - **21 Dec 15:38 IST: RESUME** (coordinator, Arun's instruction). Mac build 49364038235 on d8447986 finished **green** (download link for the sign-off). Sign-off series restarts from only=p47.
 - **00:38 IST, Arun via the coordinator: STOP.** Only the M-30 event-log run already in progress (49364050922) finishes; no new runs or work until told to resume. Check-ins every 60 min, look only. The sign-off series on d8447986 resumes from p47 when told.
 
+## D-259 (22 Dec) — patch 48 + engine on by default (platform/mac cbdfa614)
+
+Reader coordinator, 12:42 IST: patch 48 merged into Reader main as a14b137 (PR #42); the Mac takes it together with the engine on by default (Arun's (b)). platform/mac was rebased: src head **cbdfa61441ec8d32eaec5c324dbe190b6ab3b4bf**, docs on top (feeb4dd1, no src/ci change). **Mac build 50998177473 on cbdfa614: green on all four runners** (new download link). Patch 48: deep-work scheduling, two load-fair tests, Find re-open highlight (WT-40 (a)), an engine document's close weighed by heap growth. Engine on: PDFs are read in an engine process (the same program with `--chvd-engine … view`).
+
+- **Harness for the engine (7dd401fd):** the app's processes and its engines are now told apart (`pids()` leaves out `--chvd-engine`), otherwise an engine starting or ending would read as a second app (P25) or as the app ending (rails `app_ended`). Quit also checks that no engine outlives the app. New suite **p48** = engine on + ten files + M-36 + WT-40 (a) + M-34 + rails + P29 + P26.
+- **Harness trial 50998357376** (d8447986 + Mac's trial patch 48 + engine-on patch, runner-only): **macOS 15 and 15-Intel all pass** — one engine (`--chvd-engine 3 6 view`, already up at Home), one app process, page drawn, no engine after Quit; WT-40 (a) 2/2 (`page` shown on reopen, typing gives `five`); ten files 6/6; M-36 6/6; M-34 3/3; rails 250/250 (engines did not upset the counts); P29; P26 (Intel P26 pass: tally 14 pass / 3 fail). macOS 26 leg not acquired. No crash reports.
+- Sign-off series on cbdfa614: p48, shared, all, m30, p42.
+
 ## SIGN-OFF — platform/mac d8447986 (22 Dec 2026, patches 44–47 = Reader main 263d085, D-255)
 
 **Verdict: ready, with two open items listed below (D-255)**, on the three GitHub runners I can reach (macOS 26 Apple Silicon, macOS 15 Apple Silicon, macOS 15 Intel). Built on `xcode-27` (macOS 27 SDK) with the normal NuGet audit, minimum macOS 14 (Mac Catalyst 17.0), Mono heap cap 1536 MB baked in (D-249). Nothing here ran on a real Mac, on macOS 14, on a Retina display or with a trackpad; those are Arun's checks below. **Intel: verified on GitHub's macOS 15 Intel VM only, not on real Intel hardware (D-248)** — this applies to M-25, M-29 and M-30.
