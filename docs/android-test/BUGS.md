@@ -1192,7 +1192,7 @@ holds **"zzephyrine"**, the count reads 0/0 and the page stays on 2 (F-03, run 4
 selection" and the WT-33 type-ahead that holds keys while the box opens: a held key put in and also delivered would double.
 **Ask (Foundation):** whether piece 9 covers it; I'll re-run F-03 on the build that carries patch 47.
 
-## AT-55 · S2 · Mobile UI / Foundation (shell switch) · **open, intermittent, same process** (3 of 10 shell switches in R32–R32c; same-shell resizes always keep the page) — when the window crosses 600 dp and the shell switches (phone ↔ tablet), the document sometimes goes back to page 1
+## AT-55 · S2 · Mobile UI / Foundation (shell switch) · **fix in Foundation's patch 49 piece 2 (8231b053), not merged; re-test when Android pins it** — reproduced by Mobile UI (2b64bbcc, shellswitch.py, H-39); when the window crosses 600 dp and the shell switches (phone ↔ tablet), the document sometimes goes back to page 1
 **R32b (run 51023931822, platform/android cedc50d):** phone API 36, `win-doc.pdf` on page 5, display resized to "wide (like a tablet
 half)" (the tablet shell): **page 1**; back to full (phone shell): page 1. **Same process throughout** (pid 4317 before and after), no
 system dialog. So the app itself resets the page; it isn't a restart or the launcher stall. On tablet-35 in R32: half (still tablet shell)
