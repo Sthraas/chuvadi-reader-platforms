@@ -1929,3 +1929,14 @@ Checked each against the code as it is now:
   Without the wiring in `RunJob` and `Read`, 4 of the new tests fail; with it, 18 of 18, run three times.
 - **Proof:** both solutions build with 0 warnings. Tests pass twice: Hosting 237, Core 547 of 557 (10 skipped), WebUi 61, Mobile 16.
 - **For Web:** a job's death now reaches `Died` with a fingerprint (and a path when its request named one), so the gateway can keep job refusals as it keeps viewing ones.
+
+### 162. Linux finding 9 (the crash test failed 3 of 32 times on patch 49): Foundation's look, lean B (23 Dec)
+- **The finding (platform/linux fe99991c):** `EngineClientTests.A_crash_ends_only_the_engine_is_noticed_at_once_and_open_files_come_back` failed in 3 of 32 whole host-kit runs on patch 49, and 0 of 24 on patch 48. All three failures were early (the first runs after a build), with none in the 26 runs since. The failing line wasn't caught. Linux's lean is now B (merge and watch), and it asked whether piece 3 can turn the reopen after a crash into a second stop (A).
+- **Can piece 3 cause it? No code path does:**
+  - The test crashes the engine with `SendAsync(TestCrash, …)`, which names no path and no fingerprint. The reopen goes through the `EnginePdfReader` session's own open, which piece 3 doesn't touch.
+  - Piece 3 changed only `EngineViews.Read` (viewers' reads), `EngineJobRunner.RunJob` and the ledger's new by-fingerprint count, and no file is counted for a death without a path or a print. So the reopen can't be refused or counted as a second stop.
+  - The new ledger tests each use their own `EngineLedger`, never `EngineLedger.Shared`, so their deaths can't add to the shared back-off this test runs under.
+  
+  What they do add is load: about ten short engine starts running alongside it in a parallel test class. That fits failures only in the first, cold runs; the likeliest line is the 5 s "noticed" limit or the dying-line check.
+- **Here:** 6 more whole host-kit runs today all pass (237 of 237), making 12 of 12 on patch 49 with the earlier full runs and the PR branch's.
+- **Lean B (merge and watch), with Linux.** If CI or a run catches the failing line, the fix is to judge that line against its own load, as patch 48 piece 2 did for two other tests, not to change the engine.
