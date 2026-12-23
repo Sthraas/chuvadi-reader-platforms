@@ -965,3 +965,5 @@ out.
   `docs/mac/trial-patch-49.patch`, tried on the runner with the engine on (the default now).
   - Run 51177788444 did not run: the build job never got an arm64 runner ("not acquired … even after multiple
     attempts"), so nothing was built or tested. One retry at about 05:30 IST, well before Mac Test's 08:00 retry.
+  - 06:22 IST. Retry of 51177788444 got runners: **patch 49 (engine on) 0 failed on macos-26, xcode-27 and macos-15**
+    (Core 556/10, Mac 23, engine on by default passes). macos-15-intel still running.
