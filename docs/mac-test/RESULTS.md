@@ -116,6 +116,7 @@ Reader coordinator, 12:42 IST: patch 48 merged into Reader main as a14b137 (PR #
   - only=p42 51228712221 (08:01 IST): **macOS 15 and 15-Intel 4/4** (M-36 6/6, NEW-4, P36, right-click), no crash reports. macOS 26 leg not acquired. (The Mac chat's own build got every Apple Silicon runner at ~05:30 IST.)
   - **Still missing on cbdfa614:** macOS 26 for p42, shared, all, m30; macOS 15 for p48, m30.
   - only=p48 51238459016 (09:02 IST): **both Apple Silicon legs not acquired again** (macOS 15 p48 now missed twice, macOS 26 p42 twice); Intel repeat running. Asked the coordinator (10:04 IST): daily try at ~05:30 IST (lean) / Arun's Mac as a self-hosted runner / decide without (not recommended).
+    - Its Intel leg: all 8 pass again (engine, ten files, M-36, WT-40, M-34, rails 250/250, P29, P26). Intel P26 tally 17 pass / 3 fail. No crash reports.
 
 ## SIGN-OFF — platform/mac d8447986 (22 Dec 2026, patches 44–47 = Reader main 263d085, D-255)
 
