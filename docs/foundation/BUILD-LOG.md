@@ -1940,3 +1940,10 @@ Checked each against the code as it is now:
   What they do add is load: about ten short engine starts running alongside it in a parallel test class. That fits failures only in the first, cold runs; the likeliest line is the 5 s "noticed" limit or the dying-line check.
 - **Here:** 6 more whole host-kit runs today all pass (237 of 237), making 12 of 12 on patch 49 with the earlier full runs and the PR branch's.
 - **Lean B (merge and watch), with Linux.** If CI or a run catches the failing line, the fix is to judge that line against its own load, as patch 48 piece 2 did for two other tests, not to change the engine.
+
+### 163. Patch 49 opened as PR #43 (23 Dec)
+- **PR:** Arun opened patch 49 as PR #43 (`platform-foundation-49` = 8891b783, on Reader main a14b137), at 03:36Z on 23 Dec.
+- **Checks:**
+  - build & test passes on windows-latest, ubuntu-latest and macos-latest;
+  - the trimmed Release launch passes on linux-x64;
+  - the osx-arm64 launch was cancelled with no runner free, so it has been re-run.
