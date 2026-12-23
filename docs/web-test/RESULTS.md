@@ -643,5 +643,5 @@ Run on 4 Dec; the container was replaced before the results were pushed, so the 
   - WebKit zoom_tools 3/4 in the queue (resize measured [0, 0]); by hand 4/4 three times in a row → one-off. Today's change touches only the break-page text.
   - Firefox (OBS-1): mark_position 15/16 in the queue (one unfinished case), 16/16 by hand. reload_tabs stopped after 4 checks in the queue and in two by-hand runs, then 11/11 on the third by-hand run. Chromium and WebKit 11/11 in the queue. Same pattern as before (Firefox load events under Playwright), but flagged: 3 short of 4 runs is more often than on earlier heads; I'll watch it on the next head.
   - mark_position 16/16 in Chromium, WebKit 26.6 and WebKit 17.4.
-- CI on `platform/web-test` 7204422d: every job that ran passed; both macOS jobs never got a runner (GitHub capacity — Web's own run on d56ea67f hit the same and passed on re-run). Re-run requested.
+- CI on `platform/web-test` 7204422d: every job that ran passed; both macOS jobs never got a runner (GitHub capacity — Web's own run on d56ea67f hit the same and passed on re-run). After six re-runs (macOS runners busy overnight) **the whole run is green** (23 Dec 04:54Z).
 - **WT-41 closed. Sign-off moved to d56ea67f.**
