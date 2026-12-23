@@ -1,6 +1,6 @@
 # Patch 38 on Linux: findings for Foundation (3 Dec)
 
-> **Status, 23 Dec:** 9 (patch 49 crash-test flake, not reproduced since; lean now B, merge and watch) with Foundation. Earlier: 1 (36a), 2 (36b), 5 (36c relief), 3 and 6 (flaky tests) taken in patch 43; 7 (Windows tests)
+> **Status, 23 Dec:** 9 (patch 49 crash-test flake): Foundation found no path from piece 3 to the test's reopen (their build log 162), agreed B; watched on CI after patch 49 merges. Earlier: 1 (36a), 2 (36b), 5 (36c relief), 3 and 6 (flaky tests) taken in patch 43; 7 (Windows tests)
 > fixed in patch 44; 4 (B-43 on Windows) with Foundation; **8 closed: fixed by patch 48 (Reader main `a14b137`, D-259,
 > option B2); on Linux 22 Dec the full UI pass's 36c runs its relief and keeps nothing (last section).**
 

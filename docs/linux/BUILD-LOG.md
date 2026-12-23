@@ -1312,3 +1312,4 @@ recovery UI steps 12/12.) Full UI pass and CI follow.
   Totals patch 49 3/32 failed, patch 48 0/24; all three early (first runs after the build). Not shown to be new; lean
   moved to B (merge and watch). A background loop started overnight was stopped after my reply; runs now done in the
   foreground.
+- **Finding 9:** Foundation (build log 162) found no path from piece 3 to the crash test's reopen; B agreed (merge and watch).
