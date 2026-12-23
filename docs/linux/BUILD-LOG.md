@@ -1308,3 +1308,7 @@ recovery UI steps 12/12.) Full UI pass and CI follow.
   61, Mobile Ui 16, Linux 119; host kit 237 but `EngineClientTests.A_crash_ends_only_the_engine_…` failed 3 of 20 whole
   suite runs (0 of 12 on our patch 48 head, alternated; 0 of 12 alone on either). Finding 9 for Foundation, lean A
   (look before merging). UI steps 34, 36 and 43 (engine errors and crashes, big files, page recovery) 21/21.
+- **Finding 9, option C (23 Dec):** 12 more alternating whole host-kit runs per head (3 with both at once): all pass.
+  Totals patch 49 3/32 failed, patch 48 0/24; all three early (first runs after the build). Not shown to be new; lean
+  moved to B (merge and watch). A background loop started overnight was stopped after my reply; runs now done in the
+  foreground.

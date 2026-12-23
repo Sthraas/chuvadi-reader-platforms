@@ -1,6 +1,6 @@
 # Patch 38 on Linux: findings for Foundation (3 Dec)
 
-> **Status, 23 Dec:** 9 (patch 49 crash-test flake) open with Foundation. Earlier: 1 (36a), 2 (36b), 5 (36c relief), 3 and 6 (flaky tests) taken in patch 43; 7 (Windows tests)
+> **Status, 23 Dec:** 9 (patch 49 crash-test flake, not reproduced since; lean now B, merge and watch) with Foundation. Earlier: 1 (36a), 2 (36b), 5 (36c relief), 3 and 6 (flaky tests) taken in patch 43; 7 (Windows tests)
 > fixed in patch 44; 4 (B-43 on Windows) with Foundation; **8 closed: fixed by patch 48 (Reader main `a14b137`, D-259,
 > option B2); on Linux 22 Dec the full UI pass's 36c runs its relief and keeps nothing (last section).**
 
@@ -212,3 +212,14 @@ in 7. Which line of the test throws I couldn't catch with a full trace (6 more r
 | C. Linux runs a longer comparison first (30 full runs each) | Settles new-or-old | ~1.5 h of runner time |
 
 **Lean: A.** Linux can do C on request.
+
+**Update, 23 Dec 06:40 IST: option C done, and it doesn't reproduce.** 12 more alternating whole-suite runs per head
+(8 one after the other, then 3 with both suites running at once for load, plus 1 from an earlier loop): **all passed on
+both.** Totals: patch 49 **3 failed of 32**, patch 48 **0 of 24**. All three failures came early: the first two runs right
+after building patch 49 (one inside the whole solution's test run) and the first run of the next series; none in the
+26 runs since. At that rate 24 clean runs on patch 48 happen by chance about 1 time in 10, so it is **still not shown to
+be new**, and no trace of the failing line was caught.
+
+**Lean now B: merge and watch.** Nothing more Linux can show here; Foundation's ubuntu CI passed; if CI ever shows it,
+the failing line will be in its log. Foundation may still want a look at whether piece 3 can turn the reopen after a
+crash into a second stop (A).
