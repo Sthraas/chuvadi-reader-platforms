@@ -967,3 +967,5 @@ out.
     attempts"), so nothing was built or tested. One retry at about 05:30 IST, well before Mac Test's 08:00 retry.
   - 06:22 IST. Retry of 51177788444 got runners: **patch 49 (engine on) 0 failed on macos-26, xcode-27 and macos-15**
     (Core 556/10, Mac 23, engine on by default passes). macos-15-intel still running.
+  - macos-15-intel also 0 failed. **Patch 49 is green on all four runners with the engine on**; ready to take in the
+    hour it merges.
