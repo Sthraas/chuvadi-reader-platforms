@@ -119,6 +119,7 @@ Reader coordinator, 12:42 IST: patch 48 merged into Reader main as a14b137 (PR #
     - Its Intel leg: all 8 pass again (engine, ten files, M-36, WT-40, M-34, rails 250/250, P29, P26). Intel P26 tally 17 pass / 3 fail. No crash reports.
   - only=m30 51257668237 (11:06 IST): 15-Intel bisect 12/12 again, no crash reports; **both Apple Silicon legs not acquired again**. Stopping the Apple Silicon chase for today; next try ~05:30 IST 24 Dec (when the Mac chat's build got every Apple Silicon runner on 23 Dec), unless the coordinator says otherwise.
   - only=p42 51468852546 (05:30 IST 24 Dec): **Apple Silicon not acquired again** (macOS 15 and 26 both); 15-Intel 4/4 again. Next try ~05:30 IST 25 Dec; question to the coordinator re-raised.
+  - Foundation's run 51601384839 got macOS Apple Silicon runners at 19:48 IST 24 Dec (label `macos-latest`), so p42 51612393839 went out at 20:44 IST: **macos-15 and macos-26 still not acquired** (auto-cancelled after 15 min); Intel 4/4 again. The `macos-latest` pool is getting runners while `macos-15` is not → new optional input `runner15` (default `macos-15`) lets the macOS 15 Apple Silicon leg ask for `macos-latest`; the env case records the actual macOS version, so a leg counts as macOS 15 only if it says 15.x. Trying p48 with runner15=macos-latest.
 
 ## SIGN-OFF — platform/mac d8447986 (22 Dec 2026, patches 44–47 = Reader main 263d085, D-255)
 
