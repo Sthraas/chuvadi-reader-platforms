@@ -3173,6 +3173,78 @@ def engine_on():
            f"{ev['engine_outlived_app']}", **ev)
 
 
+# ── Patch 49 (Reader main b3edb68, D-261): N-9 (b) text formats selectable; AT-55 reading place kept by page ──────
+@case("N-9 (b) words of a text or Markdown file can be selected and fill Find")
+def n9b_text_select():
+    """Patch 49: the words of a Word, Markdown or text file are selectable (user-select: text on the document's own
+    text). A double-click on a word selects it; ⌘F then opens Find with that word (selected words fill Find, D-254)."""
+    res, bad = [], []
+    for name, word in (("notes.txt", "Plain"), ("notes.md", "Notes")):
+        reset_state({"theme": "light"})
+        launch(settle=4)
+        open_doc(f"{FX}/{name}", settle=4)
+        t = axdump(f"n9b-{name}-open")
+        m = None
+        for l in t.splitlines():
+            if word in l and "AXStaticText" in l:
+                m = re.search(r"@(-?\d+),(-?\d+) (\d+)x(\d+)", l)
+                if m:
+                    break
+        d = {"file": name, "word": word, "found_text": bool(m)}
+        if m:
+            x, y, w, h = map(int, m.groups())
+            drive("click", x + min(12, max(4, w // 8)), y + h // 2, "--double")
+            time.sleep(0.8)
+            d["shot_selected"] = shot(f"n9b-{name}-selected")
+            drive("key", "cmd+f"); time.sleep(1.5)
+            t2 = axdump(f"n9b-{name}-find")
+            vals = re.findall(r'AXTextField value="([^"]*)" @\d+,\d+ 2\d\dx', t2)[:1]
+            d["find_field"] = vals
+            d["filled"] = vals == [word]
+            drive("key", "escape"); time.sleep(0.5)
+        if not d.get("filled"):
+            d["shot"] = shot(f"n9b-{name}-fail")
+            bad.append(f"{name}: find field {d.get('find_field')}")
+        res.append(d)
+        quit_app()
+    record("N-9 (b) words of a text or Markdown file can be selected and fill Find", "fail" if bad else "pass",
+           f"failed: {bad}" if bad else "notes.txt 'Plain' and notes.md 'Notes' fill Find after a double-click", tries=res)
+
+
+@case("AT-55 reading place kept when going Home and back")
+def at55_place():
+    """Patch 49 piece 2 (AT-55) changes how the reading place is stored and restored (by page and the way down it).
+    On the Mac the layout doesn't switch, so this is the regression check: move well into a 500-page PDF, go Home,
+    come back with ⌘1, and the page must be the same."""
+    pg = lambda tx: [int(a) for a in re.findall(r"page (\d+) of 500", tx)][:1]
+    reset_state({"theme": "light"})
+    launch(settle=4)
+    open_doc(f"{FX}/many-pages.pdf", settle=5)
+    w = window_up(3)
+    m = re.search(r"\t(\d+),(\d+) (\d+)x(\d+)", w or "")
+    if m:
+        x, y, wd, ht = map(int, m.groups())
+        drive("click", x + wd // 2, y + ht // 2); time.sleep(0.8)
+    for _ in range(3):
+        drive("key", "pagedown"); time.sleep(0.4)
+    drive("key", "end"); time.sleep(2.5)
+    t = axdump("at55-before")
+    before = pg(t)
+    ev = {"before": before, "shot_before": shot("at55-before")}
+    press("Home"); time.sleep(2.5)
+    ev["home_showing"] = "Open a document to begin" in axdump("at55-home")
+    drive("key", "cmd+1"); time.sleep(3)
+    after = pg(axdump("at55-after"))
+    ev.update({"after": after, "shot_after": shot("at55-after")})
+    quit_app()
+    if not before or before[0] <= 1:
+        record("AT-55 reading place kept when going Home and back", "info", f"could not move off page 1 (status {before})", **ev)
+    else:
+        ok = after == before
+        record("AT-55 reading place kept when going Home and back", "pass" if ok else "fail",
+               f"page {before[0]} before Home, {after} after ⌘1", **ev)
+
+
 def main():
     if A.suite == "pw":
         t4_6()
@@ -3203,6 +3275,18 @@ def main():
     if A.suite == "p47":
         ten_files()
         m36_find_typing()
+        m34_probe()
+        rails()
+        p29()
+        p26()
+        return
+    if A.suite == "p49":
+        engine_on()
+        n9b_text_select()
+        at55_place()
+        ten_files()
+        m36_find_typing()
+        wt40_find_reopen()
         m34_probe()
         rails()
         p29()

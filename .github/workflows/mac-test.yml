@@ -25,7 +25,7 @@ on:
         description: "Label for the macOS 15 Apple Silicon leg: macos-15 (default) or macos-latest (same Apple Silicon pool family; used when macos-15 gets no runner — the env case records the real macOS version)"
         default: macos-15
       only:
-        description: "all | windows (Windows startup probe only) | print / pw / shared / p29 / m29 / p36 / rails / m30 / rclick / railse / p42 / m31 / p45 / m36 / p47 / p48 (those cases only, all runners)"
+        description: "all | windows (Windows startup probe only) | print / pw / shared / p29 / m29 / p36 / rails / m30 / rclick / railse / p42 / m31 / p45 / m36 / p47 / p48 / p49 (those cases only, all runners)"
         default: all
   push:
     branches: [platform/mac-test]
@@ -298,7 +298,7 @@ jobs:
           defaults write org.cups.PrintingPrefs UseLastPrinter -bool false
           lpstat -t || true
       - name: Run T2–T5 (${{ matrix.suite }})
-        run: python3 harness/tests/mac/run_ui.py "$RUNNER_TEMP/macdrive" /tmp/fixtures "$PWD/evidence" --suite ${{ (inputs.only == 'print' || inputs.only == 'pw' || inputs.only == 'shared' || inputs.only == 'mark' || inputs.only == 'p29' || inputs.only == 'm29' || inputs.only == 'p36' || inputs.only == 'rails' || inputs.only == 'm30' || inputs.only == 'rclick' || inputs.only == 'railse' || inputs.only == 'p42' || inputs.only == 'm31' || inputs.only == 'p45' || inputs.only == 'm36' || inputs.only == 'p47' || inputs.only == 'p48') && inputs.only || matrix.suite }} --runs "$RUNS"
+        run: python3 harness/tests/mac/run_ui.py "$RUNNER_TEMP/macdrive" /tmp/fixtures "$PWD/evidence" --suite ${{ (inputs.only == 'print' || inputs.only == 'pw' || inputs.only == 'shared' || inputs.only == 'mark' || inputs.only == 'p29' || inputs.only == 'm29' || inputs.only == 'p36' || inputs.only == 'rails' || inputs.only == 'm30' || inputs.only == 'rclick' || inputs.only == 'railse' || inputs.only == 'p42' || inputs.only == 'm31' || inputs.only == 'p45' || inputs.only == 'm36' || inputs.only == 'p47' || inputs.only == 'p48' || inputs.only == 'p49') && inputs.only || matrix.suite }} --runs "$RUNS"
         timeout-minutes: 100
       - name: Logs
         if: always()
