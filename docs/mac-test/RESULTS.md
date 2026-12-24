@@ -122,6 +122,11 @@ Reader coordinator, 12:42 IST: patch 48 merged into Reader main as a14b137 (PR #
   - Foundation's run 51601384839 got macOS Apple Silicon runners at 19:48 IST 24 Dec (label `macos-latest`), so p42 51612393839 went out at 20:44 IST: **macos-15 and macos-26 still not acquired** (auto-cancelled after 15 min); Intel 4/4 again. The `macos-latest` pool is getting runners while `macos-15` is not → new optional input `runner15` (default `macos-15`) lets the macOS 15 Apple Silicon leg ask for `macos-latest`; the env case records the actual macOS version, so a leg counts as macOS 15 only if it says 15.x. Trying p48 with runner15=macos-latest.
   - only=p48 51622941502 (21:46 IST, runner15=macos-latest): **nothing ran** — this time the xcode-27 build job itself got no runner. Back to the ~05:30 IST 25 Dec try (with runner15=macos-latest as well).
 
+## D-261 — patch 49 (platform/mac 75c5f853)
+
+Target **75c5f8531ed7f58bfa79a1368875d99e91059d6b** (Mac's patch 49 head, engine on; Mac build 51652554842 green on all four). macOS 26 legs on the `macos-latest` label (= macos-26-arm64, 26.7.3) via `runner26`; macOS 15 on `macos-15`.
+- only=p49 51670935193 (03:28 IST 25 Dec, runner26=macos-latest): **nothing ran** — the xcode-27 build job got no runner. Next try ~05:30 IST.
+
 ### D-261 (25 Dec, 00:56 IST) — patch 49 merged (Reader main b3edb68)
 
 The Mac takes patch 49; its new head becomes the target once its Mac build is green on all four, carrying the cbdfa614 results. Patch 49 for the Mac: words of Word/Markdown/text files selectable and filling Find (N-9 (b)), the reading place stored and restored by page (AT-55; on the Mac a regression check, the layout doesn't switch), W-17 (a file whose reads stop the engine is refused afterwards, `EngineLedger`), engine scroll/dispose changes.
