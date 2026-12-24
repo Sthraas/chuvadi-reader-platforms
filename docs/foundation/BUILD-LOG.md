@@ -1853,3 +1853,79 @@ Checked each against the code as it is now:
 - **Piece 4 alone wasn't enough (Linux, platform/linux 5c62bfaa, dry run of 92c0c56f):** 36c's relief still didn't run. Linux's trace at the close, five runs: the count (`_received`) was 30 MB every run; piece 4's growth (`GetTotalMemory`) was 40–47 MB; heap size was 57–79 MB. All are under or either side of 64 MB, because background collections free part of the drawing while it is open. A light file counts 0 with 3 MB growth. On scratch, a relief at those figures brought the app back to its starting size (297 → 394 → 295 MB).
 - **The change (Linux's lean B2):** `ReaderMemory.AfterEngineClose` (Core) asks for the relief when an engine document's pages counted at least `EngineHeavyBytes`, 16 MB (exact and the same every run; about 2× margin for 36c), or when the heap grew 64 MB or more while it was open (piece 4's measure, kept as a second way in). `EngineSession.Dispose` uses it. The app's own reader keeps `AfterClose` and its 64 MB lines.
 - **Proof:** new `EngineMemoryTests.An_engine_close_counting_16_MB_or_more_asks_for_relief_and_a_light_one_does_not` (theory). The heavy case (18.3 MB counted) fails with the old rule ("no relief after 18348351 counted") and passes with B2. The light case (five plain pages) asks for no relief. Hosting 224 of 224, Core 547 of 557 (10 skipped), WebUi 61, Mobile 16; 0 warnings. Live check: Linux's 36c.
+- **21 Dec 22:10, Android Test's ask on AT-54 (does patch 47's piece 9 cover or cause it?), answered from shell.js:** Foundation's type-ahead can't double a letter on F-03's path. A hold starts only on the Ctrl K, Ctrl B and Ctrl F keys (Ctrl F only on a document), never on a tap of the rail's Find. And `typeAheadKey` holds only keys whose `key` is one character (or Backspace); on Android the keydown is `"Unidentified"`, so even during a hold those keys are neither held nor put in again. AT-54 stays open on the real-device reading (checklist step 5, the on-screen keyboard), where Mobile UI's lean (Blazor's `oninput` write-back during composition) can show. No code for it yet; if the device confirms composition, options come then (don't write the value back while composing; or a box that only reports its value).
+
+### 156. Patch 48 opened as PR #42 (D-258, 22 Dec 03:10 IST) (22 Dec)
+- **Arun opened patch 48 as Reader PR #42** (head c12b865b) and confirmed both calls taken on leans (D-258): WT-40 (a) stays (piece 3); M-34's macOS 26 remainder is a known VoiceOver limitation for this release, with no code. M-30 and AT-54 stay for a later patch once the readings say more.
+- Nothing is added to platform-foundation-48 now. When it is merged: a plain merge of Reader main into this branch, logged.
+
+### 157. Took Reader main a14b137: patch 48 merged (PR #42, D-259, 22 Dec 12:42 IST) (22 Dec)
+- **The merge:** a plain merge. Main's code is patch 48 (platform-foundation-48 c12b865b) file for file, so only the build log conflicted; it resolved to this branch.
+- **Open after 48:** M-30 (needs Mac Test's v7 on Intel with the rail event log); AT-54 (real-device reading). W-17 (Web: engine deaths linked to the file for `EngineViews.Read` and `EngineJobRunner.RunJob`, the gap flagged in section 143) is with Arun.
+
+### 158. Patch 49, piece 1: the viewers' words can be selected, and their Find keeps its words (D-259: N-9 (b) and Linux Test's B-49; Web UI's diff) (22 Dec)
+- **The decision (D-259, Arun took both leans):** N-9 (b), a Word, Markdown or text file's words can be selected, so a sentence can be copied and selected words fill Find (RD39, N-8). And the viewers' Find keeps its words when it closes, as the PDF's does, so WT-40 (a) brings them back highlighted. Linux Test's B-49 ("viewer Find forgets the last search", sign-off 2bdce728) is the second half.
+- **The change (Web UI's exact diff, `docs/web-ui/proposal/web-ui-d259-viewer-text-and-find-words.patch` on platform/web-ui e7534938, against 25fe4fed; Web UI owns it):**
+  - `app.css`: `user-select: text` for `.dv-sheet`, `.mdv-page` and `.sl-t` (not `.sl-n`, the line numbers). The app around them stays unselectable; Excel keeps its own way (D-161).
+  - `Reader.Shell.cs` `CloseViewerFind()`: no longer empties `_viewerFindInput`.
+  - Tests `ViewerFindKeepsItsWordsTests` and `ViewerTextSelectableTests`, and `app.css` copied into the test's `UiSources`.
+- **Proof:** here, Hosting 226 of 226, Core 547 of 557 (10 skipped), WebUi 61, Mobile 16; 0 warnings. Web UI: `viewer_select.py` 27 of 27 (portal desktop and tablet and Windows, three browser engines); `find_selection.py` 18 of 18; sweep 0 of 63 screens changed. Shared Ui change: on touch, a long press now selects words in these viewers, as on PDF pages (Mobile UI to know).
+
+### 159. Patch 49, piece 2: AT-55, the reading place stays when the shell switches phone <-> tablet (22 Dec)
+- **The report (Android Test, platform/android-test f5f16b60, rounds 32b and 32c):** when the window crosses 600 dp (split screen, a fold, a small tablet rotating) and the shell switches between phone and tablet, the document sometimes goes back to page 1, or to another page, in the same process. It happened on 3 of 10 shell switches and never on a same-shell resize. Asked of Mobile UI with Foundation.
+- **Why (Foundation's code):** the phone and tablet shells hold the Reader in different places in MainLayout, so a shell switch closes one Reader and starts a new one. Three things went wrong:
+  1. The new Reader restored the old desk's pixel offset, but the two shells lay the pages out differently. In the preview, page 6 is at 4315 px on the tablet and 3895 px on the phone, so tablet → phone landed on page 7.
+  2. `reader.js` is one module shared by both Readers. When the old Reader's `dispose` arrived after the new Reader had set up its desk, it tore down the new desk's scroll report, page drawing and gestures.
+  3. The old Reader's last `getScrollTop` read a desk already out of the page, which reads 0, so the place became the top: page 1.
+- **The change:**
+  - Core `ReaderTab.PlacePage` and `PlaceFraction` hold the reading place in the document's own terms (the page at the view's top edge and how far down it). They are in memory only.
+  - `reader.js`: the scroll report also sends that place. A new `restorePlace` puts the view's top edge exactly there, with no lead, so switching back and forth doesn't creep.
+  - `getScrollTop` returns -1 for a desk out of the page.
+  - `dispose(desk)` leaves the module alone when it now serves another connected desk. Called with no desk (Bench), it tears down as before.
+  - `Reader.razor`: a new Reader's first restore goes to the tab's place by page; tab switches inside one Reader keep the pixel offset. Dispose skips a -1 read and passes its own desk to `dispose`.
+- **Proof:**
+  - **Shell switch** (`tools/PixelProof/at55-shell-switch.js`), driving the preview with a new test-only `POST /__preview/form-factor?ff=phone|tablet` (same process, as a fold does). The checks:
+    - the place stays on each of 10 switches;
+    - the new desk follows scrolling and draws the page that comes into view;
+    - Home and back keeps the place (HO16).
+    
+    Before: 5 of 21 fail (every tablet → phone switch). After: 21 of 21, and 22 of 22 with HO16, run twice.
+  - **Dispose order** (`tools/PixelProof/at55-dispose-order.mjs`): with the new desk set up first and the old desk's dispose late, the new desk still reports its place, the old desk reads -1, and a desk's own dispose still tears it down. Before: 2 of 3 fail (the new desk went silent, and the old desk read 0). After: 3 of 3.
+  - **Suite:** both solutions build with 0 warnings. Tests pass twice: Hosting 226, Core 547 of 557 (10 skipped), WebUi 61, Mobile 16.
+- **Shared Ui and Linux:** this changes `reader.js` and `Reader.razor`, which every host uses. On desktop the only behaviour change is that coming back to the Reader (Home and back) restores by page instead of by pixel, which lands in the same place.
+
+### 160. Mobile UI's H-39 (AT-55) answered by piece 2; its check passes on piece 2 (22 Dec)
+- **Mobile UI's H-39** (platform/mobile-ui 2b64bbcc, `proposal/mobile-ui-hooks-23.patch`) proposed the smaller fix for AT-55: restore the pixel offset, and if that lands on another page, go to the top of the tab's page. Piece 2 (8231b053, pushed before H-39 reached me) already covers this. It goes further in three ways:
+  - It keeps the exact line, not only the page (the page plus fraction H-39 named as its "against").
+  - It covers the late-dispose race that silenced the new desk.
+  - It covers the detached read that gave page 1.
+- **Mobile UI's own `shellswitch.py` on piece 2:** the only edit was the preview endpoint name, to `form-factor?ff=`. It ran on an 8-page PDF, page 5, in Chromium. Window first: 0 of 10 switches lost the page. Shell first: 0 of 6 lost it. The page read 5 at 1 s, 4 s and 10 s every time.
+- **Preview clash to settle:** both chats added the same test hook to `tests/ChuvadiReader.MobileUi.Preview`, under different names: piece 2's `POST /__preview/form-factor?ff=` and Mobile UI's `POST /__preview/formfactor?to=`. When Mobile UI takes patch 49, it keeps piece 2's hook and points `shellswitch.py` at `form-factor?ff=`.
+- **Web UI** (3cb7b4d8) checked piece 2 on the portal: 6 of 6 OK in Chromium, Firefox and WebKit, and 6 of 6 fail without it.
+
+### 161. Patch 49, piece 3: W-17 (D-260), the engine deaths of reads and writing jobs are tied to their file (22 Dec)
+- **The decision (D-260, Arun took (a)):**
+  - `EngineViews.Read` passes the file's path.
+  - `EngineJobRunner.RunJob` fingerprints the job's bytes.
+  
+  With both, a file that stops those engines is counted and refused too. The options note is `docs/coordination/proposals/W-17-engine-deaths-with-the-file.md`.
+- **The change (Hosting only; no Core interface or caller changed):**
+  - **Reads:** `EngineViews.Read` sends the read's file with it. That is the top-level `path` of its arguments, which every read has (`PathArgs`, `SignatureArgs`, `SearchFileArgs`, `LockFactsArgs`), or the password key as before. The test caught that the wire writes `path` in camel case.
+  - **Jobs that carry their file** (Mark, Outline, Stamp): known by the SHA-256 of those bytes. That is the same value the file on disk gives, so a refusal holds across viewing and jobs both ways.
+    - The fingerprint is worked out only when needed: before the job when something is refused, and after a death.
+    - New: `EngineLedger.Fingerprint(ReadOnlySpan<byte>)`, `StopsOfPrint`, `IsRefusedPrint`.
+    - New: `EngineConnection.SendAsync(..., print)`.
+    - `NoteDeath` counts such bytes under their fingerprint. `EngineDeath.FilePath` is then null and `Fingerprint` is set.
+  - **Jobs that read the file their request names** (Press and the like, through `path`): known by that path, as a viewed file is.
+  - **Compose** (several files) names no single file and stays unlinked.
+  - **One limit:** stops are counted per path or per fingerprint, so one stop while viewing plus one in a job with the same bytes doesn't reach "twice" by itself. Once refused either way, the file is refused everywhere.
+- **Tests (`EngineLedgerTests`, 6 new tests, 11 cases counting the theory's rows):**
+  - a job carrying bytes: stopped twice → refused, fingerprint equal to the file's, the third try starts no engine, and the viewing side refuses the same file;
+  - bytes seeded as refused by an earlier worker never start an engine;
+  - a job naming its file: counted and refused by path;
+  - a read with no password: tied to its file and fingerprint;
+  - `PathIn` on six argument shapes.
+  
+  Without the wiring in `RunJob` and `Read`, 4 of the new tests fail; with it, 18 of 18, run three times.
+- **Proof:** both solutions build with 0 warnings. Tests pass twice: Hosting 237, Core 547 of 557 (10 skipped), WebUi 61, Mobile 16.
+- **For Web:** a job's death now reaches `Died` with a fingerprint (and a path when its request named one), so the gateway can keep job refusals as it keeps viewing ones.
