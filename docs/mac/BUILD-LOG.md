@@ -969,3 +969,6 @@ out.
     (Core 556/10, Mac 23, engine on by default passes). macos-15-intel still running.
   - macos-15-intel also 0 failed. **Patch 49 is green on all four runners with the engine on**; ready to take in the
     hour it merges.
+- **25 Dec, 00:57 IST — patch 49 taken in (D-261).** Reader main b3edb68 (PR #43) = `platform/foundation-pr49`
+  8891b783 (same tree). platform/mac rebased onto it; `trial-patch-49.patch` deleted (its trial was green on all four
+  runners with the engine on). CI as pushed: next entry.
