@@ -126,6 +126,7 @@ Reader coordinator, 12:42 IST: patch 48 merged into Reader main as a14b137 (PR #
 
 The Mac takes patch 49; its new head becomes the target once its Mac build is green on all four, carrying the cbdfa614 results. Patch 49 for the Mac: words of Word/Markdown/text files selectable and filling Find (N-9 (b)), the reading place stored and restored by page (AT-55; on the Mac a regression check, the layout doesn't switch), W-17 (a file whose reads stop the engine is refused afterwards, `EngineLedger`), engine scroll/dispose changes.
 - **Harness:** suite **p49** = p48 + `n9b_text_select` (double-click a word in notes.txt / notes.md, ⌘F → Find holds that word) + `at55_place` (500-page PDF, move to the end, Home, ⌘1 → same page). `tests/mac/patches/trial-patch-49.patch` = the Mac chat's trial diff; applies cleanly on cbdfa614. Harness trial: p49 on cbdfa614 + that patch, to check the new cases before the head lands (Intel at least; Apple Silicon if acquired).
+- **Target moved (coordinator 03:05 IST 25 Dec):** Mac's patch 49 head — src **75c5f8531ed7f58bfa79a1368875d99e91059d6b** (platform/mac head 2dc9dfe4 = docs only on top), Mac build **51652554842 green on all four** = download link. One sign-off will cover patches 44–49 with the engine on; the cbdfa614 results carry. **D-263:** no self-hosted runner (Arun has no Mac) — Apple Silicon legs from GitHub's runners at quiet hours.
 
 ## SIGN-OFF — platform/mac d8447986 (22 Dec 2026, patches 44–47 = Reader main 263d085, D-255)
 
