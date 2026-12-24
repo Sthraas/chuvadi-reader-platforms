@@ -645,3 +645,11 @@ Run on 4 Dec; the container was replaced before the results were pushed, so the 
   - mark_position 16/16 in Chromium, WebKit 26.6 and WebKit 17.4.
 - CI on `platform/web-test` 7204422d: every job that ran passed; both macOS jobs never got a runner (GitHub capacity — Web's own run on d56ea67f hit the same and passed on re-run). After six re-runs (macOS runners busy overnight) **the whole run is green** (23 Dec 04:54Z).
 - **WT-41 closed. Sign-off moved to d56ea67f.**
+
+## 25 Dec — dry run: patch 49 (Reader main b3edb68, D-261) merged locally onto platform/web d56ea67f
+
+- Local merge of b3edb687 into d56ea67f (`/home/claude/wt-dry`, b1f25277): clean, 17 files (W-17 engine ledger, AT-55 shell switch, N-9 viewer selection/Find).
+- Clean build with NuGet audit on: 0 warnings, 0 errors. Tests: Reader 547 (+10 skipped), **Hosting 237** (+13 for W-17), WebUi 61, MobileUi 16, Web 293. check-package PASS (`/tmp/pubdry49`).
+- `w34_probe.py` on a side portal (6097): W-2, W-3 and WT-41 all pass as on d56ea67f.
+- **W-4, Foundation half now works:** after two SIGKILLs of the engine while the deep file (B-42, 25 000 levels) opened, the page says "This file stops the reader each time. It may be damaged or made to attack the reader." (W-17: the death now carries the file's fingerprint.)
+- **W-4, gateway half not yet:** the same file uploaded again under another name is not refused with Web's "This file stopped the portal's reader twice, so it isn't opened again in this sign-in." Expected: Foundation's build log says "For Web: a job's death now reaches `Died` with a fingerprint … so the gateway can keep job refusals as it keeps viewing ones" — Web's wiring, due in Web's patch 49 head. Re-test there.
