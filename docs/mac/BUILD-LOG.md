@@ -974,3 +974,5 @@ out.
   runners with the engine on). CI as pushed: next entry.
   - Run 51652554842 (75c5f853, patch 49 as pushed): 0 failed on macos-26, macos-15 and xcode-27 (engine on by
     default passes). macos-15-intel still running.
+  - macos-15-intel also 0 failed. **75c5f853 (patch 49, engine on) is green on all four runners**; the app was handed
+    out. It is the head for Mac Test.
