@@ -1947,3 +1947,40 @@ Checked each against the code as it is now:
   - build & test passes on windows-latest, ubuntu-latest and macos-latest;
   - the trimmed Release launch passes on linux-x64;
   - the osx-arm64 launch was cancelled with no runner free, so it has been re-run.
+
+### 164. Patch 50, piece 1: the missing-engine bar (Arun's 22 Dec decision, option B) (24 Dec)
+- **The decision:** Windows' build log records it as Arun's decision of 22 Dec, option B. On 24 Dec Arun said to go with Foundation's leans on the pending questions, which makes it patch 50. When the engine is missing on Windows or Linux, Chuvadi shows a bar once, "Chuvadi's protected reader is missing, so a damaged file could close Chuvadi. Reinstall to fix this.", and carries on reading in the app. (A would have fallen back quietly, and C would have refused to read.) `CHVD_NO_ENGINE=1` stays a test switch and shows no bar.
+- **Contract (Platform, non-breaking):** a new default member `IParseEngineHost.EngineMissing => false`. Hosts without an engine step (Android, Mac, the preview) read in the app by design and say nothing. Every existing host compiles unchanged.
+- **Kit:**
+  - `ProcessParseEngineHost.EngineMissing` is true when the engine isn't beside the app, unless `CHVD_NO_ENGINE=1` is set or the profile is the portal's. On the portal, a missing engine on the server is the operator's problem to fix, not something to tell the person reading.
+  - `HasEngine` is unchanged.
+- **Core:** the new `EngineMissingNotice` is registered with the app's state, so there is one per app. The first document shown after start claims the bar; other tabs never carry it. Hiding it ends it for the run, including in a new window of the same app.
+- **Shared Ui (Reader):**
+  - The bar floats at the top of the page (`.rengine-missing`, role=alert) with the warn border and a hide button. It shows on every document kind, PDF and view-only alike, on the desktop and the phone/tablet shells.
+  - When both bars show, the signature banner moves below it.
+- **Leans taken on the details** (all easy to change if Arun prefers otherwise):
+  - "Once" means once per run, on the first document. It does not mean once ever, because a missing engine is a broken install, so it should come back at the next start until it's fixed.
+  - The bar floats over the page rather than pushing the page down.
+- **Tests (`EngineMissingNoticeTests`, 7):**
+  - a desktop host with no engine beside it says it's missing;
+  - the portal profile never does;
+  - `NoParseEngineHost` shows no bar;
+  - the first tab only, which keeps it on every render;
+  - hidden stays hidden;
+  - no bar with the engine there;
+  - one notice per app from the kit.
+  
+  `TypedRegistrationTests` lists the new service after `TabsService` (its guard caught the new registration, as intended).
+- **Proof (`tools/PixelProof/engine-missing-bar.js`, preview with `CHVD_PREVIEW_ENGINE` set to an empty folder):**
+  - Desktop 1280×800, 9 of 9 checks:
+    - the bar says Arun's words, is announced and fits the window;
+    - the file still reads, in the app;
+    - the other tab has no bar, and back on the first it's still there;
+    - hiding removes it, and a new window keeps it hidden.
+  - Phone 412×915, 7 of 7: the same checks, plus the bar using the width.
+  - No bar with no engine host (1 of 1), or with `CHVD_NO_ENGINE=1` (1 of 1).
+  - The first phone run caught the bar squeezed into a tall narrow column (206 px). Fixed with `width: max-content`; it now spans 388 of 412 px.
+- **Build:** both solutions build with 0 warnings. Tests: Hosting 244 of 244, Core 547 of 557 (10 skipped).
+- **For Linux:** `LinuxParseEngineHost` wraps the kit's host, so it needs one forwarding line, `public bool EngineMissing => _inner.EngineMissing;`. Without it the bar never shows on Linux (the safe side).
+- **For Web:** nothing to do. The portal registers its host with `EngineProfile.Portal`, which never shows the bar.
+- **For the coordinator:** this changes the shared Ui (a new bar in the Reader) and needs the one Linux line above.

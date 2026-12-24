@@ -27,6 +27,7 @@
 @inject ChuvadiReader.Platform.IFileManager FileManager
 @inject ChuvadiReader.Platform.IAppLifecycle Lifecycle
 @inject ChuvadiReader.Platform.IPathLabels PathLabels
+@inject ChuvadiReader.Core.Engine.EngineMissingNotice EngineNotice
 @using ChuvadiReader.Core.Documents
 
 <PageTitle>Chuvadi · Reader</PageTitle>
@@ -700,9 +701,23 @@
         </div>
     }
 
+    @{
+        // Arun's decision (22 Dec, option B): the engine is missing, so this reads in the app; said once, on the first
+        // document shown after start.
+        var engineMissing = tab is not null && (doc is not null || viewOnly) && EngineNotice.ShowsOn(tab.Id);
+    }
+    @if (engineMissing)
+    {
+        <div class="rengine-missing" role="alert">
+            <span class="rrecover-dot">!</span>
+            <span class="rengine-missing-msg">@ChuvadiReader.Core.Engine.EngineMissingNotice.Text</span>
+            <button class="rrecover-x" @onclick="EngineNotice.Hide" title="Hide" aria-label="Hide"><Icon Name="x" Size="13" /></button>
+        </div>
+    }
+
     @if (doc is not null && _sigReport is { HasSignatures: true } sr && _showSigBanner && !_markup)
     {
-        <div class="rsigbanner">
+        <div class="rsigbanner @(engineMissing ? "below-engine" : null)">
             <SignatureBanner Signature="@sr.Signatures[0]" OnDetails='() => OpenCard("signatures")' />
             <button class="rsigbanner-x" @onclick="() => _showSigBanner = false" aria-label="Hide"><Icon Name="x" Size="12" /></button>
         </div>
