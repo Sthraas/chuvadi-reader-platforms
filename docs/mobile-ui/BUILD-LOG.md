@@ -1292,3 +1292,6 @@ Evidence:
   missing-engine bar and the signature banner in one column (`.rtopbars`), so the banner follows the bar at any height. Its scoped
   `.rtopbars > .rsigbanner` outranks my touch max-width inside the column (right), and my 45 px `.rrecover-x` box still applies to the bar's
   Hide. Android test added R-01x (my recovery Dismiss ≥ 44 px) and R-01e (no missing-engine bar on Android); their round 32d baseline is running.
+- 24 Dec, 21:54: **platforms CI on 80352cff green** (run 51593660963; osx-arm64 got a runner on the retry). Android test round 32e (R-01x via
+  bad-page fixtures) runs with Mobile UI pinned at da1c03e, which is **before** the `.rrecover-x` 44 px box (80352cff), so R-01x is expected to fail
+  on that pin and pass from 80352cff on. AT-56 (non-PDF / empty file gets the damaged-PDF page) is Foundation's; patch 50 piece 2 covers it.
