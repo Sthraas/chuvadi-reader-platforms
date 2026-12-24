@@ -314,10 +314,12 @@ export function init(deskEl, dotnetRef, newDocument) {
         if (scrollTimer) return;
         scrollTimer = setTimeout(() => {
             scrollTimer = 0;
-            invoke('OnScroll', scrollTarget ? scrollTarget.scrollTop : 0);
+            const top = scrollTarget ? scrollTarget.scrollTop : 0;
             // A zoomed-in page is taller than the view, so scrolling within it crosses no visibility
             // threshold; re-check the page here too.
             if (performance.now() >= suppressUntil) { recordAnchor(); reportVisiblePage(); }
+            // AT-55: the place as a page and the way down it too, which a differently laid-out desk can come back to.
+            invoke3('OnScroll', top, anchor ? anchor.page : -1, anchor ? anchor.frac : 0);
         }, 200);
     };
     deskEl.addEventListener('scroll', scrollHandler, { passive: true });
@@ -1186,7 +1188,25 @@ async function landOnMatch(deskEl, index, top, left) {
 }
 
 export function getScrollTop(deskEl) {
+    // AT-55: a desk already taken out of the page (its Reader closing as the shell switches) reads 0; -1 says so.
+    if (deskEl && !deskEl.isConnected) return -1;
     return deskEl ? deskEl.scrollTop : 0;
+}
+
+// AT-55: back to a reading place given as a page (zero-based) and the way down it, as the scroll report records it.
+// Unlike scrollToPage (a jump, which leaves a little room above its target) the view's top edge goes exactly there,
+// so switching back and forth doesn't creep.
+export function restorePlace(deskEl, index, frac) {
+    const el = deskEl && deskEl.querySelector('[data-page="' + index + '"]');
+    if (!el) return false;
+    const snaps = /^(y|both|block)/.test(getComputedStyle(deskEl).scrollSnapType || '');
+    const f = !snaps && typeof frac === 'number' && frac > 0 ? Math.min(frac, 1) : 0;
+    const r = el.getBoundingClientRect(), d = deskEl.getBoundingClientRect();
+    suppressUntil = performance.now() + 400;
+    deskEl.scrollTop += (r.top - d.top) + f * r.height;
+    anchor = { page: index, frac: f };
+    anchorStale = false;
+    return true;
 }
 
 export function setScrollTop(deskEl, top) {
@@ -1206,7 +1226,11 @@ export function selectedText() {
     } catch (e) { return ''; }
 }
 
-export function dispose() {
+export function dispose(deskEl) {
+    // AT-55: a closing Reader whose desk this module no longer serves leaves it alone. When the shell switches
+    // (phone <-> tablet) the new Reader's desk can be set up before the old Reader's dispose arrives; tearing down
+    // then would take the new desk's scroll report, page drawing and gestures with it.
+    if (deskEl && scrollTarget && scrollTarget !== deskEl && scrollTarget.isConnected) return;
     disableImageDrops();
     teardownObservers();
     if (scrollTarget && scrollHandler) scrollTarget.removeEventListener('scroll', scrollHandler);
@@ -1308,6 +1332,10 @@ function invoke(method, arg) {
 
 function invoke2(method, a, b) {
     try { dotnet.invokeMethodAsync(method, a, b); } catch (e) { }
+}
+
+function invoke3(method, a, b, c) {
+    try { dotnet.invokeMethodAsync(method, a, b, c); } catch (e) { }
 }
 
 function teardownObservers() {

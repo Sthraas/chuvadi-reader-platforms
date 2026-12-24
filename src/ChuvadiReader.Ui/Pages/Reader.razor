@@ -1701,6 +1701,9 @@
     private bool _renderToRelease;
     private int _shownPageCount;
     private bool _restoreScroll;
+    // AT-55: this Reader is new (the shell switched, or back from Home); its first restore goes to the tab's reading
+    // place by page, since the old desk's pixel offset belongs to another layout.
+    private bool _restoreByPlace = true;
     private int? _pendingJumpPage;
     private DocProperties? _props;
     private bool _showProps;
@@ -4139,9 +4142,14 @@
             else if (_restoreScroll)
             {
                 _restoreScroll = false;
-                try { await _js.InvokeVoidAsync("setScrollTop", _desk, tab.ScrollTop); }
+                try
+                {
+                    if (!(_restoreByPlace && tab.PlacePage >= 0 && await _js.InvokeAsync<bool>("restorePlace", _desk, tab.PlacePage, tab.PlaceFraction)))
+                        await _js.InvokeVoidAsync("setScrollTop", _desk, tab.ScrollTop);
+                }
                 catch { }
             }
+            _restoreByPlace = false;
 
             if (_pendingJumpPage is { } jump)
             {
@@ -4198,13 +4206,14 @@
     }
 
     [JSInvokable]
-    public void OnScroll(double top)
+    public void OnScroll(double top, int placePage, double placeFraction)
     {
         // Keep the active tab's scroll position fresh in memory as the user scrolls, so
         // returning from the dashboard restores it even if teardown-time interop fails.
         if (Tabs.Active is { } tab)
         {
             tab.ScrollTop = top;
+            if (placePage >= 0) { tab.PlacePage = placePage; tab.PlaceFraction = placeFraction; }   // AT-55
         }
     }
 
@@ -4895,6 +4904,7 @@
         try
         {
             var top = await _js.InvokeAsync<double>("getScrollTop", _desk);
+            if (top < 0) return;   // AT-55: the desk has left the page; the last scroll report is the place
             Tabs.UpdateViewState(tab.Id, tab.CurrentPage, tab.Scale, top);
         }
         catch
@@ -4926,7 +4936,7 @@
         {
             if (_js is not null)
             {
-                await _js.InvokeVoidAsync("dispose");
+                await _js.InvokeVoidAsync("dispose", _desk);   // AT-55: only if the module is still this desk's
                 await _js.DisposeAsync();
             }
         }

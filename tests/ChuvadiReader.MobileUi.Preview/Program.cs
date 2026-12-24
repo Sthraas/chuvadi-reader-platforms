@@ -125,6 +125,13 @@ foreach (var extra in (Environment.GetEnvironmentVariable("CHVD_OPEN") ?? "").Sp
     first = await tabs.OpenAsync(extra, Path.GetFileName(extra), DocumentFormatExtensions.FromPath(extra));
 }
 
+// POST /__preview/form-factor?ff=phone|tablet: the window crosses 600 dp in the same process (AT-55).
+app.MapPost("/__preview/form-factor", (string ff) =>
+{
+    platform.SetFormFactor(ff == "tablet" ? FormFactor.Tablet : FormFactor.Phone);
+    return Results.Ok(new { ff });
+});
+
 // POST /__preview/back: the Android Back gesture, as the host raises it (D-234, AT-44).
 app.MapPost("/__preview/back", () => Results.Ok(new { took = lifecycle.Back(), backs = lifecycle.BackCount, homes = lifecycle.HomeCount }));
 
