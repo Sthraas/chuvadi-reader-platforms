@@ -1170,7 +1170,8 @@ match highlighted. Phones show it within 2 s; tablets did too in round 29 and ea
 goes to the engine process per page. Round 30c times it (count shown, in seconds).
 **R30c (fba6e6c):** the count showed after **2.14 s** (tablet-35) and **3.06 s** (tablet-36), 12 pages, one match. Phones: within 2 s.
 
-## AT-54 · S3 · Mobile UI / Foundation (Find box type-ahead) · **seen again R32g (tablet-36 F-03, patch 48): 1 doubling in 14 tries that round; re-check on patch 49 in round 33** (R32: 0 in 28) — real-keyboard check stays in Arun's device run (checklist step 5)
+## AT-54 · S3 · Mobile UI / Foundation (Find box type-ahead) · **OPEN on patch 49: R33 doubled on the first Find of the session on phone-36 and tablet-36 (2 of 4 F-03); F-03r 24 of 24 clean** — real-keyboard check stays in Arun's device run (checklist step 5)
+- **R33 (run 51657283678):** same pattern as R32g on both: `keydown 'z'` → 'z', then 1.0–1.35 s later `keydown Unidentified` → `insertText 'z'` → 'zz', then `e`… . It happens on the **first** Find box of the session (F-03); the six reopen-and-type repeats after it (F-03r) never double. So it's tied to the keyboard's first connection to the box, not to every open. Patch 49 didn't change it.
 - **R32g evidence (run 51652963698, tablet-36, F-03):** the box read `zzephyrine`. Input events: `keydown 'z'` → `insertText 'z'` (box 'z'), then
   ~1 s later `keydown Unidentified` → `insertText 'z'` (box 'zz'), then `e`, `p`, `h`… ~350 ms apart. The extra letter is the keyboard
   re-sending the **first** key as it attaches to the just-opened box. It is not a later key turned into a 'z': all of `zephyrine` follows it.
@@ -1198,7 +1199,7 @@ holds **"zzephyrine"**, the count reads 0/0 and the page stays on 2 (F-03, run 4
 selection" and the WT-33 type-ahead that holds keys while the box opens: a held key put in and also delivered would double.
 **Ask (Foundation):** whether piece 9 covers it; I'll re-run F-03 on the build that carries patch 47.
 
-## AT-55 · S2 · Mobile UI / Foundation (shell switch) · **fix in Foundation's patch 49 piece 2 (8231b053), not merged; re-test when Android pins it** — reproduced by Mobile UI (2b64bbcc, shellswitch.py, H-39); when the window crosses 600 dp and the shell switches (phone ↔ tablet), the document sometimes goes back to page 1
+## AT-55 · S2 · Foundation (shell switch keeps the page) · **CLOSED R33 (run 51657283678, patch 49): 10 of 10 shell switches kept page 5 on all four, still page 5 after 10 s, same process**
 **R32b (run 51023931822, platform/android cedc50d):** phone API 36, `win-doc.pdf` on page 5, display resized to "wide (like a tablet
 half)" (the tablet shell): **page 1**; back to full (phone shell): page 1. **Same process throughout** (pid 4317 before and after), no
 system dialog. So the app itself resets the page; it isn't a restart or the launcher stall. On tablet-35 in R32: half (still tablet shell)
@@ -1245,3 +1246,24 @@ reset the page. **Next:** round 32b re-runs the window suite on tablet-35 and re
   matters on the desktop and Linux touch screens.
 - **Fix:** Mobile UI 80352cff (mobile.css) gives `.rrecover-x` a 45 × 45 box on phone and tablet, with the icon drawn as before. Mobile UI found
   it first, from patch 50's bar. My check R-01x judges it when Android pins a Mobile UI head that has 80352cff.
+
+
+## AT-58 · S3 · Android host + Foundation (Save as with nothing to save) · **open: for Android and Foundation (lean below)** — R33 (run 51657283678), tablet-36, SV-21e
+- **What I saw:** on the unlocked `sv-locked.pdf`, the Marks card read "1 text · 0 shapes · 0 images — **Nothing to save** — no redactions,
+  shapes, images or text." (the text box had no words: that part was my step, now checked and retried). Pressing **Save as new PDF** still
+  opened Android's file picker. The picker made `Download/sv-locked-edited.pdf`, and the app then wrote **nothing**: the file is **0 bytes**,
+  and the app said nothing. An empty file is left behind with a real-looking name. Screenshot `screenshots/r33-tablet36-nothing-to-save.png`.
+- **Why it matters:** on Android the picker creates the file before the app writes to it. Any save that stops after the picker leaves an empty
+  file, and someone may later open it, send it, or think the edit was kept.
+- **Options:**
+  - (a) **Grey out Save as new PDF while the card says Nothing to save,** and say why if it's pressed.
+    - Pros: the picker never opens, so no file is made; it matches what the card already says.
+    - Cons: shared Ui change; desktop behaves the same, which is fine.
+  - (b) **Android: if a save stops after the picker, delete the empty file it made** (`DocumentsContract.deleteDocument`) and say "Nothing was saved".
+    - Pros: covers every save that stops, not just this one.
+    - Cons: host-side work.
+  - (c) Save an unchanged copy (keeping the lock) when there's nothing to add.
+    - Pros: the picker's file gets content.
+    - Cons: the user may think the mark was saved; it wasn't.
+- **Lean: (a) and (b) together.** (a) stops this case at the start; (b) is the safety net for any other save that stops after the picker.
+  I'll add a check that a stopped save leaves no 0-byte file.

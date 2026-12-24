@@ -958,3 +958,17 @@ Setup on page 5 on all four (the new check). D-07b: phone-36 FAIL (wide → page
   - V-03 passed on the tablet with nothing selected. It's now n/a when the long press selected nothing.
 - **AT-54 seen again** on tablet-36 (F-03: `zzephyrine`, the keyboard re-sent the first key ~1 s after it). Details in BUGS. F-03r 6/6 clean on both.
 - Other function cases as in R32.
+
+## Round 33 (run 51657283678): patch 49 (Reader main b3edb68, D-261) — platform/android a0292e73 (Foundation 8891b78, Mobile UI bd88c1c), all four, all suites
+- All four emulator jobs green; no crash, no ANR. upgrade 7/7, window 6/6, drift 10/10, design 42 (phones) / 30 (tablets), at13 PASS on all four.
+- **AT-55 CLOSED:** D-07 setup on page 5, then 10 of 10 shell switches (phone ↔ tablet, both directions, all four) kept page 5, still page 5 after
+  10 s, same process. (R32: 3 of 10 lost the page.)
+- **Patch 49 piece 1 PASS on all four:** V-01 the text, Markdown and Word viewers' words have `user-select: text` (a text file's line numbers don't);
+  V-02 a long press selects a word ("zephyrine", "Viewer", "Chuvadi"); V-03 the selected word fills the viewer's Find; V-04 Find keeps "zephyrine"
+  after closing and reopening; V-05 the viewer Find's × is 44 × 44. The phone's first ⋮ tap opened the sheet every time this round (4 of 4).
+- **AT-54 still open:** F-03 doubled the first letter on phone-36 and tablet-36 (`zzephyrine`); F-03r 24 of 24 clean. Same first-key re-send as R32g.
+- **R-01x FAIL as expected (AT-57):** × 17 × 17 on all four; bd88c1c doesn't have Mobile UI 80352cff. **R-01a FAIL as expected (AT-56):** patch 50 isn't in.
+  R-01, R-01b, R-01e PASS.
+- **SV-21e / SV-21f FAIL on tablet-36:** the text mark took no words (my step: fixed, now checked and retried), so the card said Nothing to save. But
+  Save as new PDF still opened the picker and left a **0-byte** `sv-locked-edited.pdf`, saying nothing: new **AT-58**. SV-21e passed on the other three.
+- saves / saves-2: everything else PASS or recorded n/a, as in R32.

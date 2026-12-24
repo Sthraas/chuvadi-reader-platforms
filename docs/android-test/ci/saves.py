@@ -1633,7 +1633,13 @@ def sv21_locked():
     R.check("SV-21d BUG-19 once unlocked, Properties and Find work with no \"encrypted\" error (Outline: recorded; this file has no bookmarks)", all(seen[k]["opened"] and not seen[k]["encrypted_error"] for k in ("Properties", "Find")) and not seen["Outline"]["encrypted_error"], seen)
     # mark + Save as keeps the lock (D-207 / D-210): same open password, never written unlocked
     new_text_mark()
-    set_text("lockmark")
+    # R33 tablet-36: the text box took no words (card "1 text … Nothing to save"), so the save had nothing in it. Check, try once more.
+    typed = set_text("lockmark")
+    if typed != "lockmark":
+        time.sleep(1)
+        new_text_mark()
+        typed = set_text("lockmark")
+    lock_typed = typed
     keyboard_away()
     lk = cdp.js("(() => { const c = [...document.querySelectorAll('.fcard')].find(e => /Permissions password|Open password/.test(e.innerText)); return c ? c.innerText.slice(0, 300) : null; })()")
     if phone() and cdp.js(FCARD):
@@ -1653,8 +1659,9 @@ def sv21_locked():
             res = {"error": repr(e)[:150]}
     shot("r18-locked-saved")
     R.check("SV-21e D-207/D-210 Save as of a locked file keeps the lock: encrypted, opens with the same password, has the mark",
-            bool(res and res.get("encrypted") and res.get("opens_with_same_password") and res.get("has_mark")),
-            {"lock_card_on_mark": lk, "save": s, "pdf": res})
+            bool(res and res.get("encrypted") and res.get("opens_with_same_password") and res.get("has_mark"))
+            if lock_typed == "lockmark" else "n/a: the text mark took no words (my step), so there was nothing to save",
+            {"lock_card_on_mark": lk, "save": s, "pdf": res, "typed": lock_typed})
     card = cdp.js("[...document.querySelectorAll('.fcard, .ph-sheet')].map(e => e.innerText).join(' ')") or ""
     R.check("SV-21f (BUG-23/24) that save says where it went", bool(s["files"]) and bool(re.search(r"Saved|Download|folder", " ".join(s["app_says"] or []) + card, re.I)), {"app_says": s["app_says"], "card": card[:300]})
     # D-223 (1): a new file from locked pages keeps the lock (Split)
