@@ -64,6 +64,8 @@ async def main():
         if phone: await pg.locator(".ph-nav-b:nth-child(2)").click()
         else: await pg.locator(".lb-mode:nth-of-type(2)").click()
         await pg.wait_for_timeout(1200)
+        # start the Mark part at the top of the document: the zoom steps above can leave it deep in the file, and the checks aim at page 1
+        await pg.evaluate("() => { const d = document.querySelector('.rdesk'); if (d) d.scrollTop = 0; }"); await pg.wait_for_timeout(1500)
         tool = pg.locator(".ph-strip button", has_text="Box").first if phone else pg.locator('.srail .rb[aria-label="Rectangle"]')
         async def draw(by):
             if "on" not in ((await tool.get_attribute("class")) or "").split():
@@ -73,6 +75,7 @@ async def main():
             a = (max(pb["x"], d["x"]) + 40, max(pb["y"], d["y"]) + 40); c = (a[0] + min(110, d["width"] * 0.3), a[1] + min(70, d["height"] * 0.3))
             on_page = await pg.evaluate("([a, c]) => [a, c].every(q => { const e = document.elementFromPoint(q[0], q[1]); return !!(e && e.closest('.rpage-wrap')); })", [a, c])
             before = await pg.locator(".mk-shape").count()
+            await pg.evaluate("() => document.querySelectorAll('.mk-shape').forEach(e => e.dataset.pmOld = '1')")   # judge the new shape, not an older one
             if by == "finger":
                 await touch("touchStart", [a])
                 for k in range(1, 9):
@@ -83,7 +86,7 @@ async def main():
             await pg.wait_for_timeout(900)
             if await pg.locator(".fcard .fcard-x").count():      # the card may lie over the mark (phone landscape)
                 await pg.locator(".fcard .fcard-x").tap(); await pg.wait_for_timeout(500)
-            got = await pg.evaluate("""([a, c]) => { const shapes = [...document.querySelectorAll('.mk-shape')]; const s = shapes[shapes.length - 1]; if (!s) return null;
+            got = await pg.evaluate("""([a, c]) => { const shapes = [...document.querySelectorAll('.mk-shape')]; const s = shapes.find(e => !e.dataset.pmOld); if (!s) return null;
                 const under = (x, y) => { const e = document.elementFromPoint(x, y); return !!(e && (e === s || s.contains(e) || e.closest('.mk-shape') === s)); };
                 const r = s.getBoundingClientRect();
                 return { count: shapes.length, middle: under((a[0] + c[0]) / 2, (a[1] + c[1]) / 2), inA: under(a[0] + 6, a[1] + 6), inC: under(c[0] - 6, c[1] - 6),

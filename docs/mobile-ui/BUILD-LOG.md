@@ -1295,3 +1295,18 @@ Evidence:
 - 24 Dec, 21:54: **platforms CI on 80352cff green** (run 51593660963; osx-arm64 got a runner on the retry). Android test round 32e (R-01x via
   bad-page fixtures) runs with Mobile UI pinned at da1c03e, which is **before** the `.rrecover-x` 44 px box (80352cff), so R-01x is expected to fail
   on that pin and pass from 80352cff on. AT-56 (non-PDF / empty file gets the damaged-PDF page) is Foundation's; patch 50 piece 2 covers it.
+
+## 25 Dec, 01:00: Foundation 8891b78 (patch 49, Reader main b3edb68, D-261) merged — head fb2c815d
+- One conflict, as in the trial: `tests/ChuvadiReader.MobileUi.Preview/PreviewServices.cs` → Foundation's **plus my AT-09 "zephyrine" block**.
+  Program.cs merged by itself with **both** endpoints; I dropped mine (`formfactor?to=`), so it is now Foundation's exactly. My Phone files,
+  mobile.css and mobile.js are untouched by the merge.
+- CI as the workflows run it: 0 warnings; ChuvadiReader.Tests 547 / 10 skipped; TrimProbe 63 / 63; Hosting 237, WebUi 61, MobileUi 16 — 861 pass.
+  Platforms CI run 51653947443: every job passed except the two macOS ones, never given a runner (GitHub macOS arm64 capacity); re-ran them.
+- **AT-55:** `shellswitch.py` lost the page **0 of 10** (window first) and **0 of 6** (shell first). **N-8 / WT-40:** `findprefill --wt40` 7 / 7 at
+  1280×800 and 800×1280.
+- Full touch suite (fresh hosts, separate scratch folders): 84 runs, **680 pass, 6 fail**, all in pinchmarks.py's Mark part (915×412: 4,
+  800×1280: 2: "a rectangle … lies under the drag", the shape measured 131 px above the drag). Chased it: in steady runs **both builds pass
+  (pre-merge 40184e5 5 / 5, merged 5 / 5)**. One A/B pair differed, and that was after the zoom steps had left the document deep in the file.
+  The check aimed at page 1's layer even when page 1 had scrolled off, and judged the **last** `.mk-shape` in the page, which can be an older
+  one. **pinchmarks.py hardened:** the Mark part starts at the top of the document and judges the newly added shape (older ones are tagged
+  first). Then: **18 / 18 at all four sizes**, and again at 915×412 and 800×1280.
