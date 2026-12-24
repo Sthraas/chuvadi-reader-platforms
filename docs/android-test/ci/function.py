@@ -645,21 +645,34 @@ SELTXT = "(window.getSelection() || '').toString()"
 BOX = "(() => { const b = [...document.querySelectorAll('.rfind-box')].find(e => e.offsetParent); return b ? {v: b.value, focus: document.activeElement === b} : null; })()"
 
 
+MORE_TAPS = []   # how often the phone's first ⋮ tap opens nothing (also seen in F-12): evidence for a ruling on it
+
+
 def open_viewer_find():
     rf = cdp.js("(() => { const b = [...document.querySelectorAll('.rb[aria-label=\"Find\"], .lb-btn[title^=\"Find (Ctrl F\"]')].find(x => x.getBoundingClientRect().width > 0);"
                 " if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
-    if rf and not is_phone():
+    if is_phone():
+        # R32g: the ⋮ sheet didn't open on the first tap, so the row tap missed. Check the sheet, tap the ⋮ itself once more.
+        SHEET = "!!document.querySelector('.ph-sheet, .sheet, [role=dialog]')"
+        tap("More", sel=".ph-ib")
+        time.sleep(1.2)
+        first = bool(cdp.js(SHEET))
+        if not first:
+            shot("v-more-not-open")
+            m = cdp.js("(() => { const b = [...document.querySelectorAll('.ph-ib[aria-label=\"More\"]')].find(x => x.getBoundingClientRect().width > 0);"
+                       " if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+            if m:
+                tap_css(m[0], m[1])
+                time.sleep(1.2)
+        MORE_TAPS.append({"first_tap_opened": first, "after_retry": bool(cdp.js(SHEET))})
+        if not tap("Find in this file", sel=".ph-row"):
+            tap("Find", sel=".ph-row")
+    elif rf:
         tap_css(rf[0], rf[1])
     else:
         command("Find in this file")
     time.sleep(1.5)
-    box = cdp.js(BOX)
-    if not box:                     # the phone's ⋮ row may be called just "Find"
-        esc()
-        command("Find")
-        time.sleep(1.5)
-        box = cdp.js(BOX)
-    return box
+    return cdp.js(BOX)
 
 
 def long_press_css(x, y, ms=900):
@@ -702,8 +715,9 @@ for name, (mime, sel, body) in vfiles.items():
     box = open_viewer_find()
     one_line = bool(picked) and "\n" not in picked and len(picked) <= 200
     R.check("V-03 v-notes.txt: selected words fill the viewer's Find (RD39)",
-            bool(box) and (box["v"].strip() == picked if one_line else True),
-            {"selected": picked[:80], "box": box, "one_line": one_line})
+            (bool(box) and box["v"].strip() == picked) if one_line else
+            ("n/a: the long press selected nothing (V-02)" if not picked else "n/a: selection was more than one line"),
+            {"selected": picked[:80], "box": box, "one_line": one_line, "more_taps": MORE_TAPS})
     if not box:
         shot("v-find-not-open")
         R.check("V-04 v-notes.txt: viewer Find keeps its words after closing (D-259)", "n/a: Find didn't open (my step)", {})
@@ -725,7 +739,7 @@ for name, (mime, sel, body) in vfiles.items():
     again = open_viewer_find()
     shot("v-find-reopened")
     R.check("V-04 v-notes.txt: viewer Find keeps its words after closing (D-259)",
-            closed and bool(again) and again["v"] == "zephyrine", {"count": count, "closed": closed, "x_box": xb, "again": again})
+            closed and bool(again) and again["v"] == "zephyrine", {"count": count, "closed": closed, "x_box": xb, "again": again, "more_taps": MORE_TAPS})
     R.check("V-05 v-notes.txt: viewer Find's close × is at least 44 px on touch", bool(xb) and min(xb[2], xb[3]) >= 44, {"x_box": xb})
     esc()
     time.sleep(0.8)

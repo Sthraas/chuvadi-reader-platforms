@@ -1170,7 +1170,13 @@ match highlighted. Phones show it within 2 s; tablets did too in round 29 and ea
 goes to the engine process per page. Round 30c times it (count shown, in seconds).
 **R30c (fba6e6c):** the count showed after **2.14 s** (tablet-35) and **3.06 s** (tablet-36), 12 pages, one match. Phones: within 2 s.
 
-## AT-54 · S3 · Mobile UI / Foundation (Find box type-ahead) · **not seen since R31: watching** (R32, patch 48: 0 doublings in 28 tries on all four, F-03 + F-03r 6 of 6 each) — real-keyboard check stays in Arun's device run (checklist step 5); closes if that's clean
+## AT-54 · S3 · Mobile UI / Foundation (Find box type-ahead) · **seen again R32g (tablet-36 F-03, patch 48): 1 doubling in 14 tries that round; re-check on patch 49 in round 33** (R32: 0 in 28) — real-keyboard check stays in Arun's device run (checklist step 5)
+- **R32g evidence (run 51652963698, tablet-36, F-03):** the box read `zzephyrine`. Input events: `keydown 'z'` → `insertText 'z'` (box 'z'), then
+  ~1 s later `keydown Unidentified` → `insertText 'z'` (box 'zz'), then `e`, `p`, `h`… ~350 ms apart. The extra letter is the keyboard
+  re-sending the **first** key as it attaches to the just-opened box. It is not a later key turned into a 'z': all of `zephyrine` follows it.
+  The first key took ~1 s to settle, where the others took ~0.35 s. F-03r's six repeats on the same build were clean on both emulators.
+- **Lean for Mobile UI / Foundation:** look at what the box does when it gets focus and the keyboard connects (a value write or a re-render
+  of `.rfind-box` between the first key and the keyboard's connect would make Gboard commit its composing text again).
 **R31c (run 50824093343, phone-36 + tablet-36, platform/android 7f629f8 / Mobile UI d51ec3f), Mobile UI's readings:** no doubling
 this time in 12 good attempts (F-03 on both, F-03r 3 + 5). In every attempt my keys reach the box as `keydown "Unidentified"` →
 `beforeinput insertText "z"` → `input insertText "z"`, one per letter, **`isComposing` false and no composition events at all**

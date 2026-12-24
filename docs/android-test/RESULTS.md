@@ -945,3 +945,16 @@ Setup on page 5 on all four (the new check). D-07b: phone-36 FAIL (wide → page
 - **R-01a FAIL on empty.pdf and not-a-pdf.pdf, as expected:** AT-56's fix (Foundation d00c8ffc, patch 50 piece 2) isn't in this build. Not a
   new finding. The damaged PDFs pass R-01a (they keep Try to repair).
 - R-01, R-01b, R-01e and the other robust cases PASS as in R32e.
+
+## Round 32g (run 51652963698): before-picture for patch 49 piece 1 — function on phone-36 + tablet-36, platform/android cedc50d (patch 48)
+- New cases V-01..V-05 (text, Markdown and Word viewers). As expected on patch 48:
+  - **V-01 FAIL on all three viewers:** `user-select: none`.
+  - **V-02 FAIL:** a long press selects nothing.
+  - **V-04 FAIL** on the tablet: Find reopened empty (it had found "1 found").
+  - **V-05 PASS** on the tablet: the viewer Find's × is 44 × 44.
+- **My faults, fixed:**
+  - On the phone the ⋮ sheet didn't open on the first tap, so the viewer's Find never opened (V-04 n/a). That's the same first-⋮-tap miss as
+    F-12 (now 3 of 4 phone runs). The step now checks the sheet and taps ⋮ again, and records how often the first tap misses.
+  - V-03 passed on the tablet with nothing selected. It's now n/a when the long press selected nothing.
+- **AT-54 seen again** on tablet-36 (F-03: `zzephyrine`, the keyboard re-sent the first key ~1 s after it). Details in BUGS. F-03r 6/6 clean on both.
+- Other function cases as in R32.
