@@ -635,6 +635,101 @@ R.check("F-12 Back closes the open sheet/menu and stays on the same screen",
         opened and now.get("url") == had.get("url") and (now.get("sheet") is False) and len(now.get("cards") or []) <= len(had.get("cards") or []),
         {"before": had, "after": now})
 
+# V-01..V-05 (patch 49 piece 1, D-259): the words in the text, Markdown and Word viewers can be selected (on touch, a long press),
+# selected words fill Find (RD39), and the viewers' Find keeps its words when it closes (WT-40 (a)).
+VSEL = r"""((sel) => { const e = [...document.querySelectorAll(sel)].find(x => x.getBoundingClientRect().height > 0 && x.innerText.trim());
+    if (!e) return null; const r = e.getBoundingClientRect(); const n = document.querySelector('.sl-n');
+    return {us: getComputedStyle(e).userSelect || getComputedStyle(e).webkitUserSelect, nums: n ? (getComputedStyle(n).userSelect || getComputedStyle(n).webkitUserSelect) : null,
+            x: r.left + Math.min(40, r.width / 4), y: r.top + Math.min(12, r.height / 2), text: e.innerText.slice(0, 60)}; })"""
+SELTXT = "(window.getSelection() || '').toString()"
+BOX = "(() => { const b = [...document.querySelectorAll('.rfind-box')].find(e => e.offsetParent); return b ? {v: b.value, focus: document.activeElement === b} : null; })()"
+
+
+def open_viewer_find():
+    rf = cdp.js("(() => { const b = [...document.querySelectorAll('.rb[aria-label=\"Find\"], .lb-btn[title^=\"Find (Ctrl F\"]')].find(x => x.getBoundingClientRect().width > 0);"
+                " if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+    if rf and not is_phone():
+        tap_css(rf[0], rf[1])
+    else:
+        command("Find in this file")
+    time.sleep(1.5)
+    box = cdp.js(BOX)
+    if not box:                     # the phone's ⋮ row may be called just "Find"
+        esc()
+        command("Find")
+        time.sleep(1.5)
+        box = cdp.js(BOX)
+    return box
+
+
+def long_press_css(x, y, ms=900):
+    sx, sy = to_screen(x, y)
+    sh(f"input swipe {sx} {sy} {sx} {sy} {ms}")
+    time.sleep(1.2)
+
+
+vdir = os.path.join(OUT, "viewer-files")
+os.makedirs(vdir, exist_ok=True)
+vfiles = {"v-notes.txt": ("text/plain", ".sl-t", "zephyrine viewer select line one\nsecond line of the text viewer\nthird line\n"),
+          "v-notes.md": ("text/markdown", ".mdv-page", "# Viewer notes\n\nzephyrine paragraph in a Markdown file for selecting.\n"),
+          "test.docx": ("application/vnd.openxmlformats-officedocument.wordprocessingml.document", ".dv-sheet", None)}
+for name, (mime, sel, body) in vfiles.items():
+    local = os.path.join(FX, name) if body is None else os.path.join(vdir, name)
+    if body is not None:
+        open(local, "w").write(body)
+    open_with(push_media(local), mime)
+    t0 = time.time()
+    info = None
+    while time.time() - t0 < 25 and not info:
+        time.sleep(1)
+        info = cdp.js(f"{VSEL}('{sel}')")
+    if not info:
+        shot(f"v-{name}-not-open")
+        R.check(f"V-01 {name}: viewer text can be selected (user-select text)", False, {"sel": sel, "note": "viewer didn't show"})
+        continue
+    R.check(f"V-01 {name}: viewer text can be selected (user-select text{', line numbers not' if sel == '.sl-t' else ''})",
+            info["us"] == "text" and (sel != ".sl-t" or info["nums"] in (None, "none")), info)
+    cdp.js("window.getSelection() && window.getSelection().removeAllRanges()")
+    long_press_css(info["x"], info["y"])
+    picked = (cdp.js(SELTXT) or "").strip()
+    shot(f"v-{name}-long-press")
+    R.check(f"V-02 {name}: a long press selects words", bool(picked), {"selected": picked[:80], "at": [info["x"], info["y"]]})
+    if name != "v-notes.txt":
+        sh("input keyevent KEYCODE_BACK") if picked else None   # let go of Android's selection bar; stays on the file
+        time.sleep(0.8)
+        continue
+    # RD39: the selected words fill Find; then D-259: Find keeps its words when it closes.
+    box = open_viewer_find()
+    one_line = bool(picked) and "\n" not in picked and len(picked) <= 200
+    R.check("V-03 v-notes.txt: selected words fill the viewer's Find (RD39)",
+            bool(box) and (box["v"].strip() == picked if one_line else True),
+            {"selected": picked[:80], "box": box, "one_line": one_line})
+    if not box:
+        shot("v-find-not-open")
+        R.check("V-04 v-notes.txt: viewer Find keeps its words after closing (D-259)", "n/a: Find didn't open (my step)", {})
+        continue
+    cdp.js("(() => { const b = [...document.querySelectorAll('.rfind-box')].find(e => e.offsetParent); b.focus(); b.select(); })()")
+    sh("input keyevent KEYCODE_DEL")
+    for ch in "zephyrine":
+        sh(f"input text {ch}")
+    sh("input keyevent KEYCODE_ENTER")
+    time.sleep(1.5)
+    count = cdp.js("(() => { const c = [...document.querySelectorAll('.rfind-count')].find(e => e.offsetParent); return c ? c.innerText : null; })()")
+    xb = cdp.js("(() => { const b = [...document.querySelectorAll('.rfind-x')].find(e => e.offsetParent); if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, Math.round(r.width), Math.round(r.height)]; })()")
+    if xb:
+        tap_css(xb[0], xb[1])
+    else:
+        esc()
+    time.sleep(1)
+    closed = cdp.js(BOX) is None
+    again = open_viewer_find()
+    shot("v-find-reopened")
+    R.check("V-04 v-notes.txt: viewer Find keeps its words after closing (D-259)",
+            closed and bool(again) and again["v"] == "zephyrine", {"count": count, "closed": closed, "x_box": xb, "again": again})
+    R.check("V-05 v-notes.txt: viewer Find's close × is at least 44 px on touch", bool(xb) and min(xb[2], xb[3]) >= 44, {"x_box": xb})
+    esc()
+    time.sleep(0.8)
+
 # D-07 Split screen: phone ↔ tablet form factor follows the window
 task = re.search(r"taskId=(\d+)", sh(f"am stack list | grep {PKG}") or "")
 shell_full = state().get("shell")
