@@ -739,5 +739,8 @@ Arun asked that all chats use Opus 5.5: the coordinator switched all twelve chat
 ## D-261 — Patch 49 merged
 25 Dec 2026, 00:55 IST. PR #43 (patch 49, platform-foundation-49 8891b783: N-9 (b) and the viewers' Find keeping its words (D-259, B-49), AT-55 reading place kept on the phone/tablet shell switch, W-17 (D-260) engine deaths of reads and jobs tied to their file) merged into Reader main as b3edb68. On 23 Dec the trimmed osx-arm64 launch was twice cancelled for want of a runner; Arun chose (b), wait for it rather than merge without it, and it passed on 23 Dec at 10:50 IST, so all five checks were green. Linux finding 9 (3 of 32 early host-kit runs on 49, 0 of 24 on 48, not shown to be new) is watched, per Linux's and the Foundation's lean (b).
 
+## D-262 — AT-56: empty files and non-PDFs say what they are
+25 Dec 2026, 02:53 IST. Arun chose (a), the lean of Android Test, the Foundation and the coordinator: the shared damaged-file page tells three cases apart. An empty file gets "This file is empty", a file with no %PDF header gets "This isn't a PDF"; both show only Close this tab. Damaged PDFs keep today's page with Try to repair. The fix is already on platform/foundation d00c8ffc as patch 50 piece 2; Android Test re-tests with R-01a when Android pins it. AT-57 (recovery banner's × 17 px on touch) is fixed in Mobile UI 80352cff and closes when Android pins it.
+
 ## Blocker for Arun
 - GitHub Actions on Sthraas stopped ~20:10 UTC 6 Nov: "recent account payments have failed or your spending limit needs to be increased". Options: pay/raise limit, make the working repo public (free minutes), or move. **Update 04:46 IST:** Arun made it public; coordinator asked him to revert to private (library DLLs in ci/packages) and cut minutes (D-90).
