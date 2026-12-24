@@ -1319,3 +1319,4 @@ recovery UI steps 12/12.) Full UI pass and CI follow.
 - Scratch build of `platform/foundation` `cdb86c3e` (patches 49 + 50 piece 1), engine deleted from the build: no bar,
   because `LinuxParseEngineHost` doesn't pass on the new `EngineMissing`. With the one-line forward (scratch): bar shown,
   and none with the engine present. Finding 10; Linux adds the line, a test and a UI step when patch 50 merges.
+- **Patch 50 piece 1 follow-up (`25471517`, bar and signature banner in one column):** re-probed on a fresh scratch with the forward: bar shown with the engine deleted, none with it present. Foundation took finding 10's lean A.
