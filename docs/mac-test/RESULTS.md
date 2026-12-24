@@ -118,6 +118,7 @@ Reader coordinator, 12:42 IST: patch 48 merged into Reader main as a14b137 (PR #
   - only=p48 51238459016 (09:02 IST): **both Apple Silicon legs not acquired again** (macOS 15 p48 now missed twice, macOS 26 p42 twice); Intel repeat running. Asked the coordinator (10:04 IST): daily try at ~05:30 IST (lean) / Arun's Mac as a self-hosted runner / decide without (not recommended).
     - Its Intel leg: all 8 pass again (engine, ten files, M-36, WT-40, M-34, rails 250/250, P29, P26). Intel P26 tally 17 pass / 3 fail. No crash reports.
   - only=m30 51257668237 (11:06 IST): 15-Intel bisect 12/12 again, no crash reports; **both Apple Silicon legs not acquired again**. Stopping the Apple Silicon chase for today; next try ~05:30 IST 24 Dec (when the Mac chat's build got every Apple Silicon runner on 23 Dec), unless the coordinator says otherwise.
+  - only=p42 51468852546 (05:30 IST 24 Dec): **Apple Silicon not acquired again** (macOS 15 and 26 both); 15-Intel 4/4 again. Next try ~05:30 IST 25 Dec; question to the coordinator re-raised.
 
 ## SIGN-OFF — platform/mac d8447986 (22 Dec 2026, patches 44–47 = Reader main 263d085, D-255)
 
