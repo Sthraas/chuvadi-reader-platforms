@@ -2033,3 +2033,11 @@ Checked each against the code as it is now:
 - The Reader coordinator said at 00:56 IST that patch 49 (PR #43, platform-foundation-49 = 8891b783) is merged into Reader main as b3edb68, with all five checks green. Take it the usual way; Linux finding 9 stays on watch.
 - It came in with a plain `git merge --no-ff reader/main`. The only conflict was this log: main's copy holds no line that ours lacks, so ours was kept. TabsService.cs and Reader.razor merged on their own with patch 50's pieces 1 and 2.
 - After the merge: both solutions build with 0 warnings. Tests: Core 555/565 (10 skipped), Hosting 244/244, WebUi 61/61.
+
+### 168. D-262: AT-56 (a) confirmed; the two new pages offer only Close (25 Dec)
+- **The decision:** the Reader coordinator wrote at 02:55 IST that Arun chose AT-56 (a), D-262. An empty file says "This file is empty" and a file with no %PDF header says "This isn't a PDF", **both with only Close**. Damaged PDFs keep today's page. Piece 2 (d00c8ffc) stands as built.
+- **One gap against the decision's words, now closed:** d00c8ffc showed those two on the generic error page, which also carries the open-another button ("Open another" / "Fetch…"). Linux noted it on 24 Dec without calling it a finding. D-262 says only Close, so Reader.razor now leaves that button off when `tab.Error` is `EmptyFile` or `NotAPdf`. Every other error keeps both buttons, and damaged PDFs keep Try to repair and Close.
+- **Proof (`tools/PixelProof/at56-not-a-pdf.js`, with a new "only Close" check):** 11/11.
+  - empty.pdf and not-a-pdf.pdf each show the one button ["Close this tab"].
+  - truncated.pdf shows ["Try to repair (new copy)", "Close this tab"].
+- **Build:** both solutions build with 0 warnings. WebUi 61/61.
