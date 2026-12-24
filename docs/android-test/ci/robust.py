@@ -64,12 +64,18 @@ for f in ("damaged-truncated.pdf", "damaged-xref.pdf", "not-a-pdf.pdf", "empty.p
     # The message must be the app's, not the file name (round 32d: "damaged" matched the tab name while it still said "Opening…").
     def told(s, f=f):
         t = (s.get("text") or "").replace(f, "").lower()
-        return "opening" not in t and ("is damaged" in t or "couldn" in t or "not a pdf" in t or "empty" in t)
+        return "opening" not in t and ("is damaged" in t or "couldn" in t or "isn't a pdf" in t or "is empty" in t)
     st = wait(lambda s: (s.get("tab") or "").startswith(f.split(".")[0]) and (told(s) or s.get("rendered", 0) > 0), 30)
     shot(f.split(".")[0])
     R.check(f"R-01 {f}: clear message or recovered view, no crash, app usable",
             alive_and_usable() and bool(st.get("tab")) and (told(st) or st.get("rendered", 0) > 0),
             {"state": st, "seconds": round(time.time() - t0, 1)})
+    # R-01a (AT-56, patch 50 piece 2): an empty file and a non-PDF say what they are and offer no repair; a damaged PDF keeps repair.
+    t = (st.get("text") or "").replace(f, "").lower()
+    want = {"empty.pdf": "this file is empty", "not-a-pdf.pdf": "this isn't a pdf"}.get(f, "this pdf is damaged")
+    repair = "try to repair" in t
+    R.check(f"R-01a {f}: says '{want}', repair offered only for a damaged PDF (AT-56)",
+            want in t and (repair if want == "this pdf is damaged" else not repair), {"text": t[:240], "repair": repair})
 
 # R-01x (Mobile UI 80352cff): the per-page recovery banner ("Some pages of this file couldn't be read") shows when a file opens but
 # a page fails to draw; its Dismiss must be a 44 px box on touch. R-01e (patch 50 piece 1): Android's engine ships in the app, so
