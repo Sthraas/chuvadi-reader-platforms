@@ -1628,3 +1628,10 @@ Mobile UI's head 40184e5 doesn't merge cleanly with patch 49 (one conflict, `tes
 Mobile UI's preview; their recipe is in `docs/mobile-ui/for-android-test/PATCH49-MERGE.md`). Per the standing rule, I don't
 hand-resolve their files: the pin is bd88c1c, the newest Mobile UI commit that merges cleanly (patch 48 merged and checked; the same
 app code as the old pin da1c03e). So AT-57 (Mobile UI 80352cf) isn't in this build. Full and engine suites dispatched.
+
+**Runs 128 and 129** (head a0292e7, Reader main b3edb68 = patch 49 + Mobile UI bd88c1c): **green on all four.**
+[Full](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/51652756072): phone API 36 55/55, tablet API 36 57/57,
+API 35 WebView gate 4/4 on both, gestures 11/11 and 13/13, versionCode 128. Phone API 35's first attempt lost its emulator
+("adb: device offline" under System UI ANR dialogs, so the test PDF never reached the device); its job alone was re-run and passed.
+[Engine proofs](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/51652778821): 18/18 on all four.
+**Head a0292e7 is the build for Android Test** (AT-55 re-test; AT-57 waits for a Mobile UI head that merges cleanly with patch 49).
