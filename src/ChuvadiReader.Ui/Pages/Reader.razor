@@ -4567,6 +4567,19 @@
         }
     }
 
+    /// <summary>D-264 (1): Del or Backspace in Mark removes the selected mark, as its card's Delete does; Ctrl+Z brings
+    /// it back. reader.js sends it only when a mark is selected and the focus isn't in a text box or field.</summary>
+    [JSInvokable]
+    public void DeleteSelectedMark()
+    {
+        if (!_markup) return;
+        if (_selText is not null) { MkSnap(); RemoveSelectedText(); }
+        else if (_selShape is not null) { MkSnap(); RemoveSelectedShape(); }
+        else if (_selImage is not null) { MkSnap(); RemoveSelectedImage(); }
+        else return;
+        StateHasChanged();
+    }
+
     [JSInvokable]
     public void Undo()
     {

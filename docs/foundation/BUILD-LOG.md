@@ -2068,3 +2068,23 @@ Checked each against the code as it is now:
 - Windows Test's FYI (area measuring is in code but unreachable) is noted with no decision.
 
 - **Build:** both solutions build with 0 warnings. Tests, twice: Core 555/565 (10 skipped), Hosting 249/249, WebUi 61/61.
+
+### 170. Patch 50, pieces 5 and 6: D-264 (1) Del/Backspace remove the selected mark; D-264 (2) Copy all says hidden parts were copied; (3) design for Arun (25 Dec)
+- **D-264**, from the Reader coordinator at 03:59 IST, covers three shared-Ui items from Windows Test's manual work.
+- **Piece 5, (1) Mark's Del and Backspace:**
+  - reader.js reads Del or Backspace after its text-field guard. Only when a mark is selected (`.mk-layer .sel`) does it call the Reader's new `DeleteSelectedMark`, which removes the selected text box, shape or image with an undo step (`MkSnap`), as the card's Delete does.
+  - With the caret in a text box, Backspace still edits its words.
+  - Tests: `MarkDeleteKeyTests` (2): the key is read after the guard, and the Reader removes with an undo step.
+  - Proof (`tools/PixelProof/mark-delete-key.js`, desktop preview): 9/9.
+    - Delete removes a selected rectangle, Ctrl+Z brings it back, and Backspace removes it too.
+    - In a text box being typed in, Backspace edits "Hello" to "Hell" and the box stays.
+    - Let go of with Escape, the selected box is removed by Delete, and Ctrl+Z brings it back with its words.
+  - **Gap:** the "nothing selected" step didn't get a truly unselected page in the preview (the click landed with a mark still selected). The Reader's own check (`else return`) covers that case in code.
+- **Piece 6, (2) Excel Copy all:**
+  - It still copies everything the file holds.
+  - `WorkbookView.HasHiddenParts` (hidden sheets, rows or columns) makes its message "Copied all text, hidden rows, columns and sheets included". A workbook with nothing hidden says "Copied all text" as before.
+  - `ViewerBase.CopiedAllMessage`, overridden by XlsxView, feeds `CopyAllViewerText`.
+  - Tests: `CopyAllHiddenTests` (2), on layout.xlsx (a hidden row, column and sheets, all in the copied text) and a plain workbook.
+- **(3) Width in Word and Excel:** options and leans are in `docs/coordination/proposals/D-264-3-width-in-word-and-excel.md`: Word W-A (page width on screen, text reflows) and Excel X-A (Narrow fits the sheet to the window, Normal is the file's widths, Wide fits each column to its content). The lean is patch 51 once Arun chooses.
+- **Build:** both solutions build with 0 warnings. Tests: Core 557/567 (10 skipped), Hosting 251/251, WebUi 61/61.
+- **For the coordinator:** a shared Ui change (Mark keys and Copy all's message).
