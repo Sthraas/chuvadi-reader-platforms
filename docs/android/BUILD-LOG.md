@@ -1641,3 +1641,9 @@ API 35 WebView gate 4/4 on both, gestures 11/11 and 13/13, versionCode 128. Phon
 Mobile UI pushed 5c914be (their merge of patch 49, fb2c815, checked: CI 861, AT-55 0/10, WT-40 7/7). It merges cleanly with the
 Foundation pin pr49 8891b78: taken in place of bd88c1c. This brings AT-57's fix (80352cf, the 44 px recovery Dismiss on touch) and
 Mobile UI's work since 24 Dec. Foundation unchanged (Reader main b3edb68). Full and engine suites dispatched.
+
+**Runs 130 and 131** (head c5c0f8f, Reader main b3edb68 = patch 49 + Mobile UI 5c914be): **green on all four.**
+[Full](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/51675047871): phone API 36 55/55, tablet API 36 57/57,
+API 35 WebView gate 4/4 on both, gestures 11/11 and 13/13, versionCode 130 on every device.
+[Engine proofs](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/51675071524): 18/18 on all four.
+**Head c5c0f8f is the build for Android Test** (AT-55 and AT-57 re-tests; supersedes a0292e7).
