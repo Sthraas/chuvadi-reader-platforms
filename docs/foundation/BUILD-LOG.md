@@ -2041,3 +2041,30 @@ Checked each against the code as it is now:
   - empty.pdf and not-a-pdf.pdf each show the one button ["Close this tab"].
   - truncated.pdf shows ["Try to repair (new copy)", "Close this tab"].
 - **Build:** both solutions build with 0 warnings. WebUi 61/61.
+
+### 169. Patch 50, pieces 3 and 4: D-263 (1), a reload's engine is no death; D-263 (2), Measure's words (25 Dec)
+**Piece 3: Web's reload finding (D-263 (1)).**
+- **What Web saw:** with patch 49, an ordinary page reload sometimes logged "Engine stopped (stopped)", 4 of 29 runs against 0 of 15 before. The death carried `large-format.pdf`'s fingerprint, so two in a sign-in would refuse a good file. The kit's own ledger also refuses after two in one process, on every platform.
+- **Root cause (shared, `EngineConnection`):** the portal's Reader services live per connection (`AppStateLifetime.PerConnection`). A reload ends the old connection's scope, and its `EnginePdfReader` disposes its `EngineConnection`. `Dispose` didn't wait for the request in the engine: it sent Quit and killed the process. The request still in the engine (a page of the large-format file being drawn) then saw its engine gone and took the death path: `Stops++`, `NoteDeath(…, path)` (counted against the file, Died event, back-off), a replacement started, and `EngineStoppedException`.
+  - So an engine **ended on purpose by its owner** was counted as a crash.
+  - PDF requests carried their path before patch 49 too. Patch 49 made the race more likely, not possible: a request in flight at the old scope's end is what patch 49's reload timing makes more frequent.
+- **Fix (7 lines):** `_disposed` is volatile and set before the kill. A request whose engine went while `_disposed` is set ends as `OperationCanceledException` ("closed with its owner"), with no count against the file, no Died event, no back-off and no replacement.
+  - A real crash, a time-out or a memory stop is unchanged, because those happen with `_disposed` false.
+  - The desktop gains the same at app close.
+- **Tests (`EngineEndedOnPurposeTests`, 4, against the real engine program):**
+  - an engine ended by its owner mid-request is no death (view and tool engines): not `EngineStoppedException`, no stops, no Died, not refused;
+  - twice ended on purpose, a good file with a fingerprint still opens, not refused;
+  - real crashes still count, and two refuse the file.
+  - **Before the fix, 3 of 4 fail**, including the good file refused after two. After it, 4 of 4, three runs.
+- **On the portal (Web's own recipe `tests/web-e2e/reload.py`, on a scratch merge of Web d56ea67f + Reader main b3edb68, not pushed, headless Chromium):**
+  - **Quiet machine:** patch 49 gave 0 deaths in 38 runs, so the race is rare here.
+  - **Three busy loops on two cores (Web's runs were on a busier machine):** patch 49 gave 10 deaths in 24 runs. **With the fix: 0 deaths in 40 runs.**
+  - In 2 of the 40 fixed runs, one check, "the old connection's page image is freed", still got 200 when its 20 s wait ran out under that load. 0 of 24 on patch 49 failed that check.
+  - The fix doesn't touch closing or images (`TabsService.Dispose` → `Release` closes sessions as before). The portal log of that run shows the gateway itself straining ("Worker … didn't answer: Error while copying content to a stream"), so it reads as load. It's flagged for Web to confirm with its recipe on its own machine.
+- **For Web:** take patch 50 and re-run `reload.py`. Patch 49 can then go to the portal (D-263 (1)'s hold).
+
+**Piece 4: Measure's words (D-263 (2), Windows Test).**
+- MeasureCard's empty state says "Click two points on the page to measure." instead of "Drag across the page to measure." Dragging is not added. Guard: `MeasureWordsTests`.
+- Windows Test's FYI (area measuring is in code but unreachable) is noted with no decision.
+
+- **Build:** both solutions build with 0 warnings. Tests, twice: Core 555/565 (10 skipped), Hosting 249/249, WebUi 61/61.
