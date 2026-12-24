@@ -30,10 +30,11 @@ on:
         default: ""
 
 env:
-  # platform/foundation-pr48 c12b865: patch 48 (PR #42, D-259), the same code as Reader main a14b137.
-  FOUNDATION_REF: c12b865b727559982dc850fb80d96b5322b60740
-  # platform/mobile-ui da1c03e; merges cleanly with patch 48.
-  MOBILEUI_REF: da1c03e9feca361cf4ea04f3134a96b443090583
+  # platform/foundation-pr49 8891b78: patch 49 (PR #43, D-261), the same code as Reader main b3edb68.
+  FOUNDATION_REF: 8891b78344b395c106567644562a080726c6c13a
+  # platform/mobile-ui bd88c1c (patch 48 merged and checked), the newest Mobile UI commit that merges cleanly with patch 49.
+  # Mobile UI's head 40184e5 conflicts with patch 49 in tests/ChuvadiReader.MobileUi.Preview/PreviewServices.cs: theirs to merge.
+  MOBILEUI_REF: bd88c1c3e21070875cc80608e6d273707f705c53
   DOTNET_NOLOGO: '1'
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
 

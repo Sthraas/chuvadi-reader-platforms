@@ -1619,3 +1619,12 @@ fixes, WT-40 (a)). No pending proposals. Full and engine suites dispatched.
 57/57, API 35 WebView gate 4/4 on both, gestures 11/11 and 13/13, versionCode 126 on every device.
 [Engine proofs](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/50998360442): 18/18 on all four.
 **Head cedc50d is the build for Android Test.**
+
+## Patch 49 merged (D-261, Reader main b3edb68), 25 Dec 00:58 IST
+
+Reader main b3edb68 (PR #43) equals `platform/foundation-pr49` 8891b78: the new pin. Patch 49 brings AT-55 (the reading place
+stays across the phone/tablet switch), selectable text in the viewers, and W-17 (D-260); no host contract changes.
+Mobile UI's head 40184e5 doesn't merge cleanly with patch 49 (one conflict, `tests/ChuvadiReader.MobileUi.Preview/PreviewServices.cs`,
+Mobile UI's preview; their recipe is in `docs/mobile-ui/for-android-test/PATCH49-MERGE.md`). Per the standing rule, I don't
+hand-resolve their files: the pin is bd88c1c, the newest Mobile UI commit that merges cleanly (patch 48 merged and checked; the same
+app code as the old pin da1c03e). So AT-57 (Mobile UI 80352cf) isn't in this build. Full and engine suites dispatched.
