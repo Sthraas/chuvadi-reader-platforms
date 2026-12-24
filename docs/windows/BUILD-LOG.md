@@ -303,3 +303,12 @@ library chats' made-up reproducers only.
 carried on with its folder untouched.
 
 Housekeeping: `tools/WindowsProbe/.gitignore` keeps the memory readings (`webview2-memory-*.csv`) out of git.
+
+## 25 Dec — patch 49 taken
+
+- **Patch 49** (Reader main b3edb68 = `platform/foundation-pr49` 8891b783; D-260 W-17: a file that stops the reading or
+  writing engines is refused too; AT-55; D-261), merged as **d20e7221**: no conflicts, 17 files, none in the Windows
+  host. Arun's PC: build succeeded; shared tests **871: 861 passed, 10 skipped**, 0 failed; setup tests 10 of 10.
+  **Windows CI run 51671760925: success** (build and test 4 m 47 s; installers checked on the runner 3 m 28 s).
+- Still with Foundation from 22 Dec: the missing-engine bar (Arun's decision B), the 6-million-cell workbook, and the
+  app's 1 GB spike while Arrange makes thumbnails.
