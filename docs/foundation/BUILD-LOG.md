@@ -1929,3 +1929,58 @@ Checked each against the code as it is now:
   Without the wiring in `RunJob` and `Read`, 4 of the new tests fail; with it, 18 of 18, run three times.
 - **Proof:** both solutions build with 0 warnings. Tests pass twice: Hosting 237, Core 547 of 557 (10 skipped), WebUi 61, Mobile 16.
 - **For Web:** a job's death now reaches `Died` with a fingerprint (and a path when its request named one), so the gateway can keep job refusals as it keeps viewing ones.
+
+### 162. Linux finding 9 (the crash test failed 3 of 32 times on patch 49): Foundation's look, lean B (23 Dec)
+- **The finding (platform/linux fe99991c):** `EngineClientTests.A_crash_ends_only_the_engine_is_noticed_at_once_and_open_files_come_back` failed in 3 of 32 whole host-kit runs on patch 49, and 0 of 24 on patch 48. All three failures were early (the first runs after a build), with none in the 26 runs since. The failing line wasn't caught. Linux's lean is now B (merge and watch), and it asked whether piece 3 can turn the reopen after a crash into a second stop (A).
+- **Can piece 3 cause it? No code path does:**
+  - The test crashes the engine with `SendAsync(TestCrash, …)`, which names no path and no fingerprint. The reopen goes through the `EnginePdfReader` session's own open, which piece 3 doesn't touch.
+  - Piece 3 changed only `EngineViews.Read` (viewers' reads), `EngineJobRunner.RunJob` and the ledger's new by-fingerprint count, and no file is counted for a death without a path or a print. So the reopen can't be refused or counted as a second stop.
+  - The new ledger tests each use their own `EngineLedger`, never `EngineLedger.Shared`, so their deaths can't add to the shared back-off this test runs under.
+  
+  What they do add is load: about ten short engine starts running alongside it in a parallel test class. That fits failures only in the first, cold runs; the likeliest line is the 5 s "noticed" limit or the dying-line check.
+- **Here:** 6 more whole host-kit runs today all pass (237 of 237), making 12 of 12 on patch 49 with the earlier full runs and the PR branch's.
+- **Lean B (merge and watch), with Linux.** If CI or a run catches the failing line, the fix is to judge that line against its own load, as patch 48 piece 2 did for two other tests, not to change the engine.
+
+### 163. Patch 49 opened as PR #43 (23 Dec)
+- **PR:** Arun opened patch 49 as PR #43 (`platform-foundation-49` = 8891b783, on Reader main a14b137), at 03:36Z on 23 Dec.
+- **Checks:**
+  - build & test passes on windows-latest, ubuntu-latest and macos-latest;
+  - the trimmed Release launch passes on linux-x64;
+  - the osx-arm64 launch was cancelled with no runner free, so it has been re-run.
+
+### 164. Patch 50, piece 1: the missing-engine bar (Arun's 22 Dec decision, option B) (24 Dec)
+- **The decision:** Windows' build log records it as Arun's decision of 22 Dec, option B. On 24 Dec Arun said to go with Foundation's leans on the pending questions, which makes it patch 50. When the engine is missing on Windows or Linux, Chuvadi shows a bar once, "Chuvadi's protected reader is missing, so a damaged file could close Chuvadi. Reinstall to fix this.", and carries on reading in the app. (A would have fallen back quietly, and C would have refused to read.) `CHVD_NO_ENGINE=1` stays a test switch and shows no bar.
+- **Contract (Platform, non-breaking):** a new default member `IParseEngineHost.EngineMissing => false`. Hosts without an engine step (Android, Mac, the preview) read in the app by design and say nothing. Every existing host compiles unchanged.
+- **Kit:**
+  - `ProcessParseEngineHost.EngineMissing` is true when the engine isn't beside the app, unless `CHVD_NO_ENGINE=1` is set or the profile is the portal's. On the portal, a missing engine on the server is the operator's problem to fix, not something to tell the person reading.
+  - `HasEngine` is unchanged.
+- **Core:** the new `EngineMissingNotice` is registered with the app's state, so there is one per app. The first document shown after start claims the bar; other tabs never carry it. Hiding it ends it for the run, including in a new window of the same app.
+- **Shared Ui (Reader):**
+  - The bar floats at the top of the page (`.rengine-missing`, role=alert) with the warn border and a hide button. It shows on every document kind, PDF and view-only alike, on the desktop and the phone/tablet shells.
+  - When both bars show, the signature banner moves below it.
+- **Leans taken on the details** (all easy to change if Arun prefers otherwise):
+  - "Once" means once per run, on the first document. It does not mean once ever, because a missing engine is a broken install, so it should come back at the next start until it's fixed.
+  - The bar floats over the page rather than pushing the page down.
+- **Tests (`EngineMissingNoticeTests`, 7):**
+  - a desktop host with no engine beside it says it's missing;
+  - the portal profile never does;
+  - `NoParseEngineHost` shows no bar;
+  - the first tab only, which keeps it on every render;
+  - hidden stays hidden;
+  - no bar with the engine there;
+  - one notice per app from the kit.
+  
+  `TypedRegistrationTests` lists the new service after `TabsService` (its guard caught the new registration, as intended).
+- **Proof (`tools/PixelProof/engine-missing-bar.js`, preview with `CHVD_PREVIEW_ENGINE` set to an empty folder):**
+  - Desktop 1280×800, 9 of 9 checks:
+    - the bar says Arun's words, is announced and fits the window;
+    - the file still reads, in the app;
+    - the other tab has no bar, and back on the first it's still there;
+    - hiding removes it, and a new window keeps it hidden.
+  - Phone 412×915, 7 of 7: the same checks, plus the bar using the width.
+  - No bar with no engine host (1 of 1), or with `CHVD_NO_ENGINE=1` (1 of 1).
+  - The first phone run caught the bar squeezed into a tall narrow column (206 px). Fixed with `width: max-content`; it now spans 388 of 412 px.
+- **Build:** both solutions build with 0 warnings. Tests: Hosting 244 of 244, Core 547 of 557 (10 skipped).
+- **For Linux:** `LinuxParseEngineHost` wraps the kit's host, so it needs one forwarding line, `public bool EngineMissing => _inner.EngineMissing;`. Without it the bar never shows on Linux (the safe side).
+- **For Web:** nothing to do. The portal registers its host with `EngineProfile.Portal`, which never shows the bar.
+- **For the coordinator:** this changes the shared Ui (a new bar in the Reader) and needs the one Linux line above.
