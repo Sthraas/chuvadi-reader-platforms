@@ -19,7 +19,7 @@ n = [0]
 
 STATE = r"""(() => ({ url: location.pathname, tab: ((document.querySelector('.rtab.active .rtab-name') || document.querySelector('.ph-t')) || {}).textContent?.trim(),
   rendered: document.querySelectorAll('.rpage svg').length, pages: document.querySelectorAll('.rpage-wrap').length,
-  text: document.body.innerText.slice(0, 300) }))()"""
+  text: document.body.innerText.slice(0, 800) }))()"""
 
 
 def shot(name):
@@ -61,27 +61,48 @@ for f in ("damaged-truncated.pdf", "damaged-xref.pdf", "not-a-pdf.pdf", "empty.p
     uri = push_media(os.path.join(FX, f))
     t0 = time.time()
     open_with(uri)
-    st = wait(lambda s: (s.get("tab") or "").startswith(f.split(".")[0]) and ("damaged" in (s.get("text") or "").lower()
-              or "couldn" in (s.get("text") or "").lower() or s.get("rendered", 0) > 0), 30)
+    # The message must be the app's, not the file name (round 32d: "damaged" matched the tab name while it still said "Opening…").
+    def told(s, f=f):
+        t = (s.get("text") or "").replace(f, "").lower()
+        return "opening" not in t and ("is damaged" in t or "couldn" in t or "not a pdf" in t or "empty" in t)
+    st = wait(lambda s: (s.get("tab") or "").startswith(f.split(".")[0]) and (told(s) or s.get("rendered", 0) > 0), 30)
     shot(f.split(".")[0])
     R.check(f"R-01 {f}: clear message or recovered view, no crash, app usable",
-            alive_and_usable() and bool(st.get("tab")), {"state": st, "seconds": round(time.time() - t0, 1)})
-    if f == "damaged-truncated.pdf":
-        # R-01x (Mobile UI 80352cff): the recovery banner's Dismiss is a 44 px box on touch; R-01e (patch 50 piece 1):
-        # Android's engine ships inside the app, so the missing-engine bar must never show.
-        time.sleep(1)
-        rx = cdp.js("""(() => { const v = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
-            const b = [...document.querySelectorAll('.rrecover-banner')].find(v); const x = b && [...b.querySelectorAll('.rrecover-x')].find(v);
-            const r = x && x.getBoundingClientRect();
-            return {banner: !!b, msg: b ? b.innerText.slice(0, 80) : null, x: r ? [Math.round(r.width), Math.round(r.height)] : null,
-                    vw: innerWidth, engine_bar: [...document.querySelectorAll('.rengine-missing')].some(v)}; })()""") or {}
-        shot("recover-banner")
-        if rx.get("x"):
-            R.check("R-01x recovery banner Dismiss is at least 44 x 44 px on touch", min(rx["x"]) >= 44, rx)
-        else:
-            R.check("R-01x recovery banner Dismiss is at least 44 x 44 px on touch",
-                    "n/a: no recovery banner shown for this file" if not rx.get("banner") else False, rx)
-        R.check("R-01e no missing-engine bar on Android (engine is in the app)", not rx.get("engine_bar"), rx)
+            alive_and_usable() and bool(st.get("tab")) and (told(st) or st.get("rendered", 0) > 0),
+            {"state": st, "seconds": round(time.time() - t0, 1)})
+
+# R-01x (Mobile UI 80352cff): the per-page recovery banner ("Some pages of this file couldn't be read") shows when a file opens but
+# a page fails to draw; its Dismiss must be a 44 px box on touch. R-01e (patch 50 piece 1): Android's engine ships in the app, so
+# the missing-engine bar must never show. Three page-2 breakages are tried; the first that brings the banner is measured.
+RX = r"""(() => { const v = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+    const b = [...document.querySelectorAll('.rrecover-banner')].find(v); const x = b && [...b.querySelectorAll('.rrecover-x')].find(v);
+    const r = x && x.getBoundingClientRect(); const w = [...document.querySelectorAll('.rpage-wrap')];
+    return {banner: !!b, msg: b ? b.innerText.slice(0, 100) : null, x: r ? [Math.round(r.width), Math.round(r.height)] : null,
+            vw: innerWidth, pages: w.length, drawn: w.map(e => !!e.querySelector('svg')),
+            engine_bar: [...document.querySelectorAll('.rengine-missing')].some(v)}; })()"""
+tried, found = {}, None
+for kind in ("flate", "missing", "ops"):
+    f = f"bad-page-{kind}.pdf"
+    open_with(push_media(os.path.join(FX, f)))
+    wait(lambda s, f=f: (s.get("tab") or "").startswith(f.split(".")[0]) and s.get("rendered", 0) > 0, 30)
+    for _ in range(3):  # bring page 2 into view so it is asked for
+        cdp.js("(() => { const w = document.querySelectorAll('.rpage-wrap'); if (w[1]) w[1].scrollIntoView({block: 'center'}); })()")
+        time.sleep(2)
+    rx = cdp.js(RX) or {}
+    tried[kind] = rx
+    shot(f"bad-page-{kind}")
+    R.check(f"R-01b {f}: opens, the good pages draw, no crash", alive_and_usable() and rx.get("pages") == 3
+            and bool(rx.get("drawn")) and rx["drawn"][0], rx)
+    if rx.get("banner"):
+        found = kind
+        break
+if found:
+    rx = tried[found]
+    R.check("R-01x recovery banner Dismiss is at least 44 x 44 px on touch", bool(rx.get("x")) and min(rx["x"]) >= 44, {"file": found, **rx})
+else:
+    R.check("R-01x recovery banner Dismiss is at least 44 x 44 px on touch",
+            "n/a: none of the bad-page files brought the recovery banner", {"tried": tried})
+R.check("R-01e no missing-engine bar on Android (engine is in the app)", not any(t.get("engine_bar") for t in tried.values()), {"tried": tried})
 
 # R-03 very large files
 for f, wait_s in (("big-600p.pdf", 60),):

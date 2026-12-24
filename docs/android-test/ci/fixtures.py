@@ -136,5 +136,44 @@ i = data.rfind(b"startxref")
 open(p("damaged-xref.pdf"), "wb").write(data[:i] + b"startxref\n999999\n%%EOF\n")
 open(p("not-a-pdf.pdf"), "wb").write(os.urandom(40_000))
 open(p("empty.pdf"), "wb").write(b"")
+
+
+def bad_page_pdf(path, page2):
+    """3 pages; pages 1 and 3 draw text, page 2's content is broken in the given way (R-01x needs a page that fails to draw
+    while the file opens, so the per-page recovery banner shows)."""
+    objs = {1: b"<< /Type /Catalog /Pages 2 0 R >>", 2: b"<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 >>",
+            6: b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"}
+    res = b"/Resources << /Font << /F1 6 0 R >> >> /MediaBox [0 0 595 842]"
+    good = lambda n: b"BT /F1 24 Tf 72 760 Td (Page %d of the bad-page test) Tj ET" % n
+    def stream(data, extra=b""):
+        return b"<< /Length %d %s>>\nstream\n" % (len(data), extra) + data + b"\nendstream"
+    objs[7], objs[9] = stream(good(1)), stream(good(3))
+    if page2 == "flate":
+        objs[8] = stream(os.urandom(600), b"/Filter /FlateDecode ")
+        c2 = b"8 0 R"
+    elif page2 == "missing":
+        c2 = b"99 0 R"
+    else:  # "ops": operators the engine can't parse (an inline image with no end, a bad number)
+        objs[8] = stream(b"q 1 0 0 1 0 0 cm BI /W 99999 /H 99999 /BPC 8 /CS /RGB ID " + os.urandom(300) + b" Q 1.2.3.4 Tf")
+        c2 = b"8 0 R"
+    objs[3] = b"<< /Type /Page /Parent 2 0 R " + res + b" /Contents 7 0 R >>"
+    objs[4] = b"<< /Type /Page /Parent 2 0 R " + res + b" /Contents " + c2 + b" >>"
+    objs[5] = b"<< /Type /Page /Parent 2 0 R " + res + b" /Contents 9 0 R >>"
+    out, offs = bytearray(b"%PDF-1.7\n"), {}
+    for k in sorted(objs):
+        offs[k] = len(out)
+        out += b"%d 0 obj\n" % k + objs[k] + b"\nendobj\n"
+    size = max(objs) + 1
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % size
+    for k in range(1, size):
+        out += (b"%010d 00000 n \n" % offs[k]) if k in offs else b"0000000000 65535 f \n"
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (size, xref)
+    open(path, "wb").write(bytes(out))
+
+
+random.seed(7)
+for _kind in ("flate", "missing", "ops"):
+    bad_page_pdf(p(f"bad-page-{_kind}.pdf"), _kind)
 for f in sorted(os.listdir(OUT)):
     print(f"{f}\t{os.path.getsize(p(f))}")

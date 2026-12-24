@@ -1212,3 +1212,21 @@ to half: page 5; resize to a third: **page 1 of 12**; back to full: page 1. Scre
 one tab, with a "Pixel Launcher isn't responding" dialog over it. The same check passed on the other three and in every earlier round.
 **Not known:** whether the app was restarted under the launcher's stall (that would bring the session back on page 1) or the resize itself
 reset the page. **Next:** round 32b re-runs the window suite on tablet-35 and records the app's process id before and after each resize.
+
+## AT-56 · S4 · Foundation (shared Ui, the damaged-file page) · **open: for Foundation (lean below)** — R32d (run 51607833956, phone-36 + tablet-36), screenshots robust/04-not-a-pdf, 05-empty
+- **What I saw:** a 0-byte file (`empty.pdf`) and 40 KB of random bytes (`not-a-pdf.pdf`) both get the same page as a truncated PDF:
+  "This PDF is damaged. Chuvadi couldn't read this file, maybe because a download or copy didn't finish. Chuvadi can try to rebuild
+  it as a new copy." with **Try to repair (new copy)**. Neither file is a PDF that can be rebuilt, so the words and the button promise
+  something that can't happen. The app doesn't crash and stays usable (R-01 passes for all four files).
+- **Options:**
+  - (a) Tell the three cases apart: an empty file gets "This file is empty", a file with no `%PDF` header gets "This isn't a PDF".
+    Both show only Close this tab. Damaged PDFs keep today's page.
+    - Pros: the words are true, and there's no button that can't work.
+    - Cons: two more messages to word and test; the header check has to allow the junk bytes some files have before `%PDF`.
+  - (b) Keep one page, but word it for all three ("Chuvadi couldn't read this file") and offer Repair only when the file starts like a PDF.
+    - Pros: smaller.
+    - Cons: says less about what's wrong.
+  - (c) Leave it.
+    - Pros: no work.
+    - Cons: the Repair button on an empty file is a dead end.
+- **Lean: (a).** It's a desktop issue too, since the page is shared Ui. I'll re-run R-01 against the fix.
