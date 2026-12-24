@@ -1287,3 +1287,8 @@ Evidence:
   `.rrecover-x` on phone and tablet gets 14 px transparent bands taken back by margins, giving a 45 × 45 box (measured at 412×915) with
   the icon drawn and placed as before.
 - Heads-up in FOR-FOUNDATION: on the phone the bar's message wraps to ~3 lines, and `.rsigbanner.below-engine { top: 64px }` would overlap it.
+- 24 Dec, 20:22: platforms CI on 80352cff: every job passed except "trimmed Release launch (osx-arm64)", which was never given a runner (GitHub macOS
+  arm64 capacity again); re-ran that job only. Foundation took the heads-up the same hour: patch 50 piece 1 follow-up (25471517) puts the
+  missing-engine bar and the signature banner in one column (`.rtopbars`), so the banner follows the bar at any height. Its scoped
+  `.rtopbars > .rsigbanner` outranks my touch max-width inside the column (right), and my 45 px `.rrecover-x` box still applies to the bar's
+  Hide. Android test added R-01x (my recovery Dismiss ≥ 44 px) and R-01e (no missing-engine bar on Android); their round 32d baseline is running.
