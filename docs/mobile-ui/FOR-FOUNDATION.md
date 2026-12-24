@@ -3,6 +3,13 @@
 **Android's `compose.sh` does not apply these patches** (since 9 Nov). A hook reaches Android builds only when
 Foundation lands it. (Earlier rounds here said otherwise; that was wrong.)
 
+## Note for Foundation (24 Dec): your copy of the preview's PreviewServices.cs lost my AT-09 line
+platform/foundation 8e8b2292 and foundation-pr49 have a PreviewServices.cs without the 5 lines that draw "zephyrine" at the foot of page 3
+(the Find check, AT-09). With your copy taken whole, Find in the preview finds 0/0 and checks.py fails on the phone. When the preview
+files are merged, keep your `form-factor?ff=` hook **and** that block. Nothing for you to send. I'll do it in my merge, and the recipe is in
+`for-android-test/PATCH49-MERGE.md`. platform/foundation also still carries older copies of PhoneShell / PhoneCommands / TouchSupport,
+so take Mobile UI's versions of those.
+
 ## Withdrawn: H-39 (22 Dec): superseded by patch 49 piece 2 (8231b053), which also keeps the exact line
 Nothing outstanding for Foundation. Piece 2 restores by page and fraction, and a late dispose leaves the new desk alone; my `shellswitch.py`
 passes on it (0 of 10 and 0 of 6, build log 160). The preview hook clash goes their way: I keep piece 2's `POST /__preview/form-factor?ff=`

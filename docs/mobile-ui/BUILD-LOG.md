@@ -1267,3 +1267,15 @@ Evidence:
   ("Find shows the match… counter None") came from my own setup, not patch 49. Both hosts shared one scratch folder (`preview49`), so the
   tablet's shell-switch runs had changed the open document. On a fresh phone host it passes 3 / 3 at 412×915 and at 915×412.
 - Full touch suite waits for the real merge.
+
+## 24 Dec, 14:16 check-in: Android test R33-pre stopped on the merge; checked resolution written up; a correction to 23 Dec
+- R33-pre (patch 49 with Android's pin, Mobile UI da1c03e) stopped: 7 files don't merge with platform/foundation 8e8b2292. My head 760c7b6 hits
+  the same 7. It's a criss-cross history (two merge bases: c12b865 and 741930b). platform/foundation still holds older copies of my Phone
+  files, which the old base counts as edits.
+- **Checked resolution** (/home/claude/p49c): Phone files → Mobile UI's; reader.js, Hosting csproj, Foundation build log, preview Program.cs →
+  Foundation's; preview PreviewServices.cs → Foundation's **plus my AT-09 "zephyrine" block put back**. 0 warnings; Tests 547 / 10 skipped,
+  Hosting 237, MobileUi 16. AT-55 0 of 10; findprefill 7 / 7 at both tablet sizes; opensession (D-240) passes; phone checks.py 11 / 11 ×3.
+  Recipe for Android test: `for-android-test/PATCH49-MERGE.md`; note in FOR-FOUNDATION.
+- **Correction to 23 Dec 03:28:** "preview = foundation-pr49's exactly" was wrong. Foundation's PreviewServices.cs has lost my AT-09 block, so
+  Find in the preview finds 0/0 (phone checks.py fail). That night's phone pass only happened because the open document then contained the
+  word. Found today when the same check failed 3 / 3 on fresh hosts with the trees identical; it passes with the block back.
