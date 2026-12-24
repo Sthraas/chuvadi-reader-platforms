@@ -2004,3 +2004,27 @@ Checked each against the code as it is now:
   - B (dropping the interface default so wrapping hosts fail to build) is Foundation's call.
   - **Foundation's lean: A, with Linux.** B would change the contract for every host: Android, Mac, the portal, the preview and the test hosts would each need a `=> false` line for a member that only matters to the two hosts that ship an engine. Linux's wrapper is the only host that wraps another today, and Linux's step (engine deleted → bar) catches the miss there.
 - **Build:** both solutions build with 0 warnings. WebUi 61/61.
+
+### 166. Patch 50, piece 2: AT-56, empty files and non-PDFs say what they are (lean (a), for Arun's confirmation) (24 Dec)
+- **The bug (Android Test AT-56, round 32d):** a 0-byte `empty.pdf` and 40 KB of random bytes both got the truncated-PDF page, "This PDF is damaged… Chuvadi can try to rebuild it", with **Try to repair (new copy)**. Neither can be rebuilt, so the words and the button promised something that can't happen. It's shared Ui, so the desktop showed the same page.
+- **Options (Android Test's):**
+  - (a) tell the three cases apart;
+  - (b) word one page for all three and offer repair only for PDF-looking files;
+  - (c) leave it.
+- **Taken: (a), Android Test's lean and Foundation's.** The words are true and no button is a dead end. This is a behaviour change, so it waits for Arun's confirmation. It's on platform/foundation only, nothing is in a PR yet, and it's one commit to take back if he prefers (b) or (c).
+- **Core (TabsService):**
+  - On the pool thread, next to `FileStamp.Of` (B-24: the file is touched only there), the open reads at most 1 KB: `FileShapeOf` gives Empty (0 bytes), NotPdf (no `%PDF-` in the first 1024 bytes, the room readers allow for junk before the header) or Pdf.
+  - This is used only when the open fails. A PDF that opens never looks at it, and a file it can't read counts as Pdf, so the open's own answer stands.
+  - A parse or corruption failure on an Empty or NotPdf file says `This file is empty` / `This isn't a PDF` with Close this tab and Open another. There's no repair, and the library's text stays under Details.
+  - The generic failure says the same for those two shapes.
+  - Damaged PDFs keep today's page with Try to repair.
+- **Tests (`DamagedPdfTabTests`, now 10):**
+  - Foundation's own B-11 test `An_empty_file_is_reported_as_damaged` becomes `An_empty_file_says_it_is_empty_not_damaged`. This is the behaviour change, named.
+  - New: random bytes say not a PDF; a truncated PDF is still damaged with repair; the file shape over empty, plain text, a header at 0, and a header after junk; a header past 1 KB counts as not a PDF; an unreadable path counts as Pdf.
+- **Proof (`tools/PixelProof/at56-not-a-pdf.js`, preview with `CHVD_OPEN` of the three files):** 9/9.
+  - empty.pdf says "This file is empty" with no repair;
+  - not-a-pdf.pdf says "This isn't a PDF" with no repair;
+  - truncated.pdf says "This PDF is damaged" with Try to repair.
+  - Close this tab is on all three.
+- **Build:** both solutions build with 0 warnings. Tests: Core 555/565 (10 skipped) twice, Hosting 244/244.
+- **For Android Test:** R-01 can be re-run against platform/foundation now, or after patch 50 merges.
