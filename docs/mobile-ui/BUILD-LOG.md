@@ -1310,3 +1310,12 @@ Evidence:
   The check aimed at page 1's layer even when page 1 had scrolled off, and judged the **last** `.mk-shape` in the page, which can be an older
   one. **pinchmarks.py hardened:** the Mark part starts at the top of the document and judges the newly added shape (older ones are tagged
   first). Then: **18 / 18 at all four sizes**, and again at 915×412 and 800×1280.
+
+## 25 Dec, 03:57 check-in
+- Platforms CI on 5c914be: every job passed except "shared (macos-latest)", never given a runner (GitHub macOS arm64 capacity); re-ran it.
+  The patch 49 merge's own run was cancelled when the next push superseded it.
+- Android test round 33 (patch 49 with Mobile UI bd88c1c): AT-55 **closed**; R-01x fails as expected (AT-57: bd88c1c is before 80352cff);
+  new AT-58 (Save as with nothing to save, 0-byte file) is Android host / Foundation. **AT-54** doubled again, on the first Find of the session only.
+- AT-54, checked in the preview (setter hook on `.rfind-box`): after the first key the page writes no `value` and changes no selection. The only
+  writes are two `""` before the box has the focus. So no page-side write-back; my earlier composition lean is withdrawn. Fits the emulator's
+  `input text` path: first key before the InputConnection exists, re-sent when it attaches. Update for Android test in `for-android-test/AT-54.md`.
