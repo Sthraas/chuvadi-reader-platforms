@@ -1320,3 +1320,7 @@ recovery UI steps 12/12.) Full UI pass and CI follow.
   because `LinuxParseEngineHost` doesn't pass on the new `EngineMissing`. With the one-line forward (scratch): bar shown,
   and none with the engine present. Finding 10; Linux adds the line, a test and a UI step when patch 50 merges.
 - **Patch 50 piece 1 follow-up (`25471517`, bar and signature banner in one column):** re-probed on a fresh scratch with the forward: bar shown with the engine deleted, none with it present. Foundation took finding 10's lean A.
+- **Patches 49 + 50 pieces 1-2 dry run (`d00c8ffc`, scratch with finding 10's forward, not pushed):** build clean; Reader
+  555/10 skipped, host kit 244 (crash test passed), Web Ui 61, Mobile Ui 16, Linux 119; UI step 34 14/14. AT-56 on
+  Linux: an empty `.pdf` says "This file is empty", a text file named `.pdf` says "This isn't a PDF", no repair offered.
+  Noted for Foundation, not a finding: that page also shows a "Fetch…" button beside "Close this tab".
