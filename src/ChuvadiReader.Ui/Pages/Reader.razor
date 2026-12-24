@@ -367,7 +367,10 @@
                     <button class="rempty-btn" @onclick="() => Tabs.OpenHeldAsync(tab.Id)">Open it anyway</button>
                 }
                 <button class="rempty-btn" @onclick="StopOpening">Close this tab</button>
-                <button class="rempty-btn" @onclick="OpenViaPicker">@OpenAnotherLabel</button>
+                @if (tab.Error is not (TabsService.EmptyFile or TabsService.NotAPdf))   // D-262: those two offer only Close
+                {
+                    <button class="rempty-btn" @onclick="OpenViaPicker">@OpenAnotherLabel</button>
+                }
             </div>
             @if (!string.IsNullOrEmpty(tab.ErrorDetail))
             {
