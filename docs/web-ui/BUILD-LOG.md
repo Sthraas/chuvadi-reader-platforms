@@ -892,4 +892,4 @@ Branches checked: `platform/foundation-pr` 5e63202, `platform/foundation` e2fb8c
 
 ## 2026-12-25 — session 61 (coordinator 00:56: patch 49 merged, D-261)
 - **Patch 49 taken:** Reader main **b3edb68** (PR #43) = foundation-pr49 8891b783; clean merge 050df871, shared code equal to Reader main. Restore clean (audit on); build 0 warnings; tests 547 + 16 + 61 + 237 = **861 pass**. `run_all.sh r49 p49` (FIND_REOPEN=1), three browsers, every profile: **all 15 checks 0 problems** (incl. viewer_select and shell_switch); 63 screens, no page errors; sweep vs the dry run: only Home's date line (23 → 25 Dec) and 1 noise.
-- CI run 51653367559: every job passed except the macOS shared job, cancelled with no steps after 25 min waiting for a runner; re-ran it once.
+- CI run 51653367559: every job passed except the macOS shared job, cancelled with no steps after 25 min waiting for a runner; re-ran it once: **green**.
