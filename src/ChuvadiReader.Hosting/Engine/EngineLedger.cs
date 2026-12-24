@@ -7,10 +7,11 @@ namespace ChuvadiReader.Hosting.Engine;
 /// <param name="Reason">"time", "memory" or "stopped", as the bar says it.</param>
 /// <param name="Purpose">"view" for the viewing engine, "tool" for a writing job's.</param>
 /// <param name="FileName">The name of the file it was reading, for the person; null when none.</param>
-/// <param name="FilePath">The file's path, when the request named it (viewing requests do; writing jobs don't yet).</param>
+/// <param name="FilePath">The file's path, when the request named it: viewing requests and reads do (W-17), and writing
+/// jobs that read a file named in their request. A job that carried its file's bytes has none, only a fingerprint.</param>
 /// <param name="Times">How many times this file has stopped an engine in this process.</param>
-/// <param name="Fingerprint">SHA-256 of the whole file, lower-case hex (Web's notes, item 6); null without a path or
-/// when the file can't be read.</param>
+/// <param name="Fingerprint">SHA-256 of the whole file, lower-case hex (Web's notes, item 6): of the file at the path, or
+/// of the bytes a writing job carried (W-17, D-260); null when there is neither or the file can't be read.</param>
 public sealed record EngineDeath(DateTime At, string Reason, string Purpose, string? FileName, string? FilePath, int Times, string? Fingerprint);
 
 /// <summary>
@@ -56,7 +57,7 @@ public sealed class EngineLedger
     }
 
     /// <summary>Portal contract item 2: at worker start, what the gateway kept. Deaths older than a minute are dropped;
-    /// fingerprints are SHA-256 of the whole file, as <see cref="Fingerprint"/> gives them.</summary>
+    /// fingerprints are SHA-256 of the whole file, as <see cref="Fingerprint(string)"/> gives them.</summary>
     public void Seed(IEnumerable<DateTime> recentDeaths, IEnumerable<string> refusedFingerprints)
     {
         ArgumentNullException.ThrowIfNull(recentDeaths);
@@ -74,6 +75,32 @@ public sealed class EngineLedger
     {
         lock (_gate) return _stopsByFile.GetValueOrDefault(path);
     }
+
+    /// <summary>W-17 (D-260): how many times the bytes with fingerprint <paramref name="print"/> (a writing job that
+    /// carried its file) have stopped an engine in this process.</summary>
+    public int StopsOfPrint(string print)
+    {
+        lock (_gate) return _stopsByFile.GetValueOrDefault(PrintKey(print));
+    }
+
+    /// <summary>W-17 (D-260): true when the fingerprint <paramref name="print"/> is refused.</summary>
+    public bool IsRefusedPrint(string print)
+    {
+        lock (_gate) return _refused.Contains(print);
+    }
+
+    /// <summary>True when anything is refused (a job's bytes are fingerprinted before it starts only then).</summary>
+    internal bool AnyRefused
+    {
+        get { lock (_gate) return _refused.Count > 0; }
+    }
+
+    /// <summary>SHA-256 of <paramref name="bytes"/>, lower-case hex: the same value <see cref="Fingerprint(string)"/>
+    /// gives for a file holding them.</summary>
+    public static string Fingerprint(ReadOnlySpan<byte> bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+
+    // A job's bytes are counted under their fingerprint; no path starts this way.
+    private static string PrintKey(string print) => "sha256:" + print;
 
     /// <summary>True when <paramref name="path"/> is a refused file (its fingerprint is on the list). Reads the file only
     /// when something is refused, and once per version of it.</summary>
@@ -111,21 +138,23 @@ public sealed class EngineLedger
         lock (_gate) _restStage++;
     }
 
-    /// <summary>An engine died while reading <paramref name="path"/> (null when the request named none). Returns how many
-    /// times that file has now stopped an engine; the event follows on its own.</summary>
-    internal int NoteDeath(string reason, string purpose, string? fileName, string? path)
+    /// <summary>An engine died while reading <paramref name="path"/> (null when the request named none), or, for a
+    /// writing job that carried its file's bytes, the bytes with fingerprint <paramref name="print"/> (W-17). Returns how
+    /// many times that file has now stopped an engine; the event follows on its own.</summary>
+    internal int NoteDeath(string reason, string purpose, string? fileName, string? path, string? print = null)
     {
         var at = DateTime.UtcNow;
         var times = 1;
+        var key = path ?? (print is null ? null : PrintKey(print));
         lock (_gate)
         {
             _deaths.Enqueue(at);
-            if (path is not null) _stopsByFile[path] = times = _stopsByFile.GetValueOrDefault(path) + 1;
+            if (key is not null) _stopsByFile[key] = times = _stopsByFile.GetValueOrDefault(key) + 1;
         }
 
         _ = Task.Run(() =>
         {
-            var print = path is null ? null : PrintOf(path);
+            print ??= path is null ? null : PrintOf(path);
             if (print is not null && times >= 2)
             {
                 lock (_gate) _refused.Add(print);   // D-202: stopped twice, refused for the rest of this process
