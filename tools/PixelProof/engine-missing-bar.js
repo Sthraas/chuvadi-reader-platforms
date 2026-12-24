@@ -2,7 +2,9 @@
 // Chuvadi reads in the app and shows a bar once: "Chuvadi's protected reader is missing, so a damaged file could close
 // Chuvadi. Reinstall to fix this." Hidden, it stays hidden for the run (a new window of the same app included).
 // Usage: CHVD_PREVIEW_ENGINE=<an empty folder> CHVD_FF=<desktop|phone> dotnet ChuvadiReader.MobileUi.Preview.dll --urls http://127.0.0.1:<port>
-//        node engine-missing-bar.js <port> <desktop|phone> [expect=bar|none]
+//        node engine-missing-bar.js <port> <desktop|phone> [expect=bar|none|signed]
+// signed: also CHVD_OPEN=<a signed PDF> (tests/ChuvadiReader.Tests/Fixtures/Signing/F08-signed-valid.pdf), so the signature
+// banner shows too; the two stand in one column and never overlap, whatever height the first wraps to.
 const { chromium } = require('playwright');
 const [port, ff, expectArg] = process.argv.slice(2);
 const expect = expectArg || 'bar';
@@ -28,7 +30,19 @@ const check = (ok, what, extra = '') => { if (!ok) fail++; console.log(`${ok ? '
   });
   let p = await open();
   const first = await bar(p);
-  if (expect === 'none') {
+  if (expect === 'signed') {
+    const both = await p.evaluate(() => {
+      const box = s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right) }; };
+      return { engine: box('.rengine-missing'), sig: box('.rsigbanner'), vw: innerWidth };
+    });
+    check(both.engine && both.sig, 'both bars show on a signed file', JSON.stringify(both));
+    check(both.engine && both.sig && both.sig.top >= both.engine.bottom + 4, 'the signature banner sits below the missing-engine bar, not over it', JSON.stringify(both));
+    check(both.sig && both.sig.left >= 0 && both.sig.right <= both.vw, 'the signature banner fits the window');
+    await p.screenshot({ path: `/tmp/pp/engine-missing-signed-${ff}.png` });
+    await p.click('.rengine-missing .rrecover-x'); await p.waitForTimeout(500);
+    const after = await p.evaluate(() => { const e = document.querySelector('.rsigbanner'); return e ? Math.round(e.getBoundingClientRect().top) : null; });
+    check(after !== null && Math.abs(after - both.engine.top) <= 1, 'hiding the bar moves the signature banner up to the top, where it always was', `${after} vs ${both.engine.top}`);
+  } else if (expect === 'none') {
     check(first === null, 'no bar when the engine is there or the host has no engine step', JSON.stringify(first));
   } else {
     check(first !== null && first.text === TEXT, 'the bar says the engine is missing, in Arun\'s words', JSON.stringify(first));

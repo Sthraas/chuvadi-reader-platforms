@@ -1984,3 +1984,23 @@ Checked each against the code as it is now:
 - **For Linux:** `LinuxParseEngineHost` wraps the kit's host, so it needs one forwarding line, `public bool EngineMissing => _inner.EngineMissing;`. Without it the bar never shows on Linux (the safe side).
 - **For Web:** nothing to do. The portal registers its host with `EngineProfile.Portal`, which never shows the bar.
 - **For the coordinator:** this changes the shared Ui (a new bar in the Reader) and needs the one Linux line above.
+
+### 165. Patch 50, piece 1 follow-up: the two bars in one column (Mobile UI's heads-up); Linux finding 10, lean A (24 Dec)
+- **Mobile UI's heads-up (platform/mobile-ui 80352cff):** on a 412 px phone the missing-engine message wraps to three lines (about 70 px), so `.rsigbanner.below-engine { top: 64px }` would overlap it on a signed file. Mobile UI was right.
+- **Fix:** when the missing-engine bar shows, it and the signature banner stand in one column (`.rtopbars`: absolute, top centre, flex column, 8 px gap). The second bar follows the first at whatever height it wraps to. `below-engine` is gone.
+- **Without the bar** the signature banner's markup and place are exactly as before, so Mobile UI's phone rules for `.rsigbanner` still apply.
+- **Mobile UI's 45 px tap box on `.rrecover-x`** (mobile.css) covers this bar's Hide on touch too. That change is theirs and lands with their merge; nothing changes here.
+- **Proof (`engine-missing-bar.js signed`, with the signed fixture F08 opened by `CHVD_OPEN`):**
+  - Phone 4/4 and desktop 4/4:
+    - both bars show;
+    - the signature banner sits 8 px below the bar (phone: bar 66–141, banner 149–181) and fits the window;
+    - hiding the bar moves the banner up to exactly where the bar was (66 / 50).
+  - The signed file without the bar: no wrapper, and the banner is absolute at 50 px, as before.
+  - The earlier runs still pass: desktop 9/9, phone 7/7, no bar 1/1.
+  - One proof threshold was wrong on the first run (it measured from the window, not the page area) and was fixed in the proof, not the app.
+- **Linux finding 10 (platform/linux 3efd4862):**
+  - Linux measured on a scratch build: with the engine deleted, there is no bar on Linux until `LinuxParseEngineHost` passes `EngineMissing` on, and with that line the bar shows.
+  - Linux's lean is A: it adds the line, a unit test and a UI step when patch 50 merges.
+  - B (dropping the interface default so wrapping hosts fail to build) is Foundation's call.
+  - **Foundation's lean: A, with Linux.** B would change the contract for every host: Android, Mac, the portal, the preview and the test hosts would each need a `=> false` line for a member that only matters to the two hosts that ship an engine. Linux's wrapper is the only host that wraps another today, and Linux's step (engine deleted → bar) catches the miss there.
+- **Build:** both solutions build with 0 warnings. WebUi 61/61.
