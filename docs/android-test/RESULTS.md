@@ -917,3 +917,22 @@ Setup on page 5 on all four (the new check). D-07b: phone-36 FAIL (wide → page
   23 Dec 03:28) and hasn't pushed that merge.
 - I won't hand-resolve seven files: the result would test my merge, not the build Android ships. Mobile UI's trial already showed AT-55
   0 of 16 through piece 2's hook. Round 33 waits for the real merge and Android's pin as planned. My setup, not a bug.
+
+## Round 32d (run 51607833956): robust on phone-36 + tablet-36, platform/android cedc50d (patch 48), baseline for R-01x / R-01e
+- 17 PASS + 1 n/a on each; no crash, no ANR.
+- **R-01 was hollow (my fault):** it passed on "Opening damaged-truncated.pdf…" because "damaged" was in the file name. The screenshots show the
+  app was right on all four files ("This PDF is damaged", Try to repair, Close this tab). Fixed: R-01 now looks for the app's words with the file
+  name taken out.
+- **R-01x n/a:** the per-page recovery banner shows only when a file opens and a page fails to draw. All my damaged files fail as a whole.
+  Added three 3-page fixtures with page 2 broken (bad Flate data, missing content object, unparseable operators).
+- **R-01e PASS** on both: no missing-engine bar.
+- **Found AT-56:** a 0-byte file and random bytes get the damaged-PDF page with a Repair button.
+
+## Round 32e (run 51618633433): robust on phone-36 + tablet-36, platform/android cedc50d (patch 48)
+- 18 PASS, 1 FAIL on each; no crash, no ANR.
+- **R-01 (all four damaged files):** PASS, now on the app's own words ("This PDF is damaged…"), in 0.7–5.6 s.
+- **R-01b bad-page-flate.pdf:** opens with 3 pages. Page 2 is a "page 2" placeholder, pages 1 and 3 draw, and the banner "Some pages of this
+  file couldn't be read. Try recovery ×" shows. The first file brought the banner, so the other two weren't needed.
+- **R-01x FAIL:** the banner's Dismiss (×) is **17 × 17 px** on the phone (412 dp) and on the tablet (1280 dp). New **AT-57**. Mobile UI's
+  80352cff gives it a 45 × 45 box; that lands with their merge, so it's judged again in round 33. Screenshot: `screenshots/r32e-phone-recover-banner.png`.
+- **R-01e PASS:** no missing-engine bar.
