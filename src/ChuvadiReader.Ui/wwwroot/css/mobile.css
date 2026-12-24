@@ -1010,6 +1010,11 @@ html[data-shell="phone"] .rsigbanner-x,
 html[data-shell="tablet"] .rsigbanner-x {
     box-sizing: border-box; width: 44px; height: 44px; margin: -12px; border: 12px solid transparent; background-clip: padding-box; flex: none;
 }
+/* The recovery banner's close and (patch 50, D-22 Dec option B) the missing-engine bar's Hide share .rrecover-x: 13 px icon + 2 px
+   padding = 17 px drawn. A 45 px box (14 px transparent bands; a border rounds to whole px) that the margins take back: drawn and
+   placed as before. */
+html[data-shell="phone"] .rrecover-x,
+html[data-shell="tablet"] .rrecover-x { border: 14px solid transparent; margin: -14px; flex: none; background-clip: padding-box; }
 html[data-shell="phone"] .chvd-card[aria-label="Signatures"] .close,
 html[data-shell="tablet"] .chvd-card[aria-label="Signatures"] .close {
     /* the box grows to the left only (22 px), so it stays inside the card at the screen's edge */

@@ -3,6 +3,14 @@
 **Android's `compose.sh` does not apply these patches** (since 9 Nov). A hook reaches Android builds only when
 Foundation lands it. (Earlier rounds here said otherwise; that was wrong.)
 
+## Heads-up for Foundation (24 Dec): patch 50 piece 1 (missing-engine bar, cdb86c3e) on touch: nothing to land yet
+- Its Hide button reuses `.rrecover-x` (17 px drawn). Mobile UI now gives `.rrecover-x` a 45 px tap box on phone and tablet (mobile.css, drawn
+  and placed as before), so the bar's Hide and the recovery banner's close both meet 44 px by touch.
+- On a 412 px phone the message (about 100 characters) wraps to 3 lines inside `max-width: calc(100% - 24px)`, so the bar is about 70 px tall.
+  `.rsigbanner.below-engine { top: 64px }` would then overlap it on a signed file when both show. Possible directions, yours to weigh: put the
+  two in one column (one absolutely placed wrapper, flex column, gap) so the second follows whatever height the first has; or below the
+  bar on touch only. I'll check it by touch when patch 50 can be tried.
+
 ## Note for Foundation (24 Dec): your copy of the preview's PreviewServices.cs lost my AT-09 line
 platform/foundation 8e8b2292 and foundation-pr49 have a PreviewServices.cs without the 5 lines that draw "zephyrine" at the foot of page 3
 (the Find check, AT-09). With your copy taken whole, Find in the preview finds 0/0 and checks.py fails on the phone. When the preview

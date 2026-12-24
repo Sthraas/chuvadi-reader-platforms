@@ -1279,3 +1279,11 @@ Evidence:
 - **Correction to 23 Dec 03:28:** "preview = foundation-pr49's exactly" was wrong. Foundation's PreviewServices.cs has lost my AT-09 block, so
   Find in the preview finds 0/0 (phone checks.py fail). That night's phone pass only happened because the open document then contained the
   word. Found today when the same check failed 3 / 3 on fresh hosts with the trees identical; it passes with the block back.
+
+## 24 Dec, 18:48 check-in: patch 50 piece 1 seen on platform/foundation (cdb86c3e, not a PR yet)
+- Patch 49 still not merged. platform/foundation moved to cdb86c3e: patch 50 piece 1, the missing-engine bar (Reader.razor + .css, none of my
+  files, preview untouched, so the patch 49 recipe still stands).
+- Its Hide reuses `.rrecover-x` (17 px drawn), which mobile.css never sized (the recovery banner is rare, so no check saw it). **mobile.css:**
+  `.rrecover-x` on phone and tablet gets 14 px transparent bands taken back by margins, giving a 45 × 45 box (measured at 412×915) with
+  the icon drawn and placed as before.
+- Heads-up in FOR-FOUNDATION: on the phone the bar's message wraps to ~3 lines, and `.rsigbanner.below-engine { top: 64px }` would overlap it.
