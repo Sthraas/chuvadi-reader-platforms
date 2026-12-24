@@ -107,6 +107,18 @@ button { font-family: inherit; }
     -webkit-user-select: text;
 }
 
+/* N-9 (b), D-259: the words of a Word, Markdown or text file are selectable too, so a sentence can be copied and
+   selected words fill Find (RD39) — the document's own text only, not the viewer around it (line numbers stay
+   out). Excel keeps its own way (D-161): click a cell and its stored value in the value bar is selectable. */
+.dv-sheet,
+.dv-sheet *,
+.mdv-page,
+.mdv-page *,
+.sl-t {
+    user-select: text;
+    -webkit-user-select: text;
+}
+
 .tb-spacer { flex: 1; }
 .tb-controls { display: flex; align-items: center; gap: 8px; }
 

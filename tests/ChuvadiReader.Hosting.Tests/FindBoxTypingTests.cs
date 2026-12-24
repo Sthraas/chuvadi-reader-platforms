@@ -101,6 +101,39 @@ public class FindAgainHighlightsTests
     }
 }
 
+/// <summary>D-259: the viewers' Find (Word, Excel, Markdown, text) keeps its words when it is closed, as the PDF's does,
+/// so WT-40 (a) brings them back highlighted; closing still takes the highlights and the count away.</summary>
+public class ViewerFindKeepsItsWordsTests
+{
+    [Fact]
+    public void Closing_the_viewers_find_keeps_the_words_and_clears_the_search()
+    {
+        var shell = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "UiSources", "Pages", "Reader.Shell.cs")).ReplaceLineEndings("\n");
+        var close = shell[shell.IndexOf("private void CloseViewerFind()", StringComparison.Ordinal)..];
+        close = close[..close.IndexOf("\n    }", StringComparison.Ordinal)];
+        Assert.DoesNotContain("_viewerFindInput = ", close);
+        Assert.Contains("_viewerFind = null;", close);
+        Assert.Contains("_viewerFindCount = 0;", close);
+    }
+}
+
+/// <summary>N-9 (b), D-259: the words of a Word, Markdown or text file can be selected (copy, and Find filled from the
+/// selection); the app around them still can't, and a text file's line numbers stay out.</summary>
+public class ViewerTextSelectableTests
+{
+    [Fact]
+    public void Only_the_documents_own_text_is_selectable()
+    {
+        var css = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "UiSources", "wwwroot", "css", "app.css")).ReplaceLineEndings("\n");
+        Assert.Contains(".shell {\n    user-select: none;", css);
+        var rule = css[css.IndexOf(".dv-sheet,\n", StringComparison.Ordinal)..];
+        rule = rule[..(rule.IndexOf('}') + 1)];
+        foreach (var sel in new[] { ".dv-sheet,", ".dv-sheet *,", ".mdv-page,", ".mdv-page *,", ".sl-t {" }) Assert.Contains(sel, rule);
+        Assert.Contains("user-select: text;", rule);
+        Assert.DoesNotContain(".sl-n", rule);
+    }
+}
+
 /// <summary>AT-43: Split says why a chosen file wasn't taken while no file is in (its status line was only drawn
 /// once a file was in, so the WT-32 sentence never showed).</summary>
 public class SplitStatusTests
