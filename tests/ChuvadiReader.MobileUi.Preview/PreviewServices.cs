@@ -13,6 +13,8 @@ namespace ChuvadiReader.MobileUi.Preview;
 /// (<paramref name="web"/>: server-side, no folders, account menu — for checking portal wording).</summary>
 public sealed class PreviewPlatform(FormFactor formFactor, bool web = false, bool linux = false) : IPlatformInfo
 {
+    private FormFactor formFactor = formFactor;
+
     private WindowButtonLayout? _layout = linux ? GtkLayout("appmenu:minimize,maximize,close") : null;
 
     public PlatformKind Kind => web ? PlatformKind.Web
@@ -47,7 +49,16 @@ public sealed class PreviewPlatform(FormFactor formFactor, bool web = false, boo
 
     public FormFactor FormFactor => formFactor;
 
-    public event Action? FormFactorChanged { add { } remove { } }
+    /// <inheritdoc />
+    public event Action? FormFactorChanged;
+
+    /// <summary>AT-55: stands in for Android's fold or split-screen past 600 dp, which switches the phone and tablet
+    /// shells in the same process (POST /__preview/form-factor).</summary>
+    public void SetFormFactor(FormFactor value)
+    {
+        formFactor = value;
+        FormFactorChanged?.Invoke();
+    }
 
     public InputKinds Input => formFactor switch
     {

@@ -101,9 +101,28 @@ public sealed class EngineViews(IPdfReader reader) : IViewEngine
     public byte[]? Read(ReadRequest request, CancellationToken cancellationToken = default)
     {
         if (Engine is not { } engine) return null;
-        var path = request.Passwords.Keys.FirstOrDefault();
+        // W-17 (D-260): the read's file goes with it, so a file that stops the engine here is counted and refused too.
+        var path = PathIn(request.Args) ?? request.Passwords.Keys.FirstOrDefault();
         return engine.SendAsync(EngineWire.RunReader, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(request, ReadJson.Default.ReadRequest),
-            EngineLimits.Open, path is null ? null : Path.GetFileName(path), cancellationToken).GetAwaiter().GetResult();
+            EngineLimits.Open, path is null ? null : Path.GetFileName(path), cancellationToken, path).GetAwaiter().GetResult();
+    }
+
+    /// <summary>W-17: the file a read's or job's arguments name (their top-level "path", as the wire's camel case writes
+    /// it; "Path" too), or null.</summary>
+    internal static string? PathIn(string? args)
+    {
+        if (string.IsNullOrEmpty(args)) return null;
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(args);
+            return doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object
+                && (doc.RootElement.TryGetProperty("path", out var p) || doc.RootElement.TryGetProperty("Path", out p)) && p.ValueKind == System.Text.Json.JsonValueKind.String
+                && p.GetString() is { Length: > 0 } s ? s : null;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
     }
 
     private T? Ask<T>(byte op, byte[] request, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type, string? fileName, string? path, CancellationToken cancellationToken)

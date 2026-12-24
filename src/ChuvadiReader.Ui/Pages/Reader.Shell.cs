@@ -1535,7 +1535,7 @@ public partial class Reader
     {
         _viewerFindOpen = false;
         _viewerFind = null;
-        _viewerFindInput = string.Empty;
+        // D-259: the box keeps its words, as the PDF's Find does; opened again they come back highlighted (WT-40 (a)).
         _viewerFindCount = 0;
     }
 

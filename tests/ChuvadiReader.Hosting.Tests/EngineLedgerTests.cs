@@ -132,6 +132,111 @@ public sealed class EngineLedgerTests : IDisposable
         Assert.True(done());
     }
 
+    // W-17 (D-260): the deaths of a read's engine and a writing job's engine are tied to their file too.
+
+    private static JobRequest Job(string name, string args) => new(name, args, JobState.Capture());
+
+    [Fact]
+    public async Task A_job_that_carries_its_file_is_known_by_its_bytes_and_refused_after_two_stops()
+    {
+        var bytes = "%PDF-hostile job"u8.ToArray();
+        var onDisk = Path.Combine(_dir, "same.pdf");
+        System.IO.File.WriteAllBytes(onDisk, bytes);
+        var ledger = new EngineLedger();
+        var deaths = new List<EngineDeath>();
+        ledger.Died += d => { lock (deaths) deaths.Add(d); };
+        var host = new DyingHost("");
+        var jobs = new EngineJobRunner(host, ledger);
+
+        var first = Assert.Throws<EngineStoppedException>(() => jobs.RunJob(Job("Mark", "{}"), bytes, "bad.pdf", default));
+        var second = Assert.Throws<EngineStoppedException>(() => jobs.RunJob(Job("Mark", "{}"), bytes, "bad.pdf", default));
+        await WaitFor(() => { lock (deaths) return deaths.Count == 2; });
+
+        Assert.Equal((1, 2), (first.Times, second.Times));
+        var death = deaths.Single(d => d.Times == 2);
+        Assert.Equal(("tool", "bad.pdf", (string?)null), (death.Purpose, death.FileName, death.FilePath));
+        Assert.Equal(EngineLedger.Fingerprint(onDisk), death.Fingerprint);   // the same value as the file on disk
+        await WaitFor(() => ledger.Refused.Contains(death.Fingerprint!));
+
+        // Refused now: a third try never reaches an engine, and the viewing side refuses the file with those bytes too.
+        var starts = host.Starts;
+        var third = Assert.Throws<EngineStoppedException>(() => jobs.RunJob(Job("Mark", "{}"), bytes, "bad.pdf", default));
+        Assert.Equal(("stopped", 2), (third.Reason, third.Times));
+        Assert.Equal(starts, host.Starts);
+        Assert.True(ledger.IsRefused(onDisk));
+        Assert.Equal(2, ledger.StopsOfPrint(death.Fingerprint!));
+    }
+
+    [Fact]
+    public void A_job_whose_bytes_were_refused_by_a_previous_worker_never_reaches_an_engine()
+    {
+        var bytes = "%PDF-refused elsewhere"u8.ToArray();
+        var ledger = new EngineLedger();
+        ledger.Seed([], [EngineLedger.Fingerprint(bytes)]);
+        var host = new DyingHost("");
+        var jobs = new EngineJobRunner(host, ledger);
+
+        var stop = Assert.Throws<EngineStoppedException>(() => jobs.RunJob(Job("Mark", "{}"), bytes, "bad.pdf", default));
+
+        Assert.Equal("stopped", stop.Reason);
+        Assert.Equal(0, host.Starts);
+    }
+
+    [Fact]
+    public async Task A_job_that_reads_the_file_its_request_names_is_known_by_that_path()
+    {
+        var bad = File("named.pdf", "%PDF-hostile named");
+        var ledger = new EngineLedger();
+        var deaths = new List<EngineDeath>();
+        ledger.Died += d => { lock (deaths) deaths.Add(d); };
+        var jobs = new EngineJobRunner(new DyingHost(""), ledger);
+        var args = System.Text.Json.JsonSerializer.Serialize(new PressArgs(bad, _dir, null, 0, default), JobJson.Default.PressArgs);   // as the wire writes it
+
+        Assert.Throws<EngineStoppedException>(() => jobs.RunJob(Job("Press", args), default, "named.pdf", default));
+        Assert.Throws<EngineStoppedException>(() => jobs.RunJob(Job("Press", args), default, "named.pdf", default));
+        await WaitFor(() => { lock (deaths) return deaths.Count == 2; });
+
+        Assert.Equal(2, ledger.StopsOf(bad));
+        Assert.All(deaths, d => Assert.Equal(bad, d.FilePath));
+        Assert.Equal(EngineLedger.Fingerprint(bad), deaths.Single(d => d.Times == 2).Fingerprint);
+        await WaitFor(() => ledger.IsRefused(bad));
+    }
+
+    [Fact]
+    public async Task A_read_is_known_by_the_file_it_reads_password_or_not()
+    {
+        var bad = File("read.pdf", "%PDF-hostile read");
+        var ledger = new EngineLedger();
+        var told = new TaskCompletionSource<EngineDeath>(TaskCreationOptions.RunContinuationsAsynchronously);
+        ledger.Died += d => { if (d.FilePath is not null) told.TrySetResult(d); };
+        using var reader = new EnginePdfReader(new DyingHost(""), new ChuvadiReader.Core.Reader.PageImages(), new Owner(), ledger);
+        var views = new EngineViews(reader);
+        var args = System.Text.Json.JsonSerializer.Serialize(new PathArgs(bad), ReadJson.Default.PathArgs);
+
+        var ex = Record.Exception(() => views.Read(new ReadRequest("PageCount", args, []), default));
+        Assert.True(ex is EngineStoppedException, ex?.ToString());
+        var death = await told.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(("read.pdf", bad, 1), (death.FileName, death.FilePath, death.Times));
+        Assert.Equal(EngineLedger.Fingerprint(bad), death.Fingerprint);
+        Assert.Equal(1, ledger.StopsOf(bad));
+    }
+
+    [Theory]
+    [InlineData("{\"path\":\"/a/b.pdf\",\"folder\":\"/a\"}", "/a/b.pdf")]
+    [InlineData("{\"Path\":\"/a/b.pdf\"}", "/a/b.pdf")]
+    [InlineData("{\"Pages\":[]}", null)]
+    [InlineData("{\"Path\":\"\"}", null)]
+    [InlineData("[1,2]", null)]
+    [InlineData("not json", null)]
+    [InlineData("", null)]
+    public void A_requests_file_is_its_top_level_path(string args, string? expected) => Assert.Equal(expected, EngineViews.PathIn(args));
+
+    private sealed class Owner : IPageImageOwner
+    {
+        public string Current => "test";
+    }
+
     /// <summary>Every engine it starts answers nothing and dies at once, saying <c>lastWords</c> ("" for a silent crash).</summary>
     private sealed class DyingHost(string lastWords) : IParseEngineHost
     {
