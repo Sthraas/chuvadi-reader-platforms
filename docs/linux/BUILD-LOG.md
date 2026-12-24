@@ -1324,3 +1324,15 @@ recovery UI steps 12/12.) Full UI pass and CI follow.
   555/10 skipped, host kit 244 (crash test passed), Web Ui 61, Mobile Ui 16, Linux 119; UI step 34 14/14. AT-56 on
   Linux: an empty `.pdf` says "This file is empty", a text file named `.pdf` says "This isn't a PDF", no repair offered.
   Noted for Foundation, not a finding: that page also shows a "Fetch…" button beside "Close this tab".
+
+## 2026-12-25 — Patch 49 (Reader main `b3edb68`, D-261)
+
+- **Merged Reader main `b3edb68` as `4bf8001d`;** its shared code is the `c6ef6b71` tried here on 23 Dec. Build clean with
+  warnings as errors; Reader 547 passed / 10 skipped, host kit 237, Web Ui 61, Mobile Ui 16, Linux 119.
+- **Full UI pass (`uib-59`): 132/132.**
+- **Finding 9 watch:** the whole host-kit suite 13 times on the merged head, all while the UI pass ran beside it: 12 passed,
+  1 (run 5) failed one test whose name I didn't keep; 8 more runs with full output all passed. So something in the host
+  kit still fails about 1 time in 13 under load; whether it's the crash test isn't known.
+- **CI on `4bf8001d`:** Linux workflow green on all four (24.04 + 26.04, x64 + ARM64). Platforms workflow: shared ubuntu
+  and windows test jobs, pack check and the Linux trimmed launches green (crash test passed there); still waiting for a
+  macOS runner when logged.
