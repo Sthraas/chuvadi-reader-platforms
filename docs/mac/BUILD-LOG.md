@@ -972,3 +972,5 @@ out.
 - **25 Dec, 00:57 IST — patch 49 taken in (D-261).** Reader main b3edb68 (PR #43) = `platform/foundation-pr49`
   8891b783 (same tree). platform/mac rebased onto it; `trial-patch-49.patch` deleted (its trial was green on all four
   runners with the engine on). CI as pushed: next entry.
+  - Run 51652554842 (75c5f853, patch 49 as pushed): 0 failed on macos-26, macos-15 and xcode-27 (engine on by
+    default passes). macos-15-intel still running.
