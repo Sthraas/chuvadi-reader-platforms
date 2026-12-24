@@ -1,6 +1,6 @@
 # Patch 38 on Linux: findings for Foundation (3 Dec)
 
-> **Status, 23 Dec:** 9 (patch 49 crash-test flake): Foundation found no path from piece 3 to the test's reopen (their build log 162), agreed B; watched on CI after patch 49 merges. Earlier: 1 (36a), 2 (36b), 5 (36c relief), 3 and 6 (flaky tests) taken in patch 43; 7 (Windows tests)
+> **Status, 24 Dec:** 10 (missing-engine bar on Linux) open, Linux fixes at the patch 50 merge. 9 (patch 49 crash-test flake): Foundation found no path from piece 3 to the test's reopen (their build log 162), agreed B; watched on CI after patch 49 merges. Earlier: 1 (36a), 2 (36b), 5 (36c relief), 3 and 6 (flaky tests) taken in patch 43; 7 (Windows tests)
 > fixed in patch 44; 4 (B-43 on Windows) with Foundation; **8 closed: fixed by patch 48 (Reader main `a14b137`, D-259,
 > option B2); on Linux 22 Dec the full UI pass's 36c runs its relief and keeps nothing (last section).**
 
@@ -223,3 +223,25 @@ be new**, and no trace of the failing line was caught.
 **Lean now B: merge and watch.** Nothing more Linux can show here; Foundation's ubuntu CI passed; if CI ever shows it,
 the failing line will be in its log. Foundation may still want a look at whether piece 3 can turn the reopen after a
 crash into a second stop (A).
+
+## 10. Patch 50 piece 1: the missing-engine bar never shows on Linux unless Linux's host passes it on (24 Dec)
+
+Patch 50 piece 1 (`cdb86c3e`) adds `IParseEngineHost.EngineMissing` with a default of `false`; only
+`ProcessParseEngineHost` reports the real value. Linux's `LinuxParseEngineHost` wraps that host (D-202: it starts the
+engine from its own thread) and passes on `HasEngine` and `Profile` but, being written before the member existed, not
+`EngineMissing`. Measured on a scratch build of `platform/foundation` (patches 49 + 50 piece 1), five-pages.pdf, the
+engine (`ChuvadiReader.Engine`, `.dll`) deleted from the build:
+
+| Build | Engine present | Engine deleted |
+|---|---|---|
+| Patch 50 piece 1 as is | no bar | **no bar** (the file is read in the app) |
+| + `LinuxParseEngineHost.EngineMissing => _inner.EngineMissing` | no bar | **bar shown**: "Chuvadi's protected reader is missing, so a damaged file could close Chuvadi. Reinstall to fix this." |
+
+The change is Linux's own file, but it can't compile until patch 50 is on Reader main.
+
+| Option | For | Against |
+|---|---|---|
+| A. Linux adds the one line, a unit test (forwarded from the inner host) and a UI step (engine deleted → bar, present → none) when patch 50 merges | Linux's own file; ready now | A gap until Linux merges patch 50 |
+| B. Also: Foundation drops the interface default (`bool EngineMissing { get; }`), so any host that wraps another fails to build until it passes it on | Catches the same miss in any other wrapping host at build time | Every host adds a line (`=> false` where there is no engine) |
+
+**Lean: A** (Linux does it at the merge); B is Foundation's call and would make A's line required.

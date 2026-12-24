@@ -1313,3 +1313,9 @@ recovery UI steps 12/12.) Full UI pass and CI follow.
   moved to B (merge and watch). A background loop started overnight was stopped after my reply; runs now done in the
   foreground.
 - **Finding 9:** Foundation (build log 162) found no path from piece 3 to the crash test's reopen; B agreed (merge and watch).
+
+## 2026-12-24 — Patch 50 piece 1 (missing-engine bar) checked on Linux
+
+- Scratch build of `platform/foundation` `cdb86c3e` (patches 49 + 50 piece 1), engine deleted from the build: no bar,
+  because `LinuxParseEngineHost` doesn't pass on the new `EngineMissing`. With the one-line forward (scratch): bar shown,
+  and none with the engine present. Finding 10; Linux adds the line, a test and a UI step when patch 50 merges.
