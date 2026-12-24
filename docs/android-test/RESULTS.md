@@ -909,3 +909,11 @@ F-03 PASS on both with the input events recorded (one insertText per letter, no 
 
 ## Round 32c (run 51034173945): window suite on all four, real page-5 start — platform/android cedc50d
 Setup on page 5 on all four (the new check). D-07b: phone-36 FAIL (wide → page 1, back to 5 at full; same process); phone-35, tablet-35, tablet-36 PASS (4–6 throughout). AT-55 is intermittent: 3 of 10 shell switches so far, none on same-shell resizes. The check now reads the page again 10 s after each resize.
+
+## Round 33-pre (run 51547615027): patch 49 trial before merge, 24 Dec 14:10 IST: no verdict (compose stopped; no emulator time spent)
+- Tried Foundation 8e8b2292 (PR #43, pieces 1-3) with Android's pins (Mobile UI da1c03e, Android cedc50d) to judge AT-55 and AT-54 early.
+- Compose stopped at once: Mobile UI da1c03e doesn't merge cleanly into 8e8b2292 (7 files: PhoneShell, PhoneCommands, TouchSupport,
+  reader.js, ChuvadiPdfReader.cs, the Hosting tests csproj, Foundation's build log). Mobile UI's own trial resolved this locally (build log,
+  23 Dec 03:28) and hasn't pushed that merge.
+- I won't hand-resolve seven files: the result would test my merge, not the build Android ships. Mobile UI's trial already showed AT-55
+  0 of 16 through piece 2's hook. Round 33 waits for the real merge and Android's pin as planned. My setup, not a bug.
