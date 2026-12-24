@@ -2028,3 +2028,8 @@ Checked each against the code as it is now:
   - Close this tab is on all three.
 - **Build:** both solutions build with 0 warnings. Tests: Core 555/565 (10 skipped) twice, Hosting 244/244.
 - **For Android Test:** R-01 can be re-run against platform/foundation now, or after patch 50 merges.
+
+### 167. Reader main b3edb68 (patch 49, D-261) merged in (25 Dec)
+- The Reader coordinator said at 00:56 IST that patch 49 (PR #43, platform-foundation-49 = 8891b783) is merged into Reader main as b3edb68, with all five checks green. Take it the usual way; Linux finding 9 stays on watch.
+- It came in with a plain `git merge --no-ff reader/main`. The only conflict was this log: main's copy holds no line that ours lacks, so ours was kept. TabsService.cs and Reader.razor merged on their own with patch 50's pieces 1 and 2.
+- After the merge: both solutions build with 0 warnings. Tests: Core 555/565 (10 skipped), Hosting 244/244, WebUi 61/61.
