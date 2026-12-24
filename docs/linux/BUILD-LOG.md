@@ -1336,3 +1336,7 @@ recovery UI steps 12/12.) Full UI pass and CI follow.
 - **CI on `4bf8001d`:** Linux workflow green on all four (24.04 + 26.04, x64 + ARM64). Platforms workflow: shared ubuntu
   and windows test jobs, pack check and the Linux trimmed launches green (crash test passed there); still waiting for a
   macOS runner when logged.
+- **Platforms run on `4bf8001d`:** green, macOS launch included. **Linux Test moved its sign-off to `4bf8001d`** (patch 49:
+  B-49 fixed, N-9 (b) works).
+- **D-262 (`d376fe40`, AT-56 pages offer only Close), re-probed on the patch 50 scratch:** the empty and non-PDF pages
+  each show one button, "Close this tab" (the "Fetch…" noted on 24 Dec is gone).
