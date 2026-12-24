@@ -66,6 +66,22 @@ for f in ("damaged-truncated.pdf", "damaged-xref.pdf", "not-a-pdf.pdf", "empty.p
     shot(f.split(".")[0])
     R.check(f"R-01 {f}: clear message or recovered view, no crash, app usable",
             alive_and_usable() and bool(st.get("tab")), {"state": st, "seconds": round(time.time() - t0, 1)})
+    if f == "damaged-truncated.pdf":
+        # R-01x (Mobile UI 80352cff): the recovery banner's Dismiss is a 44 px box on touch; R-01e (patch 50 piece 1):
+        # Android's engine ships inside the app, so the missing-engine bar must never show.
+        time.sleep(1)
+        rx = cdp.js("""(() => { const v = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+            const b = [...document.querySelectorAll('.rrecover-banner')].find(v); const x = b && [...b.querySelectorAll('.rrecover-x')].find(v);
+            const r = x && x.getBoundingClientRect();
+            return {banner: !!b, msg: b ? b.innerText.slice(0, 80) : null, x: r ? [Math.round(r.width), Math.round(r.height)] : null,
+                    vw: innerWidth, engine_bar: [...document.querySelectorAll('.rengine-missing')].some(v)}; })()""") or {}
+        shot("recover-banner")
+        if rx.get("x"):
+            R.check("R-01x recovery banner Dismiss is at least 44 x 44 px on touch", min(rx["x"]) >= 44, rx)
+        else:
+            R.check("R-01x recovery banner Dismiss is at least 44 x 44 px on touch",
+                    "n/a: no recovery banner shown for this file" if not rx.get("banner") else False, rx)
+        R.check("R-01e no missing-engine bar on Android (engine is in the app)", not rx.get("engine_bar"), rx)
 
 # R-03 very large files
 for f, wait_s in (("big-600p.pdf", 60),):
