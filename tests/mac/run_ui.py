@@ -3186,7 +3186,7 @@ def n9b_text_select():
         t = axdump(f"n9b-{name}-open")
         m = None
         for l in t.splitlines():
-            if word in l and "AXStaticText" in l:
+            if (f'desc="{word}"' in l or f'value="{word}' in l or word in l) and ("AXStaticText" in l or "AXHeading" in l):
                 m = re.search(r"@(-?\d+),(-?\d+) (\d+)x(\d+)", l)
                 if m:
                     break
@@ -3216,7 +3216,8 @@ def at55_place():
     """Patch 49 piece 2 (AT-55) changes how the reading place is stored and restored (by page and the way down it).
     On the Mac the layout doesn't switch, so this is the regression check: move well into a 500-page PDF, go Home,
     come back with ⌘1, and the page must be the same."""
-    pg = lambda tx: [int(a) for a in re.findall(r"page (\d+) of 500", tx)][:1]
+    # the Reader's status says "page N of 500"; Home's recent-file card says "Page N of 500" — read only the Reader's
+    pg = lambda tx: [int(a) for a in re.findall(r"(?<![A-Za-z])page (\d+) of 500", tx)][:1]
     reset_state({"theme": "light"})
     launch(settle=4)
     open_doc(f"{FX}/many-pages.pdf", settle=5)
@@ -3232,8 +3233,13 @@ def at55_place():
     before = pg(t)
     ev = {"before": before, "shot_before": shot("at55-before")}
     press("Home"); time.sleep(2.5)
-    ev["home_showing"] = "Open a document to begin" in axdump("at55-home")
-    drive("key", "cmd+1"); time.sleep(3)
+    th = axdump("at55-home")
+    ev["home_showing"] = bool(re.search(r'AXButton desc="many-pages\.pdf Page \d+ of 500', th))
+    ev["home_card"] = re.findall(r'many-pages\.pdf Page \d+ of 500', th)[:1]
+    # back to the document through its tab (⌘1 does nothing on Home)
+    rc, o = press("many-pages.pdf", role="AXStaticText", click=True)
+    ev["back_by"] = f"tab click ({o[:60]})"
+    time.sleep(3)
     after = pg(axdump("at55-after"))
     ev.update({"after": after, "shot_after": shot("at55-after")})
     quit_app()
