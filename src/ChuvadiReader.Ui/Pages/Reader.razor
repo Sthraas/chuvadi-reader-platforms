@@ -706,19 +706,32 @@
         // document shown after start.
         var engineMissing = tab is not null && (doc is not null || viewOnly) && EngineNotice.ShowsOn(tab.Id);
     }
+    @{
+        var sigShows = doc is not null && _sigReport is { HasSignatures: true } && _showSigBanner && !_markup;
+    }
     @if (engineMissing)
     {
-        <div class="rengine-missing" role="alert">
-            <span class="rrecover-dot">!</span>
-            <span class="rengine-missing-msg">@ChuvadiReader.Core.Engine.EngineMissingNotice.Text</span>
-            <button class="rrecover-x" @onclick="EngineNotice.Hide" title="Hide" aria-label="Hide"><Icon Name="x" Size="13" /></button>
+        @* Both bars in one column, so the signature banner follows the missing-engine bar at whatever height it wraps to
+           (three lines on a 412 px phone); Mobile UI's heads-up of 24 Dec. *@
+        <div class="rtopbars">
+            <div class="rengine-missing" role="alert">
+                <span class="rrecover-dot">!</span>
+                <span class="rengine-missing-msg">@ChuvadiReader.Core.Engine.EngineMissingNotice.Text</span>
+                <button class="rrecover-x" @onclick="EngineNotice.Hide" title="Hide" aria-label="Hide"><Icon Name="x" Size="13" /></button>
+            </div>
+            @if (sigShows)
+            {
+                <div class="rsigbanner">
+                    <SignatureBanner Signature="@_sigReport!.Signatures[0]" OnDetails='() => OpenCard("signatures")' />
+                    <button class="rsigbanner-x" @onclick="() => _showSigBanner = false" aria-label="Hide"><Icon Name="x" Size="12" /></button>
+                </div>
+            }
         </div>
     }
-
-    @if (doc is not null && _sigReport is { HasSignatures: true } sr && _showSigBanner && !_markup)
+    else if (sigShows)
     {
-        <div class="rsigbanner @(engineMissing ? "below-engine" : null)">
-            <SignatureBanner Signature="@sr.Signatures[0]" OnDetails='() => OpenCard("signatures")' />
+        <div class="rsigbanner">
+            <SignatureBanner Signature="@_sigReport!.Signatures[0]" OnDetails='() => OpenCard("signatures")' />
             <button class="rsigbanner-x" @onclick="() => _showSigBanner = false" aria-label="Hide"><Icon Name="x" Size="12" /></button>
         </div>
     }
