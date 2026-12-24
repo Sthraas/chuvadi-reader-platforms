@@ -1219,7 +1219,7 @@ one tab, with a "Pixel Launcher isn't responding" dialog over it. The same check
 **Not known:** whether the app was restarted under the launcher's stall (that would bring the session back on page 1) or the resize itself
 reset the page. **Next:** round 32b re-runs the window suite on tablet-35 and records the app's process id before and after each resize.
 
-## AT-56 · S4 · Foundation (shared Ui, the damaged-file page) · **fix (a) on platform/foundation d00c8ffc (patch 50 piece 2), not in a PR; waits for Arun's confirmation; re-test with R-01a when Android pins it** — R32d (run 51607833956, phone-36 + tablet-36), screenshots robust/04-not-a-pdf, 05-empty
+## AT-56 · S4 · Foundation (shared Ui, the damaged-file page) · **Arun chose (a) (D-262, 25 Dec 02:55 IST); fix on platform/foundation d00c8ffc (patch 50 piece 2); re-test with R-01a when Android pins it** — R32d (run 51607833956, phone-36 + tablet-36), screenshots robust/04-not-a-pdf, 05-empty
 - **What I saw:** a 0-byte file (`empty.pdf`) and 40 KB of random bytes (`not-a-pdf.pdf`) both get the same page as a truncated PDF:
   "This PDF is damaged. Chuvadi couldn't read this file, maybe because a download or copy didn't finish. Chuvadi can try to rebuild
   it as a new copy." with **Try to repair (new copy)**. Neither file is a PDF that can be rebuilt, so the words and the button promise
