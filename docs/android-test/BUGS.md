@@ -1231,7 +1231,7 @@ reset the page. **Next:** round 32b re-runs the window suite on tablet-35 and re
     - Cons: the Repair button on an empty file is a dead end.
 - **Lean: (a).** It's a desktop issue too, since the page is shared Ui. I'll re-run R-01 against the fix.
 
-## AT-57 · S3 · Mobile UI (recovery banner on touch) · **fixed in Mobile UI 80352cff, not yet in Android's pin; re-test in round 33** — R32e (run 51618633433), phone-36 + tablet-36, 2 of 2
+## AT-57 · S3 · Mobile UI (recovery banner on touch) · **fixed in Mobile UI 80352cff, verified on the trial build R32f (× 44 × 44 phone, 45 × 45 tablet); closes when Android pins it (round 33)** — R32e (run 51618633433), phone-36 + tablet-36, 2 of 2
 - **What I saw:** `bad-page-flate.pdf` (page 2's content can't be decoded) opens with the banner "Some pages of this file couldn't be read.
   Try recovery ×". The × that dismisses it measures **17 × 17 px** on the phone and on the tablet, well under the 44 px touch rule.
   Screenshot `screenshots/r32e-phone-recover-banner.png`.

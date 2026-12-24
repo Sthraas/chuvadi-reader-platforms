@@ -936,3 +936,12 @@ Setup on page 5 on all four (the new check). D-07b: phone-36 FAIL (wide → page
 - **R-01x FAIL:** the banner's Dismiss (×) is **17 × 17 px** on the phone (412 dp) and on the tablet (1280 dp). New **AT-57**. Mobile UI's
   80352cff gives it a 45 × 45 box; that lands with their merge, so it's judged again in round 33. Screenshot: `screenshots/r32e-phone-recover-banner.png`.
 - **R-01e PASS:** no missing-engine bar.
+
+## Round 32f (run 51647926641): AT-57 trial before Android takes it — Android cedc50d + Foundation c12b865 (patch 48) + Mobile UI 40184e5 (has 80352cff); robust on phone-36 + tablet-36
+- 21 PASS, 2 FAIL on each; no crash, no ANR. Mobile UI 40184e5 merges cleanly into c12b865 (it doesn't carry patch 49 yet), so this is the build
+  Android would make if it took only Mobile UI's head.
+- **R-01x PASS:** the recovery banner's × is **44 × 44 px** on the phone (412 dp) and **45 × 45 px** on the tablet (1280 dp); it was 17 × 17 in R32e.
+  AT-57's fix works; it closes when Android pins it.
+- **R-01a FAIL on empty.pdf and not-a-pdf.pdf, as expected:** AT-56's fix (Foundation d00c8ffc, patch 50 piece 2) isn't in this build. Not a
+  new finding. The damaged PDFs pass R-01a (they keep Try to repair).
+- R-01, R-01b, R-01e and the other robust cases PASS as in R32e.
