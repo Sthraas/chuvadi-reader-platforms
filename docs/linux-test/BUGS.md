@@ -2191,3 +2191,25 @@ Linux merged Reader main a14b137 (patch 48, D-259) as a867c2be; 3a72b96f adds do
   Foundation took B-49 as patch 49 piece 1 (`platform/foundation` 22cea88f; Linux's dry run, not pushed). When it
   reaches Linux: `t_patch48.py wt40` with the Word part expecting "docx" selected (0, 4) after Escape and Ctrl F.
 
+## Linux Test — 25 Dec: sign-off moved to 4bf8001d (patch 49); B-49 fixed, N-9 (b) works; no new bugs
+
+Linux merged Reader main b3edb68 (patch 49, D-261) as 4bf8001d. Built as `/home/claude/uitest39`.
+
+- **B-49 fixed** (`t_patch48.py wt40`): Word: searched "docx" (1 found), Escape, Ctrl F → "docx" selected (0, 4), Enter
+  finds 1, typing "zz" gives "zz" (38: the box came back empty). PDF unchanged: "ROT" (0, 3).
+- **N-9 (b)** (new `t_patch49.py n9b`): a drag from "See" across the paragraph selects "See the docx test page for
+  more."; Ctrl F → that text, selected (0, 32). 38: -webkit-user-select none, nothing selected, Find empty. (A drag that
+  starts on the link moves the link instead, as links do; the test starts on plain text.)
+- **Full regression, `regress.sh 39` vs 38 (77 parts):** the same apart from noise. Differed once, normal on the rerun:
+  final (B-25's notzip.xlsx card read before it showed), p35-silent (`_queue.Empty`, the app didn't answer the driver
+  once), p36-at33 (the typed Tamil lost one letter), p38-hang (bar at 30.3 s against the test's 30 s limit; 33–38 and
+  the rerun: none inside 30 s). Usual noise: p38-synth, recover-close's window id, session-portal.
+- **Finding 9 watch, 3 runs each:** p38-crash, p38-again, p38-engine, p38-vkill, recover-reopen, recover-repeat: 3/3,
+  app alive, no tracebacks.
+- **CI:** run 51653127228 on 4bf8001d, 132/132 on all four. 24.04 x64 package 38,733,376 bytes, SHA-256
+  `29cd54017bc9fee78055a6927116ea6abec99711a5407e6ff74d5b28e8c646e9` (kept until 24 Mar 2027). RESULTS.md's sign-off
+  and Arun's check, and LAPTOP-ITEMS-5-7.md, point at it (earlier packages still fine).
+- Next: patch 50 (piece 1, the missing-engine bar: Linux finding 10; I'll check it with the engine deleted from a copy
+  of the build; piece 2, AT-56).
+- Still open: B-31 (library), B-48 (Foundation, lean A), laptop items 5 and 7 with Arun.
+

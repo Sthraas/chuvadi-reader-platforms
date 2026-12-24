@@ -848,6 +848,22 @@ are in BUGS.md.
     killed mid-job, instead of "The reader stopped while reading it."
   - **B-44 (S4)** is unchanged: the Word, Excel and text card has no Try again.
 
+## Sign-off — Linux 4bf8001d (25 Dec, patch 49, Reader main b3edb68)
+
+4bf8001d merged Reader main b3edb68 (patch 49, D-261). Checked on a `-p:UiTest=true` build of it (`/home/claude/uitest39`),
+outputs `/home/claude/mk/out/39-*.txt`.
+- **Full regression (77 parts, `tools/regress.sh 39`) against 3a72b96f's build (38):** the same, apart from timings and
+  order. Four parts differed once and were back on a second run: final (B-25's card read too early), p35-silent (the
+  app didn't answer once), p36-at33 (one Tamil letter lost in typing), p38-hang (the stopped bar landed at 30.3 s, on
+  the test's 30 s limit). Plus the usual noise: p38-synth's quick per-file read, a window id, session-portal.
+- **B-49 fixed** (`tools/t_patch48.py wt40`): Word's Find after a search, Escape and Ctrl F comes back with "docx"
+  selected (0–4); typing replaces it. The PDF's Find still does (0–3).
+- **N-9 (b) works** (new `tools/t_patch49.py n9b`): dragging over a Word file's text selects it ("See the docx test page
+  for more."), and Ctrl F fills Find with it, selected (0–32). On 38 nothing could be selected (user-select none).
+- **Engine and recovery parts, 3 runs each** (finding 9 is a Foundation-test flake to watch): p38-crash, p38-again,
+  p38-engine, p38-vkill, recover-reopen, recover-repeat: 3 of 3 each, the app alive, no tracebacks.
+- **CI:** Linux run 51653127228 on 4bf8001d: 132/132 on all four (Ubuntu 24.04 and 26.04, x64 and ARM64).
+
 ## Sign-off — Linux 3a72b96f (22 Dec, patch 48, Reader main a14b137)
 
 a867c2be merged Reader main a14b137 (patch 48, D-258, D-259); 3a72b96f adds only docs. Checked on a `-p:UiTest=true`
@@ -908,9 +924,9 @@ D-250); b32199e7 merged 172d177 (patch 45, D-252); c0c9f6ca adds only UI-test ho
   the new 26.04 images (restore, minimise, button layout, Alt F4), plus a save-as wait and a typed password: Linux's
   to triage. The checklist below uses 24.04 x64.
 
-## Arun's check — Linux 3a72b96f (patches 39–48, Reader main a14b137, page recovery)
+## Arun's check — Linux 4bf8001d (patches 39–49, Reader main b3edb68, page recovery)
 
-**Get the package.** GitHub → `Sthraas/chuvadi-reader-platforms` → Actions → run **Linux** on `a867c2be` ([run 50998909246](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/50998909246); 24.04 x64 132/132 UI) → Artifacts → **linux-x64** (ARM machine: `linux-arm64`). Unzip it and use **`deb/chuvadi-reader_1.0.0~preview_amd64.deb`** — the self-contained one (38.7 MB, needs no .NET; artifacts kept until 22 Mar 2027). SHA-256 `6702e78010f5abb8b077aef28151bf9303087d978e98db1cf25aa6778064a226`. (`deb-framework-dependent/` is the smaller variant that pulls in Microsoft's .NET runtime package.) Or with the CLI: `gh run download 50998909246 -R Sthraas/chuvadi-reader-platforms -n linux-x64`.
+**Get the package.** GitHub → `Sthraas/chuvadi-reader-platforms` → Actions → run **Linux** on `4bf8001d` ([run 51653127228](https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/51653127228); 24.04 x64 132/132 UI) → Artifacts → **linux-x64** (ARM machine: `linux-arm64`). Unzip it and use **`deb/chuvadi-reader_1.0.0~preview_amd64.deb`** — the self-contained one (38.7 MB, needs no .NET; artifacts kept until 24 Mar 2027). SHA-256 `29cd54017bc9fee78055a6927116ea6abec99711a5407e6ff74d5b28e8c646e9`. (`deb-framework-dependent/` is the smaller variant that pulls in Microsoft's .NET runtime package.) Or with the CLI: `gh run download 51653127228 -R Sthraas/chuvadi-reader-platforms -n linux-x64`.
 
 **Install** (Ubuntu 24.04 or 26.04, desktop):
 ```
@@ -949,6 +965,8 @@ It appears in the app grid as **Chuvadi Reader**; it also installs and loads its
       closing the CAD drawing (item 4) the app now gives its memory back too (36c, patch 48).
     - **New in patch 48:** Ctrl F after a search (in a PDF) comes back with the words highlighted, so typing replaces
       them.
+    - **New in patch 49:** in a Word, Markdown or text file you can now select words with the mouse; Ctrl F then
+      fills Find with them. Find in those files also remembers the last search, like a PDF's.
     - **New: if the window's display ever stops** (rare), Chuvadi shows "Chuvadi's window stopped working" with
       Reopen the window: your tabs and unsaved marks come back. Please note it if you ever see it.
     - For item 4, note the memory of both processes. Most of the drawing's memory now sits in the engine and is given
