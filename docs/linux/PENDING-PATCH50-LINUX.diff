@@ -1,0 +1,85 @@
+diff --git a/src/ChuvadiReader.Linux/Platform/LinuxParseEngineHost.cs b/src/ChuvadiReader.Linux/Platform/LinuxParseEngineHost.cs
+index 7a84f1de..82d5b474 100644
+--- a/src/ChuvadiReader.Linux/Platform/LinuxParseEngineHost.cs
++++ b/src/ChuvadiReader.Linux/Platform/LinuxParseEngineHost.cs
+@@ -25,6 +25,7 @@ public sealed class LinuxParseEngineHost : IParseEngineHost
+ 
+     /// <summary>W-13: the wrapped host's limits and start time (the desktop's by default).</summary>
+     public EngineProfile Profile => _inner.Profile;
++    public bool EngineMissing => _inner.EngineMissing;
+ 
+     /// <summary>How many engine parent threads are running (the tests read it).</summary>
+     public int ParentThreads => Volatile.Read(ref _parents);
+diff --git a/tools/linux/uitest.py b/tools/linux/uitest.py
+index aad88ff0..e2d2be67 100644
+--- a/tools/linux/uitest.py
++++ b/tools/linux/uitest.py
+@@ -1476,6 +1476,68 @@ def mark_lands_under_pointer():
+ 
+ step("38-mark-lands-under-pointer", mark_lands_under_pointer)
+ 
++
++def delete_key_removes_selected_mark():
++    """D-264 (1), patch 50 piece 5: Del or Backspace removes the selected mark (Ctrl+Z brings it back), with real
++    keys through GTK and WebKit; nothing selected, nothing removed; in a text box Backspace still edits the words."""
++    ensure_reader(1)
++    gx, gy = (int(v) for v in window_geometry()[0].split(","))
++    layer = "var r=document.querySelector('.mk-layer').getBoundingClientRect(); return [r.left,r.top,r.width,r.height]"
++    count = lambda sel: app.js(f"return document.querySelectorAll({json.dumps(sel)}).length")
++    selected = lambda: app.js("return !!document.querySelector('.mk-layer .sel')")
++    mouse = lambda x, y: app.xdo("mousemove", str(gx + round(x)), str(gy + round(y)))
++    def tap(x, y):
++        mouse(x, y); time.sleep(0.12); app.xdo("click", "1"); time.sleep(0.4)
++    def select_first_shape():
++        x0, y0, _, _ = app.js("var r=document.querySelector('.mk-shape').getBoundingClientRect(); return [r.left,r.top,r.right,r.bottom]")
++        tap(x0 + 2, y0 + 2)
++    click_label(".srail", "Rectangle")
++    focus_main()
++    lx, ly, lw, lh = app.js(layer)
++    start = count(".mk-shape")
++    ax, ay = lx + lw * 0.30, ly + min(lh * 0.25, 260)
++    mouse(ax, ay); time.sleep(0.15); app.xdo("mousedown", "1")
++    for i in range(1, 11):
++        mouse(ax + 9 * i, ay + 7 * i); time.sleep(0.04)
++    app.xdo("mouseup", "1"); time.sleep(0.8)
++    app.key("Escape"); time.sleep(0.3)
++    drawn = count(".mk-shape")
++    if drawn != start + 1:
++        raise AssertionError(f"rectangle not drawn: shapes {start} → {drawn}")
++    select_first_shape()
++    if not selected():
++        raise AssertionError("clicking the rectangle's edge didn't select it")
++    app.key("Delete"); time.sleep(0.5)
++    after_del = count(".mk-shape")
++    app.key("ctrl+z"); time.sleep(0.5)
++    after_undo = count(".mk-shape")
++    select_first_shape()
++    app.key("BackSpace"); time.sleep(0.5)
++    after_bs = count(".mk-shape")
++    app.key("ctrl+z"); time.sleep(0.5)
++    # Nothing selected now (Ctrl+Z brings the rectangle back unselected). Don't click the page to deselect: with the
++    # Rectangle tool still on, a click draws a new rectangle (and selects it).
++    none_sel = not selected()
++    app.key("Delete"); time.sleep(0.5)
++    after_none = count(".mk-shape")
++    # In a text box Backspace and Delete edit the words; the box stays.
++    boxes0 = count(".mk-text")
++    app.key("t"); time.sleep(0.4)
++    tap(lx + lw * 0.30, ly + min(lh * 0.55, lh - 120)); time.sleep(0.5)
++    app.type("Hello"); time.sleep(0.4)
++    app.key("BackSpace"); app.key("Delete"); time.sleep(0.5)
++    boxes1 = count(".mk-text")
++    words = app.js("var t=document.querySelector('.mk-ta'); return t ? t.value : null")
++    got = (f"Delete {drawn}→{after_del}, Ctrl+Z →{after_undo}, Backspace →{after_bs}, nothing selected ({none_sel}) Delete →{after_none}; "
++           f"text box: boxes {boxes0}→{boxes1}, words {words!r}")
++    if not (after_del == drawn - 1 and after_undo == drawn and after_bs == drawn - 1 and none_sel and after_none == drawn
++            and boxes1 == boxes0 + 1 and words == "Hell"):
++        raise AssertionError(got)
++    return got
++
++
++step("38b-delete-key-removes-selected-mark", delete_key_removes_selected_mark)
++
+ # The desktop's window-button layout, followed exactly (any subset, any order, either end) — the
+ # setting GNOME (button-layout) and KDE hand to GTK, written to GTK's settings file for a fresh launch.
+ LAYOUTS = [

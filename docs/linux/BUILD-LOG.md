@@ -1340,3 +1340,15 @@ recovery UI steps 12/12.) Full UI pass and CI follow.
   B-49 fixed, N-9 (b) works).
 - **D-262 (`d376fe40`, AT-56 pages offer only Close), re-probed on the patch 50 scratch:** the empty and non-PDF pages
   each show one button, "Close this tab" (the "Fetch…" noted on 24 Dec is gone).
+
+## 2026-12-25 — Patch 50 complete (pieces 1-6, PR text `c9b28111`) dry run
+
+- **Scratch `/home/claude/work/p50d`: our head + `platform/foundation` (patch 50) + finding 10's forward, not pushed.**
+  Build clean; Reader 557/10 skipped, host kit 251 (4 more whole-suite runs, all passed, output kept), Web Ui 61, Mobile Ui
+  16, Linux 119. UI steps 21, 38, 34, 36 and 43: 23/23.
+- **Piece 5 (D-264 (1)) with real keys on Linux: new step 38b**, 3/3: a selected rectangle goes with Delete and with
+  Backspace, Ctrl+Z brings it back, Delete with nothing selected removes nothing, and in a text box Backspace/Delete edit
+  the words ("Hello" → "Hell", the box stays). On the way I learned a click on the page with the Rectangle tool on
+  draws a new rectangle, so the step tests "nothing selected" straight after Ctrl+Z instead.
+- **Ready for the patch 50 merge: `docs/linux/PENDING-PATCH50-LINUX.diff`** = finding 10's forward in
+  `LinuxParseEngineHost` + step 38b. Still to write at the merge: the forward's unit test and the missing-engine UI step.
