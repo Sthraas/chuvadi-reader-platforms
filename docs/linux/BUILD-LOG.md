@@ -1352,3 +1352,8 @@ recovery UI steps 12/12.) Full UI pass and CI follow.
   draws a new rectangle, so the step tests "nothing selected" straight after Ctrl+Z instead.
 - **Ready for the patch 50 merge: `docs/linux/PENDING-PATCH50-LINUX.diff`** = finding 10's forward in
   `LinuxParseEngineHost` + step 38b. Still to write at the merge: the forward's unit test and the missing-engine UI step.
+- **Patch 51 pieces 1-5 (on top of patch 50) dry run, `platform/foundation` `96a1838a` + our pending diff, scratch, not
+  pushed:** build clean; Reader 588/10 skipped, host kit 252, Web Ui 61, Mobile Ui 16, Linux 119. UI 21, 23, 25, 26, 28,
+  29, 37b, 38, 38b, 40 pass. Step 38b failed once after step 38 (its fixed spot landed on one of 38's rectangles, so the
+  press moved it instead of drawing); it now looks for a clear spot as 38 does and selects the shape it drew: 2/2 after 38.
+  `PENDING-PATCH50-LINUX.diff` updated.

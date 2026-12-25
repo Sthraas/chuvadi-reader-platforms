@@ -11,10 +11,10 @@ index 7a84f1de..82d5b474 100644
      /// <summary>How many engine parent threads are running (the tests read it).</summary>
      public int ParentThreads => Volatile.Read(ref _parents);
 diff --git a/tools/linux/uitest.py b/tools/linux/uitest.py
-index aad88ff0..e2d2be67 100644
+index aad88ff0..d3b53c30 100644
 --- a/tools/linux/uitest.py
 +++ b/tools/linux/uitest.py
-@@ -1476,6 +1476,68 @@ def mark_lands_under_pointer():
+@@ -1476,6 +1476,76 @@ def mark_lands_under_pointer():
  
  step("38-mark-lands-under-pointer", mark_lands_under_pointer)
  
@@ -30,14 +30,22 @@ index aad88ff0..e2d2be67 100644
 +    mouse = lambda x, y: app.xdo("mousemove", str(gx + round(x)), str(gy + round(y)))
 +    def tap(x, y):
 +        mouse(x, y); time.sleep(0.12); app.xdo("click", "1"); time.sleep(0.4)
-+    def select_first_shape():
-+        x0, y0, _, _ = app.js("var r=document.querySelector('.mk-shape').getBoundingClientRect(); return [r.left,r.top,r.right,r.bottom]")
++    def select_first_shape():   # the last shape in the layer: the one this step drew (or brought back)
++        x0, y0, _, _ = app.js("var a=document.querySelectorAll('.mk-shape'); var r=a[a.length-1].getBoundingClientRect(); return [r.left,r.top,r.right,r.bottom]")
 +        tap(x0 + 2, y0 + 2)
 +    click_label(".srail", "Rectangle")
 +    focus_main()
 +    lx, ly, lw, lh = app.js(layer)
 +    start = count(".mk-shape")
-+    ax, ay = lx + lw * 0.30, ly + min(lh * 0.25, 260)
++    # A place clear of the shapes already there (step 38 leaves several): pressing on one moves it instead of drawing.
++    others = app.js("return [...document.querySelectorAll('.mk-shape')].map(e => { var r=e.getBoundingClientRect(); return [r.left,r.top,r.right,r.bottom]; })")
++    top, bottom = max(ly, 100), min(ly + lh, app.js("return innerHeight") - 120)
++    for k in range(48):
++        ax, ay = lx + lw * (0.08 + 0.12 * (k % 7)), top + (bottom - top) * (0.05 + 0.13 * (k // 7))
++        if not any(ax - 14 < o[2] and ax + 104 > o[0] and ay - 14 < o[3] and ay + 84 > o[1] for o in others):
++            break
++    else:
++        raise AssertionError("no clear place left on the page")
 +    mouse(ax, ay); time.sleep(0.15); app.xdo("mousedown", "1")
 +    for i in range(1, 11):
 +        mouse(ax + 9 * i, ay + 7 * i); time.sleep(0.04)
