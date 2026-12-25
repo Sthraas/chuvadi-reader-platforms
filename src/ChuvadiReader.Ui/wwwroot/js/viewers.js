@@ -337,6 +337,11 @@ export function gridMeasureEach(lineBox, wrapBox) {
     return out;
 }
 
+// D-264 (3): Wide's columns, all in one call (one round trip on the portal, Web UI's heads-up): the room each box needs.
+export function gridMeasureMany(boxes, column) {
+    return (boxes || []).map(b => gridMeasure(b, column));
+}
+
 export function gridMeasure(box, column) {
     if (!box || !box.isConnected) return 0;
     let need = 0;

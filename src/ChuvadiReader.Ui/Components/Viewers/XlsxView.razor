@@ -519,9 +519,10 @@
 
         if (_wideFit is { } wide && _wb is not null && _grid is { } wg)
         {
+            // One call for every column (one round trip on the portal; Web UI's heads-up of 25 Dec).
+            var measured = await JsAsync<double[]>("gridMeasureMany", _wideRefs, true) ?? [];
             var need = new Dictionary<int, double>();
-            for (int i = 0; i < wide.Count && i < _wideRefs.Length; i++)
-                need[wide[i].Index] = await JsAsync<double>("gridMeasure", _wideRefs[i], true);
+            for (int i = 0; i < wide.Count && i < measured.Length; i++) need[wide[i].Index] = measured[i];
             if (ReferenceEquals(wide, _wideFit))
             {
                 _wideFit = null;
