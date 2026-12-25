@@ -496,3 +496,4 @@ Patch 49 was merged into `platform/web-ui` at 01:00 IST (D-261); D-263 (03:00) h
 - (a) Keep patch 49 on `platform/web-ui`. Pro: this branch is the UI check branch, not what the portal serves; its shared code stays equal to Reader main (the standing rule); patch 50 (the fix) is already checked here and lands on top. Con: for a few hours this branch runs code the portal holds back.
 - (b) Undo the patch 49 merge here (a revert commit — no force push). Pro: matches the portal exactly. Con: breaks "shared code equals Reader main", and the revert has to be undone again when patch 50 lands — churn for no portal gain.
 **Lean (a)** — carrying on with (a) unless told otherwise.
+**Decided (a)** — D-266, 25 Dec 07:04 IST: keep patch 49 here; patch 50 lands on top. Web's reload test on the patch 50 code: 0 engine deaths in 23 runs.
