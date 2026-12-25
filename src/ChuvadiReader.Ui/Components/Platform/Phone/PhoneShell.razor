@@ -448,6 +448,9 @@
     {
         if (c.IsEnabled)
         {
+            // D-264 (3): "View options" opens the viewer's View card, which the docked sheet would cover; the sheet
+            // goes first. The other rows (Fit width, Two-page…) keep the sheet open, as before.
+            if (c.Id == "v.view") _sheet = PhoneSheetKind.None;
             await c.Run();
         }
     }

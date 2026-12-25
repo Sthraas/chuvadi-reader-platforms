@@ -34,7 +34,7 @@
            (B-09/B-10, E-05), each cell placed at the offset its row heights and column widths give (E-06 to E-08),
            so a sheet of any size, with hidden rows, merged cells and its own sizes, is shown as the file holds it. *@
         <div class="xv-gridwrap @(s.ShowGridLines ? null : "nolines")" @ref="_scroll" dir="@(s.RightToLeft ? "rtl" : "ltr")">
-            <div class="xv-canvas" style="width:@Px(g.HeadW + g.TotalW);height:@Px(HeadH + g.TotalH);zoom:@Css(zoom)">
+            <div class="xv-canvas" style="width:@Px(g.HeadW + g.TotalW);height:@Px(HeadH + g.TotalH);zoom:@Css(zoom)" data-used-w="@Css(UsedWidth(s, g))" data-room="@Css(ColumnRoom(g))">
                 <div class="xv-top" style="height:@Px(HeadH + g.FrozenH)">
                     <div class="xv-pane" style="inset-inline-start:@Px(g.HeadW + g.FrozenW);top:0;width:@Px(g.TotalW - g.FrozenW);height:@Px(HeadH + g.FrozenH)">
                         @ColHeaders(g, _c0, _c1, g.FrozenW)
@@ -69,6 +69,40 @@
             </div>
         </div>
 
+        @if (_narrowMeasure is { } nm)
+        {
+            @* D-264 (3), X-A Narrow: the cells that may no longer fit, out of sight with their own styles: once on one line
+               (the width they need) and once wrapped in their narrowed column (the height they need). *@
+            <div class="xv-measure col" @ref="_narrowLineBox" aria-hidden="true">
+                @foreach (var cell in nm.ToMeasure)
+                {
+                    <div class="xv-t" style="@MeasureStyle(true, cell, 0, s.RightToLeft)"><span class="xv-s">@CellText(cell)</span></div>
+                }
+            </div>
+            <div class="xv-measure row" @ref="_narrowWrapBox" aria-hidden="true">
+                @foreach (var cell in nm.ToMeasure)
+                {
+                    <div class="xv-t wrap" style="@MeasureStyle(false, cell, nm.Cols[cell.Col], s.RightToLeft)"><span class="xv-s">@CellText(cell)</span></div>
+                }
+            </div>
+        }
+
+        @if (_wideFit is { } wide)
+        {
+            @* D-264 (3), X-A Wide: every used column's likely-widest cells, drawn out of sight with their own styles; the
+               script reads each column's room, as a double press on its edge does (D-190). *@
+            @for (int i = 0; i < wide.Count; i++)
+            {
+                var k = i;
+                <div class="xv-measure col" @ref="_wideRefs[k]" aria-hidden="true">
+                    @foreach (var (cell, width) in wide[k].Cells)
+                    {
+                        <div class="xv-t" style="@MeasureStyle(true, cell, width, s.RightToLeft)"><span class="xv-s">@CellText(cell)</span></div>
+                    }
+                </div>
+            }
+        }
+
         @if (_fit is { } fit)
         {
             @* D-190: a double press on a header's edge fits it. The candidates are drawn here, out of sight and
@@ -89,7 +123,7 @@
             <div class="xv-hiddenhits" role="status">@hiddenHits</div>
         }
         <div class="xv-bar">
-            @if (_own is not null)
+            @if (_own is not null || _widthMode != "normal")
             {
                 <button type="button" class="xv-resetsizes" @onclick="ResetSizes"
                         title="The column widths and row heights you changed are for viewing only; the file is not changed. This puts back the file's own sizes.">File's own sizes</button>
@@ -137,6 +171,9 @@
     /// <summary>D-190: the tab's own column widths and row heights for this file (viewing only). Null: this view
     /// keeps them itself, for as long as it lives.</summary>
     [Parameter] public SheetSizeMemory? Sizes { get; set; }
+
+    /// <summary>D-264 (3): "File's own sizes" puts the Reading width back to Normal too; the Reader keeps the width.</summary>
+    [Parameter] public EventCallback<string> OnReadingWidth { get; set; }
 
     /// <summary>D-214: "Show hidden rows, columns and sheets". Off (the default), the workbook shows as in Excel:
     /// hidden rows, columns and sheets aren't there. On, they are shown greyed (and hidden sheets marked), view only.</summary>
@@ -264,6 +301,11 @@
         {
             _query = Q(FindQuery);
             await ApplyFindAsync(jumpToHits: true);
+        }
+        if (WidthMode != _widthMode)
+        {
+            _widthMode = WidthMode;
+            PlanWidths();
         }
     }
 
@@ -458,6 +500,39 @@
             }
         }
 
+        if (_narrowMeasure is { } nm && _wb is not null && _grid is { } ng)
+        {
+            var sizes = await JsAsync<double[][]>("gridMeasureEach", _narrowLineBox, _narrowWrapBox) ?? [];
+            if (ReferenceEquals(nm, _narrowMeasure))
+            {
+                _narrowMeasure = null;
+                var needs = new List<CellNeed>();
+                for (int i = 0; i < sizes.Length && i < nm.ToMeasure.Count; i++)
+                    if (sizes[i] is { Length: 2 } m) needs.Add(new CellNeed(nm.ToMeasure[i].Row, nm.ToMeasure[i].Col, m[0], m[1]));
+                var sheet = Cur;
+                _plan = SheetWidths.Measured(nm, sheet, needs);
+                ng.Place(sheet, SizeMemory.Find(Path, sheet.Name), _plan);
+                PlaceWindow(ng, force: true);
+                StateHasChanged();
+            }
+        }
+
+        if (_wideFit is { } wide && _wb is not null && _grid is { } wg)
+        {
+            var need = new Dictionary<int, double>();
+            for (int i = 0; i < wide.Count && i < _wideRefs.Length; i++)
+                need[wide[i].Index] = await JsAsync<double>("gridMeasure", _wideRefs[i], true);
+            if (ReferenceEquals(wide, _wideFit))
+            {
+                _wideFit = null;
+                var sheet = Cur;
+                _plan = SheetWidths.Wide(sheet, _own?.Cols ?? new Dictionary<int, double>(), need);
+                wg.Place(sheet, SizeMemory.Find(Path, sheet.Name), _plan);
+                PlaceWindow(wg, force: true);
+                StateHasChanged();
+            }
+        }
+
         if (_fit is { } fit && _wb is not null && _grid is not null)
         {
             // The candidates are on the page now: read the room they need, then drop them.
@@ -499,6 +574,7 @@
         if (_wb is null || _grid is not { } g || Disposed) return Task.CompletedTask;
         double zoom = Zoom(Cur);
         _view = (left / zoom, top / zoom, width / zoom, height / zoom);
+        if (_widthMode == "narrow" && Math.Abs(ColumnRoom(g) - _plannedRoom) > 8) { PlanWidths(); return Task.CompletedTask; }   // D-264 (3): the window changed
         if (PlaceWindow(g, force: false)) StateHasChanged();
         return Task.CompletedTask;
     }
@@ -571,24 +647,88 @@
         }
         else if (fit.Column) SizeMemory.SetColumn(Path, sheet.Name, fit.Index, Math.Ceiling(need) + 1);
         else SizeMemory.SetRow(Path, sheet.Name, fit.Index, Math.Ceiling(need) + 1);
-        g.Place(sheet, SizeMemory.Find(Path, sheet.Name));
+        g.Place(sheet, SizeMemory.Find(Path, sheet.Name), _plan);
         PlaceWindow(g, force: true);
     }
 
     private static string MeasureStyle(bool column, SheetCell cell, double width, bool rtl) =>
         (column ? null : "width:" + Px(width + 1) + ";") + TextStyle(cell, rtl);
 
-    private void ResetSizes()
+    private async Task ResetSizes()
     {
         if (_wb is null || _grid is not { } g) return;
         var sheet = Cur;
         SizeMemory.Reset(Path, sheet.Name);
+        if (_widthMode != "normal")
+        {
+            // D-264 (3): the file's own sizes are Normal's; the Reader's width follows (and comes back here as Normal).
+            _widthMode = "normal";
+            _plan = SheetWidthPlan.None;
+            _wideFit = null;
+            await OnReadingWidth.InvokeAsync("normal");
+        }
         Replace(g, sheet);
+    }
+
+    // ── D-264 (3), X-A: Reading width on the grid (view only) ─────────────────────────────────────────
+
+    private string _widthMode = "normal";
+    private SheetWidthPlan _plan = SheetWidthPlan.None;
+    private double _plannedRoom;
+    private List<Fit>? _wideFit;
+    private SheetWidthPlan? _narrowMeasure;
+    private ElementReference _narrowLineBox, _narrowWrapBox;
+    private ElementReference[] _wideRefs = [];
+
+    /// <summary>Narrow, normal or wide, from the Reader's Reading width.</summary>
+    private string WidthMode => ReadingWidth?.ToLowerInvariant() switch { "narrow" => "narrow", "wide" => "wide", _ => "normal" };
+
+    /// <summary>D-264 (3): the used columns' width at 100 % (to the sheet's last cell), for the checks.</summary>
+    private static double UsedWidth(SheetView s, GridLayout g) => g.ColLeft[Math.Min(Math.Max(1, s.CellLastCol), g.LastCol) + 1];
+
+    /// <summary>The room the columns have at 100 %: the view's width less the row headers.</summary>
+    private double ColumnRoom(GridLayout g) => Math.Max(0, _view.W - g.HeadW - 2);
+
+    /// <summary>Works out the sheet in front's widths for the mode: at once for Narrow and Normal; for Wide, once the
+    /// columns' likely-widest cells have been measured on screen.</summary>
+    private void PlanWidths()
+    {
+        _wideFit = null;
+        _narrowMeasure = null;
+        if (_wb is null || _grid is not { } g) { _plan = SheetWidthPlan.None; return; }
+        var sheet = Cur;
+        IReadOnlyDictionary<int, double> own = _own?.Cols ?? new Dictionary<int, double>();
+        switch (_widthMode)
+        {
+            case "narrow":
+                _plannedRoom = ColumnRoom(g);
+                _plan = SheetWidths.Narrow(sheet, own, _plannedRoom);
+                _narrowMeasure = _plan.ToMeasure.Count > 0 ? _plan : null;   // measured after this render, then wrapped
+                break;
+            case "wide":
+                _plan = SheetWidthPlan.None;
+                var fits = new List<Fit>();
+                for (int c = 1; c <= Math.Min(sheet.CellLastCol, g.LastCol) && fits.Count < 200; c++)
+                {
+                    if (sheet.ColWidthPx(c) <= 0 || own.ContainsKey(c)) continue;
+                    var cells = FitCandidates(g, true, c);
+                    if (cells.Count > 0) fits.Add(new Fit(true, c, cells));
+                }
+                if (fits.Count > 0) { _wideFit = fits; _wideRefs = new ElementReference[fits.Count]; }
+                break;
+            default:
+                _plan = SheetWidthPlan.None;
+                break;
+        }
+
+        g.Place(sheet, SizeMemory.Find(Path, sheet.Name), _plan);
+        PlaceWindow(g, force: true);
+        StateHasChanged();
     }
 
     private void Replace(GridLayout g, SheetView sheet)
     {
-        g.Place(sheet, SizeMemory.Find(Path, sheet.Name));
+        g.Place(sheet, SizeMemory.Find(Path, sheet.Name), _plan);
         PlaceWindow(g, force: true);
         StateHasChanged();
     }
@@ -673,6 +813,8 @@
         _view = (0, 0, _view.W, _view.H);
         _goHome = true;
         PlaceWindow(_grid, force: true);
+        if (_widthMode != "normal") PlanWidths();   // D-264 (3): each sheet gets its own fit
+        else _plan = SheetWidthPlan.None;
     }
 
     private GridLayout? _grid;
@@ -766,11 +908,14 @@
 
         /// <summary>Sets where every row and column starts: the file's sizes, or the person's own where they set
         /// one (D-190; viewing only). A row or column the file hides stays hidden whatever was set.</summary>
-        public void Place(SheetView s, SheetSizeMemory.Sizes? own)
+        public void Place(SheetView s, SheetSizeMemory.Sizes? own, SheetWidthPlan? plan = null)
         {
+            // D-264 (3): a Reading width's sizes sit between the file's and the person's own (dragged ones win).
+            Plan = plan ?? SheetWidthPlan.None;
             for (int r = 1; r <= LastRow; r++)
             {
                 double h = s.RowHeightPx(r);
+                if (h > 0 && Plan.Rows.TryGetValue(r, out var grown)) h = grown;
                 if (h > 0 && own is not null && own.Rows.TryGetValue(r, out var mine)) h = mine;
                 RowTop[r + 1] = RowTop[r] + h;
             }
@@ -778,6 +923,7 @@
             for (int c = 1; c <= LastCol; c++)
             {
                 double w = s.ColWidthPx(c);
+                if (w > 0 && Plan.Cols.TryGetValue(c, out var planned)) w = planned;
                 if (w > 0 && own is not null && own.Cols.TryGetValue(c, out var mine)) w = mine;
                 ColLeft[c + 1] = ColLeft[c] + w;
             }
@@ -785,6 +931,9 @@
             FrozenH = RowTop[FrozenRows + 1];
             FrozenW = ColLeft[FrozenCols + 1];
         }
+
+        /// <summary>D-264 (3): the Reading width's sizes and the cells it wraps (none at Normal).</summary>
+        public SheetWidthPlan Plan { get; private set; } = SheetWidthPlan.None;
 
         public double RowHeight(int r) => RowTop[r + 1] - RowTop[r];
 
@@ -896,7 +1045,8 @@
         // (to the right for left-aligned text, to the left for right-aligned, both ways when centred). Numbers,
         // wrapped text and merged cells stay inside their cell.
         double textX = x, textW = w;
-        bool spills = !merged && !cell.Wrap && !cell.IsNumber && cell.Rotation == 0 && cell.Text.Length > 0 && cell.Bar is null;
+        bool wraps = cell.Wrap || g.Plan.Wrap.Contains((r, c));   // D-264 (3): Narrow wraps what no longer fits
+        bool spills = !merged && !wraps && !cell.IsNumber && cell.Rotation == 0 && cell.Text.Length > 0 && cell.Bar is null;
         if (spills)
         {
             // Left and right are sides of the screen. On a right-to-left sheet the columns run the other way, so text
@@ -964,7 +1114,7 @@
             }
             @if (cell.Text.Length > 0 && cell.Bar is not { ShowValue: false } && cell.Icon is not { ShowValue: false })
             {
-                <div class="xv-t @(spills ? (cell.Fill is null && cell.FillCss is null ? "spill" : "spill filled") : null) @(cell.Wrap ? "wrap" : null) @(cell.Rotation == 255 ? "stacked" : null)"
+                <div class="xv-t @(spills ? (cell.Fill is null && cell.FillCss is null ? "spill" : "spill filled") : null) @(wraps ? "wrap" : null) @(cell.Rotation == 255 ? "stacked" : null)"
                      style="inset-inline-start:@Px(textX - x);width:@Px(textW + 1);@TextStyle(cell, rtl)">
                     <span class="xv-s" style="@(cell.Rotation is not 0 and not 255 ? $"transform:rotate({-cell.Rotation}deg);" : null)">@CellText(cell)</span>
                 </div>

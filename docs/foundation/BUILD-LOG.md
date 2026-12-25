@@ -2088,3 +2088,32 @@ Checked each against the code as it is now:
 - **(3) Width in Word and Excel:** options and leans are in `docs/coordination/proposals/D-264-3-width-in-word-and-excel.md`: Word W-A (page width on screen, text reflows) and Excel X-A (Narrow fits the sheet to the window, Normal is the file's widths, Wide fits each column to its content). The lean is patch 51 once Arun chooses.
 - **Build:** both solutions build with 0 warnings. Tests: Core 557/567 (10 skipped), Hosting 251/251, WebUi 61/61.
 - **For the coordinator:** a shared Ui change (Mark keys and Copy all's message).
+
+### 171. Patch 51, piece 1: Reading width works in Word and Excel (D-264 (3), D-265: W-A and X-A) (25 Dec)
+- **The decision (D-265):** Arun chose W-A for Word and X-A for Excel, in patch 51, exactly as `docs/coordination/proposals/D-264-3-width-in-word-and-excel.md` set out: view only, dragged columns kept, File's own sizes back to Normal, D-214 and frozen panes as today. It's built on platform/foundation (patch 50 included); the PR branch comes from Reader main once PR #44 merges.
+- **Word (W-A):** `DocxView`'s sheet takes the viewer's `WidthClass`.
+  - Narrow is 600 px, Normal is the file's page width (794 px A4 portrait, 1123 px landscape, unchanged), and Wide is the window less 48 px. The text reflows; Text size stays the zoom.
+- **Excel (X-A):** the new Core `SheetWidths` / `SheetWidthPlan` holds the sizes between the file's and the person's own in `GridLayout.Place` (dragged sizes win).
+  - **Narrow:**
+    - The used columns (to the sheet's last cell) shrink in proportion to the grid's room, never below 40 px. Dragged and hidden columns keep theirs, and a sheet that already fits is left alone.
+    - The cells that may no longer fit are measured on screen, as a fit is: once on one line, once wrapped in their narrowed column (`gridMeasureEach`). Text wider than its column wraps, and its row grows only to the measured wrapped height.
+    - At most 3000 cells are measured, from the top; below that, text is clipped as Excel clips it.
+    - A window change fits the sheet again.
+  - **Wide:** every used, shown, undragged column (up to 200) is measured as a double press on its edge measures it (D-190), and becomes as wide as its longest value: never narrower than the file's, at most 1200 px.
+  - **File's own sizes** shows in Narrow and Wide too, clears the dragged sizes and puts the Reading width back to Normal (`OnReadingWidth`, which the Reader keeps).
+  - Each sheet gets its own fit when the person switches sheets.
+  - Frozen panes follow: their width comes from the same column starts.
+- **Phone (shared Ui in Mobile UI's area, for the coordinator):**
+  - The phone's View sheet had only PDF rows, so a Word or Excel file had no way to the width.
+  - `PhoneCommands.View` gains "View options" (`v.view`, the viewers' existing command). It shows only for a viewer, so PDFs are unchanged.
+  - `PhoneShell.Run` closes the docked sheet for that row, so the View card isn't covered.
+  - Mobile UI's `PhoneContractTests` list gains the row.
+- **Tests:**
+  - `SheetWidthsTests` (9): a fitting sheet left alone; proportional shrink; the 40 px floor on 50 columns; dragged and hidden columns kept; which cells are measured (numbers and short text not); measured wrap and row growth; Wide grows to the value, never narrower than the file, skipping hidden and dragged columns, with a ceiling; the real layout.xlsx keeps its hidden column hidden.
+  - Proof `tools/PixelProof/reading-width-office.js`, run on discharge.docx and realistic.xlsx:
+    - Desktop: Excel 10/10 and Word 3/3. Narrow at 1280 px leaves the fitting sheet alone; at 760 px it fits it (used 463 of 466 px). Word is 794, 600 and 906 px.
+    - Tablet: Excel 8/8 and Word 1/1. The sheet fits as it is (538 of 638 px).
+    - Phone: Excel 9/9 and Word 1/1. Narrow takes the used columns from 538 to 371 of 374 px, wraps the Notes text and grows only those rows. On a phone all three Word widths are the window's 364 px, since even Narrow's 600 px is wider than the window.
+  - Two proof steps were fixed in the proof, not the app: the exact tab name (two files start with "discharge"), and closing the phone's View card before File's own sizes, as a person would.
+- **Seen and kept (Excel does the same):** at the 40 px floor a single long word breaks mid-word when wrapped ("revie/w" on the phone). Dates and numbers stay on one line and are cut at the column.
+- **Build:** both solutions build with 0 warnings. Tests: Core 566/576 (10 skipped), Hosting 251/251, WebUi 61/61, MobileUi 16/16.

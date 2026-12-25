@@ -27,7 +27,7 @@
             {
                 <div class="dv-leftout" role="note">Part of this document is damaged and is left out: @string.Join(", ", _view.LeftOut).</div>
             }
-            <article class="dv-sheet @(_view.Landscape ? "ls" : null)" @ref="_page" style="zoom:@Css(Scale)">
+            <article class="dv-sheet @(_view.Landscape ? "ls" : null) @WidthClass" @ref="_page" style="zoom:@Css(Scale)">
                 @if (_view.Header.Count > 0)
                 {
                     <div class="dv-hf dv-header">

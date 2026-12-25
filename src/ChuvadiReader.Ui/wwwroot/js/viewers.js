@@ -329,6 +329,14 @@ export function gridResize(el, dotnetRef, touchCapable) {
 }
 
 // The room the cells in the measuring box need, at 100 %: the widest (a column) or the tallest (a row). 0: none.
+// D-264 (3): Narrow's cells, each measured on its own: [one-line width, wrapped height] per child pair of the two boxes.
+export function gridMeasureEach(lineBox, wrapBox) {
+    if (!lineBox || !wrapBox || !lineBox.isConnected || !wrapBox.isConnected) return [];
+    const lines = [...lineBox.children], wraps = [...wrapBox.children], out = [];
+    for (let i = 0; i < lines.length && i < wraps.length; i++) out.push([lines[i].offsetWidth, wraps[i].offsetHeight]);
+    return out;
+}
+
 export function gridMeasure(box, column) {
     if (!box || !box.isConnected) return 0;
     let need = 0;

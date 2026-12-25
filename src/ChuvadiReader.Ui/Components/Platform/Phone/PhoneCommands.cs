@@ -53,6 +53,9 @@ public static class PhoneCommands
         new("Two-page", "page-facing", "v.two"),
         new("Rotate view", "rotate-cw", "v.rotr"),
         new("Loupe", "loupe", "v.loupe"),
+        // D-264 (3): a Word, Excel, Markdown, text or HTML file has none of the rows above; its View card (text size,
+        // Reading width, hidden parts) is one row here, so the width buttons work on the phone too.
+        new("View options", "sliders", "v.view"),
     };
 
     /// <summary>The floating primary action: Mark → Save as new PDF (12h); Arrange → Add desk (12i);

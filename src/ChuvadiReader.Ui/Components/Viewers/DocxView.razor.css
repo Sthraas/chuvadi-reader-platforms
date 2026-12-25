@@ -10,6 +10,11 @@
     font-family: 'Calibri','Segoe UI',system-ui,sans-serif; font-size: 11pt; line-height: 1.5;
 }
 .dv-sheet.ls { width: 1123px; }
+/* D-264 (3), W-A: Reading width sets the page's width on screen and the text reflows in it. Normal is the file's own
+   page width (above, portrait or landscape); Narrow a reading column; Wide the window less its margins. Text size
+   stays its own control (the zoom). */
+.dv-sheet.w-narrow { width: 600px; }
+.dv-sheet.w-wide { width: calc(100% - 48px); }
 /* D-136: text as the file holds it. Docs 2.0 keeps tabs and line breaks inside the run text (\t, \n), and
    Word keeps runs of spaces; the browser would collapse all three. Tab stops at Word's default 0.5 in. */
 .dv-sheet ::deep .wv-run { white-space: pre-wrap; tab-size: 4; }

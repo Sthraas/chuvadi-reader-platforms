@@ -38,7 +38,7 @@ public class PhoneContractTests
     {
         Assert.Equal(new[] { "Text", "Mark", "Note", "Image", "Box", "Draw", "Sign" }, PhoneCommands.Mark.Select(i => i.Label));
         Assert.Equal(new[] { "Box", "Find", "Stamp", "Flatten", "Lock", "Sign" }, PhoneCommands.Protect.Select(i => i.Label));
-        Assert.Equal(new[] { "Fit width", "Fit page", "Two-page", "Rotate view", "Loupe" }, PhoneCommands.View.Select(r => r.Label));
+        Assert.Equal(new[] { "Fit width", "Fit page", "Two-page", "Rotate view", "Loupe", "View options" }, PhoneCommands.View.Select(r => r.Label));   // D-264 (3): View options for the viewers
     }
 
     [Fact]
