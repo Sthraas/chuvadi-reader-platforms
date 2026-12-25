@@ -1,0 +1,825 @@
+diff --git a/src/ChuvadiReader.Core/Documents/XlsxViewService.cs b/src/ChuvadiReader.Core/Documents/XlsxViewService.cs
+index a5c7a39e..b694441e 100644
+--- a/src/ChuvadiReader.Core/Documents/XlsxViewService.cs
++++ b/src/ChuvadiReader.Core/Documents/XlsxViewService.cs
+@@ -39,6 +39,15 @@ public sealed record WorkbookView(IReadOnlyList<SheetView> Sheets)
+     [System.Text.Json.Serialization.JsonIgnore]
+     public IWorkbookCells? Remote { get; init; }
+ 
++    /// <summary>D-264 (2): the workbook holds hidden sheets, rows or columns. "Copy all" copies them too (everything the
++    /// file holds), and its message says so.</summary>
++    public bool HasHiddenParts => Sheets.Any(s => s.Hidden || s.HiddenColPx.Count > 0 || s.HiddenRowPx.Count > 0);
++
++    /// <summary>D-264 (2): what "Copy all" says once it has copied.</summary>
++    public string CopiedAllMessage => HasHiddenParts ? CopiedAllWithHidden : "Copied all text";
++
++    public const string CopiedAllWithHidden = "Copied all text, hidden rows, columns and sheets included";
++
+     /// <summary>The whole workbook as text, for "Copy all text": each sheet's name (when there are several), then its
+     /// rows from its first to its last cell, cells by tabs, each the value the file stores (D-161).</summary>
+     public string ToText()
+diff --git a/src/ChuvadiReader.Core/Engine/EngineMissingNotice.cs b/src/ChuvadiReader.Core/Engine/EngineMissingNotice.cs
+new file mode 100644
+index 00000000..e4d3c80a
+--- /dev/null
++++ b/src/ChuvadiReader.Core/Engine/EngineMissingNotice.cs
+@@ -0,0 +1,39 @@
++using ChuvadiReader.Platform;
++
++namespace ChuvadiReader.Core.Engine;
++
++/// <summary>
++/// Arun's decision (22 Dec, option B): when the host ships an engine and it is missing, Chuvadi carries on reading in
++/// the app and says so once. The first document shown after start carries the bar; the other tabs don't, and hiding it
++/// ends it for the rest of the run. One per app (registered with the app's state), so "once" holds across tabs.
++/// </summary>
++public sealed class EngineMissingNotice(IParseEngineHost host)
++{
++    public const string Text =
++        "Chuvadi's protected reader is missing, so a damaged file could close Chuvadi. Reinstall to fix this.";
++
++    private readonly object _gate = new();
++    private string? _tabId;
++    private bool _hidden;
++    private bool? _missing;
++
++    /// <summary>True when the bar belongs on <paramref name="tabId"/>: the engine is missing, the bar wasn't hidden,
++    /// and this is the first tab that asked (it claims the bar).</summary>
++    public bool ShowsOn(string tabId)
++    {
++        _missing ??= host.EngineMissing;
++        if (_missing != true) return false;
++        lock (_gate)
++        {
++            if (_hidden) return false;
++            _tabId ??= tabId;
++            return _tabId == tabId;
++        }
++    }
++
++    /// <summary>The person hid the bar; it doesn't come back in this run.</summary>
++    public void Hide()
++    {
++        lock (_gate) _hidden = true;
++    }
++}
+diff --git a/src/ChuvadiReader.Core/Reader/TabsService.cs b/src/ChuvadiReader.Core/Reader/TabsService.cs
+index d791d099..98d68467 100644
+--- a/src/ChuvadiReader.Core/Reader/TabsService.cs
++++ b/src/ChuvadiReader.Core/Reader/TabsService.cs
+@@ -736,6 +736,32 @@ public sealed class TabsService : IDisposable
+     public const string OpenFailed = "This file is damaged or isn't a PDF Chuvadi can read.";
+ 
+     /// <summary>WT-10: a file that can't be read (permissions, in use, a missing drive), for the Reader and the viewers.</summary>
++    /// <summary>AT-56: a 0-byte file. Nothing to rebuild, so no repair is offered.</summary>
++    public const string EmptyFile = "This file is empty";
++
++    /// <summary>AT-56: no "%PDF-" in the first 1024 bytes (the room readers allow for junk before the header).</summary>
++    public const string NotAPdf = "This isn't a PDF";
++
++    internal enum FileShape { Pdf, Empty, NotPdf }
++
++    /// <summary>AT-56: empty, not a PDF, or starts like one. Reads at most 1 KB; anything it can't read counts as a
++    /// PDF, so the open's own answer stands.</summary>
++    internal static FileShape FileShapeOf(string path)
++    {
++        try
++        {
++            using var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.None);
++            if (f.Length == 0) return FileShape.Empty;
++            Span<byte> head = stackalloc byte[1024];
++            var n = f.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
++            return head[..n].IndexOf("%PDF-"u8) >= 0 ? FileShape.Pdf : FileShape.NotPdf;
++        }
++        catch
++        {
++            return FileShape.Pdf;
++        }
++    }
++
+     public const string CantRead = "Chuvadi couldn't read this file. It may be open in another app, or you may not have permission to read it.";
+ 
+     /// <summary>HO33: notes that <paramref name="tab"/>'s file is being opened now (viewer tabs call this as their
+@@ -816,6 +842,7 @@ public sealed class TabsService : IDisposable
+         var password = tab.Password;
+         var token = cancel.Token;
+         FileStamp? stamp = null;
++        var shape = FileShape.Pdf;
+         var open = Task.Run(
+             async () =>
+             {
+@@ -825,6 +852,7 @@ public sealed class TabsService : IDisposable
+                 }
+ 
+                 stamp = FileStamp.Of(path);
++                shape = FileShapeOf(path);   // AT-56: read on the pool thread too (B-24), used only if the open fails
+                 return await _reader.OpenAsync(path, tab.FileName, password, token, transparentBackground: true).ConfigureAwait(false);
+             },
+             CancellationToken.None);
+@@ -880,6 +908,14 @@ public sealed class TabsService : IDisposable
+             tab.EngineStopped = ChuvadiReader.Core.Engine.EngineStop.From(ex);
+             tab.ErrorDetail = ex.Message;
+         }
++        catch (Exception ex) when ((ex is Chuvadi.Pdf.Primitives.PdfParseException or Chuvadi.Pdf.Primitives.PdfCorruptionException)
++                                   && shape != FileShape.Pdf)
++        {
++            // AT-56 (lean (a)): an empty file, or one that doesn't start like a PDF, can't be rebuilt, so it says what
++            // it is and offers no repair.
++            tab.Error = shape == FileShape.Empty ? EmptyFile : NotAPdf;
++            tab.ErrorDetail = ex.Message;
++        }
+         catch (Exception ex) when (ex is Chuvadi.Pdf.Primitives.PdfParseException or Chuvadi.Pdf.Primitives.PdfCorruptionException)
+         {
+             // B-11: the handout's damaged-file state, not the parser's text (kept under Details).
+@@ -896,7 +932,8 @@ public sealed class TabsService : IDisposable
+         catch (Exception ex) when (ex is not OperationCanceledException)
+         {
+             // WT-10 / B-11b: the parser's text (e.g. "Invalid integer '4294965240' at offset 3927…") is detail.
+-            tab.Error = OpenFailed;
++            // AT-56: an empty file or one that isn't a PDF says so.
++            tab.Error = shape switch { FileShape.Empty => EmptyFile, FileShape.NotPdf => NotAPdf, _ => OpenFailed };
+             tab.ErrorDetail = ex.Message;
+         }
+         finally
+diff --git a/src/ChuvadiReader.Hosting/ChuvadiReaderServices.cs b/src/ChuvadiReader.Hosting/ChuvadiReaderServices.cs
+index 34e6b6b0..09d9226b 100644
+--- a/src/ChuvadiReader.Hosting/ChuvadiReaderServices.cs
++++ b/src/ChuvadiReader.Hosting/ChuvadiReaderServices.cs
+@@ -71,6 +71,7 @@ public static class ChuvadiReaderServices
+         Core<ChuvadiReader.Core.Engine.IViewEngine, ChuvadiReader.Hosting.Engine.EngineViews>(services, life);
+         Core<ChuvadiReader.Core.Engine.IJobEngine, ChuvadiReader.Hosting.Engine.EngineJobRunner>(services, life);   // D-202 step 3: a short-lived engine per writing job   // D-202 step 2: Word (Excel next) in the same engine
+         Core<TabsService, TabsService>(services, life);
++        Core<ChuvadiReader.Core.Engine.EngineMissingNotice, ChuvadiReader.Core.Engine.EngineMissingNotice>(services, life);   // 22 Dec option B: the bar when the engine is missing
+         Core<PdfToolsService, PdfToolsService>(services, life);
+         Core<BenchComposer, BenchComposer>(services, life);
+         Core<BenchService, BenchService>(services, life);
+diff --git a/src/ChuvadiReader.Hosting/Engine/EngineConnection.cs b/src/ChuvadiReader.Hosting/Engine/EngineConnection.cs
+index 207c0e5e..65c48595 100644
+--- a/src/ChuvadiReader.Hosting/Engine/EngineConnection.cs
++++ b/src/ChuvadiReader.Hosting/Engine/EngineConnection.cs
+@@ -23,7 +23,7 @@ public sealed class EngineConnection : IDisposable
+     private IEngineProcess? _process;
+     private TaskCompletionSource<string>? _dying;
+     private int _generation;
+-    private bool _disposed;
++    private volatile bool _disposed;   // D-263: read by a request whose engine its owner ended, so that end is no death
+ 
+     /// <param name="host">Starts the engine processes.</param>
+     /// <param name="limits">The limits each engine runs under, and its purpose.</param>
+@@ -123,6 +123,11 @@ public sealed class EngineConnection : IDisposable
+                 throw ToException(EngineWire.Read<ErrorReply>(answer.Payload), fileName, _limits.Purpose == "view");
+             }
+ 
++            // D-263 (1), Web's reload finding: the owner ended this engine (its scope went: a page reload on the portal, the
++            // app closing) while this request was in it. That is no death: nothing is counted against the file (W-17
++            // would refuse a good file after two), no Died event, no back-off, no replacement. The request is cancelled.
++            if (_disposed) throw new OperationCanceledException("The engine was closed with its owner while this request was in it.");
++
+             // Past its time, dying, or gone: end it now; the next request starts another.
+             // Android's P-14 (run 113): the reason comes from this engine's own last words (its dying line, or "exited"),
+             // never the engine before's: kept across engines, a stop for memory made every later crash read "memory".
+diff --git a/src/ChuvadiReader.Hosting/Engine/ProcessParseEngineHost.cs b/src/ChuvadiReader.Hosting/Engine/ProcessParseEngineHost.cs
+index d89184a8..cd23a646 100644
+--- a/src/ChuvadiReader.Hosting/Engine/ProcessParseEngineHost.cs
++++ b/src/ChuvadiReader.Hosting/Engine/ProcessParseEngineHost.cs
+@@ -22,7 +22,14 @@ public sealed partial class ProcessParseEngineHost : IParseEngineHost
+     }
+ 
+     /// <summary>The engine is beside the app, and CHVD_NO_ENGINE=1 doesn't ask to read in the app instead.</summary>
+-    public bool HasEngine => File.Exists(_engine) && System.Environment.GetEnvironmentVariable("CHVD_NO_ENGINE") != "1";
++    public bool HasEngine => File.Exists(_engine) && !InAppByChoice;
++
++    /// <summary>Arun's decision (22 Dec, option B): the app ships its engine and it isn't beside the app, so the Reader
++    /// says once that a damaged file could close Chuvadi. Not when CHVD_NO_ENGINE=1 asks to read in the app (the test
++    /// switch), and not on the portal, where the server's missing engine is the operator's to fix, not the reader's.</summary>
++    public bool EngineMissing => !File.Exists(_engine) && !InAppByChoice && Profile != EngineProfile.Portal;
++
++    private static bool InAppByChoice => System.Environment.GetEnvironmentVariable("CHVD_NO_ENGINE") == "1";
+ 
+     /// <summary>W-13 (D-247 (a)): this host's engine limits and start time; the desktop's by default. The portal
+     /// registers its host with <see cref="EngineProfile.Portal"/>.</summary>
+diff --git a/src/ChuvadiReader.Platform/Services.cs b/src/ChuvadiReader.Platform/Services.cs
+index a9bd4dad..d927401e 100644
+--- a/src/ChuvadiReader.Platform/Services.cs
++++ b/src/ChuvadiReader.Platform/Services.cs
+@@ -120,6 +120,11 @@ public interface IParseEngineHost
+     /// <summary>W-13 (D-247 (a)): the limits this host's engines run under and when the viewing engine starts. The
+     /// desktop's unless the host says otherwise (the portal: <see cref="EngineProfile.Portal"/>).</summary>
+     EngineProfile Profile => EngineProfile.Desktop;
++
++    /// <summary>Arun's decision (22 Dec, option B): true when this host ships an engine but it isn't there (a damaged or
++    /// partial install), so files are read in the app and a damaged file could close it. The Reader then says so
++    /// once. False by default: a host without an engine step (Android, Mac) reads in the app by design.</summary>
++    bool EngineMissing => false;
+ }
+ 
+ /// <summary>When the viewing engine starts.</summary>
+diff --git a/src/ChuvadiReader.Ui/Components/Cards/MeasureCard.razor b/src/ChuvadiReader.Ui/Components/Cards/MeasureCard.razor
+index 9e078934..7415e0d4 100644
+--- a/src/ChuvadiReader.Ui/Components/Cards/MeasureCard.razor
++++ b/src/ChuvadiReader.Ui/Components/Cards/MeasureCard.razor
+@@ -19,7 +19,7 @@
+     {
+         <div class="empty">
+             <Icon Name="measure-tool" Size="16" />
+-            <span>Drag across the page to measure.</span>
++            <span>Click two points on the page to measure.</span>
+         </div>
+     }
+     else
+diff --git a/src/ChuvadiReader.Ui/Components/Viewers/ViewerBase.cs b/src/ChuvadiReader.Ui/Components/Viewers/ViewerBase.cs
+index 32ee808e..d9baf611 100644
+--- a/src/ChuvadiReader.Ui/Components/Viewers/ViewerBase.cs
++++ b/src/ChuvadiReader.Ui/Components/Viewers/ViewerBase.cs
+@@ -97,6 +97,9 @@ public abstract class ViewerBase : ComponentBase, IAsyncDisposable
+     /// <summary>Scroll to an outline entry's <see cref="ViewerOutlineEntry.Anchor"/>.</summary>
+     public abstract Task ScrollToAnchorAsync(string anchor);
+ 
++    /// <summary>What "Copy all" says once it has copied (D-264 (2): Excel says when hidden parts were copied too).</summary>
++    public virtual string CopiedAllMessage => "Copied all text";
++
+     /// <summary>All text of the document, for "Copy all".</summary>
+     public abstract string GetAllText();
+ 
+diff --git a/src/ChuvadiReader.Ui/Components/Viewers/XlsxView.razor b/src/ChuvadiReader.Ui/Components/Viewers/XlsxView.razor
+index 277164ea..da36c391 100644
+--- a/src/ChuvadiReader.Ui/Components/Viewers/XlsxView.razor
++++ b/src/ChuvadiReader.Ui/Components/Viewers/XlsxView.razor
+@@ -660,6 +660,8 @@
+ 
+     /// <summary>Every sheet as tab-separated rows (each cell's stored value, D-161), sheets separated by a
+     /// blank line and headed by their name when there is more than one.</summary>
++    public override string CopiedAllMessage => _wb?.CopiedAllMessage ?? base.CopiedAllMessage;   // D-264 (2)
++
+     public override string GetAllText() => _wb?.ToText() ?? "";   // D-202 B1: asked of the engine when the cells are there
+ 
+     private void Reindex()
+diff --git a/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs b/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs
+index 62e60f45..62562243 100644
+--- a/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs
++++ b/src/ChuvadiReader.Ui/Pages/Reader.Shell.cs
+@@ -1558,7 +1558,7 @@ public partial class Reader
+             return;
+         }
+ 
+-        await CopyTextAsync(_viewer.GetAllText(), "Copied all text");
++        await CopyTextAsync(_viewer.GetAllText(), _viewer.CopiedAllMessage);   // D-264 (2)
+     }
+ 
+     // ── misc rail actions ────────────────────────────────────────────────
+diff --git a/src/ChuvadiReader.Ui/Pages/Reader.razor b/src/ChuvadiReader.Ui/Pages/Reader.razor
+index ca9f4393..c8f706a2 100644
+--- a/src/ChuvadiReader.Ui/Pages/Reader.razor
++++ b/src/ChuvadiReader.Ui/Pages/Reader.razor
+@@ -27,6 +27,7 @@
+ @inject ChuvadiReader.Platform.IFileManager FileManager
+ @inject ChuvadiReader.Platform.IAppLifecycle Lifecycle
+ @inject ChuvadiReader.Platform.IPathLabels PathLabels
++@inject ChuvadiReader.Core.Engine.EngineMissingNotice EngineNotice
+ @using ChuvadiReader.Core.Documents
+ 
+ <PageTitle>Chuvadi · Reader</PageTitle>
+@@ -366,7 +367,10 @@
+                     <button class="rempty-btn" @onclick="() => Tabs.OpenHeldAsync(tab.Id)">Open it anyway</button>
+                 }
+                 <button class="rempty-btn" @onclick="StopOpening">Close this tab</button>
+-                <button class="rempty-btn" @onclick="OpenViaPicker">@OpenAnotherLabel</button>
++                @if (tab.Error is not (TabsService.EmptyFile or TabsService.NotAPdf))   // D-262: those two offer only Close
++                {
++                    <button class="rempty-btn" @onclick="OpenViaPicker">@OpenAnotherLabel</button>
++                }
+             </div>
+             @if (!string.IsNullOrEmpty(tab.ErrorDetail))
+             {
+@@ -700,10 +704,37 @@
+         </div>
+     }
+ 
+-    @if (doc is not null && _sigReport is { HasSignatures: true } sr && _showSigBanner && !_markup)
++    @{
++        // Arun's decision (22 Dec, option B): the engine is missing, so this reads in the app; said once, on the first
++        // document shown after start.
++        var engineMissing = tab is not null && (doc is not null || viewOnly) && EngineNotice.ShowsOn(tab.Id);
++    }
++    @{
++        var sigShows = doc is not null && _sigReport is { HasSignatures: true } && _showSigBanner && !_markup;
++    }
++    @if (engineMissing)
++    {
++        @* Both bars in one column, so the signature banner follows the missing-engine bar at whatever height it wraps to
++           (three lines on a 412 px phone); Mobile UI's heads-up of 24 Dec. *@
++        <div class="rtopbars">
++            <div class="rengine-missing" role="alert">
++                <span class="rrecover-dot">!</span>
++                <span class="rengine-missing-msg">@ChuvadiReader.Core.Engine.EngineMissingNotice.Text</span>
++                <button class="rrecover-x" @onclick="EngineNotice.Hide" title="Hide" aria-label="Hide"><Icon Name="x" Size="13" /></button>
++            </div>
++            @if (sigShows)
++            {
++                <div class="rsigbanner">
++                    <SignatureBanner Signature="@_sigReport!.Signatures[0]" OnDetails='() => OpenCard("signatures")' />
++                    <button class="rsigbanner-x" @onclick="() => _showSigBanner = false" aria-label="Hide"><Icon Name="x" Size="12" /></button>
++                </div>
++            }
++        </div>
++    }
++    else if (sigShows)
+     {
+         <div class="rsigbanner">
+-            <SignatureBanner Signature="@sr.Signatures[0]" OnDetails='() => OpenCard("signatures")' />
++            <SignatureBanner Signature="@_sigReport!.Signatures[0]" OnDetails='() => OpenCard("signatures")' />
+             <button class="rsigbanner-x" @onclick="() => _showSigBanner = false" aria-label="Hide"><Icon Name="x" Size="12" /></button>
+         </div>
+     }
+@@ -4536,6 +4567,19 @@
+         }
+     }
+ 
++    /// <summary>D-264 (1): Del or Backspace in Mark removes the selected mark, as its card's Delete does; Ctrl+Z brings
++    /// it back. reader.js sends it only when a mark is selected and the focus isn't in a text box or field.</summary>
++    [JSInvokable]
++    public void DeleteSelectedMark()
++    {
++        if (!_markup) return;
++        if (_selText is not null) { MkSnap(); RemoveSelectedText(); }
++        else if (_selShape is not null) { MkSnap(); RemoveSelectedShape(); }
++        else if (_selImage is not null) { MkSnap(); RemoveSelectedImage(); }
++        else return;
++        StateHasChanged();
++    }
++
+     [JSInvokable]
+     public void Undo()
+     {
+diff --git a/src/ChuvadiReader.Ui/Pages/Reader.razor.css b/src/ChuvadiReader.Ui/Pages/Reader.razor.css
+index 1ed79202..cd555bb5 100644
+--- a/src/ChuvadiReader.Ui/Pages/Reader.razor.css
++++ b/src/ChuvadiReader.Ui/Pages/Reader.razor.css
+@@ -858,6 +858,22 @@ details.rempty-sub summary { cursor: pointer; }
+     background: #2c3e8c; color: #fff; font-family: var(--chvd-mono); font-size: 11px; white-space: nowrap; pointer-events: none;
+ }
+ .rsigbanner { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 16; display: flex; align-items: center; gap: 4px; }
++/* Arun's decision (22 Dec, option B): the engine is missing; said once, floating over the top of the page. With the
++   signature banner, the two stand in one column so the second follows the first at any height. */
++.rtopbars {
++    position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 17;
++    display: flex; flex-direction: column; align-items: center; gap: 8px;
++    width: max-content; max-width: min(640px, calc(100% - 24px));
++}
++.rtopbars > .rsigbanner { position: static; transform: none; max-width: 100%; }
++.rengine-missing {
++    display: flex; align-items: center; gap: 10px; max-width: 100%; box-sizing: border-box;
++    padding: 8px 10px 8px 14px; border-radius: 10px;
++    background: var(--chvd-surface-hi); border: var(--chvd-stroke) solid var(--chvd-warn);
++    box-shadow: var(--chvd-shadow-float);
++    font-family: var(--chvd-sans-display); font-size: 13px; color: var(--chvd-ink);
++}
++.rengine-missing-msg { flex: 1; }
+ .rsigbanner-x { border: none; background: var(--chvd-surface-hi); color: var(--chvd-ink-muted); border-radius: 50%; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: var(--chvd-shadow-float); }
+ .mdrawer .bm-acts { display: flex; gap: 4px; padding: 8px 10px; border-bottom: var(--chvd-stroke) solid var(--chvd-border-soft); flex-wrap: wrap; }
+ .mdrawer .bm-tree { flex: 1; min-height: 0; overflow: auto; padding: 6px 0; }
+diff --git a/src/ChuvadiReader.Ui/wwwroot/js/reader.js b/src/ChuvadiReader.Ui/wwwroot/js/reader.js
+index 01c13bba..77cb7c78 100644
+--- a/src/ChuvadiReader.Ui/wwwroot/js/reader.js
++++ b/src/ChuvadiReader.Ui/wwwroot/js/reader.js
+@@ -211,6 +211,14 @@ function bindKeyHandler() {
+         }
+         if (e.altKey || e.metaKey || e.ctrlKey) return;
+ 
++        // D-264 (1): Del or Backspace removes the selected mark (Ctrl+Z brings it back). Never from a text box or field:
++        // the checks above already returned for those, so Backspace still edits a text box's words.
++        if ((e.key === 'Delete' || e.key === 'Backspace') && document.querySelector('.mk-layer .sel')) {
++            e.preventDefault();
++            invoke('DeleteSelectedMark');
++            return;
++        }
++
+         // Below here are bare navigation keys; don't steal them from focused controls.
+         if (tag === 'BUTTON' || tag === 'A' || tag === 'SELECT') return;
+ 
+diff --git a/tests/ChuvadiReader.Hosting.Tests/EngineEndedOnPurposeTests.cs b/tests/ChuvadiReader.Hosting.Tests/EngineEndedOnPurposeTests.cs
+new file mode 100644
+index 00000000..9e870e6c
+--- /dev/null
++++ b/tests/ChuvadiReader.Hosting.Tests/EngineEndedOnPurposeTests.cs
+@@ -0,0 +1,107 @@
++using ChuvadiReader.Core.Engine;
++using ChuvadiReader.Core.Reader;
++using ChuvadiReader.Hosting.Engine;
++using ChuvadiReader.Platform;
++using Xunit;
++using Path = System.IO.Path;
++
++namespace ChuvadiReader.Hosting.Tests;
++
++/// <summary>D-263 (1), Web's reload finding: a page reload ends the old connection's scope, and with it that scope's
++/// engine, sometimes while one of its requests is still in the engine. That engine was ended on purpose, so it is no
++/// death: nothing is counted against the file (W-17 would refuse a good file after two), no Died event, no back-off,
++/// and the request ends as cancelled, not as "This file stopped the reader".</summary>
++[Collection("Engine")]
++public class EngineEndedOnPurposeTests
++{
++    private static ProcessParseEngineHost Host()
++    {
++        var here = AppContext.BaseDirectory;
++        var config = new DirectoryInfo(here).Parent!.Name;
++        var root = Path.GetFullPath(Path.Combine(here, "..", "..", "..", "..", ".."));
++        var host = new ProcessParseEngineHost(Path.Combine(root, "src", "ChuvadiReader.Engine", "bin", config, "net10.0"));
++        Assert.True(host.HasEngine);
++        host.Environment["CHVD_ENGINE_TESTS"] = "1";
++        return host;
++    }
++
++    private static byte[] Spin(int ms) =>
++        System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new TestRequest(ms), typeof(TestRequest), EngineJson.Default);
++
++    private static async Task InEngine(EngineConnection engine, int before)
++    {
++        for (var i = 0; i < 500 && engine.Requests == before; i++) await Task.Delay(10);
++        Assert.Equal(before + 1, engine.Requests);
++        await Task.Delay(150);   // well inside the request
++    }
++
++    [Theory]
++    [InlineData("view")]
++    [InlineData("tool")]
++    public async Task An_engine_ended_by_its_owner_mid_request_is_not_a_death(string purpose)
++    {
++        var ledger = new EngineLedger();
++        var deaths = 0;
++        ledger.Died += _ => Interlocked.Increment(ref deaths);
++        var host = Host();
++        var path = Path.Combine(Path.GetTempPath(), $"large-format-{Guid.NewGuid():N}.pdf");
++        var engine = new EngineConnection(host, host.Profile.Limits with { Purpose = purpose }, ledger);
++        await engine.SendAsync(EngineWire.Ping, [], TimeSpan.FromSeconds(30), null);   // started
++
++        var before = engine.Requests;
++        var reading = engine.SendAsync(EngineWire.TestSpin, Spin(20_000), TimeSpan.FromSeconds(60), "large-format.pdf", path: path);
++        await InEngine(engine, before);
++        engine.Dispose();   // the reload: the old scope goes, its engine with it
++
++        var ex = await Assert.ThrowsAnyAsync<Exception>(() => reading);
++        Assert.IsNotType<EngineStoppedException>(ex);
++        Assert.True(ex is OperationCanceledException or ObjectDisposedException, ex.GetType().Name);
++        Assert.Equal(0, ledger.StopsOf(path));
++        Assert.False(ledger.IsRefused(path));
++        Assert.Equal(0, Volatile.Read(ref deaths));
++        Assert.Equal(0, engine.Stops);
++    }
++
++    [Fact]
++    public async Task Twice_ended_on_purpose_the_file_still_opens()
++    {
++        var ledger = new EngineLedger();
++        var host = Host();
++        var path = Path.Combine(Path.GetTempPath(), $"large-format-{Guid.NewGuid():N}.pdf");
++        File.WriteAllBytes(path, [.. "%PDF-1.4 a good file"u8]);   // a fingerprint, so a second death would refuse it
++        for (var i = 0; i < 2; i++)
++        {
++            var engine = new EngineConnection(host, host.Profile.Limits, ledger);
++            await engine.SendAsync(EngineWire.Ping, [], TimeSpan.FromSeconds(30), null);
++            var before = engine.Requests;
++            var reading = engine.SendAsync(EngineWire.TestSpin, Spin(20_000), TimeSpan.FromSeconds(60), "large-format.pdf", path: path);
++            await InEngine(engine, before);
++            engine.Dispose();
++            await Assert.ThrowsAnyAsync<Exception>(() => reading);
++        }
++
++        using var next = new EngineConnection(host, host.Profile.Limits, ledger);
++        Assert.False(ledger.IsRefused(path));
++        await next.SendAsync(EngineWire.Ping, [], TimeSpan.FromSeconds(30), "large-format.pdf", path: path);   // not refused
++    }
++
++    [Fact]
++    public async Task Real_crashes_are_still_deaths_and_two_refuse_the_file()
++    {
++        var ledger = new EngineLedger();
++        var host = Host();
++        var path = Path.Combine(Path.GetTempPath(), $"crash-{Guid.NewGuid():N}.pdf");
++        File.WriteAllBytes(path, [.. "%PDF-1.4 a bad file"u8]);
++        using var engine = new EngineConnection(host, host.Profile.Limits, ledger);
++        for (var i = 1; i <= 2; i++)
++        {
++            await Assert.ThrowsAsync<EngineStoppedException>(() =>
++                engine.SendAsync(EngineWire.TestCrash, Spin(0), TimeSpan.FromSeconds(30), "crash.pdf", path: path));
++            Assert.Equal(i, ledger.StopsOf(path));
++        }
++
++        for (var i = 0; i < 100 && !ledger.IsRefused(path); i++) await Task.Delay(20);   // the refusal is written off the request's thread
++        Assert.True(ledger.IsRefused(path));
++        Assert.Equal(2, engine.Stops);
++    }
++}
+diff --git a/tests/ChuvadiReader.Hosting.Tests/EngineMissingNoticeTests.cs b/tests/ChuvadiReader.Hosting.Tests/EngineMissingNoticeTests.cs
+new file mode 100644
+index 00000000..0a7231c4
+--- /dev/null
++++ b/tests/ChuvadiReader.Hosting.Tests/EngineMissingNoticeTests.cs
+@@ -0,0 +1,90 @@
++using ChuvadiReader.Core.Engine;
++using ChuvadiReader.Hosting.Engine;
++using ChuvadiReader.Platform;
++using Microsoft.Extensions.DependencyInjection;
++using Xunit;
++using Path = System.IO.Path;
++
++namespace ChuvadiReader.Hosting.Tests;
++
++/// <summary>Arun's decision (22 Dec, option B): when the engine is missing on Windows or Linux, Chuvadi reads in the
++/// app and says so once ("Chuvadi's protected reader is missing…"). Not for hosts without an engine step, not for the
++/// portal, and not when CHVD_NO_ENGINE=1 asks to read in the app.</summary>
++public class EngineMissingNoticeTests
++{
++    private sealed class Host(bool missing) : IParseEngineHost
++    {
++        public bool HasEngine => !missing;
++
++        public bool EngineMissing => missing;
++
++        public Task<IEngineProcess> StartAsync(EngineStart start, CancellationToken ct = default) => throw new NotSupportedException();
++    }
++
++    private static string EmptyFolder()
++    {
++        var dir = Path.Combine(Path.GetTempPath(), "chvd-no-engine-" + Guid.NewGuid().ToString("N"));
++        Directory.CreateDirectory(dir);
++        return dir;
++    }
++
++    [Fact]
++    public void A_desktop_host_with_no_engine_beside_it_says_the_engine_is_missing()
++    {
++        var host = new ProcessParseEngineHost(EmptyFolder());
++        Assert.False(host.HasEngine);
++        Assert.True(host.EngineMissing);
++    }
++
++    [Fact]
++    public void The_portal_never_says_so_to_the_reader()
++    {
++        var host = new ProcessParseEngineHost(EmptyFolder()) { Profile = EngineProfile.Portal };
++        Assert.False(host.EngineMissing);
++    }
++
++    [Fact]
++    public void A_host_without_an_engine_step_reads_in_the_app_without_a_bar()
++    {
++        IParseEngineHost host = new NoParseEngineHost();
++        Assert.False(host.EngineMissing);
++        Assert.False(new EngineMissingNotice(host).ShowsOn("t1"));
++    }
++
++    [Fact]
++    public void The_bar_shows_on_the_first_document_only()
++    {
++        var notice = new EngineMissingNotice(new Host(missing: true));
++        Assert.True(notice.ShowsOn("t1"));
++        Assert.False(notice.ShowsOn("t2"));
++        Assert.True(notice.ShowsOn("t1"));   // the same tab keeps it on each render
++    }
++
++    [Fact]
++    public void Hidden_it_stays_hidden_for_the_run()
++    {
++        var notice = new EngineMissingNotice(new Host(missing: true));
++        Assert.True(notice.ShowsOn("t1"));
++        notice.Hide();
++        Assert.False(notice.ShowsOn("t1"));
++        Assert.False(notice.ShowsOn("t2"));
++    }
++
++    [Fact]
++    public void No_bar_when_the_engine_is_there()
++    {
++        Assert.False(new EngineMissingNotice(new Host(missing: false)).ShowsOn("t1"));
++    }
++
++    [Fact]
++    public void One_notice_per_app_from_the_kit()
++    {
++        var services = new ServiceCollection();
++        services.AddChuvadiReader(AppStateLifetime.Process);
++        using var sp = services.BuildServiceProvider();
++        var a = sp.GetRequiredService<EngineMissingNotice>();
++        var b = sp.GetRequiredService<EngineMissingNotice>();
++        Assert.Same(a, b);
++        Assert.False(a.ShowsOn("t1"));   // the kit's default host has no engine step
++    }
++}
+diff --git a/tests/ChuvadiReader.Hosting.Tests/MarkDeleteKeyTests.cs b/tests/ChuvadiReader.Hosting.Tests/MarkDeleteKeyTests.cs
+new file mode 100644
+index 00000000..15c6ee3b
+--- /dev/null
++++ b/tests/ChuvadiReader.Hosting.Tests/MarkDeleteKeyTests.cs
+@@ -0,0 +1,45 @@
++using Xunit;
++using Path = System.IO.Path;
++
++namespace ChuvadiReader.Hosting.Tests;
++
++/// <summary>D-264 (1), Windows Test: in Mark, Del or Backspace removes the selected mark (Ctrl+Z brings it back), never
++/// while the focus is in a text box or field. The keys are read by reader.js after its text-field guard; the Reader
++/// removes the mark with an undo step, as the card's Delete does.</summary>
++public class MarkDeleteKeyTests
++{
++    private static string Ui(params string[] path) => File.ReadAllText(Path.Combine([AppContext.BaseDirectory, "UiSources", .. path]));
++
++    private static string ReaderJs()
++    {
++        var here = AppContext.BaseDirectory;
++        var root = Path.GetFullPath(Path.Combine(here, "..", "..", "..", "..", ".."));
++        return File.ReadAllText(Path.Combine(root, "src", "ChuvadiReader.Ui", "wwwroot", "js", "reader.js"));
++    }
++
++    [Fact]
++    public void Delete_and_Backspace_reach_the_Reader_only_after_the_text_field_guard()
++    {
++        var js = ReaderJs();
++        var guard = js.IndexOf("if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target && e.target.isContentEditable)) return;", StringComparison.Ordinal);
++        var focus = js.IndexOf("if (at === 'INPUT' || at === 'TEXTAREA') return;", StringComparison.Ordinal);
++        var del = js.IndexOf("(e.key === 'Delete' || e.key === 'Backspace') && document.querySelector('.mk-layer .sel')", StringComparison.Ordinal);
++        Assert.True(guard > 0 && focus > 0 && del > 0, "the guard or the Delete key is missing");
++        Assert.True(del > guard && del > focus, "Delete must be read after the text-field guard, so Backspace still edits a text box");
++        Assert.Contains("invoke('DeleteSelectedMark')", js[del..(del + 200)]);
++    }
++
++    [Fact]
++    public void The_Reader_removes_the_selected_mark_with_an_undo_step()
++    {
++        var razor = Ui("Pages", "Reader.razor");
++        var at = razor.IndexOf("public void DeleteSelectedMark()", StringComparison.Ordinal);
++        Assert.True(at > 0);
++        var body = razor[at..(at + 600)];
++        Assert.Contains("if (!_markup) return;", body);
++        Assert.Contains("MkSnap(); RemoveSelectedText();", body);
++        Assert.Contains("MkSnap(); RemoveSelectedShape();", body);
++        Assert.Contains("MkSnap(); RemoveSelectedImage();", body);
++        Assert.Contains("[JSInvokable]", razor[(at - 300)..at]);
++    }
++}
+diff --git a/tests/ChuvadiReader.Hosting.Tests/MeasureWordsTests.cs b/tests/ChuvadiReader.Hosting.Tests/MeasureWordsTests.cs
+new file mode 100644
+index 00000000..39e3d264
+--- /dev/null
++++ b/tests/ChuvadiReader.Hosting.Tests/MeasureWordsTests.cs
+@@ -0,0 +1,19 @@
++using Xunit;
++using Path = System.IO.Path;
++
++namespace ChuvadiReader.Hosting.Tests;
++
++/// <summary>D-263 (2), Windows Test's finding: Measure takes two clicks, not a drag, so its card says so. Arun chose the
++/// words (a): "Click two points on the page to measure." Dragging is not added.</summary>
++public class MeasureWordsTests
++{
++    private static string Ui(params string[] path) => File.ReadAllText(Path.Combine([AppContext.BaseDirectory, "UiSources", .. path]));
++
++    [Fact]
++    public void The_measure_card_says_click_two_points()
++    {
++        var card = Ui("Components", "Cards", "MeasureCard.razor");
++        Assert.Contains("Click two points on the page to measure.", card);
++        Assert.DoesNotContain("Drag across the page", card);
++    }
++}
+diff --git a/tests/ChuvadiReader.Hosting.Tests/TypedRegistrationTests.cs b/tests/ChuvadiReader.Hosting.Tests/TypedRegistrationTests.cs
+index e44d8b53..1f0b68db 100644
+--- a/tests/ChuvadiReader.Hosting.Tests/TypedRegistrationTests.cs
++++ b/tests/ChuvadiReader.Hosting.Tests/TypedRegistrationTests.cs
+@@ -35,6 +35,7 @@ public sealed class TypedRegistrationTests
+         "IViewEngine = EngineViews",
+         "IJobEngine = EngineJobRunner",
+         "TabsService = TabsService",
++        "EngineMissingNotice = EngineMissingNotice",
+         "PdfToolsService = PdfToolsService",
+         "BenchComposer = BenchComposer",
+         "BenchService = BenchService",
+diff --git a/tests/ChuvadiReader.Tests/CopyAllHiddenTests.cs b/tests/ChuvadiReader.Tests/CopyAllHiddenTests.cs
+new file mode 100644
+index 00000000..2e2a5f79
+--- /dev/null
++++ b/tests/ChuvadiReader.Tests/CopyAllHiddenTests.cs
+@@ -0,0 +1,35 @@
++using ChuvadiReader.Core.Documents;
++using Xunit;
++
++namespace ChuvadiReader.Tests;
++
++/// <summary>D-264 (2), Windows Test: Excel's Copy all keeps copying everything the file holds, hidden rows, columns and
++/// sheets included, and its message says that hidden parts were copied. A workbook with nothing hidden says what it
++/// always said.</summary>
++public sealed class CopyAllHiddenTests
++{
++    private static WorkbookView Load(string name) =>
++        new XlsxViewService { Culture = System.Globalization.CultureInfo.GetCultureInfo("en-IN") }
++            .Load(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Office", name));
++
++    [Fact]
++    public void Copy_all_takes_the_hidden_parts_and_says_so()
++    {
++        var book = Load("layout.xlsx");
++        var text = book.ToText();
++        Assert.Contains("in a hidden row", text);
++        Assert.Contains("in a hidden column", text);
++        Assert.Contains("Secret", text);   // a hidden sheet's name, with its cells
++        Assert.True(book.HasHiddenParts);
++        Assert.Equal(WorkbookView.CopiedAllWithHidden, book.CopiedAllMessage);
++        Assert.Equal("Copied all text, hidden rows, columns and sheets included", book.CopiedAllMessage);
++    }
++
++    [Fact]
++    public void A_workbook_with_nothing_hidden_says_copied_all_text()
++    {
++        var book = new WorkbookView([new SheetView("Plain", 1, 1, 1, 1, [], new Dictionary<int, double>(), 0, 0)]);
++        Assert.False(book.HasHiddenParts);
++        Assert.Equal("Copied all text", book.CopiedAllMessage);
++    }
++}
+diff --git a/tests/ChuvadiReader.Tests/PdfPasswordTabTests.cs b/tests/ChuvadiReader.Tests/PdfPasswordTabTests.cs
+index fd6fd40e..208b2e03 100644
+--- a/tests/ChuvadiReader.Tests/PdfPasswordTabTests.cs
++++ b/tests/ChuvadiReader.Tests/PdfPasswordTabTests.cs
+@@ -92,8 +92,10 @@ public class DamagedPdfTabTests
+         Assert.Equal(1, copy.Session!.Document.PageCount);
+     }
+ 
++    // AT-56 (lean (a), 24 Dec): this was "An_empty_file_is_reported_as_damaged". An empty file can't be rebuilt, so
++    // it now says it is empty and offers no repair; the library's text stays under Details.
+     [Fact]
+-    public async Task An_empty_file_is_reported_as_damaged()
++    public async Task An_empty_file_says_it_is_empty_not_damaged()
+     {
+         var path = TestPdf.TempOutput();
+         File.WriteAllBytes(path, []);
+@@ -101,8 +103,69 @@ public class DamagedPdfTabTests
+         var tabs = new TabsService(new ChuvadiPdfReader(), new MemoryStorage());
+         var tab = await tabs.OpenAsync(path, Path.GetFileName(path), DocumentFormat.Pdf);
+ 
+-        Assert.True(tab.IsDamaged);
+-        Assert.Equal("This PDF is damaged", tab.Error);
++        Assert.False(tab.IsDamaged);
++        Assert.Equal(TabsService.EmptyFile, tab.Error);
+         Assert.Contains("startxref", tab.ErrorDetail);
+     }
++
++    [Fact]
++    public async Task Random_bytes_say_they_are_not_a_pdf()
++    {
++        var path = TestPdf.TempOutput();
++        var junk = new byte[40 * 1024];
++        new Random(56).NextBytes(junk);
++        for (var i = 0; i + 4 < junk.Length; i++) if (junk[i] == (byte)'%') junk[i] = 0;   // no "%PDF-" by chance
++        File.WriteAllBytes(path, junk);
++
++        var tabs = new TabsService(new ChuvadiPdfReader(), new MemoryStorage());
++        var tab = await tabs.OpenAsync(path, Path.GetFileName(path), DocumentFormat.Pdf);
++
++        Assert.Null(tab.Session);
++        Assert.False(tab.IsDamaged);
++        Assert.Equal(TabsService.NotAPdf, tab.Error);
++        Assert.False(string.IsNullOrEmpty(tab.ErrorDetail));
++    }
++
++    [Fact]
++    public async Task A_truncated_pdf_is_still_damaged_and_offers_repair()
++    {
++        var full = File.ReadAllBytes(TestPdf.TextPage("Page"));
++        var path = TestPdf.TempOutput();
++        File.WriteAllBytes(path, full[..(full.Length / 3)]);
++
++        var tabs = new TabsService(new ChuvadiPdfReader(), new MemoryStorage());
++        var tab = await tabs.OpenAsync(path, Path.GetFileName(path), DocumentFormat.Pdf);
++
++        if (tab.Session is null)
++        {
++            Assert.True(tab.IsDamaged);
++            Assert.Equal("This PDF is damaged", tab.Error);
++        }
++    }
++
++    [Theory]
++    [InlineData("", "Empty")]
++    [InlineData("hello", "NotPdf")]
++    [InlineData("%PDF-1.7\n", "Pdf")]
++    [InlineData("junk before the header %PDF-1.4\n", "Pdf")]
++    public void The_file_shape_reads_the_first_kilobyte(string text, string expected)
++    {
++        var path = TestPdf.TempOutput();
++        File.WriteAllText(path, text.Replace("\\n", "\n"), System.Text.Encoding.Latin1);
++        Assert.Equal(expected, TabsService.FileShapeOf(path).ToString());
++    }
++
++    [Fact]
++    public void A_header_past_the_first_kilobyte_is_not_a_pdf()
++    {
++        var path = TestPdf.TempOutput();
++        File.WriteAllText(path, new string('x', 1100) + "%PDF-1.4\n", System.Text.Encoding.Latin1);
++        Assert.Equal("NotPdf", TabsService.FileShapeOf(path).ToString());
++    }
++
++    [Fact]
++    public void A_file_that_cannot_be_read_counts_as_a_pdf_so_the_open_answers()
++    {
++        Assert.Equal("Pdf", TabsService.FileShapeOf(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))).ToString());
++    }
+ }

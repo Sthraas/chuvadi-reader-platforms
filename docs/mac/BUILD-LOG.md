@@ -976,3 +976,8 @@ out.
     default passes). macos-15-intel still running.
   - macos-15-intel also 0 failed. **75c5f853 (patch 49, engine on) is green on all four runners**; the app was handed
     out. It is the head for Mac Test.
+- **25 Dec, 07:22 IST — patch 50 tried early (not merged).** `platform/foundation-pr50` 9d20ee63 is on pr49: the
+  missing-engine bar (piece 1), empty files and non-PDFs say what they are (piece 2, AT-56), an engine ended with its
+  owner mid-request is no death (piece 3), Measure's wording (piece 4). Its diff over pr49 is
+  `docs/mac/trial-patch-50.patch`, tried with the engine on (default). Started once Mac Test's run 51690498528 had
+  finished, so as not to compete for arm64 runners.
