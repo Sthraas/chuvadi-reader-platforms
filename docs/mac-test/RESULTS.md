@@ -130,6 +130,7 @@ Target **75c5f8531ed7f58bfa79a1368875d99e91059d6b** (Mac's patch 49 head, engine
 - only=shared 51705157989 (07:24 IST): **nothing ran** — the xcode-27 build job got no runner. Next tries at quiet hours (~02:00 / ~05:30 IST), or sooner if macOS jobs are visibly getting runners.
 - only=shared 51728201736 (10:28 IST): **15-Intel 10 cases, 9 pass + M-27 info = baseline**, no crash reports (Intel P26 pass: tally 20 pass / 3 fail). macos-latest (26) and macos-15 not acquired.
 - only=all 51735957668 (11:30 IST): **macOS 15 (macos-15 acquired) 17 cases, 14 pass + 3 info (env, T4.12b, T2 startup) = baseline**; T2: no launch without a first frame, the page shown in every launch with a PDF. **15-Intel 13 pass + 3 info + 1 fail: T4.0 — ⌘K worked before and after a click, but ⌘O showed no Open panel within the 2.5 s wait** (the File menu title is highlighted in the shot, so the key reached the menu). It passed on macOS 15 in this run and on Intel on every earlier build. Not yet called an app bug: the case now polls up to 10 s and records when the panel comes (harness 97a07891); the next `all` run (needed anyway for macOS 26) will show whether it's a slow panel or none — if none, it becomes M-37. No crash reports. macos-latest (26) not acquired.
+- only=m30 51744154416 (12:33 IST): **15-Intel bisect 12/12**, no crash reports. macOS 26 and 15 not acquired. Next: `all` again (macOS 26 + the Intel T4.0 re-check with the 10 s wait).
 
 ### D-261 (25 Dec, 00:56 IST) — patch 49 merged (Reader main b3edb68)
 
