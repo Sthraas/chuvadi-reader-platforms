@@ -836,15 +836,20 @@ def t4_0():
     s2 = shot("kbd-after-click-cmdk")
     drive("key", "escape")
     drive("key", "cmd+o")
-    time.sleep(2.5)
+    # the Open panel is its own window ("Open a document", layer 8) — counting only layer-0 windows was my bug until 10 Nov.
+    # Poll for up to 10 s and record when it came (a fixed 2.5 s wait missed a slow panel on the Intel VM, 25 Dec).
+    t0, panel, panel_at = time.time(), False, None
+    while time.time() - t0 < 10:
+        time.sleep(0.5)
+        _, wins = drive("windows")
+        if any(l.startswith(NAME + "\t") and "Open a document" in l for l in wins.splitlines()):
+            panel, panel_at = True, round(time.time() - t0, 1)
+            break
     sc = screen("kbd-after-cmdo")
-    _, wins = drive("windows")
-    # the Open panel is its own window ("Open a document", layer 8) — counting only layer-0 windows was my bug until 10 Nov
-    panel = any(l.startswith(NAME + "\t") and "Open a document" in l for l in wins.splitlines())
-    ev_focus = {"last_click": "an empty spot low in the page, then ⌘K and Esc, then ⌘O"}
+    ev_focus = {"last_click": "an empty spot low in the page, then ⌘K and Esc, then ⌘O", "panel_after_s": panel_at}
     drive("key", "escape")
     record("T4.0 keyboard reaches the app at launch", "pass" if opened_without_click and panel else "fail",
-           f"⌘K before any click opens the bar={opened_without_click}; after a click={opened_after_click}; ⌘O opens a panel={panel}",
+           f"⌘K before any click opens the bar={opened_without_click}; after a click={opened_after_click}; ⌘O opens a panel={panel} (after {panel_at} s)",
            shots=[s1, s2, sc], windows=wins, **ev_focus)
     quit_app()
 
