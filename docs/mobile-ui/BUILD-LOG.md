@@ -1339,3 +1339,5 @@ Evidence:
   device run. **AT-54:** my F-03k cross-check (first key only after the keyboard attaches) gave 0 doublings in 2, so Android test now names the
   emulator's `input text` path as the likely cause; it stays open for the device run. D-266 (4): dragging several selected pages together in
   Arrange (patch 51 or later). Check it by finger when it lands (my Arrange tools: pageop.py, backorder.py).
+- 25 Dec, 15:48: Android test round 34d (trial on my 31fe17b8): **R-01s verified**: the cannot-show page's buttons are 44 px on touch on
+  the emulators (were 32–33 px). AT-58 (0-byte Save as) reproduces 4/4. That belongs to Android host / Foundation. Patch 50 still not merged.
