@@ -126,6 +126,7 @@ Reader coordinator, 12:42 IST: patch 48 merged into Reader main as a14b137 (PR #
 
 Target **75c5f8531ed7f58bfa79a1368875d99e91059d6b** (Mac's patch 49 head, engine on; Mac build 51652554842 green on all four). macOS 26 legs on the `macos-latest` label (= macos-26-arm64, 26.7.3) via `runner26`; macOS 15 on `macos-15`.
 - only=p49 51670935193 (03:28 IST 25 Dec, runner26=macos-latest): **nothing ran** — the xcode-27 build job got no runner. Next try ~05:30 IST.
+- only=p49 51690498528 (05:31 IST, runner26=macos-latest): **macOS 26 (macos-latest = macos-26-arm64, 26.7.3) and 15-Intel all 10 pass** — engine on (one engine, one app process, page drawn, none after Quit); **N-9 (b)** notes.txt 'Plain' and notes.md 'Notes' fill Find after a double-click; **AT-55** page 500 before Home (Home's card 'Page 500 of 500'), page 500 again after coming back through the tab; ten files 6/6; M-36 6/6; WT-40 2/2; M-34 3/3; rails 250/250; P29; P26. macOS 26 P26 control step '0 shapes' = the known M-34 remainder, unchanged. Intel P26 pass (tally 19 pass / 3 fail). No crash reports. macos-15 not acquired.
 
 ### D-261 (25 Dec, 00:56 IST) — patch 49 merged (Reader main b3edb68)
 
