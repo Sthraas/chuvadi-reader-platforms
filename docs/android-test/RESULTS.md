@@ -987,3 +987,11 @@ Setup on page 5 on all four (the new check). D-07b: phone-36 FAIL (wide → page
   kept `zephyrine`.
 - **F-03 FAIL on tablet-36 (`zzephyrine`):** the usual first Find, typing 1.5 s after opening without waiting for the keyboard. F-03r 6/6 clean on both.
 - Supports Mobile UI's reading (AT-54.md) that the doubling comes from the emulator's first injected key beating the keyboard's connection. Details in BUGS.
+
+## Round 34c (run 51722790097): proving two new checks on the round 34 build (c5c0f8fc) — robust + saves SV-39 on phone-36 + tablet-36
+- **SV-39 (AT-58) reproduces the bug 2 of 2:** a new file, an empty text box, Save as new PDF → the picker opens and `sv-nothing-edited.pdf` is left at
+  **0 bytes** with no message, on the phone and the tablet. My first version recorded n/a because it looked for "Nothing to save" on the card, but the card
+  up is the text box's own; fixed: SV-39 now judges the 0-byte file alone.
+- **R-01s (cannot-show page buttons ≥ 44 px) FAIL as expected:** Try to repair and Close this tab are 32 px (phone) / 33 px (tablet) high on all four
+  damaged-file pages. Mobile UI's 6ced0179 makes them 44 px; known pending item, closes when Android pins it.
+- R-01a FAIL as expected (AT-56, patch 50 not pinned). Everything else PASS.

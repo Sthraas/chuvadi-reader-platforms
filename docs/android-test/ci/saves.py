@@ -2590,10 +2590,10 @@ def sv39_at58_nothing_to_save():
     empty = [f for f, z in sizes.items() if z == "0"]
     said = " ".join(s["app_says"] or [])
     shot("sv39-at58")
-    R.check("SV-39 AT-58 Save as with nothing to save leaves no 0-byte file and says nothing was saved",
-            not empty and (not s["files"] or bool(re.search(r"nothing", said, re.I))) if nothing
-            else "n/a: the card didn't say Nothing to save (recorded)",
-            {"card": card, "nothing_to_save": nothing, "picker": s["picker"], "files": sizes, "app_says": s["app_says"]})
+    # R34c: the card up is the text box's own card, so "Nothing to save" isn't on it; a 0-byte file is wrong whatever the card says.
+    R.check("SV-39 AT-58 Save as with an empty text box leaves no 0-byte file (and says so if nothing was saved)",
+            not empty and (bool(s["files"]) or bool(re.search(r"nothing", said, re.I))),
+            {"card": card, "nothing_to_save_on_card": nothing, "picker": s["picker"], "files": sizes, "app_says": s["app_says"]})
     for f in empty:                     # don't leave it for later cases to trip over
         sh(f"rm -f '{f}'")
 

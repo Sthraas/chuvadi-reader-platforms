@@ -1256,6 +1256,7 @@ reset the page. **Next:** round 32b re-runs the window suite on tablet-35 and re
 
 
 ## AT-58 · S3 · Android host + Foundation (Save as with nothing to save) · **open: for Android and Foundation (lean below)** — R33 (run 51657283678), tablet-36, SV-21e
+- **R34c (run 51722790097, the round 34 build): reproduced 2 of 2, phone-36 and tablet-36** with SV-39 (a new file, an empty text box, Save as new PDF): the picker opened, `Download/sv-nothing-edited.pdf` was left at **0 bytes**, and the app said nothing. So it isn't tablet-only or tied to the locked file. SV-39 judges the fix in every round.
 - **What I saw:** on the unlocked `sv-locked.pdf`, the Marks card read "1 text · 0 shapes · 0 images — **Nothing to save** — no redactions,
   shapes, images or text." (the text box had no words: that part was my step, now checked and retried). Pressing **Save as new PDF** still
   opened Android's file picker. The picker made `Download/sv-locked-edited.pdf`, and the app then wrote **nothing**: the file is **0 bytes**,
