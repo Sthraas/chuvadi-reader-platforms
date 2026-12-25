@@ -1159,3 +1159,6 @@
 /* D-225 (1): a held control looks off but still answers a press with the reason (D-187); the chip of a setting left out. */
 .bt.held, .desk-menu button.held { opacity: 0.38; cursor: default; }
 .desk-wm.held { opacity: 0.45; text-decoration: line-through; }
+
+/* D-266 (4): the Crop card's warning that cropped-out content stays in the file. */
+.crop-warn { display: flex; gap: 6px; align-items: flex-start; color: var(--chvd-ink); background: var(--chvd-surface-hi); border-inline-start: 3px solid var(--chvd-warn); padding: 6px 8px; border-radius: 4px; }

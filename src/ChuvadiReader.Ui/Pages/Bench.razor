@@ -578,7 +578,7 @@
                     <span style="flex:1"></span>
                     <button class="primary" @onclick="() => ApplyWatermark(wmId)">Set watermark</button>
                 </div>
-                <p class="modal-note">Applied to this desk's pages when you Bind or Lift.</p>
+                <p class="modal-note">Applied to this desk's pages whenever they're saved: Bind, Lift, Scatter and pictures alike.</p>
             </div>
         </div>
     }
@@ -1059,6 +1059,8 @@
                     <button @onclick="CancelCrop" aria-label="Close"><Icon Name="x" Size="16" /></button>
                 </div>
                 <p class="modal-note">Drag a rectangle over the page to mark the area, then pick how to apply it. Baked in at Bind; drag again to redraw.</p>
+                @* D-266 (4), Windows Test: Crop hides content from view; it doesn't remove it. *@
+                <p class="modal-note crop-warn" role="note"><Icon Name="warning" Size="12" /> What you crop out is hidden, not removed: it stays in the new PDF and can still be found or copied. To remove private details, use Protect › Redact.</p>
                 <div class="crop-stage-wrap">
                     <div class="crop-stage">
                         @if (_cropThumb is { } t)
@@ -1431,7 +1433,7 @@
     {
         if (Guid.TryParse(pageId, out var pg) && Guid.TryParse(deskId, out var d))
         {
-            BenchSvc.MovePage(pg, d, index);
+            BenchSvc.MovePageOrSelection(pg, d, index);   // D-266 (4): a selected page brings the other selected pages
         }
     }
 
@@ -1931,7 +1933,9 @@
         }
         else if (!ctrl && !alt && key is "r" or "R" && active is { } sr)
         {
-            BenchSvc.RotateSelected(sr, clockwise: !shift);
+            // D-266 (4): R turns the selected pages only; with none selected it says how, and turns nothing.
+            if (BenchSvc.SelectedInDesk(sr) == 0) { _status = $"Select the pages to turn first ({Platform.Keys.Format("Ctrl A")} selects the whole desk)."; _error = false; }
+            else BenchSvc.RotateSelected(sr, clockwise: !shift);
         }
         else if (!ctrl && !alt && key is "Delete" or "Backspace")
         {

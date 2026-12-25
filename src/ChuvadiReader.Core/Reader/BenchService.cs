@@ -444,10 +444,12 @@ public sealed class BenchService
             return;
         }
 
+        // D-266 (4), Windows Test: only the selected pages turn. With none selected it did the whole desk, so one stray R
+        // turned every page; now it does nothing (Ctrl A then R still turns them all).
         var targets = desk.Pages.Where(p => _selected.Contains(p.Id)).ToList();
         if (targets.Count == 0)
         {
-            targets = desk.Pages.ToList();
+            return;
         }
 
         var delta = clockwise ? 90 : 270;
@@ -1051,6 +1053,46 @@ public sealed class BenchService
         Raise();
     }
 
+    /// <summary>D-266 (4), Windows Test: a page dragged while it is one of several selected pages takes them all, in
+    /// their order (desk by desk, page by page), to the drop place; a page not selected, or alone, moves by itself as
+    /// before. One step for Ctrl Z.</summary>
+    public void MovePageOrSelection(Guid pageId, Guid toDeskId, int insertIndex)
+    {
+        var to = FindDesk(toDeskId);
+        if (to is null || !_selected.Contains(pageId) || _selected.Count < 2)
+        {
+            MovePage(pageId, toDeskId, insertIndex);
+            return;
+        }
+
+        var moving = _desks.SelectMany(d => d.Pages).Where(p => _selected.Contains(p.Id)).ToList();
+        if (moving.Count < 2)
+        {
+            MovePage(pageId, toDeskId, insertIndex);
+            return;
+        }
+
+        // Where they land: before the first page at or after the drop place that isn't moving (else at the end).
+        var movingIds = moving.Select(p => p.Id).ToHashSet();
+        BenchPage? anchor = null;
+        for (int i = insertIndex < 0 ? to.Pages.Count : insertIndex; i < to.Pages.Count; i++)   // -1: at the end, as Insert
+        {
+            if (!movingIds.Contains(to.Pages[i].Id)) { anchor = to.Pages[i]; break; }
+        }
+
+        var touched = new HashSet<Desk>();
+        foreach (var d in _desks)
+        {
+            if (d.Pages.RemoveAll(p => movingIds.Contains(p.Id)) > 0) touched.Add(d);
+        }
+
+        var at = anchor is null ? to.Pages.Count : to.Pages.IndexOf(anchor);
+        to.Pages.InsertRange(at, moving);
+        touched.Add(to);
+        foreach (var d in touched) AutoNameDesk(d);
+        Raise();
+    }
+
     public void RemovePage(Guid pageId)
     {
         var desk = DeskOf(pageId);
@@ -1492,13 +1534,20 @@ public sealed class BenchService
         }
 
         var newLock = await Task.Run(() => NewFileLockFor(desk.Pages), ct).ConfigureAwait(false);   // D-223
-        var bytes = await _composer.ComposeAsync(desk.Pages, ct, desk.NormalizeSize).ConfigureAwait(false);
-        bytes = ApplyWatermark(bytes, desk, desk.Pages, allComposed: true);
-        bytes = ApplyHeaderFooter(bytes, desk, desk.Pages);
-        bytes = ApplyNumbering(bytes, desk, desk.Pages);
+        var bytes = await StampedAsync(desk, desk.Pages, ct).ConfigureAwait(false);
         bytes = ApplyBookmarks(bytes, desk, desk.Pages);
         ChuvadiReader.Core.Documents.NewFileLock.WriteBytes(outputPath, bytes, newLock, ScratchFiles.IsWorkingCopy(_paths, outputPath));
         LastWriteNote = newLock.NewOwnerPassword ? ChuvadiReader.Core.Documents.SourceLock.NewOwnerNote : null;   // B-39 (D-210)
+    }
+
+    /// <summary>The pages as Bind makes them: composed, then the desk's watermark, header/footer and page numbers. Bind,
+    /// Lift, Scatter and Export all start here (D-266 (2)), so every way of saving gives the same page.</summary>
+    private async Task<byte[]> StampedAsync(Desk desk, IReadOnlyList<BenchPage> pages, CancellationToken ct)
+    {
+        var bytes = await _composer.ComposeAsync(pages, ct, desk.NormalizeSize).ConfigureAwait(false);
+        bytes = ApplyWatermark(bytes, desk, pages, allComposed: true);
+        bytes = ApplyHeaderFooter(bytes, desk, pages);
+        return ApplyNumbering(bytes, desk, pages);
     }
 
     /// <summary>B-39 (D-207, D-210): what the last Bind's file should be told with, on its own line under "Bound →":
@@ -1523,10 +1572,7 @@ public sealed class BenchService
         }
 
         var newLock = await Task.Run(() => NewFileLockFor(selected), ct).ConfigureAwait(false);   // D-223
-        var bytes = await _composer.ComposeAsync(selected, ct, desk.NormalizeSize).ConfigureAwait(false);
-        bytes = ApplyWatermark(bytes, desk, selected, allComposed: true);
-        bytes = ApplyHeaderFooter(bytes, desk, selected);
-        bytes = ApplyNumbering(bytes, desk, selected);
+        var bytes = await StampedAsync(desk, selected, ct).ConfigureAwait(false);
         bytes = ApplyBookmarks(bytes, desk, selected);
         ChuvadiReader.Core.Documents.NewFileLock.WriteBytes(outputPath, bytes, newLock, ScratchFiles.IsWorkingCopy(_paths, outputPath));
     }
@@ -1619,18 +1665,28 @@ public sealed class BenchService
             return 0;
         }
 
-        var width = desk.Pages.Count.ToString().Length;
-        for (var i = 0; i < desk.Pages.Count; i++)
+        // D-266 (2): each page as the desk's Bind makes it (watermark, header/footer and its number of the whole desk),
+        // then one file per page, each with its own page's lock (D-223) as before.
+        var pages = desk.Pages.ToList();
+        var bytes = await StampedAsync(desk, pages, ct).ConfigureAwait(false);
+        var width = pages.Count.ToString().Length;
+        await Task.Run(() =>
         {
-            ct.ThrowIfCancellationRequested();
-            var page = desk.Pages[i];
-            var baseName = page.IsBlank ? "blank" : Path.GetFileNameWithoutExtension(page.SourceName);
-            var fileBase = $"{(i + 1).ToString().PadLeft(width, '0')}_{baseName}";
-            var outPath = ChuvadiReader.Core.Documents.ExportService.UniquePath(folder, fileBase, "pdf");
-            await _composer.ComposeToFileAsync(new[] { page }, outPath, ct, desk.NormalizeSize).ConfigureAwait(false);
-        }
+            using var doc = Chuvadi.Pdf.Documents.PdfDocument.Open(new MemoryStream(bytes, writable: false));
+            for (var i = 0; i < pages.Count; i++)
+            {
+                ct.ThrowIfCancellationRequested();
+                var page = pages[i];
+                var baseName = page.IsBlank ? "blank" : Path.GetFileNameWithoutExtension(page.SourceName);
+                var fileBase = $"{(i + 1).ToString().PadLeft(width, '0')}_{baseName}";
+                var outPath = ChuvadiReader.Core.Documents.ExportService.UniquePath(folder, fileBase, "pdf");
+                var index = i;
+                ChuvadiReader.Core.Documents.NewFileLock.Write(outPath,
+                    output => Chuvadi.Pdf.Operations.PageOperations.ExtractPages(output, doc, index, 1), NewFileLockFor([page]));
+            }
+        }, ct).ConfigureAwait(false);
 
-        return desk.Pages.Count;
+        return pages.Count;
     }
 
     public async Task<int> ExportDeskAsync(
@@ -1658,7 +1714,12 @@ public sealed class BenchService
         var tmp = Path.Combine(ScratchFiles.Folder(_paths), $"chuvadi-bench-{Guid.NewGuid():N}.pdf");
         try
         {
-            await _composer.ComposeToFileAsync(pages, tmp, ct, desk.NormalizeSize, working: true).ConfigureAwait(false);
+            // D-266 (2): the pictures show each page as the desk's Bind makes it (watermark, header/footer, its number of
+            // the whole desk); only the chosen pages are drawn.
+            var all = desk.Pages.ToList();
+            var bytes = await StampedAsync(desk, all, ct).ConfigureAwait(false);
+            if (pages.Count < all.Count) bytes = await Task.Run(() => PagesOf(bytes, pages.Select(p => all.IndexOf(p)).ToArray()), ct).ConfigureAwait(false);
+            ChuvadiReader.Core.Documents.NewFileLock.WriteBytes(tmp, bytes, NewFileLockFor(pages), working: true);
             return await _export.ExportAsync(tmp, folder, format, allPages: true,
                 currentPageIndex: 0, dpi: dpi, baseNameOverride: SafeName(desk.Name), ct: ct).ConfigureAwait(false);
         }
@@ -1666,6 +1727,30 @@ public sealed class BenchService
         {
             try { File.Delete(tmp); }
             catch { }
+        }
+    }
+
+    /// <summary>D-266 (2): only <paramref name="indices"/> of a stamped desk, in that order, from memory (D-207: a locked
+    /// source's pages are decrypted here and must not reach the disk unlocked).</summary>
+    private static byte[] PagesOf(byte[] bytes, int[] indices)
+    {
+        using var doc = Chuvadi.Pdf.Documents.PdfDocument.Open(new MemoryStream(bytes, writable: false));
+        var parts = new List<Chuvadi.Pdf.Documents.PdfDocument>();
+        try
+        {
+            foreach (var i in indices)
+            {
+                var one = new MemoryStream();
+                Chuvadi.Pdf.Operations.PageOperations.ExtractPages(one, doc, i, 1);
+                parts.Add(Chuvadi.Pdf.Documents.PdfDocument.Open(new MemoryStream(one.ToArray(), writable: false)));
+            }
+            using var output = new MemoryStream();
+            Chuvadi.Pdf.Operations.PageOperations.Merge(output, [.. parts]);
+            return output.ToArray();
+        }
+        finally
+        {
+            foreach (var d in parts) d.Dispose();
         }
     }
 

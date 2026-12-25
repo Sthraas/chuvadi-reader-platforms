@@ -2152,3 +2152,26 @@ Checked each against the code as it is now:
   - dragging a selected page moves all the selected pages together (Ctrl Z undoes);
   - R does nothing unless pages are selected (Ctrl A then R still turns them all).
 - **Build:** both solutions build with 0 warnings. Tests: the new and nearby Bench tests 35/35, TemplateDeleteTests 1/1.
+
+### 173. Patch 51, pieces 4 and 5: D-266 (2) every save gives the same page; D-266 (4) Crop warning, drag the selection, R only on a selection (25 Dec)
+- **Piece 4, (2) pictures and scattered pages:**
+  - Bind, Lift, Scatter and Export pages as images now all start from one `StampedAsync`: compose, then watermark, header/footer and page numbers, as Bind always did.
+  - **Scatter** stamps the whole desk, then writes one file per page, each with its own page's lock (D-223) as before (`NewFileLock.Write` + `ExtractPages`).
+  - **Export pages as images** draws the stamped desk. With "only selected", just those pages are kept, from memory (`PagesOf`; D-207: nothing decrypted reaches the disk unlocked), so a page alone is the same picture as among the others: page 2 of 3 is "Page 2 of 3" either way.
+  - Composing still runs in the job engine where the host has one (`ComposeAsync`). The stamps run where Bind's always have.
+  - The watermark card now says "Applied to this desk's pages whenever they're saved: Bind, Lift, Scatter and pictures alike."
+  - Tests: `BenchSameEverySaveTests` (4):
+    - scattered pages carry the watermark and "Page i of 3";
+    - a page's picture alone is byte-identical (SVG) to the same page among all three;
+    - pictures differ from an unstamped desk's;
+    - Bind is unchanged.
+  - **Gap:** no before-run. The new tests sit beside piece 5's API in the same project, so the old service can't be built against them. Before this change Scatter and Export composed without any stamp (`ComposeToFileAsync`); see the removed lines in this commit.
+- **Piece 5, (4) Windows Test's three 04:29 items, as its write-up leans:**
+  - **Crop card:** a note under the instructions, "What you crop out is hidden, not removed: it stays in the new PDF and can still be found or copied. To remove private details, use Protect › Redact." (warning icon, warn border). Real removal stays with redaction, as Windows Test suggested.
+  - **Drag:** dragging a page that is one of several selected pages moves them all, in desk-then-page order, to just before the first page at the drop place that isn't moving (or to the end). This works across desks, and one Ctrl Z puts them back (`MovePageOrSelection`). A page that isn't selected, or a lone selection, moves by itself as before.
+  - **R:** `RotateSelected` turns only selected pages; with none it does nothing (it turned the whole desk). The R key then says "Select the pages to turn first (Ctrl A selects the whole desk)." Ctrl A then R still turns them all, and the touch menu's "Rotate selected (N)" shows only with a selection, as before.
+  - Tests:
+    - `BenchArrangeKeysTests` (5): the selection follows the dragged page; it lands before the drop page in its own order; it moves to another desk and one Ctrl Z restores both desks; an unselected page moves alone; R with nothing selected turns nothing while Ctrl A then R turns all.
+    - `CropWarningTests`: the Crop card's words.
+- **For Windows Test:** these are the behaviours its 04:29 write-up leaned to, so its T7.6 and T7.7 manual text ("dragging moves only the page under the pointer" and "if nothing is selected, R turns every page") change with patch 51.
+- **Build:** both solutions build with 0 warnings. Tests, twice: Core 588/598 (10 skipped), Hosting 252/252, WebUi 61/61, MobileUi 16/16.
