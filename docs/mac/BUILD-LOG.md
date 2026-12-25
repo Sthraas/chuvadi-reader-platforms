@@ -981,3 +981,6 @@ out.
   owner mid-request is no death (piece 3), Measure's wording (piece 4). Its diff over pr49 is
   `docs/mac/trial-patch-50.patch`, tried with the engine on (default). Started once Mac Test's run 51690498528 had
   finished, so as not to compete for arm64 runners.
+  - 08:18 IST. Run 51704884795 (patch 50 trial, engine on): macos-15 and xcode-27 0 failed (Core 566/10 skipped, Mac
+    23; engine on by default passes). macos-26 not run (no arm64 runner); macos-15-intel running. Mac Test's p49 run on
+    75c5f853 passed on macOS 26 and Intel.
