@@ -995,3 +995,7 @@ out.
     xcode-27. Intel re-run still going. Timing of the first open, from the logs: patch 49 Intel picked→tab 0.19 s,
     Ui report at +1.54 s with `reader=1`; patch 50 Intel picked→tab 0.18 s, Ui report at +1.71 s with `reader=0`. The
     harness takes one snapshot per tab, so one run cannot say how long the first page actually took.
+  - 10:19 IST. Intel re-run: **0 failed**, M-16 first PDF passed (`reader=1` at +1.60 s). So the earlier miss was
+    timing on the slow VM, once in two Intel runs. **Patch 50 is green on all four runners with the engine on**; ready
+    to take in when it merges. Harness note: the M-16 check takes one Ui snapshot 1.5 s after each tab; if it misses
+    again I make it wait for `reader=1` with the time measured, so a real slow first open would show as a number.
