@@ -1357,3 +1357,8 @@ recovery UI steps 12/12.) Full UI pass and CI follow.
   29, 37b, 38, 38b, 40 pass. Step 38b failed once after step 38 (its fixed spot landed on one of 38's rectangles, so the
   press moved it instead of drawing); it now looks for a clear spot as 38 does and selects the shape it drew: 2/2 after 38.
   `PENDING-PATCH50-LINUX.diff` updated.
+- **Finding 10's remaining pieces written ahead of the patch 50 merge (scratch `p51`):** unit test
+  `Missing_engine_is_passed_on_from_the_shared_host` (through `IParseEngineHost`, as the Reader reads it: passes with the
+  forward, fails on its assert without it), and UI step 34g (engine present: no bar; a copy of the build with the engine
+  deleted, on a display of its own: bar shown and the PDF still read in the app), 2/2. All in
+  `PENDING-PATCH50-LINUX.diff` with the forward and step 38b; at the merge it is one `git apply`.

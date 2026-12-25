@@ -10,11 +10,72 @@ index 7a84f1de..82d5b474 100644
  
      /// <summary>How many engine parent threads are running (the tests read it).</summary>
      public int ParentThreads => Volatile.Read(ref _parents);
+diff --git a/tests/ChuvadiReader.Linux.Tests/LinuxParseEngineHostTests.cs b/tests/ChuvadiReader.Linux.Tests/LinuxParseEngineHostTests.cs
+index ebc50ff7..ecda4e3b 100644
+--- a/tests/ChuvadiReader.Linux.Tests/LinuxParseEngineHostTests.cs
++++ b/tests/ChuvadiReader.Linux.Tests/LinuxParseEngineHostTests.cs
+@@ -82,4 +82,15 @@ public class LinuxParseEngineHostTests
+         while (host.ParentThreads != 0 && DateTime.UtcNow < until) await Task.Delay(50);
+         Assert.Equal(0, host.ParentThreads);
+     }
++
++    [Fact]
++    public void Missing_engine_is_passed_on_from_the_shared_host()
++    {
++        // Finding 10 / D-263: the Reader's missing-engine bar reads IParseEngineHost.EngineMissing, whose default is false,
++        // so Linux's wrapper must pass the shared host's answer on, or the bar never shows on Linux.
++        IParseEngineHost missing = new LinuxParseEngineHost(new ProcessParseEngineHost(Path.Combine(EngineFolder, "no-such-folder")));
++        IParseEngineHost present = new LinuxParseEngineHost(new ProcessParseEngineHost(EngineFolder));
++        Assert.True(missing.EngineMissing);
++        Assert.False(present.EngineMissing);
++    }
+ }
 diff --git a/tools/linux/uitest.py b/tools/linux/uitest.py
-index aad88ff0..d3b53c30 100644
+index aad88ff0..2d33d9fc 100644
 --- a/tools/linux/uitest.py
 +++ b/tools/linux/uitest.py
-@@ -1476,6 +1476,76 @@ def mark_lands_under_pointer():
+@@ -986,6 +986,40 @@ def viewer_errors_follow_wt10():
+ step("34f-viewer-errors-follow-wt10", viewer_errors_follow_wt10)
+ 
+ 
++def missing_engine_bar():
++    """D-263 / finding 10: with the engine beside the app gone, the Reader's bar says so (Linux's engine host passes
++    EngineMissing on from the shared one); with the engine there, no bar. The engine-less copy runs on a display of its own."""
++    import shutil
++    text = "protected reader is missing"
++    has_bar = lambda a: a.js("return [...document.querySelectorAll('*')].some(e => e.children.length===0 && "
++                             f"(e.innerText||'').includes({json.dumps(text)}))")
++    ensure_reader(0)
++    if has_bar(app):
++        raise AssertionError("bar shown with the engine present")
++    copy = os.path.join(OUT, "no-engine-build")
++    shutil.rmtree(copy, ignore_errors=True)
++    shutil.copytree(APP_DIR, copy, symlinks=True)
++    for name in ("ChuvadiReader.Engine", "ChuvadiReader.Engine.dll"):
++        os.remove(os.path.join(copy, name))
++    other = App(copy, os.path.join(OUT, "34g-no-engine"), display=":97")
++    other.start_display()
++    try:
++        other.launch(PDF)
++        other.wait(lambda: other.js("return document.querySelectorAll('.rtab').length > 0"), 30, "the PDF's tab")
++        other.wait(lambda: has_bar(other), 15, "the missing-engine bar")
++        pages = other.js("return document.querySelectorAll('.rpage svg, .rpage img, .rpage canvas').length")
++        other.shot("34g-bar")
++    finally:
++        other.stop()
++        for p in other.procs:
++            p.kill()
++        shutil.rmtree(copy, ignore_errors=True)
++    return f"engine present: no bar; engine deleted: bar shown, the PDF still read in the app ({pages} page images)"
++
++
++step("34g-missing-engine-bar", missing_engine_bar)
++
++
+ # ── rendering off the page's thread (D-152, AT-13) ─────────────────────────
+ HEAVY = os.path.join(FIX, "heavy")
+ subprocess.run([sys.executable, "-I", os.path.join(HERE, "make-heavy-pdfs.py"), HEAVY], check=True, stdout=subprocess.DEVNULL)
+@@ -1476,6 +1510,76 @@ def mark_lands_under_pointer():
  
  step("38-mark-lands-under-pointer", mark_lands_under_pointer)
  
