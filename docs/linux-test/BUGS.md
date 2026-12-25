@@ -2212,4 +2212,16 @@ Linux merged Reader main b3edb68 (patch 49, D-261) as 4bf8001d. Built as `/home/
 - Next: patch 50 (piece 1, the missing-engine bar: Linux finding 10; I'll check it with the engine deleted from a copy
   of the build; piece 2, AT-56).
 - Still open: B-31 (library), B-48 (Foundation, lean A), laptop items 5 and 7 with Arun.
+- 06:23 IST: 5b8ddcfb and 753a39f5 are docs only; sign-off carried at 4bf8001d. Patch 50 is PR #44 (D-265), not merged.
+  New `tools/t_patch50.py`, "before" on 4bf8001d's build:
+  - at56: empty.pdf (0 bytes), notpdf.pdf (plain text) and cut.pdf (plain.pdf cut in half) all say "This PDF is
+    damaged" with Try to repair (new copy) and Close. Expected after: "This file is empty" / "This isn't a PDF", only
+    Close; cut.pdf keeps Try to repair.
+  - del: a new rectangle stays after Delete and after Backspace (Ctrl+Z undoes the drawing). Expected after: Delete
+    and Backspace remove it, Ctrl+Z brings it back.
+  - measure (key M in Read): "Drag across the page to measure." Expected after: "Click two points on the page to
+    measure."
+  - missing: with and without `ChuvadiReader.Engine*` in the build (`/home/claude/uitest39-noengine`), pages draw and
+    no bar. Expected after (with finding 10's forward line): the no-engine copy shows "Chuvadi's protected reader is
+    missing…", the full build doesn't.
 
