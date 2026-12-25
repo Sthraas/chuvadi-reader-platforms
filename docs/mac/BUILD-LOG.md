@@ -984,3 +984,10 @@ out.
   - 08:18 IST. Run 51704884795 (patch 50 trial, engine on): macos-15 and xcode-27 0 failed (Core 566/10 skipped, Mac
     23; engine on by default passes). macos-26 not run (no arm64 runner); macos-15-intel running. Mac Test's p49 run on
     75c5f853 passed on macOS 26 and Intel.
+  - 08:56 IST. Patch 50 trial, macos-15-intel: tests pass (566/10, Mac 23) but one smoke check failed — M-16, the
+    first PDF through the Open panel (five-pages.pdf) was not yet in the Reader at the Ui report 1.7 s after the pick
+    (`reader=0`, no error bar); the next six files all passed. With the engine on, the first PDF also starts the engine,
+    and the Intel VM is slow. Patches 48 and 49 passed this on Intel with the engine on, so it may be timing or patch
+    50's missing-engine check adding time on first open. Re-run of the failed legs (Intel, and macos-26 which got no
+    runner) started; if it repeats, I look at the open timing (the harness's single snapshot vs. a real slow first
+    open) before patch 50 merges.
