@@ -995,3 +995,9 @@ Setup on page 5 on all four (the new check). D-07b: phone-36 FAIL (wide → page
 - **R-01s (cannot-show page buttons ≥ 44 px) FAIL as expected:** Try to repair and Close this tab are 32 px (phone) / 33 px (tablet) high on all four
   damaged-file pages. Mobile UI's 6ced0179 makes them 44 px; known pending item, closes when Android pins it.
 - R-01a FAIL as expected (AT-56, patch 50 not pinned). Everything else PASS.
+
+## Round 34d (run 51746142237): trial build Android c5c0f8fc + Foundation 8891b78 + Mobile UI 31fe17b8 (has 6ced0179) — robust + saves SV-39 on phone-36 + tablet-36
+- **R-01s PASS on both:** the cannot-show page's Try to repair and Close this tab are now 44 px high on all four damaged-file pages (were 32–33 px). Mobile UI's
+  6ced0179 works; it closes when Android pins it.
+- **SV-39 FAIL on both (AT-58, the corrected check):** the empty text box, then Save as new PDF, still leaves a 0-byte `sv-nothing-edited.pdf` with no message. 4 of 4 now.
+- R-01a FAIL as expected (AT-56, patch 50 not pinned). Everything else PASS.
