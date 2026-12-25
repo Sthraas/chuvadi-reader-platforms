@@ -991,3 +991,7 @@ out.
     50's missing-engine check adding time on first open. Re-run of the failed legs (Intel, and macos-26 which got no
     runner) started; if it repeats, I look at the open timing (the harness's single snapshot vs. a real slow first
     open) before patch 50 merges.
+  - 09:48 IST. Re-run: macos-26 0 failed (Core 566/10, Mac 23). So patch 50 is green on macos-26, macos-15 and
+    xcode-27. Intel re-run still going. Timing of the first open, from the logs: patch 49 Intel picked→tab 0.19 s,
+    Ui report at +1.54 s with `reader=1`; patch 50 Intel picked→tab 0.18 s, Ui report at +1.71 s with `reader=0`. The
+    harness takes one snapshot per tab, so one run cannot say how long the first page actually took.
