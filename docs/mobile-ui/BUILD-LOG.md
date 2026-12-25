@@ -1334,3 +1334,8 @@ Evidence:
 - D-263 / D-264 pieces (an engine ended on purpose isn't a death; Measure wording; Del/Backspace remove the selected mark; Excel Copy all
   note) don't change the touch layout. Del is a hardware-keyboard key.
 - Android test took my AT-54 cross-check as F-03k (rounds 34 / 34b queued, on Mobile UI 5c914be).
+- 25 Dec, 07:43: platforms CI on 6ced017: everything passed except "trimmed Release launch (osx-arm64)", never given a runner; re-ran it. Android
+  test R34 / R34b: **AT-57 closed** (recovery × 44 × 44 on both phones, 45 × 45 on both tablets, was 17 × 17); round 34's build fit for Arun's
+  device run. **AT-54:** my F-03k cross-check (first key only after the keyboard attaches) gave 0 doublings in 2, so Android test now names the
+  emulator's `input text` path as the likely cause; it stays open for the device run. D-266 (4): dragging several selected pages together in
+  Arrange (patch 51 or later). Check it by finger when it lands (my Arrange tools: pageop.py, backorder.py).
