@@ -1170,7 +1170,14 @@ match highlighted. Phones show it within 2 s; tablets did too in round 29 and ea
 goes to the engine process per page. Round 30c times it (count shown, in seconds).
 **R30c (fba6e6c):** the count showed after **2.14 s** (tablet-35) and **3.06 s** (tablet-36), 12 pages, one match. Phones: within 2 s.
 
-## AT-54 · S3 · Mobile UI / Foundation (Find box type-ahead) · **OPEN on patch 49: R33 doubled on the first Find of the session on phone-36 and tablet-36 (2 of 4 F-03); F-03r 24 of 24 clean** — real-keyboard check stays in Arun's device run (checklist step 5)
+## AT-54 · S3 · emulator key path (likely) · **open until Arun's device run (checklist step 5) — the emulator evidence now points at how my tool types, not the app**
+- **R34 (run 51691052720, patch 49 + Mobile UI 5c914be):** F-03 clean on all four; F-03r 24 of 24 clean.
+- **R34b (run 51691235696, same build), F-03k cross-check (Mobile UI's suggestion):** a fresh session's first Find, keys only once `dumpsys input_method`
+  shows the keyboard attached (0.2 s phone, 0.43 s tablet): **clean on both**. In the same run the usual F-03, which types without waiting, doubled on tablet-36
+  (`zzephyrine`). With Mobile UI's finding that the page writes nothing to the box after the first key, this fits their explanation: the emulator's first
+  `input text` key arrives before the keyboard's connection to the new box exists and is re-sent when it attaches. Small sample (2 of 2); F-03k stays in every round.
+- **Tally on patch 49:** F-03 (first Find of a session, no wait) 3 doublings in 10 runs; F-03r 0 in 60; F-03k 0 in 2.
+- **What closes it:** Arun's real on-screen keyboard (checklist step 5) typing into the first Find of a session without a doubled letter.
 - **R33 (run 51657283678):** same pattern as R32g on both: `keydown 'z'` → 'z', then 1.0–1.35 s later `keydown Unidentified` → `insertText 'z'` → 'zz', then `e`… . It happens on the **first** Find box of the session (F-03); the six reopen-and-type repeats after it (F-03r) never double. So it's tied to the keyboard's first connection to the box, not to every open. Patch 49 didn't change it.
 - **R32g evidence (run 51652963698, tablet-36, F-03):** the box read `zzephyrine`. Input events: `keydown 'z'` → `insertText 'z'` (box 'z'), then
   ~1 s later `keydown Unidentified` → `insertText 'z'` (box 'zz'), then `e`, `p`, `h`… ~350 ms apart. The extra letter is the keyboard
@@ -1238,7 +1245,7 @@ reset the page. **Next:** round 32b re-runs the window suite on tablet-35 and re
     - Cons: the Repair button on an empty file is a dead end.
 - **Lean: (a).** It's a desktop issue too, since the page is shared Ui. I'll re-run R-01 against the fix.
 
-## AT-57 · S3 · Mobile UI (recovery banner on touch) · **fixed in Mobile UI 80352cff, verified on the trial build R32f (× 44 × 44 phone, 45 × 45 tablet); closes when Android pins it (round 33)** — R32e (run 51618633433), phone-36 + tablet-36, 2 of 2
+## AT-57 · S3 · Mobile UI (recovery banner on touch) · **CLOSED R34 (run 51691052720, Mobile UI 5c914be pinned by Android c5c0f8fc): × 44 × 44 on both phones, 45 × 45 on both tablets**
 - **What I saw:** `bad-page-flate.pdf` (page 2's content can't be decoded) opens with the banner "Some pages of this file couldn't be read.
   Try recovery ×". The × that dismisses it measures **17 × 17 px** on the phone and on the tablet, well under the 44 px touch rule.
   Screenshot `screenshots/r32e-phone-recover-banner.png`.

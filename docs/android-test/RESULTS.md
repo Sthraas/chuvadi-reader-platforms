@@ -972,3 +972,18 @@ Setup on page 5 on all four (the new check). D-07b: phone-36 FAIL (wide → page
 - **SV-21e / SV-21f FAIL on tablet-36:** the text mark took no words (my step: fixed, now checked and retried), so the card said Nothing to save. But
   Save as new PDF still opened the picker and left a **0-byte** `sv-locked-edited.pdf`, saying nothing: new **AT-58**. SV-21e passed on the other three.
 - saves / saves-2: everything else PASS or recorded n/a, as in R32.
+
+## Round 34 (run 51691052720): platform/android c5c0f8fc (patch 49 + Mobile UI 5c914be; Foundation 8891b78), all four, all suites
+- All four emulator jobs green; no crash, no ANR. upgrade 7/7, window 6/6, drift 10/10, design 42/30, at13, function 31–34 PASS on all four;
+  saves 57–70 and saves-2 75 PASS with the usual recorded n/a.
+- **AT-57 CLOSED:** R-01x, the recovery banner's × is 44 × 44 on both phones and 45 × 45 on both tablets (was 17 × 17).
+- **SV-21e PASS on all four** (now checks that its text mark took the words). AT-58 not exercised this round; still open.
+- **AT-54:** F-03 clean on all four, F-03r 24/24 clean.
+- **R-01a FAIL on all four, as expected:** AT-56's fix is patch 50, not yet pinned. Every other robust case PASS.
+- No regressions against round 33. **This build is fit for Arun's device run** and replaces round 33's.
+
+## Round 34b (run 51691235696): F-03k AT-54 cross-check — function on phone-36 + tablet-36, same build as round 34
+- **F-03k PASS on both:** after an app restart, the first Find's keys were sent only once the keyboard showed as attached (0.2 s / 0.43 s), and the box
+  kept `zephyrine`.
+- **F-03 FAIL on tablet-36 (`zzephyrine`):** the usual first Find, typing 1.5 s after opening without waiting for the keyboard. F-03r 6/6 clean on both.
+- Supports Mobile UI's reading (AT-54.md) that the doubling comes from the emulator's first injected key beating the keyboard's connection. Details in BUGS.
