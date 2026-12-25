@@ -222,7 +222,8 @@ public sealed class BenchService
                   .Append(w.Bold ? '1' : '0').Append(w.Italic ? '1' : '0').Append(';')
                   .Append(w.FontSize).Append(';').Append(w.ColorHex).Append(';')
                   .Append(w.Opacity).Append(';').Append(w.RotationDegrees).Append(';')
-                  .Append(w.AllPages ? '1' : '0').Append(';').Append(w.FromPage).Append(';').Append(w.ToPage).Append('|');
+                  .Append(w.AllPages ? '1' : '0').Append(';').Append(w.FromPage).Append(';').Append(w.ToPage).Append(';')
+                  .Append(w.PageIds is null ? "-" : string.Join(",", w.PageIds.Select(g => g.ToString("N")))).Append('|');
             }
             if (d.HeaderFooter is { } h)
             {
@@ -837,7 +838,14 @@ public sealed class BenchService
             Numbering = src.Numbering?.Clone(),
             AddBookmarks = src.AddBookmarks,
         };
-        foreach (var p in src.Pages) copy.Pages.Add(ClonePage(p));
+        var newIds = new Dictionary<Guid, Guid>();
+        foreach (var p in src.Pages)
+        {
+            var c = ClonePage(p);
+            newIds[p.Id] = c.Id;
+            copy.Pages.Add(c);
+        }
+        if (copy.Watermark?.PageIds is { } ids) copy.Watermark.PageIds = ids.Where(newIds.ContainsKey).Select(i => newIds[i]).ToList();   // D-266 (1)
         _desks.Insert(pos + 1, copy);
         Raise();
     }
@@ -1689,6 +1697,8 @@ public sealed class BenchService
                 Opacity = Math.Clamp(opacity, 0.05, 1.0),
                 RotationDegrees = rotationDegrees,
                 AllPages = allPages,
+                // D-266 (1): the pages chosen now are the ones stamped at Bind, whatever is selected then.
+                PageIds = allPages ? null : desk.Pages.Where(p => _selected.Contains(p.Id)).Select(p => p.Id).ToList(),
             };
         }
 
@@ -1728,9 +1738,12 @@ public sealed class BenchService
         }
         else
         {
+            // D-266 (1): the pages chosen when it was set; only a watermark from an older session or template (no
+            // pages kept) still goes by the selection at Bind.
+            var chosen = wm.PageIds is { } ids ? new HashSet<Guid>(ids) : null;
             indices = composed
                 .Select((p, i) => (p, i))
-                .Where(t => _selected.Contains(t.p.Id))
+                .Where(t => chosen?.Contains(t.p.Id) ?? _selected.Contains(t.p.Id))
                 .Select(t => t.i)
                 .ToArray();
             if (indices.Length == 0)
@@ -1899,6 +1912,7 @@ public sealed class BenchService
                 NormalizeSize = d.NormalizeSize,
                 AddBookmarks = d.AddBookmarks,
                 Watermark = d.Watermark?.Clone(),
+                WatermarkPages = d.Watermark?.PageIds is { } ids ? d.Pages.Select((p, i) => (p, i)).Where(t => ids.Contains(t.p.Id)).Select(t => t.i).ToList() : null,   // D-266 (1)
                 HeaderFooter = d.HeaderFooter?.Clone(),
                 Numbering = d.Numbering?.Clone(),
                 Pages = d.Pages.Select(p => new SessionPageDto
@@ -2011,7 +2025,22 @@ public sealed class BenchService
                 Numbering = dd.Numbering?.Clone(),
             };
 
-            foreach (var pd in dd.Pages)
+            var byPosition = new Dictionary<int, Guid>();   // D-266 (1): a session's page positions to the new pages
+            for (int at = 0; at < dd.Pages.Count; at++)
+            {
+                var pd = dd.Pages[at];
+                int before = desk.Pages.Count;
+                AddSessionPage(pd);
+                if (desk.Pages.Count > before) byPosition[at] = desk.Pages[^1].Id;
+            }
+
+            if (desk.Watermark is { AllPages: false } wm)
+                wm.PageIds = dd.WatermarkPages is { } chosen ? chosen.Where(byPosition.ContainsKey).Select(i => byPosition[i]).ToList() : null;
+
+            _desks.Add(desk);
+            continue;
+
+            void AddSessionPage(SessionPageDto pd)
             {
                 if (pd.IsBlank)
                 {
@@ -2039,7 +2068,7 @@ public sealed class BenchService
                         result.Warnings.Add(trusted
                             ? $"Image not found — skipped: {Path.GetFileName(pd.ImagePath ?? "(unknown)")}"
                             : UploadAgainText(pd.ImagePath ?? "(unknown)"));
-                        continue;
+                        return;
                     }
 
                     desk.Pages.Add(new BenchPage
@@ -2076,8 +2105,6 @@ public sealed class BenchService
                     result.PagesSkipped++;
                 }
             }
-
-            _desks.Add(desk);
         }
 
         if (_desks.Count == 0)
@@ -2106,10 +2133,12 @@ public sealed class BenchService
             ColorHex = desk.ColorHex,
             NormalizeSize = desk.NormalizeSize,
             AddBookmarks = desk.AddBookmarks,
-            Watermark = desk.Watermark?.Clone(),
+            Watermark = desk.Watermark?.Clone() is { } w ? WithoutPages(w) : null,   // page ids mean nothing on another desk
             HeaderFooter = desk.HeaderFooter?.Clone(),
             Numbering = desk.Numbering?.Clone(),
         };
+
+        static DeskWatermark WithoutPages(DeskWatermark w) { w.PageIds = null; return w; }
     }
 
     /// <summary>Applies a template's settings to a desk (its pages are untouched). Undoable.</summary>
@@ -2125,6 +2154,8 @@ public sealed class BenchService
         desk.NormalizeSize = template.NormalizeSize;
         desk.AddBookmarks = template.AddBookmarks;
         desk.Watermark = template.Watermark?.Clone();
+        // D-266 (1): a template's "Selected pages" watermark is set on this desk now, so it takes the pages chosen now.
+        if (desk.Watermark is { AllPages: false } wm) wm.PageIds = desk.Pages.Where(p => _selected.Contains(p.Id)).Select(p => p.Id).ToList();
         desk.HeaderFooter = template.HeaderFooter?.Clone();
         desk.Numbering = template.Numbering?.Clone();
         Raise();

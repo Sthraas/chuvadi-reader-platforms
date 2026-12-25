@@ -47,6 +47,10 @@ public sealed class SessionDeskDto
 
     public DeskWatermark? Watermark { get; set; }
 
+    /// <summary>D-266 (1): a "Selected pages" watermark's pages, as positions in <see cref="Pages"/> (page ids don't
+    /// survive a session), so the same pages are stamped after the session opens again.</summary>
+    public List<int>? WatermarkPages { get; set; }
+
     public DeskHeaderFooter? HeaderFooter { get; set; }
 
     public DeskNumbering? Numbering { get; set; }

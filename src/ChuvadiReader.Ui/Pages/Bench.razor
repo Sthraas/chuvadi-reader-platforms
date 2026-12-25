@@ -329,7 +329,20 @@
                                 <div class="desk-menu-label">Apply template</div>
                                 @foreach (var t in _templates)
                                 {
-                                    <button class="desk-menu-tpl" @onclick="() => ApplyDeskTemplate(deskId, t)" disabled="@_busy" title="Apply &quot;@t.Name&quot; settings to this desk">@t.Name</button>
+                                    @* D-266 (3): a saved template can be deleted, after a second press says so. *@
+                                    <div class="desk-menu-tplrow">
+                                        @if (_tplConfirm == t.Name)
+                                        {
+                                            <span class="desk-menu-tplask">Delete "@t.Name"?</span>
+                                            <button class="desk-menu-tpldel danger" @onclick="() => DeleteTemplate(t.Name)" disabled="@_busy">Delete</button>
+                                            <button class="desk-menu-tpldel" @onclick="() => _tplConfirm = null">Keep</button>
+                                        }
+                                        else
+                                        {
+                                            <button class="desk-menu-tpl" @onclick="() => ApplyDeskTemplate(deskId, t)" disabled="@_busy" title="Apply &quot;@t.Name&quot; settings to this desk">@t.Name</button>
+                                            <button class="desk-menu-tplx" @onclick="() => _tplConfirm = t.Name" disabled="@_busy" title="Delete this template" aria-label="@($"Delete template {t.Name}")"><Icon Name="trash" Size="13" /></button>
+                                        }
+                                    </div>
                                 }
                             }
                         </text>;
@@ -548,6 +561,11 @@
                     <button class="@(_wmAll ? "on" : null)" @onclick="() => _wmAll = true">All pages</button>
                     <button class="@(!_wmAll ? "on" : null)" @onclick="() => _wmAll = false" disabled="@(BenchSvc.SelectedInDesk(wmId) == 0)">Selected (@BenchSvc.SelectedInDesk(wmId))</button>
                 </div>
+                @if (!_wmAll)
+                {
+                    @* D-266 (1): the pages are remembered when the watermark is set, so a later selection doesn't change them. *@
+                    <p class="modal-note wm-pages-note">It goes on the pages selected now. Selecting other pages later doesn't change that; apply it again to change the pages.</p>
+                }
 
                 <div class="wm-preview">
                     <span style="font-family:@WmPreviewFont; font-weight:@(_wmBold ? "700" : "400"); font-style:@(_wmItalic ? "italic" : "normal"); color:@_wmColor; opacity:@_wmOpacity.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture); transform:rotate(@((-_wmRotation).ToString("0", System.Globalization.CultureInfo.InvariantCulture))deg)">@(string.IsNullOrWhiteSpace(_wmText) ? "preview" : _wmText)</span>
@@ -1704,6 +1722,26 @@
         {
             _error = true;
             _status = $"Couldn't save the template: {ex.Message}";
+        }
+    }
+
+    private string? _tplConfirm;
+
+    /// <summary>D-266 (3): deletes a saved template (its settings only; desks that used it keep theirs).</summary>
+    private async Task DeleteTemplate(string name)
+    {
+        _tplConfirm = null;
+        try
+        {
+            await Session.DeleteTemplateAsync(name);
+            await LoadTemplates();
+            _error = false;
+            _status = $"Deleted template \"{name}\".";
+        }
+        catch (Exception ex)
+        {
+            _error = true;
+            _status = $"Couldn't delete the template: {ex.Message}";
         }
     }
 

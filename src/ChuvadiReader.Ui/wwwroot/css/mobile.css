@@ -576,4 +576,7 @@ html[data-shell="phone"] .modal .folder-row .link { min-height: 44px; padding: 0
    scrolls, so every item is reachable in portrait and landscape. The items keep their 44 px rows (above). */
 .ph-sheet .desk-menu.desk-menu-sheet { background: none; border: 0; padding: 0 0 4px; gap: 0; }
 .ph-sheet .desk-menu.desk-menu-sheet > button { width: 100%; }
+/* D-266 (3): a template's row in the desk sheet: apply and delete are finger-sized. */
+.ph-sheet .desk-menu.desk-menu-sheet .desk-menu-tplrow > button { min-height: 44px; }
+.ph-sheet .desk-menu.desk-menu-sheet .desk-menu-tplx { min-width: 44px; }
 html[data-shell="tablet"] .ph-sheet:has(.desk-menu-sheet) { left: max(0px, calc(50% - 280px)); right: max(0px, calc(50% - 280px)); }

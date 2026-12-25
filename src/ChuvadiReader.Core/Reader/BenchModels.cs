@@ -150,6 +150,11 @@ public sealed class DeskWatermark
     /// <summary>When true the watermark hits every page; otherwise only selected pages.</summary>
     public bool AllPages { get; set; } = true;
 
+    /// <summary>D-266 (1): with <see cref="AllPages"/> off, the pages that were selected when the watermark was set (the
+    /// Bench's page ids), so Bind stamps those, whatever is selected at Bind. Null only for a watermark kept from before
+    /// this (a session or template from an older version), which stamps the pages selected at Bind as it used to.</summary>
+    public List<Guid>? PageIds { get; set; }
+
     /// <summary>1-based first page of the range (Reader scope; the Bench uses page selection instead).</summary>
     public int FromPage { get; set; } = 1;
     /// <summary>1-based last page of the range; 0 means "through the last page".</summary>
@@ -191,6 +196,7 @@ public sealed class DeskWatermark
         Text = Text, FontFamily = FontFamily, Bold = Bold, Italic = Italic, FontSize = FontSize,
         ColorHex = ColorHex, Opacity = Opacity, RotationDegrees = RotationDegrees,
         AllPages = AllPages, FromPage = FromPage, ToPage = ToPage,
+        PageIds = PageIds is null ? null : [.. PageIds],
     };
 }
 
@@ -311,7 +317,9 @@ public sealed class DeskNumbering
 
         var skipFirst = FirstPage is FirstPageMode.SkipKeepCount or FirstPageMode.SkipRenumber;
         var renumber = FirstPage == FirstPageMode.SkipRenumber;
-        var denom = renumber ? Math.Max(1, total - 1) : total; // the "of Y"
+        // The "of Y": the last number printed, so it follows the start. D-266 (3): starting at 5 over 10 pages printed
+        // "Page 14 of 10"; it is "Page 14 of 14" now (Start 1 gives what it always gave).
+        var denom = (renumber ? Math.Max(1, total - 1) : total) + Start - 1;
 
         var from = AllPages ? 1 : Math.Max(1, FromPage);
         var to = AllPages ? total : (ToPage <= 0 ? total : Math.Min(total, ToPage));

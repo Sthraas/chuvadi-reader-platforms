@@ -2118,3 +2118,37 @@ Checked each against the code as it is now:
 - **Seen and kept (Excel does the same):** at the 40 px floor a single long word breaks mid-word when wrapped ("revie/w" on the phone). Dates and numbers stay on one line and are cut at the column.
 - **Build:** both solutions build with 0 warnings. Tests: Core 566/576 (10 skipped), Hosting 251/251, WebUi 61/61, MobileUi 16/16.
 - **Follow-up, Web UI's heads-up (platform/web-ui, 25 Dec 05:36):** on the portal each JS measure is a round trip, so Wide now measures every column in **one** call (`gridMeasureMany`). Narrow already measured its cells in one call (`gridMeasureEach`). The checks allow the few pixels that browsers measure differently: they compare against the file's widths, never exact pixels. The Excel proof still passes on desktop and phone.
+
+### 172. Patch 51, pieces 2 and 3: D-266 (1) a Selected-pages watermark remembers its pages; D-266 (3) "of Y" follows the start, templates can be deleted (25 Dec)
+- **D-266**, from the Reader coordinator at 07:02 IST, covers Windows Test's manual findings (shared Ui).
+  - The plan: all of D-266 goes in **patch 51** with the width piece. Patch 51 isn't opened yet, and Arun's one Windows run covers fewer patches that way.
+  - If (2), pictures and scattered saves, grows past a day, it moves to patch 52 and the coordinator hears at once.
+- **Piece 2, (1) the watermark's pages:**
+  - `DeskWatermark.PageIds` holds the pages selected when "Selected" is set. Bind (and Lift) stamp those, whatever is selected at Bind. Before, the selection at Bind decided: other pages could be stamped, or none at all when nothing was selected.
+  - The pages follow the desk:
+    - **Duplicate desk** maps them to the copies.
+    - **Undo** keeps them (same page ids).
+    - **A session** keeps them as positions (`SessionDeskDto.WatermarkPages`; page ids don't survive a session) and maps them back to the new pages, missing pages left out.
+    - **A template** drops them (another desk's ids mean nothing) and, when applied, takes the pages selected then: "chosen when it is set".
+  - A watermark from an older session or template has no pages kept (`PageIds` null) and still goes by the selection at Bind, as it used to.
+  - The card says, under Selected: "It goes on the pages selected now. Selecting other pages later doesn't change that; apply it again to change the pages."
+  - Tests: `BenchWatermarkPagesTests` (6, real PDFs bound and read back):
+    - the chosen page is stamped while another is selected at Bind;
+    - nothing selected at Bind still stamps the chosen pages (before: no watermark);
+    - All pages is unchanged;
+    - a duplicated desk;
+    - a session round trip;
+    - a template takes the pages selected when it's applied.
+- **Piece 3, (3) numbering and templates:**
+  - "Page X of Y": Y is the last number printed, so it follows the start. Starting at 5 over 10 pages reads "Page 5 of 14" to "Page 14 of 14" (it read "Page 14 of 10"). The same holds with the cover skipped, counted or renumbered. Start 1 prints what it always did.
+  - Saved templates get a delete button in the desk's ··· menu. A second press confirms ("Delete "Draft"?" Delete / Keep), and it calls the existing `SessionService.DeleteTemplateAsync`. Desks that used the template keep their settings.
+  - In the touch desk sheet both buttons are 44 px (mobile.css, scoped to `.ph-sheet`).
+  - Tests:
+    - `NumberingStartTests` (5): later start, start 1 unchanged, skip-renumber and skip-keep-count with a later start, and no printed number ever above its total over 4 starts × 3 modes.
+    - `TemplateDeleteServiceTests`: deletes that one only.
+    - `TemplateDeleteTests`: the button asks first, then deletes and reloads.
+- **Still to come in patch 51:** (2) pictures and scattered-page saves carry the watermark and numbers, and (4) Windows Test's three 04:29 items, as its write-up leans:
+  - a line on the Crop card that cropped-out content stays in the file;
+  - dragging a selected page moves all the selected pages together (Ctrl Z undoes);
+  - R does nothing unless pages are selected (Ctrl A then R still turns them all).
+- **Build:** both solutions build with 0 warnings. Tests: the new and nearby Bench tests 35/35, TemplateDeleteTests 1/1.
