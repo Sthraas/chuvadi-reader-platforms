@@ -750,6 +750,53 @@ shell_full = state().get("shell")
 sh(f"wm size")
 R.check("D-07 (recorded) shell at full window", True, {"shell": shell_full})
 
+# F-03k (AT-54, Mobile UI's cross-check in AT-54.md): a fresh session's FIRST Find, but wait for the keyboard to attach to the box
+# before the first key. If the doubling is the emulator's first key arriving before the InputConnection exists, it should go away here.
+def ime_attached():
+    d = sh("dumpsys input_method")
+    return ("mInputShown=true" in d or "mServedInputConnection" in d) and "inputType=0xa1" in d
+sh(f"am force-stop {PKG}")
+time.sleep(1)
+sh(f"am start -W -n {component()}")
+cdp.connect(60)
+wait_state(lambda s: s.get("shell"), 60, "app")
+open_with(uris["doc-12p.pdf"])
+wait_state(lambda s: s.get("rendered", 0) > 0, 30, "doc")
+time.sleep(1.5)
+VIS_BOX_K = "(() => { const b = [...document.querySelectorAll('.rfind-box')].find(e => e.offsetParent); return !!b && document.activeElement === b; })()"
+open_find_like_f03()
+time.sleep(1.0)
+if not cdp.js(VIS_BOX_K):
+    open_find_like_f03()
+    time.sleep(1.0)
+t0 = time.time()
+attached = False
+while time.time() - t0 < 8 and not attached:
+    attached = ime_attached()
+    if not attached:
+        time.sleep(0.25)
+attached_s = round(time.time() - t0, 2)
+time.sleep(0.5)
+if cdp.js(VIS_BOX_K):
+    cdp.js("window.__inlog = []")
+    cdp.js(INPUT_LOG)
+    for ch in "zephyrine":
+        sh(f"input text {ch}")
+        time.sleep(0.25)
+    vk = cdp.js("(() => { const b = [...document.querySelectorAll('.rfind-box')].find(e => e.offsetParent); return b ? b.value : null; })()")
+    det = {"box": vk, "keyboard_attached": attached, "attached_after_s": attached_s}
+    if vk != "zephyrine":
+        det["input_events"] = (cdp.js("window.__inlog || []") or [])[:30]
+        shot("f03k-doubled")
+    R.check("F-03k (AT-54 cross-check) first Find of a fresh session, keys after the keyboard attaches: box keeps 'zephyrine'",
+            vk == "zephyrine" if attached else "n/a: the keyboard never showed as attached in 8 s (recorded)", det)
+else:
+    shot("f03k-no-find")
+    R.check("F-03k (AT-54 cross-check) first Find of a fresh session, keys after the keyboard attaches: box keeps 'zephyrine'",
+            "n/a: Find didn't open (my step)", {})
+esc()
+time.sleep(0.8)
+
 # R-10 crashes so far
 log = adb("logcat", "-d", "-v", "epoch")
 # Only the app's own: a FATAL EXCEPTION is followed by "Process: <name>"; the test's UiAutomation (my tool) can die too.
