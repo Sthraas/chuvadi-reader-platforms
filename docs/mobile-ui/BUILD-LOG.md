@@ -1319,3 +1319,18 @@ Evidence:
 - AT-54, checked in the preview (setter hook on `.rfind-box`): after the first key the page writes no `value` and changes no selection. The only
   writes are two `""` before the box has the focus. So no page-side write-back; my earlier composition lean is withdrawn. Fits the emulator's
   `input text` path: first key before the InputConnection exists, re-sent when it attaches. Update for Android test in `for-android-test/AT-54.md`.
+
+## 25 Dec, 06:01 check-in: patch 50 tried (foundation-pr50 9d20ee6, PR #44, D-265, not yet merged)
+- Platforms CI on a845dbb: green after the macOS shared job got a runner on the retry.
+- **Patch 50 trial** (/home/claude/p50 = a845dbb + foundation-pr50): **clean merge, no conflicts** (my AT-09 line still there). CI: 0 warnings;
+  ChuvadiReader.Tests 557 / 10 skipped; TrimProbe 64 / 64; Hosting 251, WebUi 61, MobileUi 16 — 885 pass.
+- **Missing-engine bar by touch** (preview with `CHVD_PREVIEW_ENGINE` = an empty folder, a signed PDF open): at 412×915 and 800×1280 the bar
+  is on screen, its Hide is a **45 × 45** box under the finger (my `.rrecover-x` rule), the signature banner sits **below** it in `.rtopbars`
+  (no overlap), and a tap on Hide hides it. Landscape runs on the same host showed no bar, as designed: hidden stays hidden for the run.
+- **AT-56 pages by touch** (an empty file and a non-PDF): they say "This isn't a PDF" / "This file is empty" and offer only "Close this tab".
+  That button (`.rempty-btn`, also on the damaged-PDF page since before patch 50) was **122 × 34**. **mobile.css:** on phone and tablet
+  `.rempty-btn` gets 5 px transparent bands above and below, taken back by the margins, with the fill clipped and the outline as a 1 px
+  inset line. It is now **122 × 44**, the hit reaches its top edge, and it is drawn as before (64 px differ, max 55, corner smoothing).
+- D-263 / D-264 pieces (an engine ended on purpose isn't a death; Measure wording; Del/Backspace remove the selected mark; Excel Copy all
+  note) don't change the touch layout. Del is a hardware-keyboard key.
+- Android test took my AT-54 cross-check as F-03k (rounds 34 / 34b queued, on Mobile UI 5c914be).
