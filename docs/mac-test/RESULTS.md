@@ -134,6 +134,8 @@ Target **75c5f8531ed7f58bfa79a1368875d99e91059d6b** (Mac's patch 49 head, engine
 - only=all 51752291467 (13:35 IST): **15-Intel 14 pass + 3 info = baseline — T4.0's Open panel came after 2.3 s** (macOS 15: 1.4 s), so the earlier Intel miss was the old 2.5 s wait being too tight on the Intel VM with the engine on, not an app bug; question closed, no M-37. macOS 15 14 pass + 3 info again. No crash reports. macOS 26 not acquired (T3.4 Chromium reference red = known).
 - only=p42 51760284293 (14:37 IST): **15-Intel 4/4** (M-36, NEW-4, P36, right-click), no crash reports. macOS 26 and 15 not acquired.
 - **Intel now complete on 75c5f853** (p49, shared, all, m30, p42). **Still missing — Apple Silicon only:** macOS 26 for shared, all, m30, p42; macOS 15 for p49, shared, m30, p42. Next tries at quiet hours (~02:00 / ~05:30 IST) or when macOS jobs elsewhere get runners.
+- only=shared 51843848300 (26 Dec, 02:00 IST): **macOS 15 9 pass + M-27 info** (first Apple Silicon macOS 15 leg on 75c5f853 besides `all`); 15-Intel 9 pass + M-27 info again. No crash reports. macOS 26 (macos-latest) not acquired (auto-cancelled after 15 min).
+- **Still missing — Apple Silicon only:** macOS 26 for shared, all, m30, p42; macOS 15 for p49, m30, p42.
 
 ### D-261 (25 Dec, 00:56 IST) — patch 49 merged (Reader main b3edb68)
 
