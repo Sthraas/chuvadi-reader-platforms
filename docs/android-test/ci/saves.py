@@ -440,6 +440,7 @@ if bool(json.load(open(os.path.join(HERE, "run.json"))).get("r18")) if os.path.e
         ORIG[nm] = push(fx, nm)
     for fx, nm in (("enc-nochange.pdf", "sv-nochange.pdf"), ("enc-user.pdf", "sv-locked2.pdf"), ("doc-12p.pdf", "sv-hf.pdf")):
         ORIG[nm] = push(fx, nm)
+    ORIG["sv-nothing.pdf"] = push("doc-12p.pdf", "sv-nothing.pdf")
 time.sleep(3)
 
 
@@ -2566,6 +2567,37 @@ def sv36_at45_still_asks():
     cdp.js("Blazor.navigateTo('/')")
 
 
+def sv39_at58_nothing_to_save():
+    """AT-58 (R33): with an empty text mark the Marks card says "Nothing to save", yet Save as new PDF opened the picker and left a
+    0-byte file with no message. Checks: either Save as doesn't reach the picker, or no 0-byte PDF is left behind; and the app says so."""
+    fresh_app()
+    cdp.js("Blazor.navigateTo('/')")
+    time.sleep(1.5)
+    hit = tap("Open a document", sel=".ph-fab") if phone() else tap("Choose a document to open", "Open (Ctrl O)", "Open")
+    time.sleep(2.5)
+    ok, _ = picker_choose("sv-nothing.pdf")
+    if not cdp.wait("document.querySelectorAll('.rpage svg').length > 0", 40):
+        shot("sv39-not-open")
+        R.check("SV-39 AT-58 Save as with nothing to save leaves no empty file", "n/a: the file didn't open (my step)", {"picked": ok})
+        return
+    mode("Mark")
+    new_text_mark()                     # an empty text box: the card says Nothing to save
+    keyboard_away()
+    card = cdp.js("[...document.querySelectorAll('.fcard, .ph-sheet')].map(e => e.innerText).join(' ').slice(0, 300)") or ""
+    nothing = bool(re.search(r"nothing to save", card, re.I))
+    s = save_as()
+    sizes = {f: (sh(f"stat -c %s '{f}'") or "").strip() for f in s["files"]}
+    empty = [f for f, z in sizes.items() if z == "0"]
+    said = " ".join(s["app_says"] or [])
+    shot("sv39-at58")
+    R.check("SV-39 AT-58 Save as with nothing to save leaves no 0-byte file and says nothing was saved",
+            not empty and (not s["files"] or bool(re.search(r"nothing", said, re.I))) if nothing
+            else "n/a: the card didn't say Nothing to save (recorded)",
+            {"card": card, "nothing_to_save": nothing, "picker": s["picker"], "files": sizes, "app_says": s["app_says"]})
+    for f in empty:                     # don't leave it for later cases to trip over
+        sh(f"rm -f '{f}'")
+
+
 def sv37_m30_rail_touch():
     """M-30 by touch (tablet). The View rail shows only when the window is 1000 px or wider (tablet landscape); below
     that (tablet portrait) it folds into a "View" button on the Tools rail that opens the View card (shell.css).
@@ -2729,7 +2761,7 @@ if R18:
     # Round 18 (patch 35): the new checks first, so they are covered whatever happens later in the run.
     CASES = [("SV-17", sv17_d205), ("SV-21", sv21_locked), ("SV-19", sv19_tamil_mark), ("SV-22", sv22_moved_or_changed), ("SV-18", sv18_back_cancel)] + ([("SV-23", sv23_b38_mark_password), ("SV-24", sv24_d225_assemble), ("SV-25", sv25_wt32), ("SV-26", sv26_d225_headers), ("SV-27", sv27_b40_hidden_sheet), ("SV-28", sv28_d227_open_session)] if R21 else []) + [("R18-reset", r18_reset)] + CASES + [("SV-20", sv20_desk_numbers), ("SV-20c", lambda: sv20_desk_numbers("Pg ", control=True))]
 if COVER:
-    CASES = [("SV-29", sv29_merge), ("SV-30", sv30_desk_first_look), ("SV-31", sv31_open_with_on_arrange), ("SV-32", sv32_print_range_and_owner), ("SV-33", sv33_desk_tools), ("SV-34", sv34_desk_menu_landscape), ("SV-36", sv36_at45_still_asks), ("SV-37", sv37_m30_rail_touch), ("SV-38", sv38_at31_no_access)] + CASES
+    CASES = [("SV-29", sv29_merge), ("SV-30", sv30_desk_first_look), ("SV-31", sv31_open_with_on_arrange), ("SV-32", sv32_print_range_and_owner), ("SV-33", sv33_desk_tools), ("SV-34", sv34_desk_menu_landscape), ("SV-36", sv36_at45_still_asks), ("SV-37", sv37_m30_rail_touch), ("SV-38", sv38_at31_no_access), ("SV-39", sv39_at58_nothing_to_save)] + CASES
 if only:
     CASES = [c for c in CASES if c[0] in only]
 health("start")

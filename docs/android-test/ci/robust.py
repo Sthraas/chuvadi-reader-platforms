@@ -70,6 +70,10 @@ for f in ("damaged-truncated.pdf", "damaged-xref.pdf", "not-a-pdf.pdf", "empty.p
     R.check(f"R-01 {f}: clear message or recovered view, no crash, app usable",
             alive_and_usable() and bool(st.get("tab")) and (told(st) or st.get("rendered", 0) > 0),
             {"state": st, "seconds": round(time.time() - t0, 1)})
+    # R-01s (Mobile UI 6ced0179): the cannot-show page's buttons (Try to repair, Close this tab) are 44 px high on touch (drawn 34 px before).
+    bs = cdp.js("[...document.querySelectorAll('.rempty-btn')].filter(e => e.getBoundingClientRect().height > 0).map(e => [e.innerText.trim(), Math.round(e.getBoundingClientRect().width), Math.round(e.getBoundingClientRect().height)])") or []
+    if bs:
+        R.check(f"R-01s {f}: the page's buttons are at least 44 px high on touch", all(b[2] >= 44 for b in bs), {"buttons": bs})
     # R-01a (AT-56, patch 50 piece 2): an empty file and a non-PDF say what they are and offer no repair; a damaged PDF keeps repair.
     t = (st.get("text") or "").replace(f, "").lower()
     want = {"empty.pdf": "this file is empty", "not-a-pdf.pdf": "this isn't a pdf"}.get(f, "this pdf is damaged")
