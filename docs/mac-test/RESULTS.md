@@ -1,6 +1,6 @@
 # Mac Test — results
 
-Subject: `platform/mac` **7a65178** → c6d7705 → 00a5975 → 83207af → b790370 → dd67166 → 812079f → 0ea9f09 → a7be951 → 3bc7f68 → e2a1cc8 → … → 57400e56 → 3c5d0012 (signed off 30 Nov) → 40e92a94 → **a8dcea36** (M-30 open). Harness: `tests/mac/` + `.github/workflows/mac-test.yml` on `platform/mac-test`.
+Subject: `platform/mac` **7a65178** → c6d7705 → 00a5975 → 83207af → b790370 → dd67166 → 812079f → 0ea9f09 → a7be951 → 3bc7f68 → e2a1cc8 → … → 57400e56 → 3c5d0012 (signed off 30 Nov) → 40e92a94 → **a8dcea36** (M-30 open) → … → d8447986 (signed off 22 Dec) → cbdfa614 → **75c5f853** (signed off 26 Dec). Harness: `tests/mac/` + `.github/workflows/mac-test.yml` on `platform/mac-test`.
 Runs (one each, read before the next — no retries):
 
 | Round | Run | What changed in the harness |
@@ -122,6 +122,65 @@ Reader coordinator, 12:42 IST: patch 48 merged into Reader main as a14b137 (PR #
   - Foundation's run 51601384839 got macOS Apple Silicon runners at 19:48 IST 24 Dec (label `macos-latest`), so p42 51612393839 went out at 20:44 IST: **macos-15 and macos-26 still not acquired** (auto-cancelled after 15 min); Intel 4/4 again. The `macos-latest` pool is getting runners while `macos-15` is not → new optional input `runner15` (default `macos-15`) lets the macOS 15 Apple Silicon leg ask for `macos-latest`; the env case records the actual macOS version, so a leg counts as macOS 15 only if it says 15.x. Trying p48 with runner15=macos-latest.
   - only=p48 51622941502 (21:46 IST, runner15=macos-latest): **nothing ran** — this time the xcode-27 build job itself got no runner. Back to the ~05:30 IST 25 Dec try (with runner15=macos-latest as well).
 
+## SIGN-OFF — platform/mac 75c5f853 (26 Dec 2026, patches 44–49 + engine on = Reader main b3edb68, D-261)
+
+**Verdict: ready, with two open items listed below (D-255)**, on the three GitHub runners I can reach (macOS 26 Apple Silicon, macOS 15 Apple Silicon, macOS 15 Intel). Built on `xcode-27` (macOS 27 SDK) with the normal NuGet audit, minimum macOS 14 (Mac Catalyst 17.0), Mono heap cap 1536 MB baked in (D-249), **PDF engine on by default** (D-259: PDFs are read in a separate engine process, the same app run with `--chvd-engine`). Nothing here ran on a real Mac, on macOS 14, on a Retina display or with a trackpad; those are Arun's checks below. **Intel: verified on GitHub's macOS 15 Intel VM only, not on real Intel hardware (D-248)** — this applies to M-25, M-29, M-30 and M-36.
+
+This one sign-off covers patches 44–49 (D-263) and supersedes the d8447986 sign-off below.
+
+Target: `75c5f8531ed7f58bfa79a1368875d99e91059d6b`. Later platform/mac commits (up to a6faee88) are docs and the Mac chat's patch 50 trial notes only, with no change under src, ci or .github. **macOS 26 legs ran on GitHub's `macos-latest` label** (image macos-26-arm64, ProductVersion 26.7.3; the `macos-26` label got no runners), macOS 15 on `macos-15`, Intel on `macos-15-intel`.
+
+Runs on 75c5f853, no test patches: p49 **51690498528**, **51898221809** (macOS 26 + 15); shared **51728201736**, **51843848300**, **51889329813**; all **51735957668**, **51752291467**, **51893244114**; m30 **51744154416**, **51851145092**; p42 **51760284293**, **51884276979**. The cbdfa614 runs (patch 48 + engine on) carry as background. Several dispatches got no GitHub runner (25–26 Dec; listed in the D-261 section); every case has now run on all three.
+
+| Area | Result on 75c5f853 |
+|---|---|
+| Build, universal bundle, ad-hoc signature, minimum macOS 14, third-party audit, NuGet audit on | ✅ (Mac build 51652554842, green on all four) |
+| PDF engine on by default: one engine process and one app process with a PDF open, page drawn, no engine left after Quit (D-259) | ✅ all three |
+| Ten files at once: all ten tabs, the tab on screen drawn | ✅ 6/6 rounds on all three |
+| VoiceOver-style press on a collapsed rail button (M-34, patch 45) | ✅ 3/3 on all three |
+| Typing straight after ⌘F lands in the Find field (M-36) | ✅ 6/6 on all three, in every p49 and p42 run |
+| Find again after closing and reopening a file (WT-40) | ✅ 2/2 on all three |
+| A word in a text or Markdown file can be selected by double-click and fills Find (N-9 (b), patch 49) | ✅ notes.txt 'Plain' and notes.md 'Notes' on all three |
+| Reading place kept by page (AT-55, patch 49): page 500 of a 500-page PDF, Home, back through the tab → page 500 | ✅ all three |
+| Rail items act on the first click (M-30) | ✅ rails 250/250 on all three; bisect 12/12 on all three, **Intel included** (d8447986: Intel 11/12) |
+| Shared suite (⌘O states, tab keys, Immersive, Details, marks kept, ask before closing, Finder opens, stall, P26) | ✅ all three (M-27 is a measurement, recorded as info, as on every earlier build) |
+| Full suite (17 cases on 15 and 15-Intel, 32 on 26) | ✅ apart from the two known harness items |
+| p42: ⌘O/⌘P from the Find field, P36, right-click | ✅ 4/4 on all three |
+| M-33 (Apple text-input crash) | not seen in any run on 75c5f853 |
+
+**Open items (D-255):**
+- **M-30, Intel VM only, intermittent:** a rail click after a mouse drag in the app's previous launch sometimes only opens the rail. Intel P26 since patch 44: 20 pass / 3 fail (the extra Intel leg of 51898221809 was still running at sign-off; it is added in the D-261 section when it lands). On 75c5f853 the bisect acted on the first click in all 12 variants on all three, Intel included, and no Intel P26 miss was seen. macOS 26 and 15: never. Verified on GitHub's macOS 15 Intel VM only, not on real Intel hardware.
+- **M-34 remainder, macOS 26 only, VoiceOver:** after an Accessibility press on a rail tool, WebKit keeps its stand-in mouse pointer pressed, so the next real drag on the page is lost (P26's control step, '0 shapes'). Collapsed-rail presses are fixed. Cause and ideas in BUGS.md; the WebKit part goes to Apple (FB-1 family).
+
+**Known, not app bugs:**
+- **M-33:** known Apple issue (D-249); seen once on an earlier build, not since.
+- T4.6 and T4.9 on macOS 26 (harness); Windows startup and the Chromium reference job (global.json pin); WebKit crash reports from the M-18 and M-34 accessibility probes are the known Apple path, and the app recovers (in 51893244114 the M-18 case recorded "recovered").
+- The Intel T4.0 miss in 51735957668 was the harness's old 2.5 s wait; with a 10 s wait the Open panel came after 2.3 s (no M-37).
+
+The Mac's own right-click menu stays (D-248).
+
+### For Arun: getting the app
+1. Open the Mac workflow run for this build: https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/51652554842 → Artifacts → **Chuvadi-mac-universal-unsigned** (about 50 MB, kept until 24 Mar 2027). It built 75c5f853 itself.
+2. Unzip until you see `Chuvadi.app` (GitHub wraps it in a second zip) and drag it into **Applications**.
+3. Double-click it. macOS will refuse the first time. Open **System Settings → Privacy & Security**, find the line about Chuvadi, click **Open Anyway**, then **Open**. (Terminal alternative: `xattr -dr com.apple.quarantine /Applications/Chuvadi.app`.) Only the first launch needs this.
+4. Note the Mac model, chip and macOS version (it needs macOS 14 Sonoma or later).
+
+### Things to try first
+1. **First launch:** no white flash, traffic lights on the left, and how long until the Home screen shows (M-06; `~/Library/Logs/Chuvadi/startup.log` has the exact numbers).
+2. **Sharpness on Retina:** text, icons, and a PDF page at 100 % and 400 %.
+3. **Open three ways:** ⌘O, drag a PDF onto the window, and Open With → Chuvadi while it runs (new tab, no second Dock icon). Then ten PDFs at once: ten tabs in Finder's name order, and the tab on screen drawn.
+4. **Trackpad:** two-finger scroll, pinch to zoom the page.
+5. **Tabs and keys:** ⌃Tab, ⌃⇧Tab, ⌘1…⌘9, ⌘K, ⌃⌘F into Immersive and Esc out. Press ⌘F and type a word straight away: every letter should land in the Find field, in order (M-36; most important on an Intel Mac).
+6. **Rails:** click each item in the right-hand rails once; each should act on that one click (M-30; most important on an Intel Mac).
+7. **Mark and save:** highlight, add a note, a rectangle, sign; Save, then Save as; reopen the saved file in Preview.
+8. **Print to a real printer:** the macOS panel, the local-network question on first use, and the paper — sharp text, marks included, landscape page on a landscape sheet. A no-print-permission PDF must be refused.
+9. **Excel column resize (M-29)** with a mouse and the trackpad; Word files, your real CAD PDF (M-20), a password-protected PDF and a damaged file.
+10. **VoiceOver (⌘F5) on macOS 26:** Settings → Appearance with VO-Space (M-18: a reload with "Part of Chuvadi stopped unexpectedly…" is the app recovering), and in a PDF in Mark mode, VO-Space on Rectangle, then draw with the mouse (M-34).
+11. **New in patch 49:** in a Word, Markdown or text file, double-click a word, then ⌘F — the word should be in the Find field (N-9 (b)). In a long PDF, go near the end, open Home, then come back through the tab: the same page (AT-55).
+12. **Engine:** with a PDF open, Activity Monitor shows two Chuvadi processes (the app and its PDF engine); after ⌘Q, none.
+
+Real-Mac checks left for Arun: **M-06**, **M-25, M-29, M-30 and M-36 on a real Intel Mac**, **macOS 14**, **trackpad**, **Retina**, **a real printer**, **VoiceOver / M-18 / M-34**.
+
 ## D-261 — patch 49 (platform/mac 75c5f853)
 
 Target **75c5f8531ed7f58bfa79a1368875d99e91059d6b** (Mac's patch 49 head, engine on; Mac build 51652554842 green on all four). macOS 26 legs on the `macos-latest` label (= macos-26-arm64, 26.7.3) via `runner26`; macOS 15 on `macos-15`.
@@ -141,7 +200,8 @@ Target **75c5f8531ed7f58bfa79a1368875d99e91059d6b** (Mac's patch 49 head, engine
 - only=p42 51884276979 (08:01 IST): **all three legs ran — macOS 26 (macos-latest) 4/4, macOS 15 4/4, 15-Intel 4/4** (M-36 6/6, NEW-4, P36, right-click). No crash reports.
 - only=shared 51889329813 (08:48 IST): **all three legs ran — macOS 26 (macos-latest) 9 pass + M-27 info, macOS 15 the same, 15-Intel the same.** No crash reports.
 - only=all 51893244114 (09:25 IST): **macOS 26 (macos-latest) = baseline** — 32 cases, 21 pass + 9 info, failing only the known T4.6/T4.9 harness items; its two WebKit crash reports (04:18:49, 04:19:00 UTC) are both the known M-18 path (Accessibility press in Settings, Apple's `_synthesizeMouseClick:` empty-array assert), and the M-18 case passes (ax-appearance-reader: recovered). No app crash report. **15-Intel 14 pass + 3 info** (baseline). macOS 15 not acquired this time (already covered twice).
-- **Still missing — Apple Silicon only:** macOS 15 for p49.
+- only=p49 51898221809 (10:12 IST): **macOS 15 all 10 pass** — engine on (1 engine, 1 app process, page drawn, 0 after Quit), N-9 (b) txt+md, AT-55 page 500→500, ten files 6/6, M-36 6/6, WT-40 2/2, M-34 3/3, rails 249/249 first click, P29, P26. **macOS 26 all 10 pass again** (rails 250/250). No crash reports. Rails on macOS 15 counted 249, not 250: in pass d Apple's Open panel was still up with formats.xlsx selected when the scene began (`shots/railpx-rails-d4-start2.png`), so that scene's items were clicked in the next text scene instead and the xlsx-only 'Show hidden rows, columns and sheets' was not clicked in pass d (it was in a, b, c and e). A harness timing miss on the Open panel, not an app miss; the harness now closes the panel and opens the scene again once (`RAIL_REOPENS`, noted in the case). Intel leg still running at sign-off.
+- **Every case has now run on all three on 75c5f853 → sign-off above.**
 
 ### D-261 (25 Dec, 00:56 IST) — patch 49 merged (Reader main b3edb68)
 
@@ -151,7 +211,7 @@ The Mac takes patch 49; its new head becomes the target once its Mac build is gr
 - **Harness trial 51652752459** (cbdfa614 + trial patch 49, runner15=macos-latest): the `macos-latest` leg ran on image **macos-26-arm64, ProductVersion 26.7.3** — so `macos-latest` is macOS 26, not 15. It and 15-Intel: engine on, ten files 6/6, M-36 6/6, WT-40 2/2, M-34 3/3, rails 250/250, P29, P26 all pass; no crash reports; notes.txt double-click 'Plain' filled Find. Two **harness** misses, fixed: (1) the Markdown title is an `AXHeading` (desc="Notes"), not static text, so the case never found it; (2) ⌘1 does nothing on Home, so AT-55 never got back to the document (Home's card did show 'Page 500 of 500'); now it clicks the tab, and only the Reader's lower-case 'page N of 500' counts. macos-26 and macos-15 labels not acquired.
 - **New input `runner26`** (default macos-26): the macOS 26 leg can ask for `macos-latest` (= macOS 26.7.3 arm64), which is getting runners when `macos-26` isn't. `runner15` stays macos-15 (macos-latest can't stand in for 15).
 
-## SIGN-OFF — platform/mac d8447986 (22 Dec 2026, patches 44–47 = Reader main 263d085, D-255)
+## SIGN-OFF — platform/mac d8447986 (22 Dec 2026, patches 44–47 = Reader main 263d085, D-255) — superseded by 75c5f853 (above)
 
 **Verdict: ready, with two open items listed below (D-255)**, on the three GitHub runners I can reach (macOS 26 Apple Silicon, macOS 15 Apple Silicon, macOS 15 Intel). Built on `xcode-27` (macOS 27 SDK) with the normal NuGet audit, minimum macOS 14 (Mac Catalyst 17.0), Mono heap cap 1536 MB baked in (D-249). Nothing here ran on a real Mac, on macOS 14, on a Retina display or with a trackpad; those are Arun's checks below. **Intel: verified on GitHub's macOS 15 Intel VM only, not on real Intel hardware (D-248)** — this applies to M-25, M-29 and M-30.
 
@@ -181,13 +241,13 @@ Runs on d8447986, no test patches: p47 **50777668448**, **50798564342**; p45 **5
 
 **Fixed and closed in this sign-off:** M-31 (same bug as M-30), M-32 (NuGet audit), M-36 (patch 47). The Mac's own right-click menu stays (D-248).
 
-### For Arun: getting the app
+### (superseded) For Arun: getting the app — use the 75c5f853 sign-off
 1. Open the Mac workflow run for this build: https://github.com/Sthraas/chuvadi-reader-platforms/actions/runs/49364038235 → Artifacts → **Chuvadi-mac-universal-unsigned** (about 50 MB, kept until 14 Mar 2027). It built d8447986 itself.
 2. Unzip until you see `Chuvadi.app` (GitHub wraps it in a second zip) and drag it into **Applications**.
 3. Double-click it. macOS will refuse the first time. Open **System Settings → Privacy & Security**, find the line about Chuvadi, click **Open Anyway**, then **Open**. (Terminal alternative: `xattr -dr com.apple.quarantine /Applications/Chuvadi.app`.) Only the first launch needs this.
 4. Note the Mac model, chip and macOS version (it needs macOS 14 Sonoma or later).
 
-### Ten things to try first
+### (superseded) Ten things to try first
 1. **First launch:** no white flash, traffic lights on the left, and how long until the Home screen shows (M-06; `~/Library/Logs/Chuvadi/startup.log` has the exact numbers).
 2. **Sharpness on Retina:** text, icons, and a PDF page at 100 % and 400 %.
 3. **Open three ways:** ⌘O, drag a PDF onto the window, and Open With → Chuvadi while it runs (new tab, no second Dock icon). Then ten PDFs at once: ten tabs in Finder's name order, and the tab on screen drawn.

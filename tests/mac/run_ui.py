@@ -2600,13 +2600,25 @@ def drag_in_earlier_launch():
     quit_app()
 
 
+RAIL_REOPENS = []
+
+
 def rail_scene(scene, predrag=False):
     if predrag:
         drag_in_earlier_launch()
     reset_state({"theme": "light"})
     launch(settle=4)
     kind, f, mode = scene
-    open_doc(f"{FX}/{f}", settle=4)
+    ok, _ = open_doc(f"{FX}/{f}", settle=4)
+    if not ok:
+        # the Open panel can still be up with the file selected (seen once on macOS 15, 51898221809, pass d xlsx):
+        # close it and open again once, so the scene's rails are there to be clicked
+        RAIL_REOPENS.append(f)
+        for _ in range(2):
+            if extra_windows():
+                drive("key", "escape")
+                time.sleep(1)
+        open_doc(f"{FX}/{f}", settle=4)
     if mode:
         press(f"{mode} ", contains=True)
         time.sleep(2.5)
@@ -2735,7 +2747,8 @@ def rails(only_passes=None):
     record("D-236 every rail item acts on one real click (M-30)", "fail" if missed else ("pass" if clicked else "error"),
            f"{len(clicked)} rail items clicked, {len(clicked) - len(missed)} acted on the first click; "
            f"missed: {[(i['pass'], i['scene'], i['rail'], i['item'], 'second click acts' if i.get('acts_second_click') else 'second click no') for i in missed]}; "
-           f"not tried: {[(i['pass'], i['scene'], i['item'], i['status']) for i in items if 'status' in i]}",
+           f"not tried: {[(i['pass'], i['scene'], i['item'], i['status']) for i in items if 'status' in i]}"
+           + (f"; scene reopened (Open panel still up): {RAIL_REOPENS}" if RAIL_REOPENS else ""),
            items=items)
 
 
