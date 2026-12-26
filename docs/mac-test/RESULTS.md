@@ -140,7 +140,8 @@ Target **75c5f8531ed7f58bfa79a1368875d99e91059d6b** (Mac's patch 49 head, engine
 - only=p42 51867842836 (05:31 IST): nothing ran again — no build runner, auto-cancelled after 15 min.
 - only=p42 51884276979 (08:01 IST): **all three legs ran — macOS 26 (macos-latest) 4/4, macOS 15 4/4, 15-Intel 4/4** (M-36 6/6, NEW-4, P36, right-click). No crash reports.
 - only=shared 51889329813 (08:48 IST): **all three legs ran — macOS 26 (macos-latest) 9 pass + M-27 info, macOS 15 the same, 15-Intel the same.** No crash reports.
-- **Still missing — Apple Silicon only:** macOS 26 for all; macOS 15 for p49.
+- only=all 51893244114 (09:25 IST): **macOS 26 (macos-latest) = baseline** — 32 cases, 21 pass + 9 info, failing only the known T4.6/T4.9 harness items; its two WebKit crash reports (04:18:49, 04:19:00 UTC) are both the known M-18 path (Accessibility press in Settings, Apple's `_synthesizeMouseClick:` empty-array assert), and the M-18 case passes (ax-appearance-reader: recovered). No app crash report. **15-Intel 14 pass + 3 info** (baseline). macOS 15 not acquired this time (already covered twice).
+- **Still missing — Apple Silicon only:** macOS 15 for p49.
 
 ### D-261 (25 Dec, 00:56 IST) — patch 49 merged (Reader main b3edb68)
 
