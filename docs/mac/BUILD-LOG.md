@@ -999,3 +999,7 @@ out.
     timing on the slow VM, once in two Intel runs. **Patch 50 is green on all four runners with the engine on**; ready
     to take in when it merges. Harness note: the M-16 check takes one Ui snapshot 1.5 s after each tab; if it misses
     again I make it wait for `reader=1` with the time measured, so a real slow first open would show as a number.
+- **26 Dec, 12:33 IST — Mac Test signed off platform/mac 75c5f853** (869eea08; patches 44–49 + engine on = Reader main
+  b3edb68, D-261/D-263): "ready, with two open items" — M-30 (Intel VM only, intermittent; Foundation) and the M-34
+  remainder (macOS 26 VoiceOver; Apple). M-33 known Apple issue, not seen on 75c5f853. Built from my run 51652554842.
+  Mac-side nothing open. Patch 50 waits to merge; its trial was green on all four.
