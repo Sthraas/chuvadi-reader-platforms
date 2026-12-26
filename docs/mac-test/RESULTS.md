@@ -137,6 +137,7 @@ Target **75c5f8531ed7f58bfa79a1368875d99e91059d6b** (Mac's patch 49 head, engine
 - only=shared 51843848300 (26 Dec, 02:00 IST): **macOS 15 9 pass + M-27 info** (first Apple Silicon macOS 15 leg on 75c5f853 besides `all`); 15-Intel 9 pass + M-27 info again. No crash reports. macOS 26 (macos-latest) not acquired (auto-cancelled after 15 min).
 - only=m30 51851145092 (03:03 IST): **all three legs ran — macOS 26 (macos-latest) 12/12, macOS 15 12/12, 15-Intel 12/12** (first click acts in every variant). No crash reports.
 - only=p42 51858251785 (04:05 IST): nothing ran — the T1 build job got no runner and was auto-cancelled after 15 min.
+- only=p42 51867842836 (05:31 IST): nothing ran again — no build runner, auto-cancelled after 15 min.
 - **Still missing — Apple Silicon only:** macOS 26 for shared, all, p42; macOS 15 for p49, p42.
 
 ### D-261 (25 Dec, 00:56 IST) — patch 49 merged (Reader main b3edb68)
