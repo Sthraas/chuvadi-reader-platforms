@@ -2225,3 +2225,9 @@ Linux merged Reader main b3edb68 (patch 49, D-261) as 4bf8001d. Built as `/home/
     no bar. Expected after (with finding 10's forward line): the no-engine copy shows "Chuvadi's protected reader is
     missing…", the full build doesn't.
 
+## Linux Test — 31 Dec 13:05 IST: fbf2ca98 and d7259564 (docs only), sign-off carried
+
+fbf2ca98 and d7259564 change only `docs/linux/` (d7259564: Linux's finding 9 watch, host kit 6/6 clean on fbf2ca98,
+1 unnamed failure in 19 runs on the merged head). No app source changed and no CI ran (`[skip ci]`), so the sign-off
+and Arun's package stay at 4bf8001d, run 51653127228, SHA-256 `29cd5401…`. Patch 50 (PR #44) is not merged yet;
+`tools/t_patch50.py` and its "before" on 4bf8001d (4fc2c275) are ready for the after-run.
