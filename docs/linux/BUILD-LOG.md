@@ -1362,3 +1362,11 @@ recovery UI steps 12/12.) Full UI pass and CI follow.
   forward, fails on its assert without it), and UI step 34g (engine present: no bar; a copy of the build with the engine
   deleted, on a display of its own: bar shown and the PDF still read in the app), 2/2. All in
   `PENDING-PATCH50-LINUX.diff` with the forward and step 38b; at the merge it is one `git apply`.
+
+## 2026-12-31 — Finding 9 watch while waiting for patch 50
+
+- Nothing moved since 25 Dec (Reader main `b3edb68`, foundation `96a1838a`, Linux Test `4fc2c275`), so I used the wait
+  to gather more numbers on finding 9 on our head `fbf2ca98` (patch 49 merged). Host kit
+  (`tests/ChuvadiReader.Hosting.Tests`, Release) run 6 times in a row, full output kept in `/home/claude/work/hk-10.log`
+  to `hk-15.log`: **6/6 clean, 237/237 each**, `A_crash_ends_only_the_engine_is_noticed_at_once_and_open_files_come_back`
+  passed every time. Running total on the merged head: 1 unnamed failure in 19 runs. Still watching, no change asked.
